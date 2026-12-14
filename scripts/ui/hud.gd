@@ -18,6 +18,7 @@ var stamina_bar: StaminaBar
 var root: Control
 var menu_button: Button
 var fps_label: Label
+var speed_label: Label
 var weapon_label: Label
 var tutorial_panel: PanelContainer
 var tutorial_label: Label
@@ -115,6 +116,9 @@ func _style_sliders(n: Node, u: float) -> void:
 
 
 func _process(_delta: float) -> void:
+	var hs := Vector2(player.velocity.x, player.velocity.z).length()
+	speed_label.text = "%d m/s" % roundi(hs)
+	speed_label.modulate = Color.WHITE.lerp(Color(1, 0.55, 0.2), clampf((hs - 10.0) / 20.0, 0.0, 1.0))
 	if fps_label.visible:
 		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
 
@@ -147,6 +151,8 @@ func _build_top_bar() -> void:
 	box.add_child(info)
 	weapon_label = Label.new()
 	info.add_child(weapon_label)
+	speed_label = Label.new()
+	info.add_child(speed_label)
 	fps_label = Label.new()
 	fps_label.modulate.a = 0.7
 	fps_label.visible = bool(Settings.get_value("show_fps"))
@@ -289,12 +295,17 @@ func _build_settings_panel() -> void:
 	test_title.text = "Ajustes de prueba (provisionales)"
 	test_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(test_title)
-	_row(v, "Mantener para disparar (ms)", _slider(0, 300, 10, "fire_hold_ms"))
+	_row(v, "Mantener para disparar (ms)", _slider(0, 600, 10, "fire_hold_ms"))
 	_row(v, "Movimiento para solo cámara", _slider(0.005, 0.06, 0.005, "look_slop"))
 	v.add_child(_check("Toque rápido dispara un tiro", "tap_fires"))
-	_row(v, "Gasto deslizando (/s)", _slider(5, 60, 1, "stamina_slide_cost"))
-	_row(v, "Gasto en pared (/s)", _slider(5, 80, 1, "stamina_wallrun_cost"))
+	_row(v, "Gasto deslizando (/s)", _slider(5, 120, 1, "stamina_slide_cost"))
+	_row(v, "Gasto en pared (/s)", _slider(5, 120, 1, "stamina_wallrun_cost"))
 	_row(v, "Recuperación total (s)", _slider(2, 8, 0.1, "stamina_regen_time"))
+	_row(v, "Impulso al deslizar (m/s)", _slider(0, 30, 1, "slide_boost"))
+	_row(v, "Impulso en pared (m/s)", _slider(0, 30, 1, "wallrun_boost"))
+	_row(v, "Velocidad extra se mantiene (s)", _slider(0, 6, 0.1, "bonus_hold"))
+	_row(v, "Velocidad extra se pierde en (s)", _slider(0.2, 5, 0.1, "bonus_fade"))
+	_row(v, "Velocidad máxima (m/s)", _slider(15, 60, 1, "max_speed"))
 
 	var buttons := HFlowContainer.new()
 	v.add_child(buttons)

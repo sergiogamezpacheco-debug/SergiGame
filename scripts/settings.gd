@@ -23,13 +23,19 @@ const DEFAULTS := {
 	"double_tap_window_ms": 450,   # tiempo máximo entre pulsaciones para el doble salto
 	"show_fps": true,
 	# Gestos de la zona de cámara/disparo.
-	"fire_hold_ms": 120,           # tiempo con el dedo quieto para empezar a disparar (modo A)
-	"look_slop": 0.02,             # movimiento (fracción del alto) que convierte el gesto en solo cámara (modo B)
+	"fire_hold_ms": 300,           # tiempo con el dedo quieto para empezar a disparar (modo A)
+	"look_slop": 0.025,            # movimiento (fracción del alto) que convierte el gesto en solo cámara (modo B)
 	"tap_fires": false,            # un toque rápido sin arrastrar dispara un tiro (pendiente de decidir)
 	# Estamina. VALORES PROVISIONALES, para ajustarlos probando.
-	"stamina_slide_cost": 25.0,    # puntos por segundo deslizando (máximo 100)
-	"stamina_wallrun_cost": 35.0,  # puntos por segundo corriendo por la pared
+	"stamina_slide_cost": 55.0,    # puntos por segundo deslizando (máximo 100): ~1,8 s con la barra llena
+	"stamina_wallrun_cost": 60.0,  # puntos por segundo corriendo por la pared: ~1,7 s
 	"stamina_regen_time": 4.5,     # segundos para recuperar de 0 a 100
+	# Velocidad. VALORES PROVISIONALES (correr = 10 m/s).
+	"slide_boost": 12.0,           # m/s que se suman al empezar a deslizar
+	"wallrun_boost": 8.0,          # m/s que se suman al engancharse a una pared
+	"bonus_hold": 2.5,             # segundos que se conserva la velocidad extra completa
+	"bonus_fade": 2.0,             # segundos en volver a la velocidad normal
+	"max_speed": 40.0,             # tope de velocidad horizontal
 	"tutorial_done": false,
 }
 

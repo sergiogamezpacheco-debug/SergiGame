@@ -2,7 +2,7 @@
 
 FPS móvil frenético (Android). Proyecto en **Godot 4.8**.
 
-Estado: **Fase 3, carrera por paredes, estamina y gestos de cámara/disparo.** Sin enemigos ni armas definitivas todavía.
+Estado: **Fase 3, carrera por paredes, estamina, impulsos de velocidad y gestos de cámara/disparo.** Sin enemigos ni armas definitivas todavía.
 
 ## Probar la demo en Android
 
@@ -18,7 +18,7 @@ También queda como artefacto de cada ejecución.
 | Control | Dónde | Cómo |
 | --- | --- | --- |
 | Movimiento | Abajo a la izquierda | Joystick en todas las direcciones, sin aceleración |
-| Cámara y disparo | Mitad derecha | Mantener quieto un instante = disparar (y arrastrar para apuntar disparando); tocar y arrastrar enseguida = solo cámara |
+| Cámara y disparo | Mitad derecha | Mantener quieto 0,3 s = disparar (y arrastrar para apuntar disparando); tocar y arrastrar enseguida = solo cámara |
 | Salto / doble salto / deslizamiento | Rectángulo abajo en el centro | Toque corto = salto; dos toques rápidos = doble salto; mantener = deslizar (gasta estamina) |
 | Carrera por paredes | Paredes cian | Automática al saltar contra ellas; gasta estamina |
 | Rueda de armas | Arriba a la derecha | Mantener, arrastrar hacia el arma y soltar |

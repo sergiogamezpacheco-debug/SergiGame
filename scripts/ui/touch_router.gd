@@ -99,7 +99,11 @@ func handle_touch(index: int, pos: Vector2, pressed: bool) -> void:
 		if not enabled or owner_of.has(index) or _is_blocked(pos):
 			return
 		for c in controls:
-			if not c.is_active() and c.hit_test(pos):
+			if c.hit_test(pos):
+				# Un dedo extra sobre un control ya ocupado se ignora: no cae en la zona de
+				# cámara/disparo por debajo ni le roba el control al primer dedo.
+				if c.is_active():
+					return
 				owner_of[index] = c
 				c.touch_down(index, pos)
 				return

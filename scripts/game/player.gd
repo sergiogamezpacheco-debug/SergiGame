@@ -12,7 +12,6 @@ signal wallrun_ended(reason: String)
 const MOVE_SPEED := 10.0
 const JUMP_VELOCITY := 10.5
 const GRAVITY := 30.0
-const SLIDE_SPEED := 15.0
 const MAX_JUMPS := 2
 const COYOTE_TIME := 0.1
 const JUMP_BUFFER := 0.15
@@ -23,7 +22,7 @@ const EYE_SLIDE := 0.7
 const PITCH_LIMIT := deg_to_rad(88.0)
 
 # Carrera por paredes.
-const WALLRUN_SPEED := 14.0          # más rápido que correr (10)
+const WALLRUN_SPEED := 14.0          # velocidad base en la pared antes del impulso
 const WALLRUN_MIN_ALONG := 2.0       # velocidad mínima a lo largo de la pared para engancharse
 const WALLRUN_STICK := 2.0           # empuje hacia la pared para mantener el contacto
 const WALLRUN_VERTICAL_DAMP := 10.0  # la velocidad vertical se anula rápido al engancharse
@@ -33,9 +32,8 @@ const WALLRUN_REATTACH_DELAY := 0.35 # tiempo antes de poder volver a la misma p
 const WALLRUN_TILT := deg_to_rad(8.0)
 const WALL_JUMP_PUSH := 7.0
 
-# Velocidad extra conservada tras la carrera por paredes.
-const BONUS_HOLD := 2.0               # segundos a velocidad extra completa
-const BONUS_FADE := 1.5               # segundos en volver a la velocidad normal
+const SLIDE_FRICTION := 4.0           # m/s que pierde por segundo el deslizamiento
+const SLIDE_MIN_SPEED := 14.0
 
 const STAMINA_MAX := 100.0
 const STAMINA_MIN_START := 10.0   # PROVISIONAL: mínimo para empezar a deslizar o correr por la pared
@@ -60,6 +58,8 @@ var _last_wall: Object
 var _reattach_timer := 0.0
 var _exhausted_lock := false      # tras agotarse en una pared, no se vuelve a enganchar hasta tocar suelo
 var bonus_speed := 0.0
+var slide_speed := 0.0
+var wall_speed := 0.0
 var _bonus_timer := 0.0
 var _bonus_start := 0.0
 var _tilt := 0.0
@@ -211,6 +211,8 @@ func start_slide() -> bool:
 		slide_dir = -global_transform.basis.z
 		slide_dir.y = 0
 		slide_dir = slide_dir.normalized()
+	# Impulso: se suma a la velocidad que ya se traía (así se encadena), con un tope.
+	slide_speed = minf(maxf(horiz.length(), MOVE_SPEED) + _cost("slide_boost"), _cost("max_speed"))
 	is_sliding = true
 	_want_stand = false
 	_set_height(SLIDE_HEIGHT, EYE_SLIDE)
@@ -223,6 +225,7 @@ func stop_slide() -> void:
 		return
 	is_sliding = false
 	_want_stand = true
+	_grant_bonus(slide_speed)
 	slide_ended.emit()
 
 
@@ -279,6 +282,8 @@ func _try_start_wallrun() -> void:
 				continue
 		wall_dir = along * signf(a)
 		wall_normal = n
+		var entry := Vector3(velocity.x, 0, velocity.z).length()
+		wall_speed = minf(maxf(entry, WALLRUN_SPEED) + _cost("wallrun_boost"), _cost("max_speed"))
 		_last_wall = collider
 		is_wall_running = true
 		wall_residual = 0.0
@@ -317,8 +322,8 @@ func _update_wallrun(delta: float) -> void:
 	if wish.dot(wall_normal) > 0.7:
 		_end_wallrun("joystick", false)
 		return
-	velocity.x = wall_dir.x * WALLRUN_SPEED - wall_normal.x * WALLRUN_STICK
-	velocity.z = wall_dir.z * WALLRUN_SPEED - wall_normal.z * WALLRUN_STICK
+	velocity.x = wall_dir.x * wall_speed - wall_normal.x * WALLRUN_STICK
+	velocity.z = wall_dir.z * wall_speed - wall_normal.z * WALLRUN_STICK
 	if wall_residual > 0.0:
 		velocity.y -= GRAVITY * 0.35 * delta
 	else:
@@ -335,21 +340,28 @@ func _end_wallrun(reason: String, detach: bool) -> void:
 	if detach:
 		velocity.x += wall_normal.x * WALLRUN_DETACH_PUSH
 		velocity.z += wall_normal.z * WALLRUN_DETACH_PUSH
-	# La velocidad extra se conserva varios segundos.
-	_bonus_start = WALLRUN_SPEED - MOVE_SPEED
-	bonus_speed = _bonus_start
-	_bonus_timer = 0.0
+	_grant_bonus(wall_speed)
 	wallrun_ended.emit(reason)
+
+
+## La velocidad extra se conserva varios segundos y luego baja poco a poco (nunca de golpe).
+func _grant_bonus(total_speed: float) -> void:
+	var extra := total_speed - MOVE_SPEED
+	if extra > bonus_speed:
+		_bonus_start = extra
+		bonus_speed = extra
+		_bonus_timer = 0.0
 
 
 func _update_bonus(delta: float) -> void:
 	if bonus_speed <= 0.0:
 		return
 	_bonus_timer += delta
-	if _bonus_timer <= BONUS_HOLD:
+	var hold := _cost("bonus_hold")
+	if _bonus_timer <= hold:
 		bonus_speed = _bonus_start
 	else:
-		bonus_speed = _bonus_start * maxf(0.0, 1.0 - (_bonus_timer - BONUS_HOLD) / BONUS_FADE)
+		bonus_speed = _bonus_start * maxf(0.0, 1.0 - (_bonus_timer - hold) / maxf(_cost("bonus_fade"), 0.1))
 
 
 func current_max_speed() -> float:
@@ -387,8 +399,9 @@ func _physics_process(delta: float) -> void:
 			if stamina <= 0.0:
 				stop_slide()
 			else:
-				velocity.x = slide_dir.x * SLIDE_SPEED
-				velocity.z = slide_dir.z * SLIDE_SPEED
+				slide_speed = maxf(slide_speed - SLIDE_FRICTION * delta, SLIDE_MIN_SPEED)
+				velocity.x = slide_dir.x * slide_speed
+				velocity.z = slide_dir.z * slide_speed
 				if is_on_floor():
 					slide_time += delta
 		if not is_sliding:

@@ -15,7 +15,7 @@ var _done_timer := 0.0
 var steps := [
 	{"text": "1/8  MOVIMIENTO\nArrastra el joystick de la izquierda para moverte en cualquier dirección.", "goal": 8.0},
 	{"text": "2/8  MIRAR SIN DISPARAR\nToca la mitad derecha y arrastra enseguida: la cámara gira sin disparar. Gira media vuelta.", "goal": PI},
-	{"text": "3/8  DISPARAR Y APUNTAR\nApoya el dedo en la mitad derecha y déjalo quieto un instante: empiezas a disparar. Sin levantarlo, arrastra para apuntar. Derriba 3 dianas.", "goal": 3.0},
+	{"text": "3/8  DISPARAR Y APUNTAR\nApoya el dedo en la mitad derecha y déjalo quieto un momento (0,3 s): empiezas a disparar. Sin levantarlo, arrastra para apuntar. Derriba 3 dianas.", "goal": 3.0},
 	{"text": "4/8  SALTO\nToca rápido el botón rectangular de abajo para saltar.", "goal": 1.0},
 	{"text": "5/8  DOBLE SALTO\nToca dos veces seguidas el botón rectangular: la segunda en el aire.", "goal": 1.0},
 	{"text": "6/8  DESLIZAMIENTO\nMantén pulsado el botón rectangular mientras corres. Gasta estamina (barra azul). Pasa bajo el túnel bajo.", "goal": 0.6},
