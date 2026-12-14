@@ -724,19 +724,19 @@ func test_p3_9_slide_boost() -> void:
 	touch(2, jump_center(), false)
 	await _frames(2)
 	var released := hspeed()
-	await _sec(1.0)
-	check(absf(hspeed() - released) < 0.5 and released > run + 2.0, "P3-9: al soltar se conserva la velocidad que llevabas (%.1f m/s, sigue %.1f a 1 s)" % [released, hspeed()])
-	touch(0, c, false)  # suelta el joystick para no chocar con el muro del fondo
-	var b1 := player.bonus_speed
-	await _sec(2.0)
-	var b2 := player.bonus_speed
-	check(b1 > 0.0 and b2 < b1 and b2 > 0.0, "P3-9: luego la velocidad extra baja poco a poco, no de golpe (+%.1f -> +%.1f m/s)" % [b1, b2])
+	await _sec(0.25)
+	var mid := hspeed()
+	await _sec(0.4)
+	var after := hspeed()
+	check(mid < released and mid > run, "P3-9: al terminar de deslizar la velocidad se reduce poco a poco (%.1f -> %.1f m/s a 0,25 s)" % [released, mid])
+	check(absf(after - run) < 0.3, "P3-9: a los ~0,6 s vuelve a la velocidad normal (%.1f m/s)" % after)
+	touch(0, c, false)
 
 
 func test_p3_11_chain() -> void:
 	# Deslizar -> saltar -> wall-run: la velocidad se acumula.
 	await _reset_player()
-	player.global_position = Vector3(-14, 0.05, -10)
+	player.global_position = Vector3(-15, 0.05, -6)
 	await _frames(3)
 	await _wait_floor()
 	var c := stick_center()
@@ -760,8 +760,10 @@ func test_p3_11_chain() -> void:
 			ok = true
 			break
 	await _frames(2)
-	check(ok and player.wall_speed > _wall_speed_from_walk + 1.0,
-		"P3-11: encadenar deslizamiento, salto y wall-run acumula velocidad (pared %.1f m/s frente a %.1f llegando andando; deslizamiento %.1f)" % [player.wall_speed, _wall_speed_from_walk, slide])
+	# Desde que el deslizamiento frena al terminar (decisión de Sergio), llegar a la pared tras
+	# deslizar ya no suma velocidad; lo que se comprueba es que se encadena sin bloqueos.
+	check(ok and player.wall_speed >= _wall_speed_from_walk - 0.5,
+		"P3-11: encadenar deslizamiento, salto y wall-run sin bloqueos (pared %.1f m/s; llegando andando %.1f; deslizamiento %.1f)" % [player.wall_speed, _wall_speed_from_walk, slide])
 	touch(0, c, false)
 	# Pasillo entre las dos paredes cian: wall-run, salto a la pared de enfrente, otro wall-run.
 	await _reset_player()

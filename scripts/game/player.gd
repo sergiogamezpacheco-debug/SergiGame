@@ -64,6 +64,8 @@ var _slide_elapsed := 0.0
 var wall_speed := 0.0
 var _bonus_timer := 0.0
 var _bonus_start := 0.0
+var _bonus_hold := 0.0
+var _bonus_fade := 0.0
 var _tilt := 0.0
 
 # Estadísticas para el tutorial y las pruebas.
@@ -233,7 +235,8 @@ func stop_slide() -> void:
 		return
 	is_sliding = false
 	_want_stand = true
-	_grant_bonus(slide_speed)
+	# Decidido por Sergio: al terminar el deslizamiento la velocidad se reduce (rápido, sin conservarse).
+	_set_bonus(slide_speed - MOVE_SPEED, 0.0, _cost("slide_end_fade"))
 	slide_ended.emit()
 
 
@@ -356,20 +359,25 @@ func _end_wallrun(reason: String, detach: bool) -> void:
 func _grant_bonus(total_speed: float) -> void:
 	var extra := total_speed - MOVE_SPEED
 	if extra > bonus_speed:
-		_bonus_start = extra
-		bonus_speed = extra
-		_bonus_timer = 0.0
+		_set_bonus(extra, _cost("bonus_hold"), _cost("bonus_fade"))
+
+
+func _set_bonus(extra: float, hold: float, fade: float) -> void:
+	_bonus_start = maxf(extra, 0.0)
+	bonus_speed = _bonus_start if fade > 0.0 else 0.0
+	_bonus_timer = 0.0
+	_bonus_hold = hold
+	_bonus_fade = fade
 
 
 func _update_bonus(delta: float) -> void:
 	if bonus_speed <= 0.0:
 		return
 	_bonus_timer += delta
-	var hold := _cost("bonus_hold")
-	if _bonus_timer <= hold:
+	if _bonus_timer <= _bonus_hold:
 		bonus_speed = _bonus_start
 	else:
-		bonus_speed = _bonus_start * maxf(0.0, 1.0 - (_bonus_timer - hold) / maxf(_cost("bonus_fade"), 0.1))
+		bonus_speed = _bonus_start * maxf(0.0, 1.0 - (_bonus_timer - _bonus_hold) / maxf(_bonus_fade, 0.05))
 
 
 func current_max_speed() -> float:

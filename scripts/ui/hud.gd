@@ -304,6 +304,7 @@ func _build_settings_panel() -> void:
 	_row(v, "Impulso al deslizar (m/s)", _slider(0, 30, 1, "slide_boost"))
 	_row(v, "Duración del golpe al deslizar (s)", _slider(0.1, 2.0, 0.05, "slide_burst_time"))
 	_row(v, "Parte del golpe que se mantiene", _slider(0.0, 1.0, 0.05, "slide_sustain"))
+	_row(v, "Frenada al terminar de deslizar (s)", _slider(0.0, 2.0, 0.05, "slide_end_fade"))
 	_row(v, "Impulso en pared (m/s)", _slider(0, 30, 1, "wallrun_boost"))
 	_row(v, "Velocidad extra se mantiene (s)", _slider(0, 6, 0.1, "bonus_hold"))
 	_row(v, "Velocidad extra se pierde en (s)", _slider(0.2, 5, 0.1, "bonus_fade"))

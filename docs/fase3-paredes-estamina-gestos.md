@@ -22,10 +22,10 @@ Motor: Godot 4.8. **Todos los valores numéricos son provisionales** y se ajusta
 ## 2. Velocidad e impulsos
 
 - Correr: 10 m/s.
-- Deslizar: golpe corto de +12 m/s sobre la velocidad que se traiga (andando, unos 22 m/s) que baja rápido en 0,6 s hasta una velocidad sostenida (la de entrada + 30 % del golpe, mínimo 14). Al soltar se conserva la velocidad que se llevaba y baja poco a poco. Cambiado tras la prueba de Sergio (antes el impulso se mantenía todo el deslizamiento).
+- Deslizar: golpe corto de +12 m/s sobre la velocidad que se traiga (andando, unos 22 m/s) que baja rápido en 0,6 s hasta una velocidad sostenida (la de entrada + 30 % del golpe, mínimo 14). Al terminar el deslizamiento la velocidad baja a la normal en 0,5 s (ajustable; decisión de Sergio tras probarlo). El wall-run sí conserva su velocidad extra varios segundos.
 - Wall-run (es el "deslizarse por las paredes", confirmado por Sergio): suma +8 m/s a la velocidad de entrada, con un mínimo de 14 (llegando andando, unos 22 m/s; llegando de un deslizamiento, unos 27).
 - Al terminar cualquiera de los dos, la velocidad extra se mantiene 2,5 s y se pierde en 2 s más.
-- Encadenar suma: deslizar, saltar en pleno golpe y engancharse a una pared da más velocidad que llegar andando (24,5 frente a 22 m/s en la prueba), y saltar de pared a pared vuelve a sumar. Cuanto antes se salta tras empezar a deslizar, más velocidad se conserva.
+- Encadenar: saltar de pared a pared suma velocidad (22 -> 27,7 m/s en la prueba). Como el deslizamiento frena al terminar, llegar a una pared después de deslizar ya no da velocidad extra salvo que se llegue en menos de medio segundo.
 - En el HUD se muestra la velocidad en m/s (pasa de blanco a naranja cuanto más rápido vas).
 
 ## 3. Estamina

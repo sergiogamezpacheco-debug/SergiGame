@@ -9,7 +9,7 @@ const SAVE_PATH := "user://settings.cfg"
 ## Subir este número cuando cambien los valores por defecto de los ajustes de prueba:
 ## al cargar una versión anterior se conservan las preferencias del jugador y la
 ## disposición del HUD, pero los valores de prueba vuelven a los nuevos por defecto.
-const SETTINGS_VERSION := 4
+const SETTINGS_VERSION := 5
 const PLAYER_PREFS := ["look_sensitivity", "invert_y", "look_mode", "floating_move_stick",
 	"global_opacity", "slide_hold_ms", "double_tap_window_ms", "show_fps", "tutorial_done"]
 
@@ -40,6 +40,7 @@ const DEFAULTS := {
 	"slide_boost": 12.0,           # m/s que se suman de golpe al empezar a deslizar
 	"slide_burst_time": 0.6,       # segundos en que ese golpe baja hasta la velocidad sostenida
 	"slide_sustain": 0.3,          # parte del golpe que se mantiene mientras sigues deslizando
+	"slide_end_fade": 0.5,         # segundos en volver a correr normal al terminar de deslizar (0 = de golpe)
 	"wallrun_boost": 8.0,          # m/s que se suman al engancharse a una pared
 	"bonus_hold": 2.5,             # segundos que se conserva la velocidad extra completa
 	"bonus_fade": 2.0,             # segundos en volver a la velocidad normal
