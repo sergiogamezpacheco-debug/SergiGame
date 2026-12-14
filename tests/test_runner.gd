@@ -44,6 +44,16 @@ func _run() -> void:
 	await test_finger_ownership()
 	await test_layout_scales_with_resolution()
 	await test_layout_editor_drag()
+	await test_p3_1_look_left_no_fire()
+	await test_p3_2_look_right_no_fire()
+	await test_p3_3_hold_fires()
+	await test_p3_4_hold_drag_fire()
+	await test_p3_5_no_mode_switch()
+	await test_p3_6_fire_while_wallrun()
+	await test_p3_7_exhaust_on_wall()
+	await test_p3_8_recover_stamina()
+	await test_p3_9_combo()
+	await test_slide_stamina()
 	await test_settings_persist()
 
 	print("\n==== RESULTADOS ====")
@@ -150,21 +160,23 @@ func test_move_forward_and_diagonal() -> void:
 
 
 func test_camera_drag_and_fire_same_finger() -> void:
+	# Modo A: mantener quieto -> dispara; arrastrar sin levantar -> gira y sigue disparando.
 	await _reset_player()
 	var p := look_point()
 	var shots0 := player.weapons.shots_fired
 	touch(1, p, true)
-	check(player.weapons.shots_fired == shots0 + 1, "Cámara/disparo: el primer disparo sale en el mismo evento de pulsar")
-	check(player.weapons.trigger_held, "Cámara/disparo: gatillo apoyado mientras el dedo está abajo")
+	check(player.weapons.shots_fired == shots0, "Modo A: no dispara antes del tiempo de mantener (sin disparos accidentales)")
+	await _sec(0.2)
+	check(player.weapons.shots_fired == shots0 + 1 and player.weapons.trigger_held, "Modo A: mantener quieto 120 ms empieza a disparar")
 	var yaw0 := player.yaw
 	var pitch0 := player.pitch
 	drag(1, p + Vector2(100, 0), Vector2(100, 0))
-	check(player.yaw < yaw0 - 0.01, "Cámara: arrastrar a la derecha gira al instante (sin suavizado)", "yaw %f -> %f" % [yaw0, player.yaw])
-	check(player.weapons.trigger_held, "Cámara/disparo: sigue disparando mientras se mueve la cámara")
+	check(player.yaw < yaw0 - 0.01, "Modo A: arrastrar gira la cámara al instante", "yaw %f -> %f" % [yaw0, player.yaw])
+	check(player.weapons.trigger_held, "Modo A: sigue disparando mientras se mueve la cámara")
 	drag(1, p + Vector2(100, -80), Vector2(0, -80))
 	check(player.pitch > pitch0, "Cámara: arrastrar hacia arriba mira arriba")
 	touch(1, p + Vector2(100, -80), false)
-	check(not player.weapons.trigger_held, "Cámara/disparo: al levantar el dedo deja de disparar")
+	check(not player.weapons.trigger_held, "Modo A: al levantar el dedo deja de disparar")
 
 
 func test_semi_auto_one_shot_per_tap() -> void:
@@ -179,10 +191,10 @@ func test_semi_auto_one_shot_per_tap() -> void:
 	s0 = player.weapons.shots_fired
 	for i in 3:
 		touch(1, p, true)
-		await _frames(2)
+		await _sec(0.18)
 		touch(1, p, false)
-		await _sec(0.2)
-	check(player.weapons.shots_fired == s0 + 3, "Semiautomática: 3 toques = 3 disparos", "disparos=%d" % (player.weapons.shots_fired - s0))
+		await _sec(0.1)
+	check(player.weapons.shots_fired == s0 + 3, "Semiautomática: 3 pulsaciones mantenidas = 3 disparos", "disparos=%d" % (player.weapons.shots_fired - s0))
 
 
 func test_automatic_continuous() -> void:
@@ -194,7 +206,7 @@ func test_automatic_continuous() -> void:
 	await _sec(0.5)
 	touch(1, p, false)
 	var n := player.weapons.shots_fired - s0
-	check(n >= 5 and n <= 8, "Automática: mantener 0,5 s dispara de forma continua (%d disparos)" % n)
+	check(n >= 4 and n <= 7, "Automática: mantener 0,5 s dispara de forma continua (%d disparos)" % n)
 	await _sec(0.2)
 	check(player.weapons.shots_fired - s0 == n, "Automática: al soltar se detiene")
 
@@ -285,6 +297,7 @@ func test_full_multitouch_combo() -> void:
 	touch(0, c, true)
 	drag(0, c + Vector2(0, -r), Vector2(0, -r))
 	touch(1, p, true)
+	await _sec(0.18)  # mantener quieto: modo A (dispara)
 	for i in 10:
 		drag(1, p + Vector2(8 * (i + 1), 0), Vector2(8, 0))
 		await get_tree().physics_frame
@@ -317,7 +330,12 @@ func test_press_release_same_frame() -> void:
 	var s0 := player.weapons.shots_fired
 	touch(1, look_point(), true)
 	touch(1, look_point(), false)
-	check(player.weapons.shots_fired == s0 + 1, "Sin entradas perdidas: toque y suelta en el mismo fotograma dispara")
+	check(player.weapons.shots_fired == s0, "Sin disparos accidentales: un toque rápido no dispara")
+	# Pulsación mantenida que termina antes de que llegue el siguiente fotograma: no se pierde.
+	touch(1, look_point(), true)
+	OS.delay_msec(160)
+	touch(1, look_point(), false)
+	check(player.weapons.shots_fired == s0 + 1, "Sin entradas perdidas: pulsación mantenida que acaba entre fotogramas dispara")
 	var j0 := player.jump_count
 	touch(2, jump_center(), true)
 	touch(2, jump_center(), false)
@@ -397,3 +415,261 @@ func test_layout_editor_drag() -> void:
 	hud.close_editor()
 	check(not get_tree().paused and hud.router.enabled and not hud.router.editing, "Editor: al cerrar, el juego vuelve a estar activo")
 	settings.reset_all()
+
+
+# ------------------------------------------------------------------ Fase 3: pruebas obligatorias
+
+func _look_swipe(dir_x: float) -> Dictionary:
+	# Toca y arrastra enseguida (gesto de solo cámara), luego sigue arrastrando 0,4 s.
+	var p := look_point()
+	var s0 := player.weapons.shots_fired
+	var yaw0 := player.yaw
+	touch(1, p, true)
+	var pos := p
+	for i in 24:
+		pos += Vector2(dir_x * 10, 0)
+		drag(1, pos, Vector2(dir_x * 10, 0))
+		await get_tree().physics_frame
+	var res := {"shots": player.weapons.shots_fired - s0, "dyaw": player.yaw - yaw0,
+		"gesture": hud.look_zone.gesture}
+	touch(1, pos, false)
+	return res
+
+
+func test_p3_1_look_left_no_fire() -> void:
+	await _reset_player()
+	var r := await _look_swipe(-1.0)
+	check(r["dyaw"] > 0.3 and r["shots"] == 0 and r["gesture"] == LookFireZone.Gesture.LOOK,
+		"P3-1: mirar a la izquierda sin disparar (giro %.0f°, %d disparos)" % [rad_to_deg(r["dyaw"]), r["shots"]])
+
+
+func test_p3_2_look_right_no_fire() -> void:
+	await _reset_player()
+	var r := await _look_swipe(1.0)
+	check(r["dyaw"] < -0.3 and r["shots"] == 0 and r["gesture"] == LookFireZone.Gesture.LOOK,
+		"P3-2: mirar a la derecha sin disparar (giro %.0f°, %d disparos)" % [rad_to_deg(r["dyaw"]), r["shots"]])
+
+
+func test_p3_3_hold_fires() -> void:
+	await _reset_player()
+	player.weapons.select(2)
+	var s0 := player.weapons.shots_fired
+	var yaw0 := player.yaw
+	touch(1, look_point(), true)
+	await _sec(0.6)
+	var n := player.weapons.shots_fired - s0
+	touch(1, look_point(), false)
+	check(n >= 4 and is_equal_approx(player.yaw, yaw0), "P3-3: mantener pulsado dispara (%d disparos en 0,6 s, cámara quieta)" % n)
+
+
+func test_p3_4_hold_drag_fire() -> void:
+	await _reset_player()
+	player.weapons.select(2)
+	var p := look_point()
+	touch(1, p, true)
+	await _sec(0.15)
+	var s0 := player.weapons.shots_fired
+	var yaw0 := player.yaw
+	var pos := p
+	for i in 24:
+		pos += Vector2(-12, 4)
+		drag(1, pos, Vector2(-12, 4))
+		await get_tree().physics_frame
+	var n := player.weapons.shots_fired - s0
+	var dyaw := player.yaw - yaw0
+	var firing := hud.look_zone.is_firing()
+	touch(1, pos, false)
+	check(n >= 3 and dyaw > 0.3 and firing, "P3-4: mantener, arrastrar y disparar a la vez (%d disparos, giro %.0f°)" % [n, rad_to_deg(dyaw)])
+
+
+func test_p3_5_no_mode_switch() -> void:
+	await _reset_player()
+	player.weapons.select(2)
+	var p := look_point()
+	var s0 := player.weapons.shots_fired
+	touch(1, p, true)
+	drag(1, p + Vector2(40, 0), Vector2(40, 0))   # gesto de cámara
+	await _sec(0.8)                               # luego se queda quieto mucho tiempo
+	drag(1, p + Vector2(41, 0), Vector2(1, 0))
+	await _sec(0.2)
+	check(player.weapons.shots_fired == s0 and not hud.look_zone.is_firing(),
+		"P3-5: tras empezar un gesto de cámara es imposible disparar sin levantar el dedo")
+	touch(1, p + Vector2(41, 0), false)
+	touch(1, p, true)
+	await _sec(0.2)
+	check(player.weapons.shots_fired > s0, "P3-5: al levantar y volver a mantener, dispara")
+	touch(1, p, false)
+
+
+func _place_at_wall() -> void:
+	await _reset_player()
+	player.global_position = Vector3(-20.8, 0.05, -5)
+	player.yaw = 0
+	player.pitch = 0
+	player.add_look(0, 0)
+	await _frames(3)
+	await _wait_floor()
+
+
+## Corre hacia la pared cian A con el joystick, salta y espera a engancharse.
+func _start_wallrun() -> bool:
+	var c := stick_center()
+	var r := hud.move_stick.radius()
+	touch(0, c, true)
+	var d := Vector2(-0.45, -0.9).normalized() * r
+	drag(0, c + d, d)
+	await _frames(2)
+	touch(2, jump_center(), true)
+	await _frames(3)
+	touch(2, jump_center(), false)
+	for i in 60:
+		await get_tree().physics_frame
+		if player.is_wall_running:
+			return true
+	return false
+
+
+func test_p3_6_fire_while_wallrun() -> void:
+	await _place_at_wall()
+	var ok := await _start_wallrun()
+	check(ok, "Carrera por paredes: se activa sola al saltar contra una pared válida")
+	if not ok:
+		touch(0, stick_center(), false)
+		return
+	await _frames(3)
+	var hs := Vector2(player.velocity.x, player.velocity.z).length()
+	check(hs > Player.MOVE_SPEED + 2.0, "Carrera por paredes: más rápida que correr (%.1f m/s)" % hs)
+	player.weapons.select(2)
+	var s0 := player.weapons.shots_fired
+	var yaw0 := player.yaw
+	var p := look_point()
+	touch(1, p, true)
+	await _sec(0.15)
+	drag(1, p + Vector2(60, 0), Vector2(60, 0))
+	await _sec(0.2)
+	var running := player.is_wall_running
+	var n := player.weapons.shots_fired - s0
+	touch(1, p + Vector2(60, 0), false)
+	check(running and n >= 2 and player.yaw != yaw0, "P3-6: disparar y girar la cámara durante la carrera por paredes (%d disparos)" % n)
+	touch(0, stick_center(), false)
+
+
+func test_p3_7_exhaust_on_wall() -> void:
+	await _place_at_wall()
+	var reasons: Array[String] = []
+	var cb := func(reason: String): reasons.append(reason)
+	player.wallrun_ended.connect(cb)
+	var ok := await _start_wallrun()
+	if not ok:
+		check(false, "P3-7: no se pudo iniciar la carrera por paredes")
+		player.wallrun_ended.disconnect(cb)
+		return
+	player.stamina = 12.0  # se agota en ~0,35 s
+	var saw_residual := false
+	var residual_speed := 0.0
+	for i in 90:
+		await get_tree().physics_frame
+		if player.wall_residual > 0.0:
+			saw_residual = true
+			residual_speed = maxf(residual_speed, Vector2(player.velocity.x, player.velocity.z).length())
+		if not player.is_wall_running:
+			break
+	check(saw_residual and residual_speed > Player.MOVE_SPEED, "P3-7: al agotarse conserva un impulso residual en la pared (%.1f m/s)" % residual_speed)
+	check(reasons.has("estamina") and not player.is_wall_running, "P3-7: la carrera termina por falta de estamina", str(reasons))
+	await _frames(6)
+	check(player.velocity.y < 0.0, "P3-7: después se separa de la pared y cae")
+	# Con el joystick aún empujando hacia la pared no vuelve a engancharse hasta tocar el suelo.
+	await _sec(0.6)
+	check(not player.is_wall_running, "P3-7: no se vuelve a enganchar sin estamina hasta aterrizar")
+	touch(0, stick_center(), false)
+	check(player.bonus_speed > 3.0, "P3-7: conserva la velocidad extra tras la carrera (%.1f m/s extra)" % player.bonus_speed)
+	await _sec(1.2)
+	check(player.bonus_speed > 3.0, "Velocidad extra: sigue tras 2 s")
+	await _sec(2.5)
+	check(player.bonus_speed == 0.0, "Velocidad extra: desaparece pasados unos 3,5 s")
+	player.wallrun_ended.disconnect(cb)
+
+
+func test_p3_8_recover_stamina() -> void:
+	await _reset_player()
+	player.stamina = 0.0
+	await _frames(1)
+	var t0 := Time.get_ticks_msec()
+	await _sec(0.15)
+	check(player.stamina > 0.0, "P3-8: la recuperación empieza sin espera (%.1f tras 0,15 s)" % player.stamina)
+	while player.stamina < Player.STAMINA_MAX and Time.get_ticks_msec() - t0 < 8000:
+		await get_tree().physics_frame
+	var secs := (Time.get_ticks_msec() - t0) / 1000.0
+	check(secs >= 4.0 and secs <= 5.0, "P3-8: recuperación completa en %.2f s (objetivo 4-5 s)" % secs)
+
+
+func test_p3_9_combo() -> void:
+	await _reset_player()
+	var c := stick_center()
+	var r := hud.move_stick.radius()
+	var p := look_point()
+	# a) Mover + mirar sin disparar + saltar.
+	var pos0 := player.global_position
+	var s0 := player.weapons.shots_fired
+	var yaw0 := player.yaw
+	var j0 := player.jump_count
+	touch(0, c, true)
+	drag(0, c + Vector2(r * 0.3, -r), Vector2(r * 0.3, -r))
+	touch(1, p, true)
+	var lp := p
+	for i in 6:
+		lp += Vector2(9, 0)
+		drag(1, lp, Vector2(9, 0))
+		await get_tree().physics_frame
+	touch(2, jump_center(), true)
+	await _frames(3)
+	touch(2, jump_center(), false)
+	for i in 10:
+		lp += Vector2(9, 0)
+		drag(1, lp, Vector2(9, 0))
+		await get_tree().physics_frame
+	check(player.global_position.distance_to(pos0) > 1.0 and absf(player.yaw - yaw0) > 0.1
+		and player.jump_count == j0 + 1 and player.weapons.shots_fired == s0,
+		"P3-9a: moverse + mirar sin disparar + saltar a la vez")
+	touch(1, lp, false)
+	await _wait_floor()
+	# b) Mover + disparar apuntando + saltar.
+	player.weapons.select(2)
+	s0 = player.weapons.shots_fired
+	yaw0 = player.yaw
+	j0 = player.jump_count
+	touch(1, p, true)
+	await _sec(0.15)
+	touch(2, jump_center(), true)
+	await _frames(3)
+	touch(2, jump_center(), false)
+	lp = p
+	for i in 12:
+		lp += Vector2(-9, 0)
+		drag(1, lp, Vector2(-9, 0))
+		await get_tree().physics_frame
+	check(player.weapons.shots_fired - s0 >= 3 and absf(player.yaw - yaw0) > 0.1
+		and player.jump_count == j0 + 1 and player.move_input.length() > 0.5,
+		"P3-9b: moverse + disparar apuntando + saltar a la vez")
+	touch(1, lp, false)
+	touch(0, c, false)
+
+
+func test_slide_stamina() -> void:
+	await _reset_player()
+	var c := stick_center()
+	touch(0, c, true)
+	drag(0, c + Vector2(0, -200), Vector2(0, -200))
+	await _frames(3)
+	touch(2, jump_center(), true)
+	await _sec(0.5)
+	var spent := Player.STAMINA_MAX - player.stamina
+	touch(2, jump_center(), false)
+	check(spent > 5.0, "Estamina: el deslizamiento la consume (%.1f puntos en ~0,3 s)" % spent)
+	await _frames(2)
+	player.stamina = 0.0
+	touch(2, jump_center(), true)
+	await _sec(0.3)
+	check(not player.is_sliding, "Estamina: sin estamina (menos de 10) no se puede deslizar")
+	touch(2, jump_center(), false)
+	touch(0, c, false)

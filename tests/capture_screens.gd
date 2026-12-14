@@ -57,6 +57,31 @@ func _run() -> void:
 	_touch(1, Vector2(930, 410), false)
 	for i in 5:
 		await get_tree().process_frame
+	# Carrera por paredes con disparo.
+	var player: Player = main.player
+	player.global_position = Vector3(-20.8, 0.05, -5)
+	player.yaw = -0.5
+	player.add_look(0, 0)
+	for i in 20:
+		await get_tree().physics_frame
+	var r := hud.move_stick.radius()
+	_touch(0, c, true)
+	_drag(0, c + Vector2(-0.45, -0.9).normalized() * r)
+	_touch(2, hud.jump_button.center, true)
+	await get_tree().physics_frame
+	_touch(2, hud.jump_button.center, false)
+	for i in 30:
+		await get_tree().physics_frame
+		if player.is_wall_running:
+			break
+	_touch(1, Vector2(900, 420), true)
+	for i in 25:
+		await get_tree().physics_frame
+	await _shot("05_carrera_paredes")
+	_touch(1, Vector2(900, 420), false)
+	_touch(0, c, false)
+	for i in 5:
+		await get_tree().process_frame
 	hud.open_settings()
 	for i in 5:
 		await get_tree().process_frame

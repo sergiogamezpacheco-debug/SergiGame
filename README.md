@@ -2,7 +2,7 @@
 
 FPS móvil frenético (Android). Proyecto en **Godot 4.8**.
 
-Estado: **Fase 2, demo de controles táctiles y HUD.** Sin enemigos, armas definitivas ni física avanzada todavía.
+Estado: **Fase 3, carrera por paredes, estamina y gestos de cámara/disparo.** Sin enemigos ni armas definitivas todavía.
 
 ## Probar la demo en Android
 
@@ -18,8 +18,9 @@ También queda como artefacto de cada ejecución.
 | Control | Dónde | Cómo |
 | --- | --- | --- |
 | Movimiento | Abajo a la izquierda | Joystick en todas las direcciones, sin aceleración |
-| Cámara y disparo | Mitad derecha | Apoyar = disparar; arrastrar = mover la cámara; levantar = dejar de disparar |
-| Salto / doble salto / deslizamiento | Rectángulo abajo en el centro | Toque corto = salto; dos toques rápidos = doble salto; mantener = deslizar |
+| Cámara y disparo | Mitad derecha | Mantener quieto un instante = disparar (y arrastrar para apuntar disparando); tocar y arrastrar enseguida = solo cámara |
+| Salto / doble salto / deslizamiento | Rectángulo abajo en el centro | Toque corto = salto; dos toques rápidos = doble salto; mantener = deslizar (gasta estamina) |
+| Carrera por paredes | Paredes cian | Automática al saltar contra ellas; gasta estamina |
 | Rueda de armas | Arriba a la derecha | Mantener, arrastrar hacia el arma y soltar |
 | Menú y ajustes | Botón "II" arriba a la izquierda | Sensibilidad, transparencia, editor de controles, tutorial |
 
@@ -60,3 +61,4 @@ Se ejecutan también en GitHub Actions antes de compilar el APK.
 
 - [Fase 1: concepto y planificación](docs/fase1-concepto-y-planificacion.md)
 - [Fase 2: controles táctiles y HUD](docs/fase2-controles-y-hud.md)
+- [Fase 3: carrera por paredes, estamina y gestos](docs/fase3-paredes-estamina-gestos.md)

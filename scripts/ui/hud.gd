@@ -13,6 +13,7 @@ var look_zone: LookFireZone
 var jump_button: JumpSlideButton
 var wheel: WeaponWheelControl
 var crosshair: Crosshair
+var stamina_bar: StaminaBar
 
 var root: Control
 var menu_button: Button
@@ -56,6 +57,11 @@ func setup(p: Player) -> void:
 	look_zone = LookFireZone.new()
 	look_zone.player = player
 	router.add_touch_control(look_zone)
+
+	stamina_bar = StaminaBar.new()
+	stamina_bar.player = player
+	stamina_bar.anchor_control = jump_button
+	root.add_child(stamina_bar)
 
 	player.weapons.fired.connect(func(_i): crosshair.flash_fire())
 	player.weapons.target_hit.connect(func(_t): crosshair.flash_hit())
@@ -209,6 +215,14 @@ func _row(parent: Node, text: String, ctrl: Control) -> void:
 	h.add_child(l)
 	ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(ctrl)
+	if ctrl is HSlider:
+		var val := Label.new()
+		val.custom_minimum_size.x = 70
+		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var fmt := "%d" if ctrl.step >= 1.0 else ("%.3f" if ctrl.step < 0.01 else "%.2f")
+		val.text = fmt % ctrl.value
+		ctrl.value_changed.connect(func(v): val.text = fmt % v)
+		h.add_child(val)
 	parent.add_child(h)
 
 
@@ -271,6 +285,17 @@ func _build_settings_panel() -> void:
 	v.add_child(_check("Joystick flotante (aparece donde tocas)", "floating_move_stick"))
 	v.add_child(_check("Mostrar FPS", "show_fps"))
 
+	var test_title := Label.new()
+	test_title.text = "Ajustes de prueba (provisionales)"
+	test_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(test_title)
+	_row(v, "Mantener para disparar (ms)", _slider(0, 300, 10, "fire_hold_ms"))
+	_row(v, "Movimiento para solo cámara", _slider(0.005, 0.06, 0.005, "look_slop"))
+	v.add_child(_check("Toque rápido dispara un tiro", "tap_fires"))
+	_row(v, "Gasto deslizando (/s)", _slider(5, 60, 1, "stamina_slide_cost"))
+	_row(v, "Gasto en pared (/s)", _slider(5, 80, 1, "stamina_wallrun_cost"))
+	_row(v, "Recuperación total (s)", _slider(2, 8, 0.1, "stamina_regen_time"))
+
 	var buttons := HFlowContainer.new()
 	v.add_child(buttons)
 	for pair in [["Editar controles", open_editor], ["Repetir tutorial", _replay_tutorial],
@@ -287,7 +312,7 @@ func _sync_settings_widgets(n: Node) -> void:
 		if c.has_meta("key"):
 			var val = Settings.get_value(c.get_meta("key"))
 			if c is HSlider:
-				c.set_value_no_signal(float(val))
+				c.value = float(val)
 			elif c is CheckButton:
 				c.set_pressed_no_signal(bool(val))
 			elif c is OptionButton:

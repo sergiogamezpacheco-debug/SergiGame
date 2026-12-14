@@ -1,12 +1,13 @@
 class_name Player
 extends CharacterBody3D
-## Jugador PROVISIONAL de la Fase 2: solo el movimiento mínimo necesario para probar
-## los controles (andar, salto, doble salto, deslizamiento). El movimiento definitivo,
-## la física y la estamina se diseñan en la Fase 3.
+## Jugador: movimiento base, salto, doble salto, deslizamiento, carrera por paredes y estamina.
+## Los valores de estamina son PROVISIONALES y se pueden ajustar en el menú (Ajustes de prueba).
 
 signal jumped(jump_number: int)
 signal slide_started
 signal slide_ended
+signal wallrun_started
+signal wallrun_ended(reason: String)
 
 const MOVE_SPEED := 10.0
 const JUMP_VELOCITY := 10.5
@@ -21,6 +22,24 @@ const EYE_STAND := 1.6
 const EYE_SLIDE := 0.7
 const PITCH_LIMIT := deg_to_rad(88.0)
 
+# Carrera por paredes.
+const WALLRUN_SPEED := 14.0          # más rápido que correr (10)
+const WALLRUN_MIN_ALONG := 2.0       # velocidad mínima a lo largo de la pared para engancharse
+const WALLRUN_STICK := 2.0           # empuje hacia la pared para mantener el contacto
+const WALLRUN_VERTICAL_DAMP := 10.0  # la velocidad vertical se anula rápido al engancharse
+const WALLRUN_RESIDUAL_TIME := 0.3   # impulso residual al agotarse la estamina
+const WALLRUN_DETACH_PUSH := 2.0     # separación de la pared al caer
+const WALLRUN_REATTACH_DELAY := 0.35 # tiempo antes de poder volver a la misma pared
+const WALLRUN_TILT := deg_to_rad(8.0)
+const WALL_JUMP_PUSH := 7.0
+
+# Velocidad extra conservada tras la carrera por paredes.
+const BONUS_HOLD := 2.0               # segundos a velocidad extra completa
+const BONUS_FADE := 1.5               # segundos en volver a la velocidad normal
+
+const STAMINA_MAX := 100.0
+const STAMINA_MIN_START := 10.0   # PROVISIONAL: mínimo para empezar a deslizar o correr por la pared
+
 ## Entrada del joystick: x = lateral, y = adelante (+) / atrás (-). Longitud 0..1.
 var move_input := Vector2.ZERO
 var yaw := 0.0
@@ -32,12 +51,27 @@ var slide_dir := Vector3.FORWARD
 var time_since_floor := 0.0
 var jump_buffer := 0.0
 
+var stamina := STAMINA_MAX
+var is_wall_running := false
+var wall_normal := Vector3.ZERO
+var wall_dir := Vector3.ZERO
+var wall_residual := 0.0          # > 0: agotado, conservando el impulso residual
+var _last_wall: Object
+var _reattach_timer := 0.0
+var _exhausted_lock := false      # tras agotarse en una pared, no se vuelve a enganchar hasta tocar suelo
+var bonus_speed := 0.0
+var _bonus_timer := 0.0
+var _bonus_start := 0.0
+var _tilt := 0.0
+
 # Estadísticas para el tutorial y las pruebas.
 var distance_moved := 0.0
 var total_look := 0.0
 var jump_count := 0
 var double_jump_count := 0
 var slide_time := 0.0
+var wallrun_time := 0.0
+var wallrun_count := 0
 
 var camera: Camera3D
 var weapons: WeaponController
@@ -68,6 +102,8 @@ func _ready() -> void:
 	floor_snap_length = 0.3
 
 
+# ------------------------------------------------------------------ cámara
+
 ## Rotación de cámara en radianes. Se aplica al instante, sin suavizado.
 func add_look(d_yaw: float, d_pitch: float) -> void:
 	yaw = wrapf(yaw - d_yaw, -PI, PI)
@@ -79,8 +115,31 @@ func add_look(d_yaw: float, d_pitch: float) -> void:
 func _apply_rotation() -> void:
 	rotation.y = yaw
 	if camera:
-		camera.rotation.x = pitch
+		camera.rotation = Vector3(pitch, 0, _tilt)
 
+
+# ------------------------------------------------------------------ estamina
+
+func _cost(key: String) -> float:
+	return float(Settings.get_value(key))
+
+
+func stamina_ratio() -> float:
+	return stamina / STAMINA_MAX
+
+
+func _update_stamina(delta: float) -> void:
+	if is_sliding:
+		stamina -= _cost("stamina_slide_cost") * delta
+	elif is_wall_running and wall_residual <= 0.0:
+		stamina -= _cost("stamina_wallrun_cost") * delta
+	else:
+		# Sin espera previa: la recuperación empieza en cuanto se deja de usar la habilidad.
+		stamina += STAMINA_MAX / maxf(_cost("stamina_regen_time"), 0.1) * delta
+	stamina = clampf(stamina, 0.0, STAMINA_MAX)
+
+
+# ------------------------------------------------------------------ salto
 
 func can_ground_jump() -> bool:
 	return (is_on_floor() and velocity.y <= 0.0) or time_since_floor <= COYOTE_TIME
@@ -92,6 +151,9 @@ func can_air_jump() -> bool:
 
 ## Salto desde el suelo. Si se pide justo antes de aterrizar, se guarda un instante.
 func request_jump() -> bool:
+	if is_wall_running:
+		_wall_jump()
+		return true
 	if is_sliding:
 		stop_slide()
 	if can_ground_jump() and jumps_used == 0:
@@ -103,6 +165,9 @@ func request_jump() -> bool:
 
 ## Doble salto (segunda pulsación rápida, en el aire).
 func request_double_jump() -> bool:
+	if is_wall_running:
+		_wall_jump()
+		return true
 	if jumps_used < MAX_JUMPS and not can_ground_jump():
 		_do_jump()
 		return true
@@ -123,8 +188,21 @@ func _do_jump() -> void:
 	jumped.emit(jumps_used)
 
 
+## PROVISIONAL: saltar durante la carrera por paredes separa de la pared (pendiente de decidir).
+func _wall_jump() -> void:
+	var n := wall_normal
+	_end_wallrun("salto", false)
+	velocity += n * WALL_JUMP_PUSH
+	velocity.y = JUMP_VELOCITY
+	jumps_used = 1
+	jump_count += 1
+	jumped.emit(1)
+
+
+# ------------------------------------------------------------------ deslizamiento
+
 func start_slide() -> bool:
-	if is_sliding or not is_on_floor():
+	if is_sliding or not is_on_floor() or stamina < STAMINA_MIN_START:
 		return false
 	var horiz := Vector3(velocity.x, 0, velocity.z)
 	if horiz.length() > 1.0:
@@ -168,11 +246,129 @@ func _try_stand() -> void:
 		_want_stand = false
 
 
+# ------------------------------------------------------------------ carrera por paredes
+
+static func is_wallrun_surface(collider: Object, normal: Vector3) -> bool:
+	return collider is Node and (collider as Node).is_in_group("wallrun") and absf(normal.y) < 0.3
+
+
+func _try_start_wallrun() -> void:
+	if is_wall_running or is_on_floor() or stamina < STAMINA_MIN_START or is_sliding or _exhausted_lock:
+		return
+	for i in get_slide_collision_count():
+		var col := get_slide_collision(i)
+		var n := col.get_normal()
+		var collider := col.get_collider()
+		if not is_wallrun_surface(collider, n):
+			continue
+		if collider == _last_wall and _reattach_timer > 0.0:
+			continue
+		n.y = 0
+		n = n.normalized()
+		var along := Vector3.UP.cross(n).normalized()
+		# Dirección: la de la velocidad que traía (o la del joystick) proyectada sobre la pared.
+		var ref := Vector3(velocity.x, 0, velocity.z)
+		var wish := _wish_dir()
+		if ref.length() < WALLRUN_MIN_ALONG and wish != Vector3.ZERO:
+			ref = wish * WALLRUN_MIN_ALONG
+		var a := ref.dot(along)
+		if absf(a) < WALLRUN_MIN_ALONG * 0.5:
+			# Viene casi de frente: usa hacia dónde mira la cámara.
+			a = (-global_transform.basis.z).dot(along)
+			if absf(a) < 0.2:
+				continue
+		wall_dir = along * signf(a)
+		wall_normal = n
+		_last_wall = collider
+		is_wall_running = true
+		wall_residual = 0.0
+		jumps_used = 1  # tras la pared queda disponible el doble salto
+		wallrun_count += 1
+		wallrun_started.emit()
+		return
+
+
+func _wall_still_there() -> bool:
+	var from := global_position + Vector3(0, 1.0, 0)
+	var q := PhysicsRayQueryParameters3D.create(from, from - wall_normal * (_capsule.radius + 0.5))
+	q.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	return not hit.is_empty() and is_wallrun_surface(hit["collider"], hit["normal"])
+
+
+func _update_wallrun(delta: float) -> void:
+	if wall_residual > 0.0:
+		wall_residual -= delta
+		if wall_residual <= 0.0:
+			_exhausted_lock = true
+			_end_wallrun("estamina", true)
+			return
+	elif stamina <= 0.0:
+		# Sin estamina: un pequeño impulso residual antes de soltarse y caer.
+		wall_residual = WALLRUN_RESIDUAL_TIME
+	if is_on_floor():
+		_end_wallrun("suelo", false)
+		return
+	if not _wall_still_there():
+		_end_wallrun("fin de pared", false)
+		return
+	# El jugador puede soltarse empujando el joystick hacia fuera de la pared.
+	var wish := _wish_dir()
+	if wish.dot(wall_normal) > 0.7:
+		_end_wallrun("joystick", false)
+		return
+	velocity.x = wall_dir.x * WALLRUN_SPEED - wall_normal.x * WALLRUN_STICK
+	velocity.z = wall_dir.z * WALLRUN_SPEED - wall_normal.z * WALLRUN_STICK
+	if wall_residual > 0.0:
+		velocity.y -= GRAVITY * 0.35 * delta
+	else:
+		velocity.y = move_toward(velocity.y, 0.0, WALLRUN_VERTICAL_DAMP * delta * 3.0)
+	wallrun_time += delta
+
+
+func _end_wallrun(reason: String, detach: bool) -> void:
+	if not is_wall_running:
+		return
+	is_wall_running = false
+	wall_residual = 0.0
+	_reattach_timer = WALLRUN_REATTACH_DELAY
+	if detach:
+		velocity.x += wall_normal.x * WALLRUN_DETACH_PUSH
+		velocity.z += wall_normal.z * WALLRUN_DETACH_PUSH
+	# La velocidad extra se conserva varios segundos.
+	_bonus_start = WALLRUN_SPEED - MOVE_SPEED
+	bonus_speed = _bonus_start
+	_bonus_timer = 0.0
+	wallrun_ended.emit(reason)
+
+
+func _update_bonus(delta: float) -> void:
+	if bonus_speed <= 0.0:
+		return
+	_bonus_timer += delta
+	if _bonus_timer <= BONUS_HOLD:
+		bonus_speed = _bonus_start
+	else:
+		bonus_speed = _bonus_start * maxf(0.0, 1.0 - (_bonus_timer - BONUS_HOLD) / BONUS_FADE)
+
+
+func current_max_speed() -> float:
+	return MOVE_SPEED + bonus_speed
+
+
+# ------------------------------------------------------------------ bucle
+
+func _wish_dir() -> Vector3:
+	return Basis(Vector3.UP, yaw) * Vector3(move_input.x, 0, -move_input.y)
+
+
 func _physics_process(delta: float) -> void:
+	_reattach_timer = maxf(_reattach_timer - delta, 0.0)
 	if is_on_floor() and velocity.y <= 0.0:
 		time_since_floor = 0.0
 		jumps_used = 0
-	else:
+		_exhausted_lock = false
+	elif not is_wall_running:
 		time_since_floor += delta
 		velocity.y -= GRAVITY * delta
 
@@ -181,27 +377,50 @@ func _physics_process(delta: float) -> void:
 		if can_ground_jump() and jumps_used == 0:
 			_do_jump()
 
-	var basis_yaw := Basis(Vector3.UP, yaw)
-	if is_sliding:
-		velocity.x = slide_dir.x * SLIDE_SPEED
-		velocity.z = slide_dir.z * SLIDE_SPEED
-		if is_on_floor():
-			slide_time += delta
-	else:
-		# Sin aceleración artificial: la velocidad sigue al joystick al instante.
-		# La entrada ya llega limitada a un círculo, así que en diagonal no se pierde velocidad.
-		var wish := basis_yaw * Vector3(move_input.x, 0, -move_input.y)
-		velocity.x = wish.x * MOVE_SPEED
-		velocity.z = wish.z * MOVE_SPEED
+	_update_bonus(delta)
+
+	if is_wall_running:
+		_update_wallrun(delta)
+
+	if not is_wall_running:
+		if is_sliding:
+			if stamina <= 0.0:
+				stop_slide()
+			else:
+				velocity.x = slide_dir.x * SLIDE_SPEED
+				velocity.z = slide_dir.z * SLIDE_SPEED
+				if is_on_floor():
+					slide_time += delta
+		if not is_sliding:
+			var wish := _wish_dir()
+			if is_on_floor() or wish != Vector3.ZERO:
+				# Sin aceleración artificial: la velocidad sigue al joystick al instante.
+				# La entrada llega limitada a un círculo: en diagonal no se pierde velocidad.
+				var spd := current_max_speed()
+				velocity.x = wish.x * spd
+				velocity.z = wish.z * spd
+			# En el aire y sin tocar el joystick se conserva la inercia que se traía.
 
 	if _want_stand:
 		_try_stand()
+
+	_update_stamina(delta)
 
 	var before := global_position
 	move_and_slide()
 	var moved := global_position - before
 	moved.y = 0
 	distance_moved += moved.length()
+
+	_try_start_wallrun()
+
+	# Inclinación de cámara durante la carrera por paredes (solo visual, no bloquea nada).
+	var target_tilt := 0.0
+	if is_wall_running:
+		var right := global_transform.basis.x
+		target_tilt = -WALLRUN_TILT * signf(right.dot(wall_normal))
+	_tilt = move_toward(_tilt, target_tilt, delta * 0.8)
+	_apply_rotation()
 
 	if global_position.y < -30.0:
 		respawn()
@@ -212,4 +431,10 @@ func respawn() -> void:
 	velocity = Vector3.ZERO
 	yaw = 0
 	pitch = 0
+	is_wall_running = false
+	wall_residual = 0.0
+	bonus_speed = 0.0
+	_exhausted_lock = false
+	stamina = STAMINA_MAX
+	_tilt = 0.0
 	_apply_rotation()

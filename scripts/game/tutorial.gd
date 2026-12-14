@@ -13,14 +13,18 @@ var _start := {}
 var _done_timer := 0.0
 
 var steps := [
-	{"text": "1/6  MOVIMIENTO\nArrastra el joystick de la izquierda para moverte en cualquier dirección.", "goal": 8.0},
-	{"text": "2/6  CÁMARA Y DISPARO\nApoya el dedo en la mitad derecha: disparas mientras lo mantienes y la cámara sigue al dedo. Derriba 3 dianas.", "goal": 3.0},
-	{"text": "3/6  SALTO\nToca rápido el botón rectangular de abajo para saltar.", "goal": 1.0},
-	{"text": "4/6  DOBLE SALTO\nToca dos veces seguidas el botón rectangular: la segunda en el aire.", "goal": 1.0},
-	{"text": "5/6  DESLIZAMIENTO\nMantén pulsado el botón rectangular mientras corres para deslizarte. Pasa bajo el túnel bajo.", "goal": 0.6},
-	{"text": "6/6  RUEDA DE ARMAS\nMantén el botón de arriba a la derecha, arrastra hacia otra arma y suelta.", "goal": 1.0},
+	{"text": "1/8  MOVIMIENTO\nArrastra el joystick de la izquierda para moverte en cualquier dirección.", "goal": 8.0},
+	{"text": "2/8  MIRAR SIN DISPARAR\nToca la mitad derecha y arrastra enseguida: la cámara gira sin disparar. Gira media vuelta.", "goal": PI},
+	{"text": "3/8  DISPARAR Y APUNTAR\nApoya el dedo en la mitad derecha y déjalo quieto un instante: empiezas a disparar. Sin levantarlo, arrastra para apuntar. Derriba 3 dianas.", "goal": 3.0},
+	{"text": "4/8  SALTO\nToca rápido el botón rectangular de abajo para saltar.", "goal": 1.0},
+	{"text": "5/8  DOBLE SALTO\nToca dos veces seguidas el botón rectangular: la segunda en el aire.", "goal": 1.0},
+	{"text": "6/8  DESLIZAMIENTO\nMantén pulsado el botón rectangular mientras corres. Gasta estamina (barra azul). Pasa bajo el túnel bajo.", "goal": 0.6},
+	{"text": "7/8  CARRERA POR PAREDES\nCorre hacia una pared cian, salta y pégate a ella: correrás solo por la pared. Gasta estamina.", "goal": 1.0},
+	{"text": "8/8  RUEDA DE ARMAS\nMantén el botón de arriba a la derecha, arrastra hacia otra arma y suelta.", "goal": 1.0},
 ]
 var targets_hit := 0
+var _look_only := 0.0   # radianes girados en gestos de solo cámara
+var _last_look := 0.0
 var weapon_changes := 0
 
 
@@ -49,6 +53,7 @@ func _go(i: int) -> void:
 	_start = {
 		"dist": player.distance_moved, "hits": targets_hit, "jumps": player.jump_count,
 		"djumps": player.double_jump_count, "slide": player.slide_time, "weap": weapon_changes,
+		"wall": player.wallrun_time, "look": _look_only,
 	}
 	if level and level.has_method("reset_targets"):
 		level.reset_targets()
@@ -62,11 +67,13 @@ func progress() -> float:
 	var v := 0.0
 	match step:
 		0: v = player.distance_moved - _start["dist"]
-		1: v = targets_hit - _start["hits"]
-		2: v = player.jump_count - _start["jumps"]
-		3: v = player.double_jump_count - _start["djumps"]
-		4: v = player.slide_time - _start["slide"]
-		5: v = weapon_changes - _start["weap"]
+		1: v = _look_only - _start["look"]
+		2: v = targets_hit - _start["hits"]
+		3: v = player.jump_count - _start["jumps"]
+		4: v = player.double_jump_count - _start["djumps"]
+		5: v = player.slide_time - _start["slide"]
+		6: v = player.wallrun_time - _start["wall"]
+		7: v = weapon_changes - _start["weap"]
 	return clampf(v / goal, 0.0, 1.0)
 
 
@@ -75,6 +82,11 @@ func _refresh(p: float) -> void:
 
 
 func _process(delta: float) -> void:
+	# Acumula lo girado solo durante gestos de "solo cámara" (modo B).
+	var d := player.total_look - _last_look
+	_last_look = player.total_look
+	if hud.look_zone.gesture == LookFireZone.Gesture.LOOK:
+		_look_only += d
 	if step < 0:
 		return
 	if step >= steps.size():

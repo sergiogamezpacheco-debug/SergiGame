@@ -1,19 +1,35 @@
 class_name LookFireZone
 extends TouchControl
-## Control combinado de cámara y disparo (todo lo que no sea otro control en la parte derecha).
-## - Al apoyar el dedo se dispara en ese mismo evento (sin esperar al siguiente fotograma).
-## - Arrastrar mueve la cámara al instante, sin suavizado ni aceleración.
-## - Al levantar el dedo se deja de disparar.
-## Modo "drag": la cámara sigue al dedo (como un touchpad); es el modo por defecto.
-## Modo "stick": la distancia al punto de apoyo marca la velocidad de giro (como un joystick).
+## Zona combinada de cámara y disparo (parte derecha de la pantalla, fuera de otros controles).
+##
+## Reconoce dos gestos y nunca cambia de uno a otro sin levantar el dedo:
+##   MODO A (disparar y apuntar): el dedo se apoya y se queda QUIETO durante fire_hold_ms
+##          (120 ms por defecto). Empieza el disparo y, a partir de ahí, arrastrar gira la
+##          cámara sin dejar de disparar. Al levantar el dedo se deja de disparar.
+##   MODO B (solo cámara): el dedo se apoya y se MUEVE más que look_slop (2 % del alto)
+##          antes de que pase ese tiempo. El gesto queda bloqueado en "solo cámara" hasta
+##          levantar el dedo: aunque luego se quede quieto, no dispara.
+##
+## La cámara gira desde el primer píxel en los dos modos (también mientras se decide),
+## así que el modo B no tiene ningún retraso. El único retraso es el inicio del disparo
+## en el modo A, que es justo lo que permite distinguir los dos gestos.
+
+enum Gesture { NONE, PENDING, FIRE, LOOK }
 
 const ZONE_START := 0.42      # fracción del ancho a partir de la que empieza la zona
 const STICK_RADIUS_FRAC := 0.12
 const STICK_MAX_RATE := deg_to_rad(300.0)
 
 var player: Player
+var gesture := Gesture.NONE
 var origin := Vector2.ZERO
 var current := Vector2.ZERO
+var down_ms := 0
+var max_travel := 0.0
+
+# Contadores para depurar y para las pruebas.
+var look_gestures := 0
+var fire_gestures := 0
 
 
 func hit_test(pos: Vector2) -> bool:
@@ -22,6 +38,18 @@ func hit_test(pos: Vector2) -> bool:
 
 func editor_hit_test(_pos: Vector2) -> bool:
 	return false
+
+
+func _now() -> int:
+	return Time.get_ticks_msec()
+
+
+func _slop_px() -> float:
+	return float(Settings.get_value("look_slop")) * screen.y
+
+
+func _hold_ms() -> int:
+	return int(Settings.get_value("fire_hold_ms"))
 
 
 func _sensitivity_per_px() -> float:
@@ -33,16 +61,25 @@ func touch_down(index: int, pos: Vector2) -> void:
 	finger = index
 	origin = pos
 	current = pos
-	if player:
-		player.weapons.trigger_down()
+	down_ms = _now()
+	max_travel = 0.0
+	gesture = Gesture.PENDING
+	if _hold_ms() <= 0:
+		_start_fire()
 	queue_redraw()
 
 
 func touch_drag(index: int, pos: Vector2, _relative: Vector2) -> void:
 	if index != finger:
 		return
+	# Si el tiempo de mantener ya se cumplió con el dedo quieto, se decide ANTES de moverse.
+	_check_hold()
 	var delta := pos - current
 	current = pos
+	max_travel = maxf(max_travel, pos.distance_to(origin))
+	if gesture == Gesture.PENDING and max_travel > _slop_px():
+		gesture = Gesture.LOOK
+		look_gestures += 1
 	if Settings.get_value("look_mode") == "drag" and player:
 		var k := _sensitivity_per_px()
 		var inv := -1.0 if Settings.get_value("invert_y") else 1.0
@@ -53,14 +90,49 @@ func touch_drag(index: int, pos: Vector2, _relative: Vector2) -> void:
 func touch_up(index: int, _pos: Vector2) -> void:
 	if index != finger:
 		return
-	finger = -1
-	if player:
+	# Pulsación mantenida que termina antes del siguiente fotograma: no se pierde.
+	_check_hold()
+	if gesture == Gesture.FIRE:
+		if player:
+			player.weapons.trigger_up()
+	elif gesture == Gesture.PENDING and bool(Settings.get_value("tap_fires")) and player:
+		player.weapons.trigger_down()
 		player.weapons.trigger_up()
+	finger = -1
+	gesture = Gesture.NONE
 	queue_redraw()
 
 
+func cancel() -> void:
+	if finger != -1 and gesture == Gesture.FIRE and player:
+		player.weapons.trigger_up()
+	finger = -1
+	gesture = Gesture.NONE
+	queue_redraw()
+
+
+func _check_hold() -> void:
+	if gesture == Gesture.PENDING and _now() - down_ms >= _hold_ms() and max_travel <= _slop_px():
+		_start_fire()
+
+
+func _start_fire() -> void:
+	gesture = Gesture.FIRE
+	fire_gestures += 1
+	if player:
+		player.weapons.trigger_down()
+	queue_redraw()
+
+
+func is_firing() -> bool:
+	return gesture == Gesture.FIRE
+
+
 func _process(delta: float) -> void:
-	if not is_active() or player == null or Settings.get_value("look_mode") != "stick":
+	if not is_active():
+		return
+	_check_hold()
+	if player == null or Settings.get_value("look_mode") != "stick":
 		return
 	var r := unit * STICK_RADIUS_FRAC
 	var off := (current - origin) / r
@@ -75,8 +147,12 @@ func _draw() -> void:
 	if not is_active():
 		return
 	var r := unit * 0.05
-	draw_arc(origin if Settings.get_value("look_mode") == "stick" else current, r, 0, TAU, 32,
-		Color(1, 0.35, 0.25, 0.7), maxf(2.0, unit * 0.004), true)
-	if Settings.get_value("look_mode") == "stick":
+	var col := Color(1, 1, 1, 0.5)
+	match gesture:
+		Gesture.FIRE: col = Color(1, 0.3, 0.2, 0.85)
+		Gesture.LOOK: col = Color(0.3, 0.7, 1.0, 0.75)
+	var stick: bool = Settings.get_value("look_mode") == "stick"
+	draw_arc(origin if stick else current, r, 0, TAU, 32, col, maxf(2.0, unit * 0.005), true)
+	if stick:
 		draw_arc(origin, unit * STICK_RADIUS_FRAC, 0, TAU, 40, Color(1, 1, 1, 0.3), 2.0, true)
-		draw_circle(current, r * 0.4, Color(1, 0.35, 0.25, 0.6))
+		draw_circle(current, r * 0.4, col)

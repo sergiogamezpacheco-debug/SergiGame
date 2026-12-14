@@ -22,6 +22,14 @@ const DEFAULTS := {
 	"slide_hold_ms": 170,          # tiempo mínimo de pulsación para deslizarse
 	"double_tap_window_ms": 450,   # tiempo máximo entre pulsaciones para el doble salto
 	"show_fps": true,
+	# Gestos de la zona de cámara/disparo.
+	"fire_hold_ms": 120,           # tiempo con el dedo quieto para empezar a disparar (modo A)
+	"look_slop": 0.02,             # movimiento (fracción del alto) que convierte el gesto en solo cámara (modo B)
+	"tap_fires": false,            # un toque rápido sin arrastrar dispara un tiro (pendiente de decidir)
+	# Estamina. VALORES PROVISIONALES, para ajustarlos probando.
+	"stamina_slide_cost": 25.0,    # puntos por segundo deslizando (máximo 100)
+	"stamina_wallrun_cost": 35.0,  # puntos por segundo corriendo por la pared
+	"stamina_regen_time": 4.5,     # segundos para recuperar de 0 a 100
 	"tutorial_done": false,
 }
 
