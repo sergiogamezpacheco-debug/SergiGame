@@ -9,7 +9,7 @@ Motor: Godot 4.8. **Todos los valores numéricos son provisionales** y se ajusta
 | --- | --- |
 | El mismo dedo debe poder ser "disparar" o "solo cámara" | Al tocar, el gesto queda **pendiente**. Si el dedo se mueve más del 2,5 % del alto de pantalla antes de 0,3 s, pasa a **modo B (solo cámara)**. Si se queda quieto 0,3 s, pasa a **modo A (disparar)**. Una vez decidido, el modo queda bloqueado hasta levantar el dedo. |
 | Que distinguir los gestos no retrase la cámara | La cámara gira desde el primer píxel, también mientras el gesto está pendiente. El único retraso es el inicio del disparo en modo A (0,3 s), que es justo lo que diferencia mantener de arrastrar. |
-| Disparos accidentales | Un toque rápido no dispara. El modo B nunca dispara aunque luego el dedo se quede quieto. |
+| Disparos accidentales | Un toque rápido solo dispara con armas semiautomáticas (un tiro, decidido por Sergio). Con automáticas no dispara. El modo B nunca dispara aunque luego el dedo se quede quieto. |
 | Cambio respecto a la Fase 2 | En la Fase 2 el disparo salía al apoyar el dedo. Ahora, por esta especificación, hay que mantener 0,3 s. |
 | Pulsación mantenida que acaba entre dos fotogramas | Al levantar el dedo se comprueba si ya se cumplió el tiempo; si es así, el disparo se ejecuta igualmente. |
 | Un segundo dedo sobre el botón de salto mientras otro desliza | Se ignora (antes caía en la zona de cámara y empezaba un gesto). |
@@ -47,7 +47,6 @@ La barra está encima del botón de salto: azul, naranja por debajo del 25 % y p
 
 ## 5. Pendiente
 
-- **Saltar durante el wall-run**: ahora separa de la pared con un salto (provisional, necesario para encadenar paredes). No estaba en la especificación.
-- **Toque rápido**: no dispara. Hay un ajuste para que dispare un tiro (útil para semiautomáticas).
+- Decidido por Sergio: saltar durante el wall-run separa de la pared con un salto, y un toque rápido dispara un tiro solo con armas semiautomáticas.
 - **Pantallas de 120 Hz**: la física va a 60 Hz. Activar la interpolación suavizaría el movimiento, pero añadiría latencia a la cámara; pendiente de medir en un móvil real.
 - Ajustar todos los valores probando en el móvil.

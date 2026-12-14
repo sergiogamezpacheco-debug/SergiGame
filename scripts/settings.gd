@@ -6,6 +6,12 @@ extends Node
 signal changed
 
 const SAVE_PATH := "user://settings.cfg"
+## Subir este número cuando cambien los valores por defecto de los ajustes de prueba:
+## al cargar una versión anterior se conservan las preferencias del jugador y la
+## disposición del HUD, pero los valores de prueba vuelven a los nuevos por defecto.
+const SETTINGS_VERSION := 3
+const PLAYER_PREFS := ["look_sensitivity", "invert_y", "look_mode", "floating_move_stick",
+	"global_opacity", "slide_hold_ms", "double_tap_window_ms", "show_fps", "tutorial_done"]
 
 const DEFAULT_LAYOUT := {
 	"move": {"pos": Vector2(0.16, 0.72), "scale": 1.0, "opacity": 1.0},
@@ -25,7 +31,7 @@ const DEFAULTS := {
 	# Gestos de la zona de cámara/disparo.
 	"fire_hold_ms": 300,           # tiempo con el dedo quieto para empezar a disparar (modo A)
 	"look_slop": 0.025,            # movimiento (fracción del alto) que convierte el gesto en solo cámara (modo B)
-	"tap_fires": false,            # un toque rápido sin arrastrar dispara un tiro (pendiente de decidir)
+	"tap_fires": true,             # un toque rápido sin arrastrar dispara un tiro (solo armas semiautomáticas)
 	# Estamina. VALORES PROVISIONALES, para ajustarlos probando.
 	"stamina_slide_cost": 55.0,    # puntos por segundo deslizando (máximo 100): ~1,8 s con la barra llena
 	"stamina_wallrun_cost": 60.0,  # puntos por segundo corriendo por la pared: ~1,7 s
@@ -82,8 +88,10 @@ func load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) != OK:
 		return
+	var same_version: bool = int(cfg.get_value("meta", "version", 1)) == SETTINGS_VERSION
 	for key in DEFAULTS.keys():
-		values[key] = cfg.get_value("values", key, DEFAULTS[key])
+		if same_version or key in PLAYER_PREFS:
+			values[key] = cfg.get_value("values", key, DEFAULTS[key])
 	for id in DEFAULT_LAYOUT.keys():
 		var c: Dictionary = DEFAULT_LAYOUT[id].duplicate(true)
 		for key in c.keys():
@@ -95,6 +103,7 @@ func load_settings() -> void:
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "version", SETTINGS_VERSION)
 	for key in values.keys():
 		cfg.set_value("values", key, values[key])
 	for id in layout.keys():

@@ -297,7 +297,7 @@ func _build_settings_panel() -> void:
 	v.add_child(test_title)
 	_row(v, "Mantener para disparar (ms)", _slider(0, 600, 10, "fire_hold_ms"))
 	_row(v, "Movimiento para solo cámara", _slider(0.005, 0.06, 0.005, "look_slop"))
-	v.add_child(_check("Toque rápido dispara un tiro", "tap_fires"))
+	v.add_child(_check("Toque rápido dispara un tiro (semiautomáticas)", "tap_fires"))
 	_row(v, "Gasto deslizando (/s)", _slider(5, 120, 1, "stamina_slide_cost"))
 	_row(v, "Gasto en pared (/s)", _slider(5, 120, 1, "stamina_wallrun_cost"))
 	_row(v, "Recuperación total (s)", _slider(2, 8, 0.1, "stamina_regen_time"))

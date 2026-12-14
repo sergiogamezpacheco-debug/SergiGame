@@ -344,7 +344,17 @@ func test_press_release_same_frame() -> void:
 	var s0 := player.weapons.shots_fired
 	touch(1, look_point(), true)
 	touch(1, look_point(), false)
-	check(player.weapons.shots_fired == s0, "Sin disparos accidentales: un toque rápido no dispara")
+	check(player.weapons.shots_fired == s0 + 1, "Semiautomática: un toque rápido dispara un tiro (aunque empiece y acabe en el mismo fotograma)")
+	player.weapons.select(2)
+	player.weapons.cooldown = 0.0
+	s0 = player.weapons.shots_fired
+	touch(1, look_point(), true)
+	await _frames(3)
+	touch(1, look_point(), false)
+	check(player.weapons.shots_fired == s0, "Automática: un toque rápido no dispara (sin disparos accidentales)")
+	player.weapons.select(0)
+	await _sec(0.3)
+	s0 = player.weapons.shots_fired
 	# Pulsación mantenida que termina antes de que llegue el siguiente fotograma: no se pierde.
 	touch(1, look_point(), true)
 	OS.delay_msec(360)
@@ -452,7 +462,7 @@ func _look_swipe(dir_x: float) -> Dictionary:
 
 func test_p3_1_look_left_no_fire() -> void:
 	await _reset_player()
-	var r := await _look_swipe(-1.0)
+	var r := await _look_swipe(-1.0)  # con pistola (semi): arrastrar nunca dispara
 	check(r["dyaw"] > 0.3 and r["shots"] == 0 and r["gesture"] == LookFireZone.Gesture.LOOK,
 		"P3-1a: mirar a la izquierda sin disparar (giro %.0f°, %d disparos)" % [rad_to_deg(r["dyaw"]), r["shots"]])
 
