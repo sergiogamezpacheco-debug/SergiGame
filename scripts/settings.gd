@@ -1,0 +1,89 @@
+extends Node
+## Ajustes persistentes del jugador: disposición del HUD, sensibilidad y opciones de control.
+## Las posiciones se guardan como fracción de la pantalla (0..1) y los tamaños como
+## multiplicador, así la disposición se adapta a cualquier resolución.
+
+signal changed
+
+const SAVE_PATH := "user://settings.cfg"
+
+const DEFAULT_LAYOUT := {
+	"move": {"pos": Vector2(0.16, 0.72), "scale": 1.0, "opacity": 1.0},
+	"jump": {"pos": Vector2(0.50, 0.90), "scale": 1.0, "opacity": 1.0},
+	"wheel": {"pos": Vector2(0.92, 0.16), "scale": 1.0, "opacity": 1.0},
+}
+
+const DEFAULTS := {
+	"look_sensitivity": 1.0,       # 1.0 = arrastrar la altura de la pantalla gira 180 grados
+	"invert_y": false,
+	"look_mode": "drag",           # "drag" (arrastre directo) o "stick" (joystick de velocidad)
+	"floating_move_stick": false,  # el joystick aparece donde se toca dentro de la zona izquierda
+	"global_opacity": 0.75,
+	"slide_hold_ms": 170,          # tiempo mínimo de pulsación para deslizarse
+	"double_tap_window_ms": 450,   # tiempo máximo entre pulsaciones para el doble salto
+	"show_fps": true,
+	"tutorial_done": false,
+}
+
+var layout: Dictionary = {}
+var values: Dictionary = {}
+
+
+func _ready() -> void:
+	load_settings()
+
+
+func reset_layout() -> void:
+	layout = DEFAULT_LAYOUT.duplicate(true)
+	changed.emit()
+
+
+func reset_all() -> void:
+	values = DEFAULTS.duplicate(true)
+	reset_layout()
+
+
+func get_value(key: String):
+	return values.get(key, DEFAULTS.get(key))
+
+
+func set_value(key: String, value) -> void:
+	values[key] = value
+	changed.emit()
+
+
+func control_cfg(id: String) -> Dictionary:
+	if not layout.has(id):
+		layout[id] = DEFAULT_LAYOUT[id].duplicate(true)
+	return layout[id]
+
+
+func set_control(id: String, key: String, value) -> void:
+	control_cfg(id)[key] = value
+	changed.emit()
+
+
+func load_settings() -> void:
+	reset_all()
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return
+	for key in DEFAULTS.keys():
+		values[key] = cfg.get_value("values", key, DEFAULTS[key])
+	for id in DEFAULT_LAYOUT.keys():
+		var c: Dictionary = DEFAULT_LAYOUT[id].duplicate(true)
+		for key in c.keys():
+			c[key] = cfg.get_value("layout_" + id, key, c[key])
+		c["pos"] = Vector2(clampf(c["pos"].x, 0.0, 1.0), clampf(c["pos"].y, 0.0, 1.0))
+		layout[id] = c
+	changed.emit()
+
+
+func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	for key in values.keys():
+		cfg.set_value("values", key, values[key])
+	for id in layout.keys():
+		for key in layout[id].keys():
+			cfg.set_value("layout_" + id, key, layout[id][key])
+	cfg.save(SAVE_PATH)
