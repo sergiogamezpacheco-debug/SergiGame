@@ -32,7 +32,6 @@ const WALLRUN_REATTACH_DELAY := 0.35 # tiempo antes de poder volver a la misma p
 const WALLRUN_TILT := deg_to_rad(8.0)
 const WALL_JUMP_PUSH := 7.0
 
-const SLIDE_FRICTION := 4.0           # m/s que pierde por segundo el deslizamiento
 const SLIDE_MIN_SPEED := 14.0
 
 const STAMINA_MAX := 100.0
@@ -59,6 +58,9 @@ var _reattach_timer := 0.0
 var _exhausted_lock := false      # tras agotarse en una pared, no se vuelve a enganchar hasta tocar suelo
 var bonus_speed := 0.0
 var slide_speed := 0.0
+var slide_peak := 0.0             # velocidad del golpe inicial
+var slide_floor := 0.0            # velocidad sostenida tras el golpe
+var _slide_elapsed := 0.0
 var wall_speed := 0.0
 var _bonus_timer := 0.0
 var _bonus_start := 0.0
@@ -211,8 +213,14 @@ func start_slide() -> bool:
 		slide_dir = -global_transform.basis.z
 		slide_dir.y = 0
 		slide_dir = slide_dir.normalized()
-	# Impulso: se suma a la velocidad que ya se traía (así se encadena), con un tope.
-	slide_speed = minf(maxf(horiz.length(), MOVE_SPEED) + _cost("slide_boost"), _cost("max_speed"))
+	# Golpe corto de velocidad: se suma a la que ya se traía (así se encadena), con un tope,
+	# y baja rápido hasta una velocidad sostenida mientras se sigue deslizando.
+	var entry := maxf(horiz.length(), MOVE_SPEED)
+	var cap := _cost("max_speed")
+	slide_peak = minf(entry + _cost("slide_boost"), cap)
+	slide_floor = minf(maxf(entry + _cost("slide_boost") * _cost("slide_sustain"), SLIDE_MIN_SPEED), slide_peak)
+	slide_speed = slide_peak
+	_slide_elapsed = 0.0
 	is_sliding = true
 	_want_stand = false
 	_set_height(SLIDE_HEIGHT, EYE_SLIDE)
@@ -399,7 +407,10 @@ func _physics_process(delta: float) -> void:
 			if stamina <= 0.0:
 				stop_slide()
 			else:
-				slide_speed = maxf(slide_speed - SLIDE_FRICTION * delta, SLIDE_MIN_SPEED)
+				_slide_elapsed += delta
+				var t := clampf(_slide_elapsed / maxf(_cost("slide_burst_time"), 0.05), 0.0, 1.0)
+				# Curva de salida rápida: la mayor parte del golpe se pierde al principio.
+				slide_speed = lerpf(slide_peak, slide_floor, 1.0 - pow(1.0 - t, 2.0))
 				velocity.x = slide_dir.x * slide_speed
 				velocity.z = slide_dir.z * slide_speed
 				if is_on_floor():

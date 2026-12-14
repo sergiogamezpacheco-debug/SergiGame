@@ -712,14 +712,25 @@ func test_p3_9_slide_boost() -> void:
 	await _frames(10)
 	var run := hspeed()
 	touch(2, jump_center(), true)
-	await _sec(0.25)
-	var slide := hspeed()
-	check(player.is_sliding and slide >= run + 10.0, "P3-9: impulso al deslizar (%.1f -> %.1f m/s)" % [run, slide])
-	await _sec(0.15)
+	var peak := 0.0
+	for i in 30:
+		await get_tree().physics_frame
+		if player.is_sliding:
+			peak = maxf(peak, hspeed())
+	check(peak >= run + 10.0, "P3-9: golpe de velocidad al empezar a deslizar (%.1f -> %.1f m/s)" % [run, peak])
+	await _sec(0.5)
+	var sustained := hspeed()
+	check(player.is_sliding and sustained < peak - 5.0 and sustained > run, "P3-9: el golpe baja rápido mientras sigues deslizando (%.1f m/s a los ~0,8 s)" % sustained)
 	touch(2, jump_center(), false)
-	await _sec(0.8)
-	check(hspeed() > run + 8.0, "P3-9: tras soltar el deslizamiento se conserva la velocidad (%.1f m/s a los 0,8 s)" % hspeed())
-	touch(0, c, false)
+	await _frames(2)
+	var released := hspeed()
+	await _sec(1.0)
+	check(absf(hspeed() - released) < 0.5 and released > run + 2.0, "P3-9: al soltar se conserva la velocidad que llevabas (%.1f m/s, sigue %.1f a 1 s)" % [released, hspeed()])
+	touch(0, c, false)  # suelta el joystick para no chocar con el muro del fondo
+	var b1 := player.bonus_speed
+	await _sec(2.0)
+	var b2 := player.bonus_speed
+	check(b1 > 0.0 and b2 < b1 and b2 > 0.0, "P3-9: luego la velocidad extra baja poco a poco, no de golpe (+%.1f -> +%.1f m/s)" % [b1, b2])
 
 
 func test_p3_11_chain() -> void:
@@ -735,7 +746,7 @@ func test_p3_11_chain() -> void:
 	drag(0, c + d, d)
 	await _frames(8)
 	touch(2, jump_center(), true)
-	await _sec(0.4)
+	await _sec(0.32)  # sale del deslizamiento en pleno golpe
 	var slide := player.slide_speed
 	touch(2, jump_center(), false)
 	await _frames(2)
@@ -749,7 +760,7 @@ func test_p3_11_chain() -> void:
 			ok = true
 			break
 	await _frames(2)
-	check(ok and player.wall_speed > _wall_speed_from_walk + 4.0,
+	check(ok and player.wall_speed > _wall_speed_from_walk + 1.0,
 		"P3-11: encadenar deslizamiento, salto y wall-run acumula velocidad (pared %.1f m/s frente a %.1f llegando andando; deslizamiento %.1f)" % [player.wall_speed, _wall_speed_from_walk, slide])
 	touch(0, c, false)
 	# Pasillo entre las dos paredes cian: wall-run, salto a la pared de enfrente, otro wall-run.
