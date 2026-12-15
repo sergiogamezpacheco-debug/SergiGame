@@ -14,6 +14,8 @@ var jump_button: JumpSlideButton
 var wheel: WeaponWheelControl
 var crosshair: Crosshair
 var stamina_bar: StaminaBar
+var combat: CombatOverlay
+var arena: Arena
 
 var root: Control
 var menu_button: Button
@@ -64,6 +66,10 @@ func setup(p: Player) -> void:
 	stamina_bar.anchor_control = jump_button
 	root.add_child(stamina_bar)
 
+	combat = CombatOverlay.new()
+	root.add_child(combat)
+	combat.setup(player, jump_button)
+
 	player.weapons.fired.connect(func(_i): crosshair.flash_fire())
 	player.weapons.target_hit.connect(func(_t): crosshair.flash_hit())
 	player.weapons.weapon_changed.connect(func(_i): _update_weapon_label(); wheel.queue_redraw())
@@ -81,6 +87,11 @@ func setup(p: Player) -> void:
 	Settings.changed.connect(_on_settings_changed)
 	_rescale()
 	_update_weapon_label()
+
+
+func attach_arena(a: Arena) -> void:
+	arena = a
+	combat.attach_arena(a)
 
 
 func unit() -> float:
@@ -125,8 +136,8 @@ func _process(_delta: float) -> void:
 
 func _update_weapon_label() -> void:
 	var w := player.weapons.weapon()
-	weapon_label.text = "%s (%s)" % [w["name"], "auto" if w["automatic"] else "semi"]
-	weapon_label.add_theme_color_override("font_color", w["color"])
+	weapon_label.text = "%s (%s)" % [w.display_name, "auto" if w.automatic else "semi"]
+	weapon_label.add_theme_color_override("font_color", w.color)
 
 
 func _on_settings_changed() -> void:
@@ -290,6 +301,7 @@ func _build_settings_panel() -> void:
 	v.add_child(_check("Invertir eje vertical", "invert_y"))
 	v.add_child(_check("Joystick flotante (aparece donde tocas)", "floating_move_stick"))
 	v.add_child(_check("Mostrar FPS", "show_fps"))
+	v.add_child(_check("Sacudida de cámara", "camera_shake"))
 
 	var test_title := Label.new()
 	test_title.text = "Ajustes de prueba (provisionales)"
@@ -309,11 +321,13 @@ func _build_settings_panel() -> void:
 	_row(v, "Velocidad extra se mantiene (s)", _slider(0, 6, 0.1, "bonus_hold"))
 	_row(v, "Velocidad extra se pierde en (s)", _slider(0.2, 5, 0.1, "bonus_fade"))
 	_row(v, "Velocidad máxima (m/s)", _slider(15, 60, 1, "max_speed"))
+	_row(v, "Espera para recuperar vida (s)", _slider(0, 6, 0.1, "health_regen_delay"))
+	_row(v, "Recuperación de vida (/s)", _slider(5, 100, 1, "health_regen_rate"))
 
 	var buttons := HFlowContainer.new()
 	v.add_child(buttons)
 	for pair in [["Editar controles", open_editor], ["Repetir tutorial", _replay_tutorial],
-			["Restablecer todo", _reset_all], ["Cerrar", close_settings]]:
+			["Reiniciar oleadas", _restart_waves], ["Restablecer todo", _reset_all], ["Cerrar", close_settings]]:
 		var b := Button.new()
 		b.text = pair[0]
 		b.focus_mode = Control.FOCUS_NONE
@@ -353,6 +367,13 @@ func _reset_all() -> void:
 	Settings.reset_all()
 	Settings.values["tutorial_done"] = done
 	_sync_settings_widgets(settings_panel)
+
+
+func _restart_waves() -> void:
+	close_settings()
+	if arena:
+		player.respawn()
+		arena.start(1)
 
 
 func _replay_tutorial() -> void:

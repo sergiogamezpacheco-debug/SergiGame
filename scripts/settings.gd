@@ -9,9 +9,9 @@ const SAVE_PATH := "user://settings.cfg"
 ## Subir este número cuando cambien los valores por defecto de los ajustes de prueba:
 ## al cargar una versión anterior se conservan las preferencias del jugador y la
 ## disposición del HUD, pero los valores de prueba vuelven a los nuevos por defecto.
-const SETTINGS_VERSION := 5
+const SETTINGS_VERSION := 6
 const PLAYER_PREFS := ["look_sensitivity", "invert_y", "look_mode", "floating_move_stick",
-	"global_opacity", "slide_hold_ms", "double_tap_window_ms", "show_fps", "tutorial_done"]
+	"global_opacity", "slide_hold_ms", "double_tap_window_ms", "show_fps", "tutorial_done", "camera_shake"]
 
 const DEFAULT_LAYOUT := {
 	"move": {"pos": Vector2(0.16, 0.72), "scale": 1.0, "opacity": 1.0},
@@ -45,6 +45,10 @@ const DEFAULTS := {
 	"bonus_hold": 2.5,             # segundos que se conserva la velocidad extra completa
 	"bonus_fade": 2.0,             # segundos en volver a la velocidad normal
 	"max_speed": 40.0,             # tope de velocidad horizontal
+	# Combate. VALORES PROVISIONALES.
+	"health_regen_delay": 2.0,     # segundos sin recibir daño antes de recuperar vida
+	"health_regen_rate": 25.0,     # puntos de vida por segundo (máximo 100)
+	"camera_shake": true,          # sacudida de cámara al disparar y al recibir daño
 	"tutorial_done": false,
 }
 

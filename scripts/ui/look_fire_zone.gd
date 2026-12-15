@@ -96,7 +96,7 @@ func touch_up(index: int, _pos: Vector2) -> void:
 		if player:
 			player.weapons.trigger_up()
 	elif gesture == Gesture.PENDING and bool(Settings.get_value("tap_fires")) and player \
-			and not player.weapons.weapon()["automatic"]:
+			and not player.weapons.weapon().automatic:
 		# Decidido por Sergio: un toque rápido dispara un tiro, solo con armas semiautomáticas.
 		player.weapons.trigger_down()
 		player.weapons.trigger_up()

@@ -1,56 +1,71 @@
 class_name WeaponController
 extends Node3D
-## Disparo provisional (hitscan) para validar el control combinado cámara + disparo.
-## - Automáticas: mientras el dedo esté apoyado, dispara a su cadencia.
+## Gestiona las armas del jugador: gatillo, cadencia, cambio instantáneo y ayudantes
+## comunes (hitscan, daño, trazadoras) que usan los archivos de cada arma.
+## - Automáticas: mientras el gatillo esté apoyado, dispara a su cadencia.
 ## - Semiautomáticas: un disparo por pulsación. Si la pulsación llega durante la
 ##   cadencia, se guarda un instante para no perder la entrada.
 
 signal fired(weapon_index: int)
 signal weapon_changed(weapon_index: int)
 signal target_hit(target: Node)
+signal enemy_hit(enemy: Node, damage: float, crit: bool)
+signal enemy_killed(enemy: Node)
 
 const PRESS_BUFFER := 0.15
-const RANGE := 200.0
+const LAYER_WORLD := 1
+const LAYER_PLAYER := 2
+const LAYER_ENEMY := 4
+const HIT_MASK := LAYER_WORLD | LAYER_ENEMY
+const TRACERS := 16
 
+var weapons: Array[Weapon] = []
 var current := 0
 var trigger_held := false
 var shots_fired := 0
 var cooldown := 0.0
 var buffered_press := 0.0
+var damage_dealt := 0.0
 
-var _camera: Camera3D
-var _effects: Array[MeshInstance3D] = []
-var _effect_life: Array[float] = []
-var _effect_next := 0
+var camera: Camera3D
+var player: Player
+var _tracers: Array[MeshInstance3D] = []
+var _tracer_life: Array[float] = []
+var _tracer_next := 0
+var _tracer_mats: Dictionary = {}
 
 
-func setup(camera: Camera3D) -> void:
-	_camera = camera
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.08
-	mesh.height = 0.16
-	mesh.radial_segments = 6
-	mesh.rings = 3
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1, 0.9, 0.4)
-	mesh.material = mat
-	for i in 24:
+func setup(cam: Camera3D, p: Player) -> void:
+	camera = cam
+	player = p
+	weapons = WeaponRegistry.create_all()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.015, 0.015, 1.0)
+	for i in TRACERS:
 		var mi := MeshInstance3D.new()
-		mi.mesh = mesh
-		mi.visible = false
+		mi.mesh = box
 		mi.top_level = true
+		mi.visible = false
 		add_child(mi)
-		_effects.append(mi)
-		_effect_life.append(0.0)
+		_tracers.append(mi)
+		_tracer_life.append(0.0)
 
 
-func weapon() -> Dictionary:
-	return WeaponData.get_weapon(current)
+func count() -> int:
+	return weapons.size()
 
 
+func weapon() -> Weapon:
+	return weapons[current]
+
+
+func get_weapon(i: int) -> Weapon:
+	return weapons[clampi(i, 0, weapons.size() - 1)]
+
+
+## Cambio instantáneo, sin animación.
 func select(index: int) -> void:
-	index = clampi(index, 0, WeaponData.count() - 1)
+	index = clampi(index, 0, weapons.size() - 1)
 	if index == current:
 		return
 	current = index
@@ -59,12 +74,12 @@ func select(index: int) -> void:
 	weapon_changed.emit(current)
 
 
-## Llamado en el mismo evento táctil de pulsación: el primer disparo no espera al siguiente fotograma.
+## Llamado desde el gesto táctil: el disparo sale en ese mismo instante.
 func trigger_down() -> void:
 	trigger_held = true
-	if cooldown <= 0.0:
+	if cooldown <= 0.0 and weapon().can_fire():
 		_fire()
-	elif not weapon()["automatic"]:
+	elif not weapon().automatic:
 		buffered_press = PRESS_BUFFER
 
 
@@ -78,51 +93,116 @@ func _physics_process(delta: float) -> void:
 
 func tick(delta: float) -> void:
 	cooldown = maxf(cooldown - delta, 0.0)
+	for i in weapons.size():
+		weapons[i].tick(self, delta, trigger_held, i == current)
 	if buffered_press > 0.0:
 		buffered_press -= delta
-		if cooldown <= 0.0 and buffered_press > 0.0:
+		if cooldown <= 0.0 and buffered_press > 0.0 and weapon().can_fire():
 			buffered_press = 0.0
 			_fire()
-	if trigger_held and weapon()["automatic"] and cooldown <= 0.0:
+	if trigger_held and weapon().automatic and cooldown <= 0.0 and weapon().can_fire():
 		_fire()
-	for i in _effects.size():
-		if _effect_life[i] > 0.0:
-			_effect_life[i] -= delta
-			if _effect_life[i] <= 0.0:
-				_effects[i].visible = false
+	for i in TRACERS:
+		if _tracer_life[i] > 0.0:
+			_tracer_life[i] -= delta
+			if _tracer_life[i] <= 0.0:
+				_tracers[i].visible = false
 
 
 func _fire() -> void:
 	var w := weapon()
-	cooldown += 1.0 / float(w["fire_rate"])
+	cooldown += 1.0 / w.fire_rate
 	shots_fired += 1
+	if camera and is_inside_tree():
+		w.fire(self)
+	Sfx.play(w.sound)
+	if player:
+		player.add_shake(w.kick)
 	fired.emit(current)
-	if _camera == null or not is_inside_tree():
-		return
-	var space := get_world_3d().direct_space_state
-	var origin := _camera.global_position
-	var basis := _camera.global_transform.basis
-	for p in int(w["pellets"]):
-		var dir := -basis.z
-		var spread := deg_to_rad(float(w["spread_deg"]))
-		if spread > 0.0:
-			dir = (dir + basis.x * randf_range(-spread, spread) + basis.y * randf_range(-spread, spread)).normalized()
-		var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * RANGE)
-		query.exclude = [get_parent().get_rid()] if get_parent() is CollisionObject3D else []
-		var hit := space.intersect_ray(query)
-		if hit.is_empty():
-			continue
-		_spawn_effect(hit["position"])
-		var collider: Object = hit["collider"]
-		if collider and collider.has_method("on_hit") and collider.on_hit():
-			target_hit.emit(collider)
 
 
-func _spawn_effect(pos: Vector3) -> void:
-	if _effects.is_empty():
+# ------------------------------------------------------------------ ayudantes para las armas
+
+## Dirección de la mira, con dispersión opcional en grados.
+func aim_dir(spread_deg := 0.0) -> Vector3:
+	var b := camera.global_transform.basis
+	var dir := -b.z
+	if spread_deg > 0.0:
+		var s := deg_to_rad(spread_deg)
+		dir = (dir + b.x * randf_range(-s, s) + b.y * randf_range(-s, s)).normalized()
+	return dir
+
+
+## Rayo instantáneo desde la cámara. Devuelve el resultado de intersect_ray (vacío si nada).
+func hitscan(dir: Vector3, length: float) -> Dictionary:
+	var origin := camera.global_position
+	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * length, HIT_MASK)
+	q.exclude = [player.get_rid()] if player else []
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		hit = {"miss_end": origin + dir * minf(length, 60.0)}
+	return hit
+
+
+## Aplica daño a lo que haya golpeado el rayo (enemigo, diana o pared).
+func damage_hit(hit: Dictionary, amount: float) -> void:
+	if not hit.has("collider"):
 		return
-	var mi := _effects[_effect_next]
-	_effect_life[_effect_next] = 0.12
-	_effect_next = (_effect_next + 1) % _effects.size()
-	mi.global_position = pos
+	var col: Object = hit["collider"]
+	var pos: Vector3 = hit["position"]
+	if col is Enemy:
+		var res: Dictionary = (col as Enemy).apply_damage(amount, pos, int(hit.get("shape", 0)))
+		_report(col, res)
+		return
+	if col and col.has_method("on_hit"):
+		if col.on_hit():
+			target_hit.emit(col)
+	if Fx.instance:
+		Fx.instance.spark(pos)
+
+
+## Daño en área (explosiones). Ignora escudos.
+func area_damage(center: Vector3, radius: float, amount: float) -> void:
+	for e in get_tree().get_nodes_in_group("enemies"):
+		var en := e as Enemy
+		var d := en.global_position.distance_to(center)
+		if d <= radius + en.radius:
+			var res := en.apply_area_damage(amount * (1.0 - 0.5 * clampf(d / radius, 0.0, 1.0)), center)
+			_report(en, res)
+	for t in get_tree().get_nodes_in_group("targets"):
+		if (t as Node3D).global_position.distance_to(center) <= radius and t.on_hit():
+			target_hit.emit(t)
+
+
+func _report(col: Object, res: Dictionary) -> void:
+	if res.get("dealt", 0.0) > 0.0:
+		damage_dealt += res["dealt"]
+		enemy_hit.emit(col, res["dealt"], res.get("crit", false))
+		target_hit.emit(col)
+	if res.get("killed", false):
+		enemy_killed.emit(col)
+
+
+## Trazadora corta desde el arma hasta el impacto.
+func tracer(hit: Dictionary, color: Color) -> void:
+	if _tracers.is_empty():
+		return
+	var to: Vector3 = hit.get("position", hit.get("miss_end", camera.global_position))
+	var from := camera.global_position + camera.global_transform.basis * Vector3(0.14, -0.12, -1.3)  # empieza lejos de la cámara para no tapar el punto de mira
+	var len := from.distance_to(to)
+	if len < 0.5:
+		return
+	var mi := _tracers[_tracer_next]
+	_tracer_life[_tracer_next] = 0.05
+	_tracer_next = (_tracer_next + 1) % TRACERS
+	var key := color.to_html()
+	if not _tracer_mats.has(key):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(color, 0.7)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_tracer_mats[key] = m
+	mi.material_override = _tracer_mats[key]
+	mi.global_transform = Transform3D(Basis.looking_at(to - from, Vector3.UP if absf((to - from).normalized().y) < 0.99 else Vector3.RIGHT), (from + to) * 0.5)
+	mi.scale = Vector3(1, 1, len)
 	mi.visible = true

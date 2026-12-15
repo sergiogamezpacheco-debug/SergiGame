@@ -8,6 +8,8 @@ signal slide_started
 signal slide_ended
 signal wallrun_started
 signal wallrun_ended(reason: String)
+signal damaged(amount: float, from_position: Vector3)
+signal died
 
 const MOVE_SPEED := 10.0
 const JUMP_VELOCITY := 10.5
@@ -35,6 +37,8 @@ const WALL_JUMP_PUSH := 7.0
 const SLIDE_MIN_SPEED := 14.0
 
 const STAMINA_MAX := 100.0
+const HEALTH_MAX := 100.0
+const SPAWN_POINT := Vector3(0, 1, 6)
 const STAMINA_MIN_START := 10.0   # PROVISIONAL: mínimo para empezar a deslizar o correr por la pared
 
 ## Entrada del joystick: x = lateral, y = adelante (+) / atrás (-). Longitud 0..1.
@@ -49,6 +53,10 @@ var time_since_floor := 0.0
 var jump_buffer := 0.0
 
 var stamina := STAMINA_MAX
+var health := HEALTH_MAX
+var _since_damage := 100.0
+var deaths := 0
+var _shake := 0.0
 var is_wall_running := false
 var wall_normal := Vector3.ZERO
 var wall_dir := Vector3.ZERO
@@ -100,9 +108,11 @@ func _ready() -> void:
 	add_child(camera)
 	camera.current = true
 
+	collision_layer = WeaponController.LAYER_PLAYER
+	collision_mask = WeaponController.LAYER_WORLD
 	weapons = WeaponController.new()
 	add_child(weapons)
-	weapons.setup(camera)
+	weapons.setup(camera, self)
 	floor_snap_length = 0.3
 
 
@@ -120,6 +130,9 @@ func _apply_rotation() -> void:
 	rotation.y = yaw
 	if camera:
 		camera.rotation = Vector3(pitch, 0, _tilt)
+		# Sacudida solo visual: desplaza la cámara un poco, no cambia hacia dónde se apunta.
+		camera.h_offset = randf_range(-1, 1) * _shake * 0.15 if _shake > 0.0 else 0.0
+		camera.v_offset = randf_range(-1, 1) * _shake * 0.15 if _shake > 0.0 else 0.0
 
 
 # ------------------------------------------------------------------ estamina
@@ -384,6 +397,45 @@ func current_max_speed() -> float:
 	return MOVE_SPEED + bonus_speed
 
 
+# ------------------------------------------------------------------ vida
+
+## Daño recibido. Nunca bloquea el control: solo resta vida, sacude la cámara y avisa al HUD.
+func take_damage(amount: float, from_position: Vector3) -> void:
+	if health <= 0.0:
+		return
+	health = maxf(health - amount, 0.0)
+	_since_damage = 0.0
+	add_shake(0.25)
+	Sfx.play("hurt")
+	damaged.emit(amount, from_position)
+	if health <= 0.0:
+		deaths += 1
+		died.emit()
+		respawn()
+
+
+func _update_health(delta: float) -> void:
+	_since_damage += delta
+	if health < HEALTH_MAX and _since_damage >= _cost("health_regen_delay"):
+		health = minf(health + _cost("health_regen_rate") * delta, HEALTH_MAX)
+
+
+## Empujón externo (explosiones). Conserva la velocidad horizontal como velocidad extra
+## para que el control aéreo no la borre.
+func apply_impulse(v: Vector3) -> void:
+	if is_sliding:
+		stop_slide()
+	velocity += v
+	if v.y > 0.0:
+		time_since_floor = COYOTE_TIME + 1.0
+	_grant_bonus(Vector2(velocity.x, velocity.z).length())
+
+
+func add_shake(amount: float) -> void:
+	if Settings.get_value("camera_shake"):
+		_shake = minf(_shake + amount, 0.5)
+
+
 # ------------------------------------------------------------------ bucle
 
 func _wish_dir() -> Vector3:
@@ -437,6 +489,7 @@ func _physics_process(delta: float) -> void:
 		_try_stand()
 
 	_update_stamina(delta)
+	_update_health(delta)
 
 	var before := global_position
 	move_and_slide()
@@ -452,6 +505,7 @@ func _physics_process(delta: float) -> void:
 		var right := global_transform.basis.x
 		target_tilt = -WALLRUN_TILT * signf(right.dot(wall_normal))
 	_tilt = move_toward(_tilt, target_tilt, delta * 0.8)
+	_shake = maxf(_shake - delta * 2.0, 0.0)
 	_apply_rotation()
 
 	if global_position.y < -30.0:
@@ -459,7 +513,10 @@ func _physics_process(delta: float) -> void:
 
 
 func respawn() -> void:
-	global_position = Vector3(0, 1, 6)
+	global_position = SPAWN_POINT
+	health = HEALTH_MAX
+	_since_damage = 100.0
+	_shake = 0.0
 	velocity = Vector3.ZERO
 	yaw = 0
 	pitch = 0

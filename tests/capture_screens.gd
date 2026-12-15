@@ -82,6 +82,35 @@ func _run() -> void:
 	_touch(0, c, false)
 	for i in 5:
 		await get_tree().process_frame
+	# Combate: enemigos delante, disparando con la Cadena y recibiendo daño.
+	main.arena.stop()
+	player.respawn()
+	player.yaw = 0
+	player.pitch = 0.05
+	player.add_look(0, 0)
+	for k in [["centinela", Vector3(-4, 4, -8)], ["acechador", Vector3(3, 0, -9)], ["bastion", Vector3(-1, 0, -14)], ["chispa", Vector3(5, 0, -5)]]:
+		main.arena.spawn(k[0], k[1]).global_position = k[1]
+	player.weapons.select(2)
+	for i in 30:
+		await get_tree().physics_frame
+	_touch(1, Vector2(900, 420), true)
+	for i in 40:
+		await get_tree().physics_frame
+	player.take_damage(15.0, player.global_position + Vector3(4, 0, -1))
+	for i in 4:
+		await get_tree().physics_frame
+	await _shot("06_combate")
+	_touch(1, Vector2(900, 420), false)
+	player.weapons.select(3)
+	player.weapons.cooldown = 0.0
+	_touch(1, Vector2(900, 420), true)
+	_touch(1, Vector2(900, 420), false)
+	for i in 70:
+		await get_tree().physics_frame
+	await _shot("07_mortero")
+	main.arena.stop()
+	for i in 5:
+		await get_tree().process_frame
 	hud.open_settings()
 	for i in 5:
 		await get_tree().process_frame

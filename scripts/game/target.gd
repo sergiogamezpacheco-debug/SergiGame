@@ -11,6 +11,7 @@ var base_color := Color(0.95, 0.2, 0.2)
 
 
 func _ready() -> void:
+	add_to_group("targets")
 	var box := BoxMesh.new()
 	box.size = Vector3(1.0, 1.0, 0.25)
 	mesh = MeshInstance3D.new()

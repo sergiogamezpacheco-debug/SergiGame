@@ -25,6 +25,7 @@ func _run() -> void:
 	var settings = get_tree().root.get_node("/root/Settings")
 	settings.reset_all()
 	settings.values["tutorial_done"] = true
+	load("res://scripts/main.gd").auto_start_combat = false
 	main = load("res://main.tscn").instantiate()
 	get_tree().root.add_child(main)
 	await _frames(10)
@@ -58,6 +59,14 @@ func _run() -> void:
 	await test_p3_9_slide_boost()
 	await test_p3_11_chain()
 	await test_p3_13_multitouch_stress()
+	await test_p4_1_all_weapons_fire()
+	await test_p4_2_weapon_switch()
+	await test_p4_3_enemies_attack()
+	await test_p4_3b_dodge()
+	await test_p4_4_enemies_take_damage()
+	await test_p4_5_fire_while_moving()
+	await test_p4_arena_flow()
+	await test_p4_7_performance()
 	await test_settings_persist()
 
 	print("\n==== RESULTADOS ====")
@@ -821,3 +830,307 @@ func test_p3_13_multitouch_stress() -> void:
 		await _frames(2)
 	check(player.jump_count == j0 + 20 and lost == 0 and hud.router.owner_of.is_empty(),
 		"P3-13: 20 ráfagas de 4 dedos simultáneos sin entradas perdidas (%d saltos, %d perdidas)" % [player.jump_count - j0, lost])
+
+
+# ------------------------------------------------------------------ Fase 4: combate
+
+func _arena() -> Arena:
+	return main.arena
+
+
+func _spawn_frozen(kind: String, pos: Vector3) -> Enemy:
+	var e := _arena().spawn(kind, pos)
+	e.global_position = pos
+	e.set_physics_process(false)  # quieto, como diana
+	return e
+
+
+func _clear_enemies() -> void:
+	_arena().stop()
+	await _frames(2)
+
+
+func _aim_at(target: Vector3) -> void:
+	var cam := player.camera.global_position
+	var d := target - cam
+	player.yaw = atan2(-d.x, -d.z)
+	player.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	player.add_look(0, 0)
+
+
+func _fire_hold(t: float) -> void:
+	var p := look_point()
+	touch(1, p, true)
+	await _sec(t)
+	touch(1, p, false)
+
+
+func test_p4_1_all_weapons_fire() -> void:
+	await _reset_player()
+	await _clear_enemies()
+	var names: Array[String] = []
+	for i in player.weapons.count():
+		var e := _spawn_frozen("acechador", Vector3(0, 0, -2))
+		await _frames(2)
+		player.weapons.select(i)
+		player.weapons.cooldown = 0.0
+		_aim_at(e.global_position + Vector3(0, 0.9, 0))
+		var s0 := player.weapons.shots_fired
+		await _fire_hold(0.45)
+		if player.weapons.weapon() is MorteroAdhesivo:
+			await _sec(1.3)  # vuelo + mecha
+		var w := player.weapons.weapon()
+		var ok := player.weapons.shots_fired > s0 and (not is_instance_valid(e) or e.damage_taken > 0.0)
+		names.append("%s %s" % [w.display_name, "OK" if ok else "FALLO"])
+		check(ok, "P4-1: %s dispara y hace daño (%.0f de daño)" % [w.display_name, e.damage_taken if is_instance_valid(e) else -1.0])
+		await _clear_enemies()
+
+
+func test_p4_2_weapon_switch() -> void:
+	await _reset_player()
+	var ok := true
+	var w := hud.wheel
+	for i in [3, 1, 2, 0]:
+		var c := w.center
+		touch(3, c, true)
+		var dir := (w.slot_position(i) - w.wheel_center).normalized() * w.wheel_radius() * 0.6
+		drag(3, c + dir, dir)
+		touch(3, c + dir, false)
+		if player.weapons.current != i:
+			ok = false
+	check(ok, "P4-2: la rueda cambia a cada una de las %d armas, al instante" % player.weapons.count())
+	# Cambiar mientras se dispara no bloquea nada.
+	player.weapons.select(2)
+	var p := look_point()
+	touch(1, p, true)
+	await _hold()
+	player.weapons.select(0)
+	await _frames(2)
+	check(hud.look_zone.is_firing() and player.weapons.current == 0, "P4-2: cambiar de arma mientras se dispara no corta el gesto")
+	touch(1, p, false)
+
+
+func _wait_damage(seconds: float) -> float:
+	var h0 := player.health
+	var hits := [0]
+	var cb := func(_a, _f): hits[0] += 1
+	player.damaged.connect(cb)
+	var t := 0.0
+	while t < seconds and hits[0] == 0:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+	player.damaged.disconnect(cb)
+	return 100.0 - player.health if hits[0] > 0 else 0.0
+
+
+func test_p4_3_enemies_attack() -> void:
+	var cases := [["centinela", Vector3(0, 4.5, -10), 6.0], ["acechador", Vector3(0, 0, -6), 6.0],
+		["chispa", Vector3(0, 0, -10), 5.0], ["bastion", Vector3(0, 0, -2), 6.0]]
+	for c in cases:
+		await _reset_player()
+		await _clear_enemies()
+		var e := _arena().spawn(c[0], c[1])
+		e.global_position = c[1]
+		var dmg := await _wait_damage(c[2])
+		var started := e.attacks_started if is_instance_valid(e) else 1
+		check(dmg > 0.0 and started > 0, "P4-3: %s detecta y ataca al jugador quieto (%.0f de daño)" % [c[0], dmg])
+	await _clear_enemies()
+
+
+func test_p4_3b_dodge() -> void:
+	# Saltar la onda del Bastión evita el daño; deslizarse esquiva la embestida del Acechador.
+	await _reset_player()
+	await _clear_enemies()
+	var b := _arena().spawn("bastion", Vector3(0, 0, -2)) as Bastion
+	b.global_position = Vector3(0, 0, -2)
+	var t := 0.0
+	# Salta cuando la onda está a unos 2,5 m, como haría un jugador al verla venir.
+	while t < 6.0:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		if b.wave_radius >= 0.0:
+			var flat := Vector2(player.global_position.x - b.global_position.x, player.global_position.z - b.global_position.z).length()
+			if flat - b.wave_radius < 2.5:
+				break
+	touch(2, jump_center(), true)
+	touch(2, jump_center(), false)
+	var dmg := await _wait_damage(1.2)
+	check(b.attacks_started > 0 and dmg == 0.0, "P4-3: saltar esquiva la onda del Bastión")
+	await _clear_enemies()
+
+
+func test_p4_4_enemies_take_damage() -> void:
+	await _reset_player()
+	await _clear_enemies()
+	player.weapons.select(0)
+	# Cabeza (punto débil) frente a cuerpo.
+	var e := _spawn_frozen("acechador", Vector3(0, 0, -2))
+	await _frames(2)
+	_aim_at(e.global_position + Vector3(0, 0.75, 0))
+	await _fire_hold(0.4)
+	var body := e.damage_taken
+	await _sec(0.3)
+	_aim_at(e.global_position + Vector3(0, 1.75, -0.1))
+	var before := e.damage_taken
+	await _fire_hold(0.4)
+	var head := e.damage_taken - before
+	check(body > 0.0 and head >= body * 1.9, "P4-4: el punto débil hace daño crítico (cuerpo %.0f, cabeza %.0f)" % [body, head])
+	# Muerte.
+	var killed := [false]
+	e.killed.connect(func(_x): killed[0] = true)
+	for k in 6:
+		if not is_instance_valid(e):
+			break
+		player.weapons.cooldown = 0.0
+		await _fire_hold(0.35)
+		await _sec(0.26)
+	check(killed[0] and not is_instance_valid(e) and _arena().alive_enemies.is_empty(), "P4-4: el enemigo muere al llegar a 0 y desaparece")
+	# Escudo del Bastión: de frente bloquea, por detrás el núcleo recibe crítico.
+	var b := _spawn_frozen("bastion", Vector3(0, 0, -4))
+	b.rotation.y = 0  # mira hacia -z ... el jugador está en +z: le ve la espalda
+	b.rotation.y = PI  # ahora mira al jugador (escudo delante)
+	await _frames(2)
+	_aim_at(b.global_position + Vector3(0, 1.2, 0))
+	await _fire_hold(0.4)
+	var front := b.damage_taken
+	b.rotation.y = 0
+	await _frames(2)
+	_aim_at(b.global_position + Vector3(0, 1.3, 0.7))
+	player.weapons.cooldown = 0.0
+	await _fire_hold(0.4)
+	var back := b.damage_taken - front
+	check(front == 0.0 and back >= 25.0 * 2.4, "P4-4: el escudo del Bastión bloquea de frente y el núcleo trasero recibe crítico (%.0f / %.0f)" % [front, back])
+	# Las explosiones ignoran el escudo.
+	b.rotation.y = PI
+	player.weapons.select(3)
+	player.weapons.cooldown = 0.0
+	var before_m := b.damage_taken
+	_aim_at(b.global_position + Vector3(0, 1.2, 0))
+	await _fire_hold(0.4)
+	await _sec(1.4)
+	check(b.damage_taken > before_m, "P4-4: la explosión del Mortero daña al Bastión aunque tenga el escudo delante (%.0f)" % (b.damage_taken - before_m))
+	await _clear_enemies()
+
+
+func test_p4_5_fire_while_moving() -> void:
+	# Deslizándose: Cadena contra un enemigo delante.
+	await _reset_player()
+	await _clear_enemies()
+	var e := _spawn_frozen("bastion", Vector3(0, 0, -14))
+	e.rotation.y = 0  # espalda al jugador (sin escudo delante)
+	player.weapons.select(2)
+	await _frames(2)
+	var c := stick_center()
+	touch(0, c, true)
+	drag(0, c + Vector2(0, -200), Vector2(0, -200))
+	await _frames(5)
+	touch(2, jump_center(), true)
+	await _sec(0.2)
+	_aim_at(e.global_position + Vector3(0, 1.3, 0.7))
+	var p := look_point()
+	touch(1, p, true)
+	await _sec(0.5)
+	var sliding := player.is_sliding
+	var dmg := e.damage_taken
+	touch(1, p, false)
+	touch(2, jump_center(), false)
+	touch(0, c, false)
+	check(sliding and dmg > 0.0, "P4-5: disparar mientras te deslizas (%.0f de daño)" % dmg)
+	# Saltando: el Pulsador hace +50 % en el aire.
+	await _reset_player()
+	await _clear_enemies()
+	var t := _spawn_frozen("bastion", Vector3(0, 0, -6))
+	t.rotation.y = 0
+	player.weapons.select(0)
+	touch(2, jump_center(), true)
+	touch(2, jump_center(), false)
+	await _frames(6)
+	_aim_at(t.global_position + Vector3(0, 1.3, 0.7))
+	touch(1, look_point(), true)
+	touch(1, look_point(), false)  # toque rápido: un tiro (semiautomática)
+	var air := t.damage_taken
+	check(not player.is_on_floor() and is_equal_approx(air, 25.0 * 1.5 * 2.5), "P4-5: saltar y disparar; Pulsador con bonus en el aire (%.1f de daño)" % air)
+	# Corriendo por la pared.
+	await _place_at_wall()
+	await _clear_enemies()
+	var w := _spawn_frozen("bastion", Vector3(-17, 0, -26))
+	w.rotation.y = 0  # espalda hacia el jugador, sin escudo en medio
+	var ok := await _start_wallrun()
+	player.weapons.select(2)
+	var dmg_w := 0.0
+	if ok:
+		touch(1, look_point(), true)
+		for i in 30:
+			_aim_at(w.global_position + Vector3(0, 1.0, 0))
+			await get_tree().physics_frame
+		dmg_w = w.damage_taken
+		touch(1, look_point(), false)
+	touch(0, stick_center(), false)
+	check(ok and dmg_w > 0.0, "P4-5: disparar durante el wall-run y acertar (%.0f de daño)" % dmg_w)
+	await _clear_enemies()
+
+
+func test_p4_arena_flow() -> void:
+	await _reset_player()
+	var a := _arena()
+	var started := []
+	var cleared := []
+	var cb1 := func(n): started.append(n)
+	var cb2 := func(n): cleared.append(n)
+	a.wave_started.connect(cb1)
+	a.wave_cleared.connect(cb2)
+	a.start(1)
+	var t := 0.0
+	while not a.queue.is_empty() and t < 6.0:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+	for e in a.alive_enemies.duplicate():
+		e.apply_area_damage(9999.0, e.global_position)
+	await _sec(3.5)
+	check(cleared.has(1) and started.has(2), "P4: al eliminar la oleada 1 empieza la 2 (%s / %s)" % [str(started), str(cleared)])
+	# Al morir se reaparece al instante y la oleada vuelve a empezar.
+	var n_before := started.size()
+	player.take_damage(1000.0, player.global_position + Vector3(0, 0, -3))
+	await _frames(2)
+	check(player.health == Player.HEALTH_MAX and started.size() > n_before and started.back() == 2, "P4: al morir reapareces con la vida llena y la oleada vuelve a empezar")
+	a.wave_started.disconnect(cb1)
+	a.wave_cleared.disconnect(cb2)
+	await _clear_enemies()
+	# Recuperación de vida con el tiempo.
+	player.take_damage(40.0, player.global_position + Vector3(3, 0, 0))
+	await _sec(1.5)
+	var h1 := player.health
+	await _sec(1.5)
+	check(h1 == 60.0 and player.health > h1, "P4: la vida se recupera con el tiempo tras 2 s sin daño (%.0f -> %.0f)" % [h1, player.health])
+
+
+func test_p4_7_performance() -> void:
+	# Mide el coste de CPU de la lógica con 10 enemigos activos y disparo continuo.
+	# OJO: es la CPU de este servidor, no un móvil. No mide el dibujado (no hay GPU).
+	await _reset_player()
+	await _clear_enemies()
+	var a := _arena()
+	var kinds := ["centinela", "acechador", "chispa", "bastion", "centinela", "acechador", "bastion", "centinela", "acechador", "bastion"]
+	for i in kinds.size():
+		var e := a.spawn(kinds[i], Arena.SPAWN_POINTS[i % Arena.SPAWN_POINTS.size()])
+		e.global_position = Arena.SPAWN_POINTS[i % Arena.SPAWN_POINTS.size()]
+	player.weapons.select(2)
+	var p := look_point()
+	touch(1, p, true)
+	var samples := 0
+	var phys := 0.0
+	var proc := 0.0
+	var worst := 0.0
+	for i in 120:
+		await get_tree().physics_frame
+		var ph := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+		phys += ph
+		proc += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		worst = maxf(worst, ph)
+		samples += 1
+	touch(1, p, false)
+	phys /= samples
+	proc /= samples
+	print("RENDIMIENTO: física %.2f ms de media (peor %.2f ms), proceso %.2f ms, enemigos vivos %d" % [phys, worst, proc, a.alive_enemies.size()])
+	check(phys < 8.0, "P4-7: lógica de combate con 10 enemigos: %.2f ms de física por paso en esta CPU (presupuesto 16,6 ms)" % phys)
+	await _clear_enemies()

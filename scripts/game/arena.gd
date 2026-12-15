@@ -1,0 +1,133 @@
+class_name Arena
+extends Node3D
+## Oleadas de enemigos en la sala de pruebas.
+## Al morir, el jugador reaparece al instante y la oleada actual vuelve a empezar.
+
+signal wave_started(number: int)
+signal wave_cleared(number: int)
+signal enemies_changed(remaining: int)
+
+const MAX_ACTIVE := 10
+const BREAK_TIME := 3.0
+
+## Composición de cada oleada. Después de la última se repiten con más enemigos.
+const WAVES := [
+	{"chispa": 3, "acechador": 2},
+	{"centinela": 2, "acechador": 2, "chispa": 3},
+	{"bastion": 1, "centinela": 2, "chispa": 4},
+	{"bastion": 1, "acechador": 3, "centinela": 2, "chispa": 4},
+]
+const SPAWN_POINTS := [
+	Vector3(-30, 0.5, -30), Vector3(30, 0.5, -30), Vector3(0, 0.5, -36), Vector3(-34, 0.5, 0),
+	Vector3(34, 0.5, -8), Vector3(30, 0.5, 30), Vector3(-30, 0.5, 30), Vector3(14, 0.5, -36),
+]
+
+var player: Player
+var wave := 0
+var active := false
+var queue: Array[String] = []
+var alive_enemies: Array[Enemy] = []
+var kills := 0
+var _spawn_timer := 0.0
+var _break := -1.0
+
+
+func start(from_wave := 1) -> void:
+	active = true
+	_begin_wave(from_wave)
+
+
+func stop() -> void:
+	active = false
+	_clear()
+	queue.clear()
+	_break = -1.0
+	enemies_changed.emit(0)
+
+
+func restart_wave() -> void:
+	if active:
+		_begin_wave(maxi(wave, 1))
+
+
+func remaining() -> int:
+	return alive_enemies.size() + queue.size()
+
+
+func _clear() -> void:
+	for e in alive_enemies:
+		if is_instance_valid(e):
+			e.queue_free()
+	alive_enemies.clear()
+	if EnemyProjectiles.instance:
+		EnemyProjectiles.instance.clear()
+
+
+func _begin_wave(n: int) -> void:
+	_clear()
+	wave = n
+	_break = -1.0
+	queue.clear()
+	var def: Dictionary = WAVES[(n - 1) % WAVES.size()]
+	var extra := (n - 1) / WAVES.size()
+	for kind in def.keys():
+		for i in int(def[kind]) + extra:
+			queue.append(kind)
+	queue.shuffle()
+	_spawn_timer = 0.5
+	wave_started.emit(n)
+	enemies_changed.emit(remaining())
+
+
+static func create_enemy(kind: String) -> Enemy:
+	match kind:
+		"centinela": return Centinela.new()
+		"acechador": return Acechador.new()
+		"chispa": return Chispa.new()
+		"bastion": return Bastion.new()
+	return null
+
+
+func spawn(kind: String, pos: Vector3) -> Enemy:
+	var e := create_enemy(kind)
+	e.player = player
+	add_child(e)
+	e.global_position = pos + (Vector3(0, 4, 0) if e is Centinela else Vector3.ZERO)
+	e.killed.connect(_on_killed)
+	alive_enemies.append(e)
+	if Fx.instance:
+		Fx.instance.burst(e.global_position + Vector3(0, 1, 0), e.color, 6, 4.0)
+	return e
+
+
+func _on_killed(e: Enemy) -> void:
+	alive_enemies.erase(e)
+	if not (e is Chispa and (e as Chispa).exploded):
+		kills += 1
+	enemies_changed.emit(remaining())
+
+
+func _physics_process(delta: float) -> void:
+	if not active:
+		return
+	if _break >= 0.0:
+		_break -= delta
+		if _break < 0.0:
+			_begin_wave(wave + 1)
+		return
+	_spawn_timer -= delta
+	if not queue.is_empty() and _spawn_timer <= 0.0 and alive_enemies.size() < MAX_ACTIVE:
+		_spawn_timer = 0.6
+		# El punto de aparición más lejano de los visibles al jugador entre unos cuantos al azar.
+		var best: Vector3 = SPAWN_POINTS[0]
+		var best_d := -1.0
+		for i in 3:
+			var p: Vector3 = SPAWN_POINTS[randi() % SPAWN_POINTS.size()]
+			var d := p.distance_to(player.global_position)
+			if d > best_d:
+				best_d = d
+				best = p
+		spawn(queue.pop_back(), best)
+	if queue.is_empty() and alive_enemies.is_empty():
+		wave_cleared.emit(wave)
+		_break = BREAK_TIME
