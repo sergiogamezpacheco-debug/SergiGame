@@ -885,7 +885,8 @@ func test_p4_1_all_weapons_fire() -> void:
 		var w := player.weapons.weapon()
 		var ok := player.weapons.shots_fired > s0 and (not is_instance_valid(e) or e.damage_taken > 0.0)
 		names.append("%s %s" % [w.display_name, "OK" if ok else "FALLO"])
-		check(ok, "P4-1: %s dispara y hace daño (%.0f de daño)" % [w.display_name, e.damage_taken if is_instance_valid(e) else -1.0])
+		var detail := "" if ok else "disparos=%d cámara=%s enemigo=%s yaw=%.2f pitch=%.2f deslizando=%s" % [player.weapons.shots_fired - s0, player.camera.global_position, e.global_position if is_instance_valid(e) else Vector3.ZERO, player.yaw, player.pitch, player.is_sliding]
+		check(ok, "P4-1: %s dispara y hace daño (%.0f de daño)" % [w.display_name, e.damage_taken if is_instance_valid(e) else -1.0], detail)
 		await _clear_enemies()
 
 
