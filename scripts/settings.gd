@@ -9,9 +9,10 @@ const SAVE_PATH := "user://settings.cfg"
 ## Subir este número cuando cambien los valores por defecto de los ajustes de prueba:
 ## al cargar una versión anterior se conservan las preferencias del jugador y la
 ## disposición del HUD, pero los valores de prueba vuelven a los nuevos por defecto.
-const SETTINGS_VERSION := 7
+const SETTINGS_VERSION := 8
 const PLAYER_PREFS := ["look_sensitivity", "invert_y", "look_mode", "floating_move_stick",
-	"global_opacity", "slide_hold_ms", "double_tap_window_ms", "show_fps", "tutorial_done", "camera_shake"]
+	"global_opacity", "slide_hold_ms", "double_tap_window_ms", "show_fps", "tutorial_done", "camera_shake",
+	"fps_limit", "render_scale"]
 
 const DEFAULT_LAYOUT := {
 	"move": {"pos": Vector2(0.16, 0.72), "scale": 1.0, "opacity": 1.0},
@@ -28,6 +29,8 @@ const DEFAULTS := {
 	"slide_hold_ms": 170,          # tiempo mínimo de pulsación para deslizarse
 	"double_tap_window_ms": 450,   # tiempo máximo entre pulsaciones para el doble salto
 	"show_fps": true,
+	"fps_limit": 60,               # 30 / 60 / 0 (sin límite). 60 ahorra batería y calor
+	"render_scale": 0.0,           # resolución del 3D: 0 = automática (máx. 1080 p de lado corto)
 	# Gestos de la zona de cámara/disparo.
 	"fire_hold_ms": 300,           # tiempo con el dedo quieto para empezar a disparar (modo A)
 	"look_slop": 0.025,            # movimiento (fracción del alto) que convierte el gesto en solo cámara (modo B)
@@ -60,6 +63,24 @@ var values: Dictionary = {}
 
 func _ready() -> void:
 	load_settings()
+	changed.connect(apply_performance)
+	get_tree().root.size_changed.connect(apply_performance)
+	apply_performance()
+
+
+## Límite de FPS y resolución del 3D (el HUD siempre se dibuja a resolución nativa).
+func apply_performance() -> void:
+	Engine.max_fps = int(values.get("fps_limit", 60))
+	var root := get_tree().root
+	root.scaling_3d_scale = effective_render_scale()
+
+
+func effective_render_scale() -> float:
+	var v := float(values.get("render_scale", 0.0))
+	if v > 0.0:
+		return clampf(v, 0.5, 1.0)
+	var short_side := float(mini(get_tree().root.size.x, get_tree().root.size.y))
+	return clampf(1080.0 / maxf(short_side, 1.0), 0.5, 1.0)
 
 
 func reset_layout() -> void:

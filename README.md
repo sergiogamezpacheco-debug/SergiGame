@@ -2,7 +2,7 @@
 
 FPS móvil frenético (Android). Proyecto en **Godot 4.8**.
 
-Estado: **Fase 4, armas, combate y enemigos.** Cuatro armas, cuatro enemigos y oleadas en la sala de pruebas. Todos los valores son provisionales.
+Estado: **Fase 5, integración y optimización.** Demo jugable con movimiento, cuatro armas, cuatro enemigos y oleadas en una sala de pruebas. **No es un juego terminado**: falta contenido (niveles, progresión, menús, arte y sonido definitivos) y probarlo a fondo en móviles reales. Todos los valores son provisionales.
 
 ## Probar la demo en Android
 
@@ -69,3 +69,4 @@ Se ejecutan también en GitHub Actions antes de compilar el APK.
 - [Fase 2: controles táctiles y HUD](docs/fase2-controles-y-hud.md)
 - [Fase 3: carrera por paredes, estamina y gestos](docs/fase3-paredes-estamina-gestos.md)
 - [Fase 4: armas, combate y enemigos](docs/fase4-combate.md)
+- [Fase 5: integración, optimización y pruebas](docs/fase5-integracion.md)

@@ -45,6 +45,8 @@ func _ready() -> void:
 	# Rampa.
 	var ramp := _box(Vector3(-6, 1.0, -18), Vector3(4, 0.5, 10), Color(0.7, 0.6, 0.3), Color(0.6, 0.5, 0.25))
 	ramp.rotation.x = deg_to_rad(15)
+	# Cierre bajo el extremo alto de la rampa: evita que los enemigos se metan debajo y se encajen.
+	_box(Vector3(-6, 1.1, -22.6), Vector3(4, 2.2, 0.4), Color(0.6, 0.5, 0.25), Color(0.5, 0.42, 0.2))
 	# Túnel bajo (1.2 m de alto) para practicar el deslizamiento.
 	_box(Vector3(-12, 0.6, -2), Vector3(0.5, 1.2, 10), Color(0.7, 0.35, 0.3), Color(0.6, 0.3, 0.25))
 	_box(Vector3(-9, 0.6, -2), Vector3(0.5, 1.2, 10), Color(0.7, 0.35, 0.3), Color(0.6, 0.3, 0.25))

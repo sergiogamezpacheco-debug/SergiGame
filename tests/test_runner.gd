@@ -68,6 +68,11 @@ func _run() -> void:
 	await test_p4_arena_flow()
 	await test_p4_7_performance()
 	await test_settings_persist()
+	await test_p5_enemies_not_stuck()
+	await test_p5_bot_fight()
+	await test_p5_combo_sequence()
+	await test_p5_many_presses()
+	await test_p5_restart_and_reload()
 
 	print("\n==== RESULTADOS ====")
 	for r in results:
@@ -1131,3 +1136,308 @@ func test_p4_7_performance() -> void:
 	print("RENDIMIENTO: física %.2f ms de media (peor %.2f ms), proceso %.2f ms, enemigos vivos %d" % [phys, worst, proc, a.alive_enemies.size()])
 	check(phys < 8.0, "P4-7: lógica de combate con 10 enemigos: %.2f ms de física por paso en esta CPU (presupuesto 16,6 ms)" % phys)
 	await _clear_enemies()
+
+
+# ------------------------------------------------------------------ Fase 5: integración
+
+## Enemigos atascados: el jugador (invulnerable) se queda en sitios difíciles y los enemigos
+## deben acercarse. Atascado = a más de 4 m y moviéndose menos de 0,5 m en 3 s.
+func test_p5_enemies_not_stuck() -> void:
+	await _reset_player()
+	player.invulnerable = true
+	var spots := {"centro": Vector3(0, 0.1, 0), "plataforma alta": Vector3(18, 4.1, -15),
+		"pasillo entre paredes": Vector3(-25, 0.1, -15), "tras un pilar": Vector3(4, 0.1, -15.5)}
+	for spot in spots:
+		await _clear_enemies()
+		player.global_position = spots[spot]
+		player.velocity = Vector3.ZERO
+		var i := 0
+		for k in ["acechador", "acechador", "bastion", "bastion", "chispa", "centinela", "centinela"]:
+			var pnt: Vector3 = Arena.SPAWN_POINTS[i % Arena.SPAWN_POINTS.size()]
+			i += 3
+			_arena().spawn(k, pnt).global_position = pnt
+		var last := {}
+		var stuck: Array[String] = []
+		for t in 10 * 60:
+			await get_tree().physics_frame
+			player.global_position = spots[spot]
+			if t % 180 == 179:
+				for e: Enemy in _arena().alive_enemies:
+					var id: int = e.get_instance_id()
+					var d: float = Vector2(e.global_position.x - player.global_position.x, e.global_position.z - player.global_position.z).length()
+					# A distancia: el Centinela dispara desde lejos. Si el jugador está en una plataforma
+					# alta, los enemigos de suelo esperan al pie (no pueden subir): no es atasco.
+					var ranged_ok := e is Centinela and e.can_see_player()
+					var waiting_below := player.global_position.y - e.global_position.y > 2.0 and d < 9.0
+					if last.has(id) and e.global_position.distance_to(last[id]) < 0.5 and d > 4.0 and not ranged_ok and not waiting_below:
+						stuck.append("%s en %s" % [e.enemy_name, str(e.global_position.snapped(Vector3.ONE))])
+					last[id] = e.global_position
+		var out := 0
+		for e: Enemy in _arena().alive_enemies:
+			if e.global_position.y < -1.0 or absf(e.global_position.x) > 40.0 or absf(e.global_position.z) > 40.0:
+				out += 1
+		check(stuck.is_empty() and out == 0, "P5: ningún enemigo se queda atascado ni sale de la sala (jugador en %s)" % spot, str(stuck))
+	player.invulnerable = false
+	await _clear_enemies()
+
+
+## Partida real simulada con dedos: oleadas reales, el "jugador" se mueve con el joystick,
+## apunta arrastrando el mismo dedo que dispara, salta, se desliza y cambia de arma con la rueda.
+func test_p5_bot_fight() -> void:
+	await _reset_player()
+	await _clear_enemies()
+	player.global_position = Vector3(0, 0.1, 0)
+	var a := _arena()
+	var kills0 := a.kills
+	var deaths0 := player.deaths
+	a.start(1)
+	var screen := get_tree().root.get_visible_rect().size
+	var k := float(get_tree().root.get_node("/root/Settings").get_value("look_sensitivity")) * PI / screen.y
+	var c := stick_center()
+	var r := hud.move_stick.radius()
+	var lp := look_point()
+	touch(0, c, true)
+	touch(1, lp, true)
+	var finger_pos := lp
+	var still := 22  # el dedo se queda quieto 0,3 s para entrar en modo disparo (regla de Sergio)
+	var shots0 := player.weapons.shots_fired
+	var dmg0 := player.weapons.damage_dealt
+	var switches := 0
+	var switch_ok := 0
+	var jumps := [0]
+	var cbj := func(_n): jumps[0] += 1
+	player.jumped.connect(cbj)
+	var slides := 0
+	var worst_phys := 0.0
+	var sum_phys := 0.0
+	var max_enemies := 0
+	var frames := 0
+	var slide_left := 0
+	var wave_max := 1
+	for f in 50 * 60:
+		frames += 1
+		await get_tree().physics_frame
+		var ph := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+		worst_phys = maxf(worst_phys, ph)
+		sum_phys += ph
+		max_enemies = maxi(max_enemies, a.alive_enemies.size())
+		wave_max = maxi(wave_max, a.wave)
+		# Joystick: avanza en zigzag.
+		var ang := sin(f / 60.0 * 1.3) * 1.2
+		var d := Vector2(sin(ang), -cos(ang)) * r * 0.95
+		drag(0, c + d, Vector2.ONE)
+		# Apuntar: arrastra hacia el enemigo visible más cercano.
+		var best: Enemy = null
+		var best_d := 1e9
+		for e: Enemy in a.alive_enemies:
+			var dd := e.global_position.distance_to(player.global_position)
+			if dd < best_d and e.can_see_player():
+				best = e
+				best_d = dd
+		if still > 0:
+			still -= 1
+		elif best:
+			var to := best.global_position + Vector3(0, 0.9, 0) - player.camera.global_position
+			var want_yaw := atan2(-to.x, -to.z)
+			var want_pitch := atan2(to.y, Vector2(to.x, to.z).length())
+			var rel := Vector2(wrapf(player.yaw - want_yaw, -PI, PI) / k, (player.pitch - want_pitch) / k)
+			rel = rel.limit_length(70.0)
+			# Mantiene el dedo dentro de la zona derecha (como haría un pulgar).
+			if finger_pos.x + rel.x > screen.x * 0.97 or finger_pos.x + rel.x < screen.x * 0.55 or finger_pos.y + rel.y < screen.y * 0.25 or finger_pos.y + rel.y > screen.y * 0.75:
+				touch(1, finger_pos, false)
+				finger_pos = lp
+				touch(1, finger_pos, true)
+				still = 22
+			else:
+				finger_pos += rel
+				drag(1, finger_pos, rel)
+		# Salto cada 2 s; deslizamiento cada 5 s.
+		if f % 120 == 60:
+			touch(2, jump_center(), true)
+			touch(2, jump_center(), false)
+		if f % 300 == 200 and player.is_on_floor():
+			touch(2, jump_center(), true)
+			slide_left = 30
+			slides += 1
+		if slide_left > 0:
+			slide_left -= 1
+			if slide_left == 0:
+				touch(2, jump_center(), false)
+		# Cambio de arma con la rueda cada 6 s (dedo 3, sin soltar los otros).
+		if f % 360 == 340:
+			var target := (player.weapons.current + 1) % player.weapons.count()
+			var w := hud.wheel
+			touch(3, w.center, true)
+			var dir := (w.slot_position(target) - w.wheel_center).normalized() * w.wheel_radius() * 0.6
+			drag(3, w.center + dir, dir)
+			touch(3, w.center + dir, false)
+			switches += 1
+			if player.weapons.current == target:
+				switch_ok += 1
+		if a.wave >= 3:
+			break
+	touch(0, c, false)
+	touch(1, finger_pos, false)
+	touch(2, jump_center(), false)
+	player.jumped.disconnect(cbj)
+	var kills := a.kills - kills0
+	var shots := player.weapons.shots_fired - shots0
+	print("PARTIDA: %d s, oleada %d, %d eliminados, %d muertes, %d tiros, %d saltos, %d deslizamientos, cambios de arma %d/%d, enemigos a la vez máx %d, física media %.2f ms (peor %.2f ms)" % [frames / 60, wave_max, kills, player.deaths - deaths0, shots, jumps[0], slides, switch_ok, switches, max_enemies, sum_phys / frames, worst_phys])
+	# El "jugador" automático apunta peor que una persona: se comprueba que el combate funciona
+	# de principio a fin con solo dedos (daño, bajas), no lo bien que juega.
+	var dmg := player.weapons.damage_dealt - dmg0
+	check(shots > 50 and dmg > 100.0 and kills >= 1, "P5-6: partida simulada solo con dedos contra varios enemigos (%d tiros, %.0f de daño, %d eliminados, oleada %d, %d muertes)" % [shots, dmg, kills, wave_max, player.deaths - deaths0])
+	check(switches > 0 and switch_ok == switches, "P5-5: cambiar de arma con la rueda en pleno combate, sin soltar los otros dedos (%d/%d)" % [switch_ok, switches])
+	check(jumps[0] >= 10, "P5-1: moverse, apuntar-disparar y saltar a la vez durante el combate (%d saltos)" % jumps[0])
+	check(sum_phys / frames < 8.0, "P5-9: coste de la lógica en combate: %.2f ms de media por paso de física en esta CPU (peor %.2f ms)" % [sum_phys / frames, worst_phys])
+	a.stop()
+	await _frames(2)
+
+
+## Encadenar: deslizar -> saltar -> wall-run -> saltar a la otra pared, disparando todo el rato
+## y cambiando de arma en el aire.
+func test_p5_combo_sequence() -> void:
+	await _place_at_wall()
+	player.global_position = Vector3(-25, 0.05, 4)
+	player.yaw = 0
+	player.add_look(0, 0)
+	await _frames(3)
+	player.weapons.select(2)
+	var shots0 := player.weapons.shots_fired
+	var c := stick_center()
+	var r := hud.move_stick.radius()
+	touch(0, c, true)
+	drag(0, c + Vector2(0.12, -1).normalized() * r, Vector2.ONE)
+	touch(1, look_point(), true)
+	await _frames(20)
+	touch(2, jump_center(), true)  # deslizar
+	await _sec(0.35)
+	var slid := player.is_sliding
+	touch(2, jump_center(), false)  # al soltar tras deslizar no salta; salto aparte
+	await _frames(2)
+	touch(2, jump_center(), true)
+	touch(2, jump_center(), false)
+	var wall := false
+	var max_speed := 0.0
+	var switched := false
+	for i in 120:
+		await get_tree().physics_frame
+		max_speed = maxf(max_speed, hspeed())
+		if player.is_wall_running:
+			wall = true
+		if not player.is_on_floor() and not switched and i > 10:
+			var w := hud.wheel
+			touch(3, w.center, true)
+			var dir := (w.slot_position(0) - w.wheel_center).normalized() * w.wheel_radius() * 0.6
+			drag(3, w.center + dir, dir)
+			touch(3, w.center + dir, false)
+			switched = player.weapons.current == 0
+		if wall and not player.is_wall_running:
+			break
+	var firing := hud.look_zone.is_firing()
+	touch(1, look_point(), false)
+	touch(0, c, false)
+	var shots := player.weapons.shots_fired - shots0
+	check(slid and wall and switched and firing and shots > 5, "P5-4: deslizar, saltar, wall-run y cambiar de arma en el aire sin dejar de disparar (%d tiros, máx %.1f m/s)" % [shots, max_speed], "slid=%s wall=%s switched=%s firing=%s" % [slid, wall, switched, firing])
+
+
+## Miles de pulsaciones aleatorias con hasta 5 dedos; después todo debe seguir respondiendo.
+func test_p5_many_presses() -> void:
+	await _reset_player()
+	await _clear_enemies()
+	var screen := get_tree().root.get_visible_rect().size
+	var down := {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1234
+	var events := 0
+	for f in 600:
+		for n in 6:
+			var idx := rng.randi_range(0, 4)
+			var pos := Vector2(rng.randf() * screen.x, rng.randf() * screen.y)
+			if down.has(idx):
+				if rng.randf() < 0.35:
+					touch(idx, down[idx], false)
+					down.erase(idx)
+				else:
+					var np: Vector2 = down[idx] + Vector2(rng.randf_range(-40, 40), rng.randf_range(-40, 40))
+					drag(idx, np, np - down[idx])
+					down[idx] = np
+			else:
+				touch(idx, pos, true)
+				down[idx] = pos
+			events += 1
+		await get_tree().physics_frame
+		if hud.settings_panel.visible:
+			hud.close_settings()
+		if hud.edit_panel.visible:
+			hud.close_editor()
+	for idx in down:
+		touch(idx, down[idx], false)
+	await _frames(3)
+	var clean := hud.router.owner_of.is_empty() and player.move_input == Vector2.ZERO and not hud.look_zone.is_firing() and not player.is_sliding
+	check(clean, "P5-8: tras %d eventos táctiles aleatorios con 5 dedos no queda ningún dedo ni control enganchado" % events, "owners=%s move=%s" % [str(hud.router.owner_of), str(player.move_input)])
+	await _reset_player()
+	await _wait_floor()
+	# Y todo sigue respondiendo.
+	var c := stick_center()
+	touch(0, c, true)
+	drag(0, c + Vector2(0, -hud.move_stick.radius()), Vector2(0, -50))
+	await _frames(5)
+	var moving := hspeed() > 5.0
+	touch(2, jump_center(), true)
+	touch(2, jump_center(), false)
+	await _frames(4)
+	var jumped := player.velocity.y > 0.0
+	var s0 := player.weapons.shots_fired
+	player.weapons.select(2)
+	touch(1, look_point(), true)
+	await _hold()
+	await _frames(6)
+	var fired := player.weapons.shots_fired > s0
+	touch(1, look_point(), false)
+	touch(0, c, false)
+	check(moving and jumped and fired, "P5-8: después de esas pulsaciones moverse, saltar y disparar siguen funcionando", "moving=%s jumped=%s fired=%s" % [moving, jumped, fired])
+
+
+## Reiniciar oleadas, morir y volver a cargar la escena completa varias veces.
+func test_p5_restart_and_reload() -> void:
+	var a := _arena()
+	a.start(2)
+	await _sec(2.0)
+	for i in 3:
+		a.restart_wave()
+		await _frames(90)
+	var enemies_in_tree := get_tree().get_nodes_in_group("enemies").size()
+	check(enemies_in_tree > 0 and enemies_in_tree == a.alive_enemies.size(), "P5-10: reiniciar la oleada 3 veces no deja enemigos sueltos (%d en escena, %d vivos)" % [enemies_in_tree, a.alive_enemies.size()])
+	player.take_damage(1000.0, player.global_position + Vector3(1, 0, 0))
+	await _frames(5)
+	check(player.health == Player.HEALTH_MAX and player.is_inside_tree(), "P5-10: morir y reaparecer en mitad de una oleada")
+	a.stop()
+	# Recarga completa de la partida, 3 veces, midiendo tiempo de carga y objetos en memoria.
+	var objs: Array[int] = []
+	var load_ms: Array[int] = []
+	for i in 3:
+		hud.router.release_all()
+		main.queue_free()
+		await _frames(3)
+		objs.append(int(Performance.get_monitor(Performance.OBJECT_COUNT)))
+		var t0 := Time.get_ticks_msec()
+		main = load("res://main.tscn").instantiate()
+		get_tree().root.add_child(main)
+		load_ms.append(Time.get_ticks_msec() - t0)
+		await _frames(10)
+		player = main.player
+		hud = main.hud
+		main.arena.start(1)
+		await _sec(1.5)
+		main.arena.stop()
+	await _wait_floor()
+	var c := stick_center()
+	touch(0, c, true)
+	drag(0, c + Vector2(0, -hud.move_stick.radius()), Vector2(0, -50))
+	await _frames(5)
+	var moving := hspeed() > 5.0
+	touch(0, c, false)
+	print("RECARGA: objetos tras liberar %s, carga %s ms, memoria estática %.1f MB" % [str(objs), str(load_ms), Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0])
+	check(moving and absi(objs[2] - objs[1]) < 50, "P5-10: recargar la partida 3 veces funciona y no acumula objetos (%s)" % str(objs))
+	check(load_ms.max() < 1500, "P5: la partida carga en %d ms en esta CPU" % load_ms.max())

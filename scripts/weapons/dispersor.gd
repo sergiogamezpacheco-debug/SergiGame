@@ -26,7 +26,7 @@ func _init() -> void:
 func speed_multiplier(ctrl: WeaponController) -> float:
 	var v := ctrl.player.velocity
 	var speed := Vector2(v.x, v.z).length()
-	return 1.0 + SPEED_BONUS * clampf((speed - 10.0) / 20.0, 0.0, 1.0)
+	return 1.0 + SPEED_BONUS * clampf((speed - ctrl.player.move_speed()) / 20.0, 0.0, 1.0)
 
 
 func fire(ctrl: WeaponController) -> void:
@@ -35,7 +35,7 @@ func fire(ctrl: WeaponController) -> void:
 		var hit := ctrl.hitscan(ctrl.aim_dir(SPREAD_DEG), MAX_RANGE)
 		if i % 3 == 0:
 			ctrl.tracer(hit, color)
-		if hit.is_empty():
+		if not hit.has("position"):  # perdigón al aire (hitscan devuelve solo "miss_end")
 			continue
 		var dist: float = ctrl.camera.global_position.distance_to(hit["position"])
 		var falloff := 1.0 - 0.5 * clampf((dist - FULL_RANGE) / (MAX_RANGE - FULL_RANGE), 0.0, 1.0)

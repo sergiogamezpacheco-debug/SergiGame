@@ -24,6 +24,13 @@ var _mats: Array[StandardMaterial3D] = []
 var _flash := 0.0
 var _jolt := Vector3.ZERO
 
+# Rodeo de obstáculos (ver chase_dir).
+var _detour := Vector3.ZERO
+var _detour_time := 0.0
+var _side := 0.0
+var stuck_time := 0.0        # segundos seguidos intentando moverse sin conseguirlo
+var relocations := 0
+
 # Estadísticas para pruebas.
 var attacks_started := 0
 var damage_taken := 0.0
@@ -184,6 +191,39 @@ func flat_dir_to_player() -> Vector3:
 	return d.normalized() if d.length() > 0.01 else Vector3.FORWARD
 
 
+## Dirección para perseguir al jugador rodeando paredes: si choca de frente contra una pared,
+## la bordea por un lado hasta pasarla; si se atasca en una esquina, cambia de lado.
+func chase_dir(delta: float) -> Vector3:
+	var want := flat_dir_to_player()
+	if is_on_wall():
+		var n := get_wall_normal()
+		n.y = 0.0
+		if n.length() > 0.1:
+			n = n.normalized()
+			if want.dot(n) < -0.25:
+				var tangent := n.cross(Vector3.UP).normalized()
+				if _side == 0.0:
+					_side = 1.0 if randf() < 0.5 else -1.0
+				if _detour_time <= 0.0 or _detour.dot(n) < -0.1:
+					_detour = tangent * _side
+				_detour_time = 0.7
+	if stuck_time > 0.5 and _detour_time <= 0.0:
+		# Atascado sin pared delante (p. ej. bajo una rampa): se aparta hacia un lado.
+		if _side == 0.0:
+			_side = 1.0 if randf() < 0.5 else -1.0
+		_detour = (want.cross(Vector3.UP) * _side - want * 0.5).normalized()
+		_detour_time = 0.8
+		stuck_time = 0.0
+	elif stuck_time > 1.2:
+		_side = -_side
+		_detour = -_detour
+		stuck_time = 0.0
+	if _detour_time > 0.0:
+		_detour_time -= delta
+		return _detour
+	return want
+
+
 func face(dir: Vector3, max_turn: float) -> void:
 	if dir.length() < 0.01:
 		return
@@ -199,7 +239,10 @@ func _physics_process(delta: float) -> void:
 	if uses_gravity and not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	_ai(delta)
+	var wanted := Vector2(velocity.x, velocity.z).length()
+	var before := global_position
 	move_and_slide()
+	_track_stuck(delta, wanted, before)
 	# Reacción visual al impacto: destello y pequeña sacudida (sin aturdir).
 	if _flash > 0.0:
 		_flash -= delta
@@ -210,3 +253,23 @@ func _physics_process(delta: float) -> void:
 	visual.position = _jolt
 	if global_position.y < -30.0:
 		die()
+
+
+## Detecta si lleva rato sin avanzar. Último recurso: si sigue atascado 5 s y el jugador
+## no lo ve (o 10 s aunque lo vea), reaparece en un punto de aparición (sin que se note).
+var _no_progress := 0.0
+
+
+func _track_stuck(delta: float, wanted: float, before: Vector3) -> void:
+	var moved := Vector2(global_position.x - before.x, global_position.z - before.z).length() / maxf(delta, 0.001)
+	if wanted > 2.0 and moved < wanted * 0.25:
+		stuck_time += delta
+		_no_progress += delta
+	else:
+		stuck_time = maxf(stuck_time - delta * 2.0, 0.0)
+		_no_progress = maxf(_no_progress - delta, 0.0)
+	if (_no_progress > 5.0 and not can_see_player()) or _no_progress > 10.0:
+		_no_progress = 0.0
+		relocations += 1
+		global_position = Arena.SPAWN_POINTS[randi() % Arena.SPAWN_POINTS.size()]
+		velocity = Vector3.ZERO

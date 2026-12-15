@@ -406,8 +406,11 @@ func current_max_speed() -> float:
 # ------------------------------------------------------------------ vida
 
 ## Daño recibido. Nunca bloquea el control: solo resta vida, sacude la cámara y avisa al HUD.
+var invulnerable := false  # solo para pruebas
+
+
 func take_damage(amount: float, from_position: Vector3) -> void:
-	if health <= 0.0:
+	if health <= 0.0 or invulnerable:
 		return
 	health = maxf(health - amount, 0.0)
 	_since_damage = 0.0

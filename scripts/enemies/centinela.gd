@@ -48,6 +48,9 @@ func vulnerable_multiplier() -> float:
 	return 2.0 if state == State.CHARGE else 1.0
 
 
+var _blind := 0.0
+
+
 func _ai(delta: float) -> void:
 	var to_player := player_target() - global_position
 	face(Vector3(to_player.x, 0, to_player.z), delta * 6.0)
@@ -62,16 +65,21 @@ func _ai(delta: float) -> void:
 	var fwd := flat.normalized() if dist > 0.1 else Vector3.FORWARD
 	var side := fwd.cross(Vector3.UP)
 	var want := side * strafe
-	if dist > PREFERRED_DIST + 3.0:
+	if _blind > 1.5 and dist > 4.0:
+		want = fwd  # sin ángulo de tiro: se acerca (y sube) hasta ver al jugador
+	elif dist > PREFERRED_DIST + 3.0:
 		want += fwd
 	elif dist < PREFERRED_DIST - 3.0:
 		want -= fwd
 	var vel := want.normalized() * SPEED
-	vel.y = clampf((player.global_position.y + HOVER - global_position.y) * 2.0, -4.0, 4.0)
+	# Si una pared le tapa la vista, sube por encima de las paredes (7 m) para buscar ángulo.
+	_blind = 0.0 if can_see_player() else _blind + delta
+	var hover := HOVER + (5.0 if _blind > 1.0 or stuck_time > 0.5 else 0.0)
+	vel.y = clampf((player.global_position.y + hover - global_position.y) * 2.0, -4.0, 4.0)
 	# Dentro de la arena.
-	if absf(global_position.x) > 34.0:
+	if absf(global_position.x) > 37.0:
 		vel.x = -signf(global_position.x) * SPEED
-	if absf(global_position.z) > 34.0:
+	if absf(global_position.z) > 37.0:
 		vel.z = -signf(global_position.z) * SPEED
 	var slow := 0.3 if state != State.MOVE else 1.0
 	velocity = Vector3(vel.x * slow, vel.y, vel.z * slow)

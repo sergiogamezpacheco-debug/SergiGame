@@ -29,7 +29,7 @@ func _build() -> void:
 
 func _ai(delta: float) -> void:
 	_t += delta
-	var dir := flat_dir_to_player()
+	var dir := chase_dir(delta)
 	var side := dir.cross(Vector3.UP)
 	var move := (dir + side * sin(_t * 6.0) * ZIGZAG).normalized()
 	velocity.x = move.x * SPEED

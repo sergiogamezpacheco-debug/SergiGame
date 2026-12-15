@@ -255,6 +255,25 @@ func _slider(min_v: float, max_v: float, step: float, key: String) -> HSlider:
 	return s
 
 
+func _options(key: String, labels: Array, vals: Array) -> OptionButton:
+	var o := OptionButton.new()
+	for i in labels.size():
+		o.add_item(labels[i], i)
+	o.focus_mode = Control.FOCUS_NONE
+	o.set_meta("key", key)
+	o.set_meta("values", vals)
+	o.selected = _option_index(vals, Settings.get_value(key))
+	o.item_selected.connect(func(i): Settings.set_value(key, vals[i]))
+	return o
+
+
+func _option_index(vals: Array, val) -> int:
+	for i in vals.size():
+		if is_equal_approx(float(vals[i]), float(val)):
+			return i
+	return 0
+
+
 func _check(text: String, key: String) -> CheckButton:
 	var c := CheckButton.new()
 	c.text = text
@@ -301,6 +320,8 @@ func _build_settings_panel() -> void:
 	v.add_child(_check("Invertir eje vertical", "invert_y"))
 	v.add_child(_check("Joystick flotante (aparece donde tocas)", "floating_move_stick"))
 	v.add_child(_check("Mostrar FPS", "show_fps"))
+	_row(v, "Límite de FPS", _options("fps_limit", ["30", "60", "Sin límite"], [30, 60, 0]))
+	_row(v, "Resolución 3D", _options("render_scale", ["Automática", "100 %", "85 %", "70 %"], [0.0, 1.0, 0.85, 0.7]))
 	v.add_child(_check("Sacudida de cámara", "camera_shake"))
 
 	var test_title := Label.new()
@@ -345,6 +366,8 @@ func _sync_settings_widgets(n: Node) -> void:
 				c.value = float(val)
 			elif c is CheckButton:
 				c.set_pressed_no_signal(bool(val))
+			elif c is OptionButton and c.has_meta("values"):
+				c.selected = _option_index(c.get_meta("values"), val)
 			elif c is OptionButton:
 				c.selected = 0 if val == "drag" else 1
 		_sync_settings_widgets(c)

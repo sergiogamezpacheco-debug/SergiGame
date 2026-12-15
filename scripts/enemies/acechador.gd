@@ -50,9 +50,10 @@ func _ai(delta: float) -> void:
 	var dir := flat_dir_to_player()
 	match state:
 		State.CHASE:
-			face(dir, delta * 8.0)
-			velocity.x = dir.x * SPEED
-			velocity.z = dir.z * SPEED
+			var go := chase_dir(delta)
+			face(go, delta * 8.0)
+			velocity.x = go.x * SPEED
+			velocity.z = go.z * SPEED
 			_body.scale = Vector3.ONE
 			if cooldown <= 0.0 and distance_to_player() < LUNGE_RANGE and can_see_player():
 				state = State.WINDUP

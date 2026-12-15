@@ -68,10 +68,10 @@ func _ai(delta: float) -> void:
 	_update_wave(delta)
 	match state:
 		State.WALK:
-			face(dir, TURN * delta)
-			var fwd := -global_transform.basis.z
-			velocity.x = fwd.x * SPEED
-			velocity.z = fwd.z * SPEED
+			var go := chase_dir(delta)
+			face(go, TURN * delta)
+			velocity.x = go.x * SPEED
+			velocity.z = go.z * SPEED
 			visual.position.y = 0
 			if cooldown <= 0.0 and distance_to_player() < ATTACK_RANGE:
 				state = State.WINDUP

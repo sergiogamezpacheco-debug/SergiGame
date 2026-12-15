@@ -43,7 +43,11 @@ jobs:
         run: godot --headless --path . --import || true
 
       - name: Pruebas automáticas de controles
-        run: godot --headless --path . res://tests/test_scene.tscn
+        run: |
+          godot --headless --path . res://tests/test_scene.tscn 2>&1 | tee test_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          # Cualquier error de script durante las pruebas también hace fallar la compilación.
+          if grep -q "SCRIPT ERROR" test_out.txt; then echo "Hay errores de script"; exit 1; fi
 
       - name: Configurar SDK de Android y clave de depuración
         run: |
