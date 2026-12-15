@@ -1158,10 +1158,17 @@ func test_p5_enemies_not_stuck() -> void:
 			i += 3
 			_arena().spawn(k, pnt).global_position = pnt
 		var last := {}
+		var path := {}  # recorrido acumulado (no desplazamiento: los Centinelas van y vienen de lado)
+		var prev := {}
 		var stuck: Array[String] = []
 		for t in 10 * 60:
 			await get_tree().physics_frame
 			player.global_position = spots[spot]
+			for e: Enemy in _arena().alive_enemies:
+				var eid: int = e.get_instance_id()
+				if prev.has(eid):
+					path[eid] = float(path.get(eid, 0.0)) + e.global_position.distance_to(prev[eid])
+				prev[eid] = e.global_position
 			if t % 180 == 179:
 				for e: Enemy in _arena().alive_enemies:
 					var id: int = e.get_instance_id()
@@ -1170,9 +1177,10 @@ func test_p5_enemies_not_stuck() -> void:
 					# alta, los enemigos de suelo esperan al pie (no pueden subir): no es atasco.
 					var ranged_ok := e is Centinela and e.can_see_player()
 					var waiting_below := player.global_position.y - e.global_position.y > 2.0 and d < 9.0
-					if last.has(id) and e.global_position.distance_to(last[id]) < 0.5 and d > 4.0 and not ranged_ok and not waiting_below:
+					if last.has(id) and (float(path.get(id, 0.0)) < 0.5 or (not e is Centinela and e.global_position.distance_to(last[id]) < 0.5)) and d > 4.0 and not ranged_ok and not waiting_below:
 						stuck.append("%s en %s" % [e.enemy_name, str(e.global_position.snapped(Vector3.ONE))])
 					last[id] = e.global_position
+					path[id] = 0.0
 		var out := 0
 		for e: Enemy in _arena().alive_enemies:
 			if e.global_position.y < -1.0 or absf(e.global_position.x) > 40.0 or absf(e.global_position.z) > 40.0:
