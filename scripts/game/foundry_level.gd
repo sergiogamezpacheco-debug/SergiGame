@@ -41,6 +41,7 @@ var _m_hazard: Material
 
 
 func _ready() -> void:
+	print("[juego] construyendo la Fundición")
 	_m_floor = Art.metal(Color(0.3, 0.32, 0.36), 2.0, 0.3, 1.0)
 	_m_wall = Art.metal(Color(0.27, 0.29, 0.33), 3.0, 0.6)
 	_m_dark = Art.metal(Color(0.15, 0.16, 0.18), 2.0, 0.6)

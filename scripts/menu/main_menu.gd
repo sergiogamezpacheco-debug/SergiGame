@@ -48,6 +48,7 @@ var _cat_buttons := {}
 
 
 func _ready() -> void:
+	print("[menu] abriendo menú")
 	get_tree().paused = false
 	bg = MenuBackground.new()
 	add_child(bg)
@@ -78,6 +79,7 @@ func _ready() -> void:
 	var first := open_screen if open_screen != "" else "home"
 	open_screen = ""
 	show_screen(first)
+	print("[menu] menú listo")
 	if first == "settings":
 		settings_screen.show_tab(1)
 	elif CrashReport.previous_unclean:
@@ -143,9 +145,21 @@ func start_game(level_id: String) -> void:
 
 
 func _fade_to(scene: String) -> void:
+	print("[menu] cambiando a ", scene)
 	var tw := create_tween()
 	tw.tween_property(fader, "color:a", 1.0, 0.35)
-	tw.tween_callback(func() -> void: MainMenu.change_scene(get_tree(), scene))
+	tw.tween_callback(_leave.bind(scene))
+
+
+## Con la pantalla ya en negro se quita el fondo 3D (luces, partículas, niebla) y se
+## espera un par de fotogramas antes de cargar la partida, para no tener las dos
+## escenas en la tarjeta gráfica a la vez.
+func _leave(scene: String) -> void:
+	bg.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	print("[menu] fondo liberado, cargando partida")
+	MainMenu.change_scene(get_tree(), scene)
 
 
 func _screen(name: String) -> Control:

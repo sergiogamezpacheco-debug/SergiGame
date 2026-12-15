@@ -6,6 +6,7 @@ config_version=5
 config/name="SergiGame"
 config/description="FPS móvil frenético - demo jugable"
 config/quit_on_go_back=false
+run/flush_stdout_on_print=true
 config/version="0.9.0"
 run/main_scene="res://menu.tscn"
 config/icon="res://icon.svg"

@@ -49,6 +49,7 @@ func _ready() -> void:
 	hud.attach_arena(arena)
 	print("[juego] HUD listo")
 
+	print("[juego] creando tutorial")
 	tutorial = Tutorial.new()
 	tutorial.player = player
 	tutorial.hud = hud
@@ -70,6 +71,7 @@ func _ready() -> void:
 		_start_combat_soon()
 	_fade_from_black()
 	print("[juego] partida en marcha")
+	_log_first_frames()
 
 
 ## Las pruebas automáticas lo desactivan para controlar cuándo aparecen enemigos.
@@ -135,6 +137,15 @@ func _on_editor_closed() -> void:
 	if edit_layout_on_start:
 		edit_layout_on_start = false
 		back_to_menu("settings")
+
+
+## Marcas en el registro para saber si llega a dibujar la partida.
+func _log_first_frames() -> void:
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	print("[juego] primeros fotogramas dibujados")
+	await get_tree().create_timer(5.0).timeout
+	print("[juego] 5 s jugando sin problemas, FPS ", Engine.get_frames_per_second())
 
 
 func _fader() -> ColorRect:

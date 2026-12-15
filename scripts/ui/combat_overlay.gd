@@ -44,6 +44,7 @@ func _on_damaged(amount: float, from_pos: Vector3) -> void:
 	var to := from_pos - player.global_position
 	var local := player.global_transform.basis.inverse() * to
 	var ang := atan2(local.x, -local.z)
+	print("[juego] daño recibido: ", amount)
 	Settings.vibrate(clampi(int(amount * 4.0), 30, 120))
 	if not bool(Settings.get_value("show_damage_dirs")):
 		return

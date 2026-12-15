@@ -86,9 +86,11 @@ func setup(p: Player) -> void:
 	player.weapons.target_hit.connect(func(_t): crosshair.flash_hit())
 	player.weapons.weapon_changed.connect(func(_i): _update_weapon_label(); wheel.queue_redraw())
 
+	print("[juego] HUD: controles creados")
 	_build_top_bar()
 	_build_tutorial_panel()
 	_build_settings_panel()
+	print("[juego] HUD: pausa y configuración creadas")
 	_build_edit_panel()
 	router.blocked_rects.append(func(): return menu_button.get_global_rect().grow(8))
 	router.blocked_rects.append(func(): return tutorial_skip.get_global_rect().grow(8) if tutorial_panel.visible else Rect2())
