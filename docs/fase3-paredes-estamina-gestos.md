@@ -50,3 +50,10 @@ La barra está encima del botón de salto: azul, naranja por debajo del 25 % y p
 - Decidido por Sergio: saltar durante el wall-run separa de la pared con un salto, y un toque rápido dispara un tiro solo con armas semiautomáticas.
 - **Pantallas de 120 Hz**: la física va a 60 Hz. Activar la interpolación suavizaría el movimiento, pero añadiría latencia a la cámara; pendiente de medir en un móvil real.
 - Ajustar todos los valores probando en el móvil.
+
+## Cambios pedidos por Sergio (2026-12-15)
+
+- Velocidad al correr subida de 10 a 13 m/s (ajustable en el menú, "Velocidad al correr").
+- Al terminar el wall-run la velocidad extra ya no se conserva 2,5 s: baja hasta la de correr en 0,5 s,
+  igual que al terminar de deslizar (ajustable, "Frenada al terminar el wall-run").
+- El impulso de la onda del Mortero sí conserva la velocidad unos segundos.

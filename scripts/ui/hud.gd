@@ -129,7 +129,7 @@ func _style_sliders(n: Node, u: float) -> void:
 func _process(_delta: float) -> void:
 	var hs := Vector2(player.velocity.x, player.velocity.z).length()
 	speed_label.text = "%d m/s" % roundi(hs)
-	speed_label.modulate = Color.WHITE.lerp(Color(1, 0.55, 0.2), clampf((hs - 10.0) / 20.0, 0.0, 1.0))
+	speed_label.modulate = Color.WHITE.lerp(Color(1, 0.55, 0.2), clampf((hs - player.move_speed()) / 20.0, 0.0, 1.0))
 	if fps_label.visible:
 		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
 
@@ -316,7 +316,9 @@ func _build_settings_panel() -> void:
 	_row(v, "Impulso al deslizar (m/s)", _slider(0, 30, 1, "slide_boost"))
 	_row(v, "Duración del golpe al deslizar (s)", _slider(0.1, 2.0, 0.05, "slide_burst_time"))
 	_row(v, "Parte del golpe que se mantiene", _slider(0.0, 1.0, 0.05, "slide_sustain"))
+	_row(v, "Velocidad al correr (m/s)", _slider(6, 20, 0.5, "move_speed"))
 	_row(v, "Frenada al terminar de deslizar (s)", _slider(0.0, 2.0, 0.05, "slide_end_fade"))
+	_row(v, "Frenada al terminar el wall-run (s)", _slider(0.0, 3.0, 0.05, "wallrun_end_fade"))
 	_row(v, "Impulso en pared (m/s)", _slider(0, 30, 1, "wallrun_boost"))
 	_row(v, "Velocidad extra se mantiene (s)", _slider(0, 6, 0.1, "bonus_hold"))
 	_row(v, "Velocidad extra se pierde en (s)", _slider(0.2, 5, 0.1, "bonus_fade"))

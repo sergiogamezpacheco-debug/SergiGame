@@ -11,7 +11,6 @@ signal wallrun_ended(reason: String)
 signal damaged(amount: float, from_position: Vector3)
 signal died
 
-const MOVE_SPEED := 10.0
 const JUMP_VELOCITY := 10.5
 const GRAVITY := 30.0
 const MAX_JUMPS := 2
@@ -24,7 +23,7 @@ const EYE_SLIDE := 0.7
 const PITCH_LIMIT := deg_to_rad(88.0)
 
 # Carrera por paredes.
-const WALLRUN_SPEED := 14.0          # velocidad base en la pared antes del impulso
+const WALLRUN_OVER_RUN := 4.0        # en la pared vas al menos esto por encima de correr, antes del impulso
 const WALLRUN_MIN_ALONG := 2.0       # velocidad mínima a lo largo de la pared para engancharse
 const WALLRUN_STICK := 2.0           # empuje hacia la pared para mantener el contacto
 const WALLRUN_VERTICAL_DAMP := 10.0  # la velocidad vertical se anula rápido al engancharse
@@ -34,7 +33,7 @@ const WALLRUN_REATTACH_DELAY := 0.35 # tiempo antes de poder volver a la misma p
 const WALLRUN_TILT := deg_to_rad(8.0)
 const WALL_JUMP_PUSH := 7.0
 
-const SLIDE_MIN_SPEED := 14.0
+const SLIDE_OVER_RUN := 4.0
 
 const STAMINA_MAX := 100.0
 const HEALTH_MAX := 100.0
@@ -230,10 +229,10 @@ func start_slide() -> bool:
 		slide_dir = slide_dir.normalized()
 	# Golpe corto de velocidad: se suma a la que ya se traía (así se encadena), con un tope,
 	# y baja rápido hasta una velocidad sostenida mientras se sigue deslizando.
-	var entry := maxf(horiz.length(), MOVE_SPEED)
+	var entry := maxf(horiz.length(), move_speed())
 	var cap := _cost("max_speed")
 	slide_peak = minf(entry + _cost("slide_boost"), cap)
-	slide_floor = minf(maxf(entry + _cost("slide_boost") * _cost("slide_sustain"), SLIDE_MIN_SPEED), slide_peak)
+	slide_floor = minf(maxf(entry + _cost("slide_boost") * _cost("slide_sustain"), move_speed() + SLIDE_OVER_RUN), slide_peak)
 	slide_speed = slide_peak
 	_slide_elapsed = 0.0
 	is_sliding = true
@@ -249,7 +248,7 @@ func stop_slide() -> void:
 	is_sliding = false
 	_want_stand = true
 	# Decidido por Sergio: al terminar el deslizamiento la velocidad se reduce (rápido, sin conservarse).
-	_set_bonus(slide_speed - MOVE_SPEED, 0.0, _cost("slide_end_fade"))
+	_set_bonus(slide_speed - move_speed(), 0.0, _cost("slide_end_fade"))
 	slide_ended.emit()
 
 
@@ -307,7 +306,7 @@ func _try_start_wallrun() -> void:
 		wall_dir = along * signf(a)
 		wall_normal = n
 		var entry := Vector3(velocity.x, 0, velocity.z).length()
-		wall_speed = minf(maxf(entry, WALLRUN_SPEED) + _cost("wallrun_boost"), _cost("max_speed"))
+		wall_speed = minf(maxf(entry, move_speed() + WALLRUN_OVER_RUN) + _cost("wallrun_boost"), _cost("max_speed"))
 		_last_wall = collider
 		is_wall_running = true
 		wall_residual = 0.0
@@ -364,13 +363,20 @@ func _end_wallrun(reason: String, detach: bool) -> void:
 	if detach:
 		velocity.x += wall_normal.x * WALLRUN_DETACH_PUSH
 		velocity.z += wall_normal.z * WALLRUN_DETACH_PUSH
-	_grant_bonus(wall_speed)
+	# Igual que al deslizar (pedido por Sergio): al terminar el wall-run la velocidad extra
+	# baja hasta la de correr en "wallrun_end_fade" segundos, en vez de conservarse.
+	_set_bonus(wall_speed - move_speed(), 0.0, _cost("wallrun_end_fade"))
 	wallrun_ended.emit(reason)
 
 
-## La velocidad extra se conserva varios segundos y luego baja poco a poco (nunca de golpe).
+## Velocidad de correr (ajustable en el menú).
+func move_speed() -> float:
+	return _cost("move_speed")
+
+
+## Impulsos externos (onda del Mortero): la velocidad extra se conserva un rato y luego baja poco a poco.
 func _grant_bonus(total_speed: float) -> void:
-	var extra := total_speed - MOVE_SPEED
+	var extra := total_speed - move_speed()
 	if extra > bonus_speed:
 		_set_bonus(extra, _cost("bonus_hold"), _cost("bonus_fade"))
 
@@ -394,7 +400,7 @@ func _update_bonus(delta: float) -> void:
 
 
 func current_max_speed() -> float:
-	return MOVE_SPEED + bonus_speed
+	return move_speed() + bonus_speed
 
 
 # ------------------------------------------------------------------ vida

@@ -170,7 +170,7 @@ func test_move_forward_and_diagonal() -> void:
 	drag(0, c + d, d)
 	await _frames(2)
 	var hs := Vector2(player.velocity.x, player.velocity.z).length()
-	check(absf(hs - Player.MOVE_SPEED) < 0.05, "Joystick: diagonal sin penalización (%.2f m/s)" % hs)
+	check(absf(hs - player.move_speed()) < 0.05, "Joystick: diagonal sin penalización (%.2f m/s)" % hs)
 	check(absf(player.move_input.length() - 1.0) < 0.001, "Joystick: magnitud diagonal = 1")
 	# Retroceso y lateral.
 	drag(0, c + Vector2(0, r), Vector2.ZERO)
@@ -572,7 +572,7 @@ func test_p3_6_fire_while_wallrun() -> void:
 		return
 	await _frames(3)
 	var hs := Vector2(player.velocity.x, player.velocity.z).length()
-	check(hs > Player.MOVE_SPEED + 6.0, "P3-10: impulso al engancharse a la pared (%.1f m/s; correr = 10)" % hs)
+	check(hs > player.move_speed() + 6.0, "P3-10: impulso al engancharse a la pared (%.1f m/s; correr = %.0f)" % [hs, player.move_speed()])
 	_wall_speed_from_walk = player.wall_speed
 	player.weapons.select(2)
 	var s0 := player.weapons.shots_fired
@@ -609,7 +609,11 @@ func test_p3_7_exhaust_on_wall() -> void:
 			residual_speed = maxf(residual_speed, Vector2(player.velocity.x, player.velocity.z).length())
 		if not player.is_wall_running:
 			break
-	check(saw_residual and residual_speed > Player.MOVE_SPEED, "P3-7: al agotarse conserva un impulso residual en la pared (%.1f m/s)" % residual_speed)
+	var b0 := player.bonus_speed
+	await _sec(0.2)
+	var b1 := player.bonus_speed
+	check(b0 > 6.0 and b1 > 0.0 and b1 < b0, "Al terminar el wall-run la velocidad extra baja poco a poco, no de golpe (+%.1f -> +%.1f m/s en 0,2 s)" % [b0, b1])
+	check(saw_residual and residual_speed > player.move_speed(), "P3-7: al agotarse conserva un impulso residual en la pared (%.1f m/s)" % residual_speed)
 	check(reasons.has("estamina") and not player.is_wall_running, "P3-7: la carrera termina por falta de estamina", str(reasons))
 	await _frames(6)
 	check(player.velocity.y < 0.0, "P3-7: después se separa de la pared y cae")
@@ -617,14 +621,7 @@ func test_p3_7_exhaust_on_wall() -> void:
 	await _sec(0.6)
 	check(not player.is_wall_running, "P3-7: no se vuelve a enganchar sin estamina hasta aterrizar")
 	touch(0, stick_center(), false)
-	check(player.bonus_speed > 6.0, "P3-7: conserva la velocidad extra tras la carrera (+%.1f m/s)" % player.bonus_speed)
-	await _sec(1.5)
-	check(player.bonus_speed > 6.0, "Velocidad extra: sigue completa a los 2 s")
-	await _sec(1.4)
-	var mid := player.bonus_speed
-	check(mid > 0.0 and mid < 11.0, "Velocidad extra: baja poco a poco, no de golpe (+%.1f m/s a los 3,5 s)" % mid)
-	await _sec(1.8)
-	check(player.bonus_speed == 0.0, "Velocidad extra: desaparece a los ~4,5 s")
+	check(player.bonus_speed == 0.0, "Al terminar el wall-run vuelve a la velocidad de correr en ~0,5 s (pedido por Sergio)")
 	player.wallrun_ended.disconnect(cb)
 
 
