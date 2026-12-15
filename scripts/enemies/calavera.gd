@@ -93,7 +93,11 @@ func _ai(delta: float) -> void:
 	cooldown -= delta
 	_height_timer -= delta
 	if _height_timer <= 0.0:
-		height = randf_range(HEIGHT_MIN, HEIGHT_MAX)
+		# Cambio de altura claro: al menos 2 m respecto a la anterior.
+		var h := randf_range(HEIGHT_MIN, HEIGHT_MAX)
+		if absf(h - height) < 2.0:
+			h = HEIGHT_MIN + randf() * 0.8 if height > (HEIGHT_MIN + HEIGHT_MAX) * 0.5 else HEIGHT_MAX - randf() * 0.8
+		height = h
 		_height_timer = randf_range(2.0, 3.5)
 		if randf() < 0.3:
 			orbit_dir = -orbit_dir
