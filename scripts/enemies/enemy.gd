@@ -28,6 +28,12 @@ var _jolt := Vector3.ZERO
 var _detour := Vector3.ZERO
 var _detour_time := 0.0
 var _side := 0.0
+
+## Puertas del nivel: muros largos que solo se cruzan por un hueco. Cada una es
+## {"z": centro del muro, "half": medio grosor, "x_min", "x_max": hueco}. Si el jugador
+## está al otro lado del muro, el enemigo va primero hacia el hueco en vez de empujar
+## contra el muro. La define cada nivel (vacía en la sala de pruebas).
+static var doorways: Array = []
 var stuck_time := 0.0        # segundos seguidos intentando moverse sin conseguirlo
 var relocations := 0
 
@@ -187,8 +193,29 @@ func can_see_player() -> bool:
 
 func flat_dir_to_player() -> Vector3:
 	var d := player.global_position - global_position
+	var via := _doorway_target()
+	if via != Vector3.INF:
+		d = via - global_position
 	d.y = 0
 	return d.normalized() if d.length() > 0.01 else Vector3.FORWARD
+
+
+func _doorway_target() -> Vector3:
+	for door: Dictionary in doorways:
+		var zc: float = door["z"]
+		var margin: float = float(door["half"]) + 1.5
+		var me := global_position.z - zc
+		var him := player.global_position.z - zc
+		if signf(me) == signf(him) or absf(me) < 0.01:
+			continue
+		var x_min: float = door["x_min"] + 1.0
+		var x_max: float = door["x_max"] - 1.0
+		var x := global_position.x
+		if x >= x_min and x <= x_max:
+			# Ya está frente al hueco: lo cruza recto.
+			return Vector3((x_min + x_max) * 0.5 if absf(me) > margin else x, 0, player.global_position.z)
+		return Vector3((x_min + x_max) * 0.5, 0, zc + signf(me) * margin)
+	return Vector3.INF
 
 
 ## Dirección para perseguir al jugador rodeando paredes: si choca de frente contra una pared,

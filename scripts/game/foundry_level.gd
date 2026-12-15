@@ -7,6 +7,9 @@ extends Node3D
 ##
 ## Regla de lectura: SOLO las paredes con franjas ámbar admiten wall-run (grupo "wallrun").
 
+## Muro entre el muelle y la nave (z 0..2), con la puerta en x 44..52. Lo usan los enemigos
+## para pasar por la puerta cuando el jugador está al otro lado.
+const DOORWAYS := [{"z": 1.0, "half": 1.0, "x_min": 44.0, "x_max": 52.0}]
 const PLAYER_START := Vector3(-52, 0.1, 9)
 const PLAYER_YAW := -PI / 2.0  # mirando al este, hacia las estaciones
 

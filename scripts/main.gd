@@ -15,9 +15,11 @@ func _ready() -> void:
 	if level_kind == "test":
 		level = TestLevel.new()
 		Arena.spawn_list = Arena.SPAWN_POINTS
+		Enemy.doorways = []
 	else:
 		level = FoundryLevel.new()
 		Arena.spawn_list = FoundryLevel.SPAWN_POINTS
+		Enemy.doorways = FoundryLevel.DOORWAYS
 	add_child(level)
 
 	fx = Fx.new()
