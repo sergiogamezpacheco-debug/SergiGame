@@ -9,7 +9,8 @@ extends Node3D
 
 ## Muro entre el muelle y la nave (z 0..2), con la puerta en x 44..52. Lo usan los enemigos
 ## para pasar por la puerta cuando el jugador está al otro lado.
-const DOORWAYS := [{"z": 1.0, "half": 1.0, "x_min": 44.0, "x_max": 52.0}]
+## La rampa de la nave ocupa z -3..0 junto al muro: se encara la puerta desde z -5.
+const DOORWAYS := [{"z": 1.0, "half": 1.0, "x_min": 44.0, "x_max": 52.0, "approach": 6.0}]
 const PLAYER_START := Vector3(-52, 0.1, 9)
 const PLAYER_YAW := -PI / 2.0  # mirando al este, hacia las estaciones
 
@@ -205,7 +206,7 @@ func _build_shell() -> void:
 	_solid([56, 58, -4, 12, -48, 18], _m_wall)     # este
 	_solid([-58, 58, -4, 6, 16, 18], Art.metal(Color(0.27, 0.29, 0.33), 3.0, 0.6, 0.0, 1.0, 5.5))    # sur (muelle)
 	# Muro entre muelle y nave (z 0..2) con la puerta del muelle en x[44, 52].
-	# 7 m de alto: los Centinelas pueden pasar volando por encima.
+	# 7 m de alto: las Calaveras pueden pasar volando por encima.
 	_solid([-56, 0, 0, 7, 0, 2], _m_wall)
 	_solid([0, 18.5, 0, 7, 0, 2], _m_wall, true)  # pared del wall-run de la estación 4
 	_solid([18.5, 44, 0, 7, 0, 2], _m_wall)

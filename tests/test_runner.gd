@@ -882,7 +882,7 @@ func test_p4_1_all_weapons_fire() -> void:
 	await _clear_enemies()
 	var names: Array[String] = []
 	for i in player.weapons.count():
-		var e := _spawn_frozen("acechador", Vector3(0, 0, -2))
+		var e := _spawn_frozen("condenado", Vector3(0, 0, -2))
 		await _frames(2)
 		player.weapons.select(i)
 		player.weapons.cooldown = 0.0
@@ -937,8 +937,8 @@ func _wait_damage(seconds: float) -> float:
 
 
 func test_p4_3_enemies_attack() -> void:
-	var cases := [["centinela", Vector3(0, 4.5, -10), 6.0], ["acechador", Vector3(0, 0, -6), 6.0],
-		["chispa", Vector3(0, 0, -10), 5.0], ["bastion", Vector3(0, 0, -2), 6.0]]
+	var cases := [["condenado", Vector3(0, 0, -8), 6.0], ["desgarrador", Vector3(0, 0, -8), 6.0],
+		["calavera", Vector3(0, 4.5, -8), 6.0], ["verdugo", Vector3(0, 0, -6), 6.0], ["ejecutor", Vector3(0, 0, -14), 9.0]]
 	for c in cases:
 		await _reset_player()
 		await _clear_enemies()
@@ -951,11 +951,13 @@ func test_p4_3_enemies_attack() -> void:
 
 
 func test_p4_3b_dodge() -> void:
-	# Saltar la onda del Bastión evita el daño; deslizarse esquiva la embestida del Acechador.
+	# Saltar la onda del golpe de área del Verdugo evita el daño (con el botón táctil de salto).
 	await _reset_player()
 	await _clear_enemies()
-	var b := _arena().spawn("bastion", Vector3(0, 0, -2)) as Bastion
-	b.global_position = Vector3(0, 0, -2)
+	var b := _arena().spawn("verdugo", Vector3(0, 0, 1)) as Verdugo
+	b.global_position = Vector3(0, 0, 1)
+	b.burst_cooldown = 99.0
+	b.slam_cooldown = 0.5
 	var t := 0.0
 	# Salta cuando la onda está a unos 2,5 m, como haría un jugador al verla venir.
 	while t < 6.0:
@@ -968,7 +970,7 @@ func test_p4_3b_dodge() -> void:
 	touch(2, jump_center(), true)
 	touch(2, jump_center(), false)
 	var dmg := await _wait_damage(1.2)
-	check(b.attacks_started > 0 and dmg == 0.0, "P4-3: saltar esquiva la onda del Bastión")
+	check(b.attacks_started > 0 and b.slams > 0 and dmg == 0.0, "P4-3: saltar esquiva la onda del Verdugo")
 	await _clear_enemies()
 
 
@@ -977,51 +979,48 @@ func test_p4_4_enemies_take_damage() -> void:
 	await _clear_enemies()
 	player.weapons.select(0)
 	# Cabeza (punto débil) frente a cuerpo.
-	var e := _spawn_frozen("acechador", Vector3(0, 0, -2))
+	var e := _spawn_frozen("condenado", Vector3(0, 0, -2))
+	var killed := [false]
+	e.killed.connect(func(_x): killed[0] = true)
 	await _frames(2)
-	_aim_at(e.global_position + Vector3(0, 0.75, 0))
+	_aim_at(e.global_position + Vector3(0, 0.9, 0))
 	await _fire_hold(0.4)
 	var body := e.damage_taken
 	await _sec(0.3)
-	_aim_at(e.global_position + Vector3(0, 1.75, -0.1))
+	_aim_at(e.global_position + Vector3(0, 1.72, 0))
 	var before := e.damage_taken
 	await _fire_hold(0.4)
 	var head := e.damage_taken - before
 	check(body > 0.0 and head >= body * 1.9, "P4-4: el punto débil hace daño crítico (cuerpo %.0f, cabeza %.0f)" % [body, head])
-	# Muerte.
-	var killed := [false]
-	e.killed.connect(func(_x): killed[0] = true)
+	# Muerte: animación corta y desaparece.
 	for k in 6:
-		if not is_instance_valid(e):
+		if not is_instance_valid(e) or not e.alive:
 			break
 		player.weapons.cooldown = 0.0
 		await _fire_hold(0.35)
 		await _sec(0.26)
-	check(killed[0] and not is_instance_valid(e) and _arena().alive_enemies.is_empty(), "P4-4: el enemigo muere al llegar a 0 y desaparece")
-	# Escudo del Bastión: de frente bloquea, por detrás el núcleo recibe crítico.
-	var b := _spawn_frozen("bastion", Vector3(0, 0, -4))
-	b.rotation.y = 0  # mira hacia -z ... el jugador está en +z: le ve la espalda
-	b.rotation.y = PI  # ahora mira al jugador (escudo delante)
+	await _sec(1.0)
+	check(killed[0] and not is_instance_valid(e) and _arena().alive_enemies.is_empty(), "P4-4: el enemigo muere al llegar a 0, hace su animación y desaparece")
+	# Blindaje del Verdugo: el cuerpo recibe poco daño; el núcleo del pecho, crítico.
+	var b := _spawn_frozen("verdugo", Vector3(0, 0, -4))
+	b.rotation.y = PI  # mira al jugador
 	await _frames(2)
-	_aim_at(b.global_position + Vector3(0, 1.2, 0))
+	_aim_at(b.global_position + Vector3(0.55, 1.0, 0))
 	await _fire_hold(0.4)
-	var front := b.damage_taken
-	b.rotation.y = 0
-	await _frames(2)
-	_aim_at(b.global_position + Vector3(0, 1.3, 0.7))
+	var armored := b.damage_taken
+	_aim_at(b.global_transform * Vector3(0, 1.85, -0.55))
 	player.weapons.cooldown = 0.0
 	await _fire_hold(0.4)
-	var back := b.damage_taken - front
-	check(front == 0.0 and back >= 25.0 * 2.4, "P4-4: el escudo del Bastión bloquea de frente y el núcleo trasero recibe crítico (%.0f / %.0f)" % [front, back])
-	# Las explosiones ignoran el escudo.
-	b.rotation.y = PI
+	var core := b.damage_taken - armored
+	check(armored > 0.0 and armored <= 25.0 * 0.36 and core >= 25.0 * 2.4, "P4-4: el blindaje del Verdugo reduce el daño y el núcleo del pecho recibe crítico (%.1f / %.1f)" % [armored, core])
+	# Las explosiones también le dañan (reducidas por el blindaje).
 	player.weapons.select(3)
 	player.weapons.cooldown = 0.0
 	var before_m := b.damage_taken
 	_aim_at(b.global_position + Vector3(0, 1.2, 0))
 	await _fire_hold(0.4)
 	await _sec(1.4)
-	check(b.damage_taken > before_m, "P4-4: la explosión del Mortero daña al Bastión aunque tenga el escudo delante (%.0f)" % (b.damage_taken - before_m))
+	check(b.damage_taken > before_m, "P4-4: la explosión del Mortero daña al Verdugo (%.0f)" % (b.damage_taken - before_m))
 	await _clear_enemies()
 
 
@@ -1029,8 +1028,8 @@ func test_p4_5_fire_while_moving() -> void:
 	# Deslizándose: Cadena contra un enemigo delante.
 	await _reset_player()
 	await _clear_enemies()
-	var e := _spawn_frozen("bastion", Vector3(0, 0, -14))
-	e.rotation.y = 0  # espalda al jugador (sin escudo delante)
+	var e := _spawn_frozen("verdugo", Vector3(0, 0, -14))
+	e.rotation.y = PI  # mira al jugador
 	player.weapons.select(2)
 	await _frames(2)
 	var c := stick_center()
@@ -1039,7 +1038,7 @@ func test_p4_5_fire_while_moving() -> void:
 	await _frames(5)
 	touch(2, jump_center(), true)
 	await _sec(0.2)
-	_aim_at(e.global_position + Vector3(0, 1.3, 0.7))
+	_aim_at(e.global_transform * Vector3(0, 1.85, -0.55))
 	var p := look_point()
 	touch(1, p, true)
 	await _sec(0.5)
@@ -1052,13 +1051,13 @@ func test_p4_5_fire_while_moving() -> void:
 	# Saltando: el Pulsador hace +50 % en el aire.
 	await _reset_player()
 	await _clear_enemies()
-	var t := _spawn_frozen("bastion", Vector3(0, 0, -6))
-	t.rotation.y = 0
+	var t := _spawn_frozen("verdugo", Vector3(0, 0, -6))
+	t.rotation.y = PI
 	player.weapons.select(0)
 	touch(2, jump_center(), true)
 	touch(2, jump_center(), false)
 	await _frames(6)
-	_aim_at(t.global_position + Vector3(0, 1.3, 0.7))
+	_aim_at(t.global_transform * Vector3(0, 1.85, -0.55))
 	touch(1, look_point(), true)
 	touch(1, look_point(), false)  # toque rápido: un tiro (semiautomática)
 	var air := t.damage_taken
@@ -1066,8 +1065,7 @@ func test_p4_5_fire_while_moving() -> void:
 	# Corriendo por la pared.
 	await _place_at_wall()
 	await _clear_enemies()
-	var w := _spawn_frozen("bastion", Vector3(-17, 0, -26))
-	w.rotation.y = 0  # espalda hacia el jugador, sin escudo en medio
+	var w := _spawn_frozen("verdugo", Vector3(-17, 0, -26))
 	var ok := await _start_wallrun()
 	player.weapons.select(2)
 	var dmg_w := 0.0
@@ -1123,7 +1121,7 @@ func test_p4_7_performance() -> void:
 	await _reset_player()
 	await _clear_enemies()
 	var a := _arena()
-	var kinds := ["centinela", "acechador", "chispa", "bastion", "centinela", "acechador", "bastion", "centinela", "acechador", "bastion"]
+	var kinds := ["condenado", "desgarrador", "calavera", "verdugo", "ejecutor", "condenado", "desgarrador", "calavera", "condenado", "ejecutor"]
 	for i in kinds.size():
 		var e := a.spawn(kinds[i], Arena.spawn_list[i % Arena.spawn_list.size()])
 		e.global_position = Arena.spawn_list[i % Arena.spawn_list.size()]
@@ -1163,12 +1161,12 @@ func test_p5_enemies_not_stuck() -> void:
 		player.global_position = spots[spot]
 		player.velocity = Vector3.ZERO
 		var i := 0
-		for k in ["acechador", "acechador", "bastion", "bastion", "chispa", "centinela", "centinela"]:
+		for k in ["desgarrador", "desgarrador", "verdugo", "condenado", "condenado", "calavera", "ejecutor"]:
 			var pnt: Vector3 = Arena.spawn_list[i % Arena.spawn_list.size()]
 			i += 3
 			_arena().spawn(k, pnt).global_position = pnt
 		var last := {}
-		var path := {}  # recorrido acumulado (no desplazamiento: los Centinelas van y vienen de lado)
+		var path := {}  # recorrido acumulado (no desplazamiento: los que disparan van y vienen de lado)
 		var prev := {}
 		var stuck: Array[String] = []
 		for t in 10 * 60:
@@ -1183,11 +1181,11 @@ func test_p5_enemies_not_stuck() -> void:
 				for e: Enemy in _arena().alive_enemies:
 					var id: int = e.get_instance_id()
 					var d: float = Vector2(e.global_position.x - player.global_position.x, e.global_position.z - player.global_position.z).length()
-					# A distancia: el Centinela dispara desde lejos. Si el jugador está en una plataforma
+					# A distancia: los que disparan pueden quedarse quietos si te ven. Si el jugador está en una plataforma
 					# alta, los enemigos de suelo esperan al pie (no pueden subir): no es atasco.
-					var ranged_ok := e is Centinela and e.can_see_player()
+					var ranged_ok := not (e is Desgarrador) and e.can_see_player()
 					var waiting_below := player.global_position.y - e.global_position.y > 2.0 and d < 9.0
-					if last.has(id) and (float(path.get(id, 0.0)) < 0.5 or (not e is Centinela and e.global_position.distance_to(last[id]) < 0.5)) and d > 4.0 and not ranged_ok and not waiting_below:
+					if last.has(id) and (float(path.get(id, 0.0)) < 0.5 or (e is Desgarrador and e.global_position.distance_to(last[id]) < 0.5)) and d > 4.0 and not ranged_ok and not waiting_below:
 						stuck.append("%s en %s" % [e.enemy_name, str(e.global_position.snapped(Vector3.ONE))])
 					last[id] = e.global_position
 					path[id] = 0.0

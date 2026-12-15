@@ -18,7 +18,7 @@ func _run() -> void:
 		await get_tree().physics_frame
 	var player: Player = main.player
 	player.invulnerable = true
-	for k in [["centinela", Vector3(-4, 4, -8)], ["acechador", Vector3(3, 0, -9)], ["bastion", Vector3(-1, 0, -14)]]:
+	for k in [["calavera", Vector3(-4, 4, -8)], ["desgarrador", Vector3(3, 0, -9)], ["verdugo", Vector3(-1, 0, -14)]]:
 		main.arena.spawn(k[0], k[1]).global_position = k[1]
 	main.arena.wave = 3
 	main.arena.wave_started.emit(3)

@@ -1,6 +1,6 @@
 class_name Arena
 extends Node3D
-## Oleadas de enemigos en la sala de pruebas.
+## Oleadas de enemigos (los cinco del infierno tecnológico).
 ## Al morir, el jugador reaparece al instante y la oleada actual vuelve a empezar.
 
 signal wave_started(number: int)
@@ -12,10 +12,10 @@ const BREAK_TIME := 3.0
 
 ## Composición de cada oleada. Después de la última se repiten con más enemigos.
 const WAVES := [
-	{"chispa": 3, "acechador": 2},
-	{"centinela": 2, "acechador": 2, "chispa": 3},
-	{"bastion": 1, "centinela": 2, "chispa": 4},
-	{"bastion": 1, "acechador": 3, "centinela": 2, "chispa": 4},
+	{"condenado": 3, "desgarrador": 2},
+	{"condenado": 3, "calavera": 2, "desgarrador": 2},
+	{"verdugo": 1, "condenado": 2, "ejecutor": 1, "desgarrador": 2},
+	{"verdugo": 1, "calavera": 2, "ejecutor": 2, "condenado": 3, "desgarrador": 2},
 ]
 const SPAWN_POINTS := [
 	Vector3(-30, 0.5, -30), Vector3(30, 0.5, -30), Vector3(0, 0.5, -36), Vector3(-34, 0.5, 0),
@@ -62,6 +62,9 @@ func _clear() -> void:
 		if is_instance_valid(e):
 			e.queue_free()
 	alive_enemies.clear()
+	# Los que están haciendo la animación de muerte también se retiran.
+	for e in get_tree().get_nodes_in_group("dying_enemies"):
+		e.queue_free()
 	if EnemyProjectiles.instance:
 		EnemyProjectiles.instance.clear()
 
@@ -84,10 +87,11 @@ func _begin_wave(n: int) -> void:
 
 static func create_enemy(kind: String) -> Enemy:
 	match kind:
-		"centinela": return Centinela.new()
-		"acechador": return Acechador.new()
-		"chispa": return Chispa.new()
-		"bastion": return Bastion.new()
+		"condenado": return Condenado.new()
+		"desgarrador": return Desgarrador.new()
+		"calavera": return Calavera.new()
+		"verdugo": return Verdugo.new()
+		"ejecutor": return Ejecutor.new()
 	return null
 
 
@@ -95,7 +99,11 @@ func spawn(kind: String, pos: Vector3) -> Enemy:
 	var e := create_enemy(kind)
 	e.player = player
 	add_child(e)
-	e.global_position = pos + (Vector3(0, 4, 0) if e is Centinela else Vector3.ZERO)
+	# Los invocados por la arena saben dónde empezó el jugador (lo "oyen"), pero solo
+	# atacan cuando lo ven: no detectan a través de paredes.
+	e.aware = true
+	e.last_seen_pos = player.global_position if player else pos
+	e.global_position = pos + (Vector3(0, 4, 0) if e is Calavera else Vector3.ZERO)
 	e.killed.connect(_on_killed)
 	alive_enemies.append(e)
 	if Fx.instance:
@@ -105,8 +113,7 @@ func spawn(kind: String, pos: Vector3) -> Enemy:
 
 func _on_killed(e: Enemy) -> void:
 	alive_enemies.erase(e)
-	if not (e is Chispa and (e as Chispa).exploded):
-		kills += 1
+	kills += 1
 	enemies_changed.emit(remaining())
 
 

@@ -32,6 +32,20 @@ func _ready() -> void:
 	_make("enemy_shot", 0.15, 500, 900, 0.2, 14.0, 0.4)
 	_make("warn", 0.20, 1000, 1000, 0.0, 6.0, 0.3)
 	_make("overheat", 0.30, 400, 150, 0.7, 8.0, 0.5)
+	_make("armor", 0.07, 2600, 1800, 0.15, 45.0, 0.3)       # impacto que rebota en blindaje
+	# Enemigos del infierno tecnológico (provisionales, generados por código).
+	_make("mech_shot", 0.10, 650, 250, 0.45, 26.0, 0.45)    # ráfaga del Condenado
+	_make("mech_alert", 0.25, 220, 330, 0.35, 8.0, 0.4)     # Condenado: te ha visto
+	_make("growl", 0.35, 90, 60, 0.75, 5.0, 0.55)           # Desgarrador: va a embestir
+	_make("claw", 0.08, 1800, 600, 0.7, 35.0, 0.45)         # Desgarrador: zarpazo
+	_make("fireball", 0.30, 160, 380, 0.85, 7.0, 0.55)      # Calavera: bola de fuego
+	_make("skull_cackle", 0.30, 700, 1200, 0.3, 9.0, 0.3)   # Calavera: carga
+	_make("heavy_shot", 0.28, 140, 45, 0.8, 9.0, 0.8)       # Verdugo: proyectil pesado
+	_make("slam_warn", 0.60, 80, 160, 0.5, 2.5, 0.6)        # Verdugo: va a golpear el suelo
+	_make("sniper_charge", 0.30, 1200, 2400, 0.05, 3.0, 0.3)# Ejecutor: apuntando
+	_make("sniper_shot", 0.35, 2600, 120, 0.55, 10.0, 0.9)  # Ejecutor: disparo
+	_make("mech_death", 0.55, 300, 40, 0.7, 5.5, 0.7)
+	_make("creature_death", 0.45, 260, 70, 0.6, 6.5, 0.7)
 
 
 func play(name: String, pitch := 1.0, volume_db := 0.0) -> void:

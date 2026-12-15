@@ -88,7 +88,7 @@ func _run() -> void:
 	player.yaw = 0
 	player.pitch = 0.05
 	player.add_look(0, 0)
-	for k in [["centinela", Vector3(-4, 4, -8)], ["acechador", Vector3(3, 0, -9)], ["bastion", Vector3(-1, 0, -14)], ["chispa", Vector3(5, 0, -5)]]:
+	for k in [["calavera", Vector3(-4, 4, -8)], ["desgarrador", Vector3(3, 0, -9)], ["verdugo", Vector3(-1, 0, -14)], ["condenado", Vector3(5, 0, -5)], ["ejecutor", Vector3(-7, 0, -12)]]:
 		main.arena.spawn(k[0], k[1]).global_position = k[1]
 	player.weapons.select(2)
 	for i in 30:

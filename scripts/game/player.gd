@@ -98,6 +98,7 @@ var _want_stand := false
 
 
 func _ready() -> void:
+	add_to_group("player")
 	_capsule = CapsuleShape3D.new()
 	_capsule.radius = 0.4
 	_capsule.height = STAND_HEIGHT

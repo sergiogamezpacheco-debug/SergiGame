@@ -84,7 +84,7 @@ func _run() -> void:
 	player.move_input = Vector2.ZERO
 	# Combate en la nave.
 	await _view(Vector3(0, 0.1, -2), 0, 4)
-	for k in [["centinela", Vector3(-6, 4, -16)], ["acechador", Vector3(4, 0, -16)], ["bastion", Vector3(-2, 0, -36)], ["chispa", Vector3(8, 0, -20)]]:
+	for k in [["calavera", Vector3(-6, 4, -16)], ["desgarrador", Vector3(4, 0, -16)], ["verdugo", Vector3(-2, 0, -36)], ["condenado", Vector3(8, 0, -20)], ["ejecutor", Vector3(-10, 0, -22)]]:
 		main.arena.spawn(k[0], k[1]).global_position = k[1]
 	player.weapons.select(1)
 	for i in 30:

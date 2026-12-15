@@ -2,7 +2,7 @@
 
 FPS móvil frenético (Android). Proyecto en **Godot 4.8**.
 
-Estado: **Fase 7, movimiento ultrarrápido** (sobre la Fase 6, protagonista y mapa de prueba). Se juega en la Fundición Ceniza-4 (muelle de aprendizaje + nave de combate), con los brazos de Esquirla en primera persona. **No es un juego terminado**: falta más contenido (niveles, menús, progresión, sonido definitivo) y probarlo a fondo en móviles reales. Todos los valores son provisionales.
+Estado: **enemigos del infierno tecnológico** (Condenado, Desgarrador, Calavera, Verdugo y Ejecutor), sobre el movimiento ultrarrápido de la Fase 7 y el mapa de la Fase 6. Se juega en la Fundición Ceniza-4 (muelle de aprendizaje + nave de combate), con los brazos de Esquirla en primera persona. **No es un juego terminado**: falta más contenido (niveles, menús, progresión, sonido definitivo) y probarlo a fondo en móviles reales. Todos los valores son provisionales.
 
 ## Probar la demo en Android
 
@@ -75,3 +75,4 @@ Se ejecutan también en GitHub Actions antes de compilar el APK.
 - [Fase 5: integración, optimización y pruebas](docs/fase5-integracion.md)
 - [Fase 6: protagonista y mapa de prueba](docs/fase6-personaje-y-mapa.md)
 - [Fase 7: movimiento ultrarrápido](docs/fase7-movimiento.md)
+- [Enemigos del infierno tecnológico](docs/enemigos-infierno.md)

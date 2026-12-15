@@ -307,12 +307,12 @@ func test_enemies_not_stuck() -> void:
 		player.global_position = spots[spot]
 		player.velocity = Vector3.ZERO
 		var i := 0
-		for k in ["acechador", "acechador", "bastion", "chispa", "chispa", "centinela", "centinela"]:
+		for k in ["desgarrador", "desgarrador", "verdugo", "condenado", "condenado", "calavera", "ejecutor"]:
 			var pnt: Vector3 = Arena.spawn_list[i % Arena.spawn_list.size()]
 			i += 3
 			main.arena.spawn(k, pnt).global_position = pnt
 		var last := {}
-		var path := {}  # recorrido acumulado (no desplazamiento: los Centinelas van y vienen de lado)
+		var path := {}  # recorrido acumulado (no desplazamiento: los que disparan van y vienen de lado)
 		var prev := {}
 		var stuck: Array[String] = []
 		for t in 12 * 60:
@@ -328,9 +328,9 @@ func test_enemies_not_stuck() -> void:
 				for e: Enemy in main.arena.alive_enemies:
 					var id: int = e.get_instance_id()
 					var d: float = Vector2(e.global_position.x - player.global_position.x, e.global_position.z - player.global_position.z).length()
-					var ranged_ok := e is Centinela and e.can_see_player()
+					var ranged_ok := not (e is Desgarrador) and e.can_see_player()
 					var waiting_below := player.global_position.y - e.global_position.y > 2.0 and d < 12.0
-					if last.has(id) and (float(path.get(id, 0.0)) < 0.5 or (not e is Centinela and e.global_position.distance_to(last[id]) < 0.5)) and d > 4.0 and not ranged_ok and not waiting_below:
+					if last.has(id) and (float(path.get(id, 0.0)) < 0.5 or (e is Desgarrador and e.global_position.distance_to(last[id]) < 0.5)) and d > 4.0 and not ranged_ok and not waiting_below:
 						stuck.append("%s en %s" % [e.enemy_name, str(e.global_position.snapped(Vector3.ONE))])
 					last[id] = e.global_position
 					path[id] = 0.0
@@ -353,7 +353,7 @@ func test_performance() -> void:
 			lights += 1
 	for k in 10:
 		var p: Vector3 = Arena.spawn_list[k % Arena.spawn_list.size()]
-		main.arena.spawn(["centinela", "acechador", "bastion", "chispa"][k % 4], p).global_position = p
+		main.arena.spawn(["condenado", "desgarrador", "calavera", "verdugo", "ejecutor"][k % 5], p).global_position = p
 	var sum := 0.0
 	for i in 120:
 		await get_tree().physics_frame

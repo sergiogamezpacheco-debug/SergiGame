@@ -1,7 +1,9 @@
 class_name Enemy
 extends CharacterBody3D
-## Base de los enemigos: vida, punto débil, escudo opcional, reacción al impacto,
-## estallido al morir y utilidades de percepción. Cada enemigo concreto programa _ai().
+## Base de los enemigos del infierno tecnológico: vida, punto débil, blindaje, escudo
+## opcional, reacción al impacto, animación de muerte, percepción (no ven a través de
+## paredes), avisos de ataque (brillo, láser, anillo en el suelo) y sonidos propios.
+## Cada enemigo concreto programa _build() (modelo y colisiones) y _ai() (comportamiento).
 
 signal killed(enemy: Enemy)
 
@@ -13,6 +15,10 @@ var health := 50.0
 var color := Color(1, 0.3, 0.3)
 var radius := 0.6                 # radio aproximado (para explosiones y contacto)
 var crit_multiplier := 2.0
+var armor_multiplier := 1.0       # daño fuera del punto débil (Verdugo: blindaje, < 1)
+var sight_range := 45.0           # más lejos no detecta al jugador
+var death_time := 0.8             # duración de la animación de muerte
+var death_sound := "mech_death"
 var uses_gravity := true
 var player: Player
 var alive := true
@@ -21,6 +27,8 @@ var weak_shape: CollisionShape3D
 var shield_shape: CollisionShape3D
 var visual: Node3D
 var _mats: Array[StandardMaterial3D] = []
+var _glow: Dictionary = {}        # material -> emisión base (los avisos la cambian con set_glow)
+var _glow_dirty := true           # solo se tocan los materiales cuando algo cambia
 var _flash := 0.0
 var _jolt := Vector3.ZERO
 
@@ -30,12 +38,24 @@ var _detour_time := 0.0
 var _side := 0.0
 
 ## Puertas del nivel: muros largos que solo se cruzan por un hueco. Cada una es
-## {"z": centro del muro, "half": medio grosor, "x_min", "x_max": hueco}. Si el jugador
+## {"z": centro del muro, "half": medio grosor, "x_min", "x_max": hueco, "approach": distancia
+## al muro desde la que se encara el hueco (opcional)}. Si el jugador
 ## está al otro lado del muro, el enemigo va primero hacia el hueco en vez de empujar
 ## contra el muro. La define cada nivel (vacía en la sala de pruebas).
 static var doorways: Array = []
 var stuck_time := 0.0        # segundos seguidos intentando moverse sin conseguirlo
 var relocations := 0
+
+# Percepción. La línea de visión se comprueba cada ~0,15 s (escalonado entre enemigos)
+# en vez de en cada fotograma, para ahorrar rayos en móvil.
+var aware := false                # ha detectado al jugador
+var last_seen_pos := Vector3.ZERO
+var time_since_seen := 999.0
+var _sees := false
+var _sight_timer := 0.0
+var anim_time := 0.0              # reloj para las animaciones procedurales
+var bob := Vector3.ZERO           # desplazamiento de la animación (pasos), se suma a la sacudida
+var _dying := -1.0
 
 # Estadísticas para pruebas.
 var attacks_started := 0
@@ -50,6 +70,8 @@ func _ready() -> void:
 	add_child(visual)
 	_build()
 	health = max_health
+	_sight_timer = randf() * 0.15
+	anim_time = randf() * 10.0
 
 
 ## Construye malla y colisiones. Lo implementa cada enemigo.
@@ -69,13 +91,114 @@ func vulnerable_multiplier() -> float:
 
 # ------------------------------------------------------------------ construcción
 
-func make_mat(c: Color, emissive := 0.15) -> StandardMaterial3D:
+func make_mat(c: Color, emissive := 0.15, metallic := 0.0, rough := 1.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
+	m.metallic = metallic
+	m.roughness = rough
 	m.emission_enabled = true
 	m.emission = c * emissive
 	_mats.append(m)
+	_glow[m] = c * emissive
 	return m
+
+
+## Material que brilla (ojos, núcleos, cañones). energy multiplica el color.
+func glow_mat(c: Color, energy := 1.5) -> StandardMaterial3D:
+	return make_mat(c, energy)
+
+
+## Cambia el brillo base de un material (avisos de ataque). El destello de impacto se suma.
+func set_glow(m: StandardMaterial3D, c: Color) -> void:
+	if _glow[m] != c:
+		_glow[m] = c
+		_glow_dirty = true
+
+
+static func cylinder(r_top: float, r_bottom: float, h: float, seg := 8) -> CylinderMesh:
+	var m := CylinderMesh.new()
+	m.top_radius = r_top
+	m.bottom_radius = r_bottom
+	m.height = h
+	m.radial_segments = seg
+	m.rings = 1
+	return m
+
+
+static func prism(size: Vector3) -> PrismMesh:
+	var m := PrismMesh.new()
+	m.size = size
+	return m
+
+
+## Nodo pivote para animar una parte (pierna, brazo, mandíbula) girándola.
+func add_pivot(pos: Vector3, parent: Node3D = null) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	(parent if parent else visual).add_child(n)
+	return n
+
+
+# ------------------------------------------------------------------ avisos de ataque
+
+static var _warn_mat: StandardMaterial3D
+static var _laser_mat: StandardMaterial3D
+
+
+static func _warn_material() -> StandardMaterial3D:
+	if _warn_mat == null:
+		_warn_mat = StandardMaterial3D.new()
+		_warn_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_warn_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_warn_mat.albedo_color = Color(1, 0.12, 0.05, 0.45)
+		_warn_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _warn_mat
+
+
+## Láser de puntería (Ejecutor): una barra fina sin sombreado, fuera de la jerarquía.
+func make_laser(c := Color(1, 0.05, 0.05)) -> MeshInstance3D:
+	if _laser_mat == null:
+		_laser_mat = StandardMaterial3D.new()
+		_laser_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_laser_mat.albedo_color = c
+	var mi := MeshInstance3D.new()
+	mi.mesh = box(Vector3(1, 1, 1))
+	mi.material_override = _laser_mat
+	mi.top_level = true
+	mi.visible = false
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
+
+
+func set_laser(mi: MeshInstance3D, from: Vector3, to: Vector3, width: float) -> void:
+	var d := to - from
+	var l := d.length()
+	if l < 0.01:
+		mi.visible = false
+		return
+	mi.visible = true
+	var up := Vector3.UP if absf(d.normalized().y) < 0.95 else Vector3.RIGHT
+	mi.global_transform = Transform3D(Basis.looking_at(d, up), from + d * 0.5)
+	mi.scale = Vector3(width, width, l)
+
+
+## Anillo rojo en el suelo que marca el alcance de un ataque de área.
+func make_ground_warning(r: float) -> MeshInstance3D:
+	var tm := TorusMesh.new()
+	tm.inner_radius = r - 0.25
+	tm.outer_radius = r
+	tm.rings = 32
+	tm.ring_segments = 4
+	var mi := MeshInstance3D.new()
+	mi.mesh = tm
+	mi.material_override = _warn_material()
+	mi.top_level = true
+	mi.visible = false
+	mi.scale = Vector3(1, 0.05, 1)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	return mi
 
 
 func add_mesh(mesh: Mesh, pos: Vector3, mat: StandardMaterial3D, parent: Node3D = null) -> MeshInstance3D:
@@ -127,22 +250,44 @@ func apply_damage(amount: float, point: Vector3, shape_idx: int) -> Dictionary:
 			Fx.instance.spark(point, Color(0.5, 0.8, 1.0), 1.3)
 		Sfx.play("hit", 0.6, -4.0)
 		return {"blocked": true}
-	var crit := weak_shape != null and node == weak_shape
-	var dmg := amount * (crit_multiplier if crit else 1.0) * vulnerable_multiplier()
+	var crit := _is_weak(node)
+	var armored := not crit and armor_multiplier < 1.0
+	var dmg := amount * (crit_multiplier if crit else armor_multiplier) * vulnerable_multiplier()
 	if Fx.instance:
-		Fx.instance.spark(point, Color(1, 1, 1) if crit else Color(1, 0.9, 0.4), 1.8 if crit else 1.0)
-	Sfx.play("crit" if crit else "hit")
-	return _take(dmg, point, crit)
+		if crit:
+			Fx.instance.spark(point, Color(1, 1, 1), 1.8)
+		elif armored:
+			Fx.instance.spark(point, Color(0.7, 0.7, 0.75), 0.7)  # chispa gris: rebota en el blindaje
+		else:
+			Fx.instance.spark(point, Color(1, 0.9, 0.4), 1.0)
+	Sfx.play("crit" if crit else ("armor" if armored else "hit"))
+	var res := _take(dmg, point, crit)
+	res["armored"] = armored
+	return res
 
 
-## Daño en área (explosiones): ignora escudos y puntos débiles.
+## Puntos débiles: weak_shape y, si el enemigo tiene varios, los de weak_shapes.
+var weak_shapes: Array[CollisionShape3D] = []
+
+
+func _is_weak(node: Node) -> bool:
+	if node == null:
+		return false
+	return node == weak_shape or weak_shapes.has(node)
+
+
+## Daño en área (explosiones): ignora escudos y puntos débiles; el blindaje sí lo reduce.
 func apply_area_damage(amount: float, point: Vector3) -> Dictionary:
 	if not alive:
 		return {}
-	return _take(amount * vulnerable_multiplier(), point, false)
+	return _take(amount * armor_multiplier * vulnerable_multiplier(), point, false)
 
 
 func _take(dmg: float, point: Vector3, crit: bool) -> Dictionary:
+	if not aware and player:
+		# Recibir un disparo le hace detectar al jugador aunque no lo viera.
+		aware = true
+		last_seen_pos = player.global_position
 	health -= dmg
 	damage_taken += dmg
 	_flash = 0.12
@@ -158,14 +303,44 @@ func _on_damaged(_dmg: float) -> void:
 	pass
 
 
+## Muerte: deja de colisionar al instante (las balas lo atraviesan), avisa a la arena y
+## reproduce una animación corta (se desploma, chisporrotea y estalla). No bloquea nada.
 func die() -> void:
 	if not alive:
 		return
 	alive = false
+	remove_from_group("enemies")
+	add_to_group("dying_enemies")
+	set_physics_process(true)  # la animación de muerte corre aunque estuviera congelado
+	collision_layer = 0
+	collision_mask = WeaponController.LAYER_WORLD
 	if Fx.instance:
-		Fx.instance.burst(global_position + Vector3(0, radius, 0), color, 12, 8.0)
+		Fx.instance.burst(global_position + Vector3(0, radius, 0), color, 8, 6.0)
 	Sfx.play("kill")
+	Sfx.play(death_sound, 1.0, -3.0)
+	_on_death()
 	killed.emit(self)
+	_dying = 0.0
+
+
+## Para apagar láseres, avisos, etc. al morir.
+func _on_death() -> void:
+	pass
+
+
+## Animación de muerte por defecto: se inclina y cae, se hunde un poco y se apaga.
+## k va de 0 a 1. Los voladores caen por gravedad (ver _physics_process).
+func _death_anim(k: float) -> void:
+	visual.rotation.x = -k * 1.4
+	visual.position.y = -k * 0.4 * radius
+	var dim := 1.0 - k
+	for m: StandardMaterial3D in _mats:
+		m.emission = Color(1, 0.5, 0.2) * (1.0 - k) * 0.8 + (_glow[m] as Color) * dim
+
+
+func _finish_death() -> void:
+	if Fx.instance:
+		Fx.instance.burst(global_position + Vector3(0, radius * 0.5, 0), Color(1, 0.4, 0.1), 10, 7.0)
 	queue_free()
 
 
@@ -183,29 +358,59 @@ func distance_to_player() -> float:
 	return global_position.distance_to(player.global_position)
 
 
-## Línea de visión hacia el jugador (solo la geometría del mundo la bloquea).
+## Línea de visión hacia el jugador (solo la geometría del mundo la bloquea): no ve a
+## través de paredes. Se usa el resultado guardado; se renueva cada ~0,15 s.
 func can_see_player() -> bool:
+	return _sees
+
+
+func _raw_can_see() -> bool:
 	if player == null:
+		return false
+	if eye_position().distance_to(player_target()) > sight_range:
 		return false
 	var q := PhysicsRayQueryParameters3D.create(eye_position(), player_target(), WeaponController.LAYER_WORLD)
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
+func _update_perception(delta: float) -> void:
+	_sight_timer -= delta
+	time_since_seen += delta
+	if _sight_timer <= 0.0:
+		_sight_timer = 0.15
+		_sees = _raw_can_see()
+		if _sees:
+			aware = true
+			last_seen_pos = player.global_position
+			time_since_seen = 0.0
+
+
+## Fuerza a renovar la visión ya (para pruebas y tras teletransportes).
+func refresh_sight() -> void:
+	_sight_timer = 0.0
+	_update_perception(0.0)
+
+
 func flat_dir_to_player() -> Vector3:
-	var d := player.global_position - global_position
-	var via := _doorway_target()
+	return flat_dir_to(player.global_position)
+
+
+## Dirección hacia un punto, pasando por la puerta si hay un muro largo en medio.
+func flat_dir_to(goal: Vector3) -> Vector3:
+	var d := goal - global_position
+	var via := _doorway_target(goal)
 	if via != Vector3.INF:
 		d = via - global_position
 	d.y = 0
 	return d.normalized() if d.length() > 0.01 else Vector3.FORWARD
 
 
-func _doorway_target() -> Vector3:
+func _doorway_target(goal: Vector3) -> Vector3:
 	for door: Dictionary in doorways:
 		var zc: float = door["z"]
-		var margin: float = float(door["half"]) + 1.5
+		var margin: float = float(door.get("approach", float(door["half"]) + 1.5))
 		var me := global_position.z - zc
-		var him := player.global_position.z - zc
+		var him := goal.z - zc
 		if signf(me) == signf(him) or absf(me) < 0.01:
 			continue
 		var x_min: float = door["x_min"] + 1.0
@@ -213,7 +418,7 @@ func _doorway_target() -> Vector3:
 		var x := global_position.x
 		if x >= x_min and x <= x_max:
 			# Ya está frente al hueco: lo cruza recto.
-			return Vector3((x_min + x_max) * 0.5 if absf(me) > margin else x, 0, player.global_position.z)
+			return Vector3((x_min + x_max) * 0.5 if absf(me) > margin else x, 0, goal.z)
 		return Vector3((x_min + x_max) * 0.5, 0, zc + signf(me) * margin)
 	return Vector3.INF
 
@@ -221,7 +426,32 @@ func _doorway_target() -> Vector3:
 ## Dirección para perseguir al jugador rodeando paredes: si choca de frente contra una pared,
 ## la bordea por un lado hasta pasarla; si se atasca en una esquina, cambia de lado.
 func chase_dir(delta: float) -> Vector3:
-	var want := flat_dir_to_player()
+	return nav_dir(flat_dir_to_player(), delta)
+
+
+## Va hacia un punto (p. ej. donde vio al jugador por última vez) rodeando paredes.
+func go_to_dir(target: Vector3, delta: float) -> Vector3:
+	var d := target - global_position
+	d.y = 0
+	return nav_dir(flat_dir_to(target) if d.length() > 0.01 else Vector3.ZERO, delta)
+
+
+## Dirección de búsqueda: si ve al jugador, hacia él; si no, hacia donde lo vio por última
+## vez (no sabe dónde está a través de las paredes). Sin haberlo visto nunca, se queda quieto.
+func hunt_dir(delta: float) -> Vector3:
+	if can_see_player():
+		return chase_dir(delta)
+	if not aware:
+		return Vector3.ZERO
+	if global_position.distance_to(last_seen_pos) < 1.5 or time_since_seen > 8.0:
+		# Llegó y no lo encuentra: lo busca hacia donde está (como si lo oyera), sin atajos.
+		return chase_dir(delta)
+	return go_to_dir(last_seen_pos, delta)
+
+
+func nav_dir(want: Vector3, delta: float) -> Vector3:
+	if want == Vector3.ZERO:
+		return want
 	if is_on_wall():
 		var n := get_wall_normal()
 		n.y = 0.0
@@ -247,8 +477,24 @@ func chase_dir(delta: float) -> Vector3:
 		stuck_time = 0.0
 	if _detour_time > 0.0:
 		_detour_time -= delta
+		# En una esquina (dos paredes a la vez): si el rodeo empuja contra alguna, el otro lado.
+		if _pushes_into_wall(_detour):
+			if not _pushes_into_wall(-_detour):
+				_detour = -_detour
+				_side = -_side
+			else:
+				_detour = (-want).normalized()
 		return _detour
 	return want
+
+
+func _pushes_into_wall(dir: Vector3) -> bool:
+	for i in get_slide_collision_count():
+		var n := get_slide_collision(i).get_normal()
+		n.y = 0.0
+		if n.length() > 0.5 and dir.dot(n.normalized()) < -0.3:
+			return true
+	return false
 
 
 func face(dir: Vector3, max_turn: float) -> void:
@@ -261,8 +507,24 @@ func face(dir: Vector3, max_turn: float) -> void:
 # ------------------------------------------------------------------ bucle
 
 func _physics_process(delta: float) -> void:
+	if _dying >= 0.0:
+		_dying += delta
+		var k := clampf(_dying / death_time, 0.0, 1.0)
+		velocity.x = move_toward(velocity.x, 0.0, delta * 20.0)
+		velocity.z = move_toward(velocity.z, 0.0, delta * 20.0)
+		if not is_on_floor():
+			velocity.y -= GRAVITY * delta
+		else:
+			velocity.y = 0.0
+		move_and_slide()
+		_death_anim(k)
+		if k >= 1.0:
+			_finish_death()
+		return
 	if not alive or player == null:
 		return
+	anim_time += delta
+	_update_perception(delta)
 	if uses_gravity and not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	_ai(delta)
@@ -273,11 +535,14 @@ func _physics_process(delta: float) -> void:
 	# Reacción visual al impacto: destello y pequeña sacudida (sin aturdir).
 	if _flash > 0.0:
 		_flash -= delta
-	var k := clampf(_flash / 0.12, 0.0, 1.0)
-	for m in _mats:
-		m.emission = m.albedo_color * 0.15 + Color(1, 1, 1) * k * 1.5
+		_glow_dirty = true
+	if _glow_dirty:
+		var k := clampf(_flash / 0.12, 0.0, 1.0)
+		for m: StandardMaterial3D in _mats:
+			m.emission = (_glow[m] as Color) + Color(1, 1, 1) * k * 1.5
+		_glow_dirty = false
 	_jolt = _jolt.move_toward(Vector3.ZERO, delta * 1.5)
-	visual.position = _jolt
+	visual.position = _jolt + bob
 	if global_position.y < -30.0:
 		die()
 
