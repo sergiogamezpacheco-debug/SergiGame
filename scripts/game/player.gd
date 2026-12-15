@@ -37,7 +37,7 @@ const SLIDE_OVER_RUN := 4.0
 
 const STAMINA_MAX := 100.0
 const HEALTH_MAX := 100.0
-const SPAWN_POINT := Vector3(0, 1, 6)
+const SPAWN_POINT := Vector3(0, 1, 6)  # sala de pruebas; cada nivel puede cambiarlo
 const STAMINA_MIN_START := 10.0   # PROVISIONAL: mínimo para empezar a deslizar o correr por la pared
 
 ## Entrada del joystick: x = lateral, y = adelante (+) / atrás (-). Longitud 0..1.
@@ -86,6 +86,7 @@ var wallrun_count := 0
 
 var camera: Camera3D
 var weapons: WeaponController
+var arms: FirstPersonArms
 var _shape: CollisionShape3D
 var _capsule: CapsuleShape3D
 var _want_stand := false
@@ -108,10 +109,13 @@ func _ready() -> void:
 	camera.current = true
 
 	collision_layer = WeaponController.LAYER_PLAYER
-	collision_mask = WeaponController.LAYER_WORLD
+	collision_mask = WeaponController.LAYER_WORLD | WeaponController.LAYER_PLAYER_ONLY
 	weapons = WeaponController.new()
 	add_child(weapons)
 	weapons.setup(camera, self)
+	arms = FirstPersonArms.new()
+	camera.add_child(arms)
+	arms.setup(self)
 	floor_snap_length = 0.3
 
 
@@ -451,6 +455,21 @@ func _wish_dir() -> Vector3:
 	return Basis(Vector3.UP, yaw) * Vector3(move_input.x, 0, -move_input.y)
 
 
+const FOV_BASE := 90.0
+const FOV_BOOST := 8.0
+
+
+## Campo de visión algo más abierto a gran velocidad (efecto de velocidad, desactivable).
+func _process(delta: float) -> void:
+	if camera == null:
+		return
+	var target := FOV_BASE
+	if bool(Settings.get_value("speed_effects")):
+		var hs := Vector2(velocity.x, velocity.z).length()
+		target += FOV_BOOST * clampf((hs - 16.0) / 20.0, 0.0, 1.0)
+	camera.fov = lerpf(camera.fov, target, minf(delta * 6.0, 1.0))
+
+
 func _physics_process(delta: float) -> void:
 	_reattach_timer = maxf(_reattach_timer - delta, 0.0)
 	if is_on_floor() and velocity.y <= 0.0:
@@ -521,13 +540,17 @@ func _physics_process(delta: float) -> void:
 		respawn()
 
 
+var spawn_point := SPAWN_POINT
+var spawn_yaw := 0.0
+
+
 func respawn() -> void:
-	global_position = SPAWN_POINT
+	global_position = spawn_point
 	health = HEALTH_MAX
 	_since_damage = 100.0
 	_shake = 0.0
 	velocity = Vector3.ZERO
-	yaw = 0
+	yaw = spawn_yaw
 	pitch = 0
 	is_wall_running = false
 	wall_residual = 0.0

@@ -15,6 +15,7 @@ var wheel: WeaponWheelControl
 var crosshair: Crosshair
 var stamina_bar: StaminaBar
 var combat: CombatOverlay
+var speed_lines: SpeedLines
 var arena: Arena
 
 var root: Control
@@ -65,6 +66,10 @@ func setup(p: Player) -> void:
 	stamina_bar.player = player
 	stamina_bar.anchor_control = jump_button
 	root.add_child(stamina_bar)
+
+	speed_lines = SpeedLines.new()
+	speed_lines.player = player
+	root.add_child(speed_lines)
 
 	combat = CombatOverlay.new()
 	root.add_child(combat)
@@ -323,6 +328,7 @@ func _build_settings_panel() -> void:
 	_row(v, "Límite de FPS", _options("fps_limit", ["30", "60", "Sin límite"], [30, 60, 0]))
 	_row(v, "Resolución 3D", _options("render_scale", ["Automática", "100 %", "85 %", "70 %"], [0.0, 1.0, 0.85, 0.7]))
 	v.add_child(_check("Sacudida de cámara", "camera_shake"))
+	v.add_child(_check("Efectos de velocidad (líneas y campo de visión)", "speed_effects"))
 
 	var test_title := Label.new()
 	test_title.text = "Ajustes de prueba (provisionales)"

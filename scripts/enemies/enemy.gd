@@ -271,5 +271,5 @@ func _track_stuck(delta: float, wanted: float, before: Vector3) -> void:
 	if (_no_progress > 5.0 and not can_see_player()) or _no_progress > 10.0:
 		_no_progress = 0.0
 		relocations += 1
-		global_position = Arena.SPAWN_POINTS[randi() % Arena.SPAWN_POINTS.size()]
+		global_position = Arena.spawn_list[randi() % Arena.spawn_list.size()]
 		velocity = Vector3.ZERO

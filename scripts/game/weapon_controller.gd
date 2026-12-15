@@ -16,6 +16,8 @@ const PRESS_BUFFER := 0.15
 const LAYER_WORLD := 1
 const LAYER_PLAYER := 2
 const LAYER_ENEMY := 4
+## Obstáculos solo para la jugadora (persianas, barreras de la cinta): los enemigos y las balas los atraviesan.
+const LAYER_PLAYER_ONLY := 8
 const HIT_MASK := LAYER_WORLD | LAYER_ENEMY
 const TRACERS := 16
 

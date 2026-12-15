@@ -26,6 +26,7 @@ func _run() -> void:
 	settings.reset_all()
 	settings.values["tutorial_done"] = true
 	load("res://scripts/main.gd").auto_start_combat = false
+	load("res://scripts/main.gd").level_kind = "test"
 	main = load("res://main.tscn").instantiate()
 	get_tree().root.add_child(main)
 	await _frames(10)
@@ -550,7 +551,7 @@ func _place_at_wall() -> void:
 	await _wait_floor()
 
 
-## Corre hacia la pared cian A con el joystick, salta y espera a engancharse.
+## Corre hacia la pared ámbar A con el joystick, salta y espera a engancharse.
 func _start_wallrun() -> bool:
 	var c := stick_center()
 	var r := hud.move_stick.radius()
@@ -776,7 +777,7 @@ func test_p3_11_chain() -> void:
 	check(ok and player.wall_speed >= _wall_speed_from_walk - 0.5,
 		"P3-11: encadenar deslizamiento, salto y wall-run sin bloqueos (pared %.1f m/s; llegando andando %.1f; deslizamiento %.1f)" % [player.wall_speed, _wall_speed_from_walk, slide])
 	touch(0, c, false)
-	# Pasillo entre las dos paredes cian: wall-run, salto a la pared de enfrente, otro wall-run.
+	# Pasillo entre las dos paredes ámbar: wall-run, salto a la pared de enfrente, otro wall-run.
 	await _reset_player()
 	player.global_position = Vector3(-25, 0.05, -4)
 	await _frames(3)
@@ -1114,8 +1115,8 @@ func test_p4_7_performance() -> void:
 	var a := _arena()
 	var kinds := ["centinela", "acechador", "chispa", "bastion", "centinela", "acechador", "bastion", "centinela", "acechador", "bastion"]
 	for i in kinds.size():
-		var e := a.spawn(kinds[i], Arena.SPAWN_POINTS[i % Arena.SPAWN_POINTS.size()])
-		e.global_position = Arena.SPAWN_POINTS[i % Arena.SPAWN_POINTS.size()]
+		var e := a.spawn(kinds[i], Arena.spawn_list[i % Arena.spawn_list.size()])
+		e.global_position = Arena.spawn_list[i % Arena.spawn_list.size()]
 	player.weapons.select(2)
 	var p := look_point()
 	touch(1, p, true)
@@ -1153,7 +1154,7 @@ func test_p5_enemies_not_stuck() -> void:
 		player.velocity = Vector3.ZERO
 		var i := 0
 		for k in ["acechador", "acechador", "bastion", "bastion", "chispa", "centinela", "centinela"]:
-			var pnt: Vector3 = Arena.SPAWN_POINTS[i % Arena.SPAWN_POINTS.size()]
+			var pnt: Vector3 = Arena.spawn_list[i % Arena.spawn_list.size()]
 			i += 3
 			_arena().spawn(k, pnt).global_position = pnt
 		var last := {}

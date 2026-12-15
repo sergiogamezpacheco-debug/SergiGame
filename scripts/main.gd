@@ -1,7 +1,7 @@
 extends Node3D
-## Demo de la Fase 2: sala de pruebas + jugador provisional + controles táctiles + tutorial.
+## Escena principal: nivel + jugador + controles táctiles + tutorial + oleadas.
 
-var level: TestLevel
+var level: Node3D
 var player: Player
 var hud: Hud
 var tutorial: Tutorial
@@ -11,7 +11,13 @@ var arena: Arena
 
 
 func _ready() -> void:
-	level = TestLevel.new()
+	# Nivel: la Fundición Ceniza-4 (Fase 6). Las pruebas automáticas usan la sala de pruebas.
+	if level_kind == "test":
+		level = TestLevel.new()
+		Arena.spawn_list = Arena.SPAWN_POINTS
+	else:
+		level = FoundryLevel.new()
+		Arena.spawn_list = FoundryLevel.SPAWN_POINTS
 	add_child(level)
 
 	fx = Fx.new()
@@ -20,6 +26,9 @@ func _ready() -> void:
 	add_child(projectiles)
 
 	player = Player.new()
+	if level is FoundryLevel:
+		player.spawn_point = FoundryLevel.PLAYER_START
+		player.spawn_yaw = FoundryLevel.PLAYER_YAW
 	add_child(player)
 	player.respawn()
 
@@ -50,12 +59,21 @@ func _ready() -> void:
 
 ## Las pruebas automáticas lo desactivan para controlar cuándo aparecen enemigos.
 static var auto_start_combat := true
+## "foundry" (mapa de la Fase 6) o "test" (sala de pruebas, la usan las pruebas automáticas).
+static var level_kind := "foundry"
+## Teclado WASD de depuración en ordenador. Las pruebas que mueven al jugador directamente lo apagan.
+static var keyboard_debug := true
 
 
 func _start_combat_soon() -> void:
 	if not auto_start_combat:
 		return
 	await get_tree().create_timer(3.0).timeout
+	# En la Fundición los enemigos esperan a que entres en la nave (el muelle es para aprender).
+	while level is FoundryLevel and player.global_position.z > 0.0:
+		await get_tree().create_timer(0.5).timeout
+		if tutorial.is_running():
+			return
 	if not arena.active and not tutorial.is_running():
 		arena.start(1)
 
@@ -72,7 +90,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if not OS.has_feature("mobile") and not hud.move_stick.is_active():
+	if keyboard_debug and not OS.has_feature("mobile") and not hud.move_stick.is_active():
 		var k := Vector2(
 			float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
 			float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S)))

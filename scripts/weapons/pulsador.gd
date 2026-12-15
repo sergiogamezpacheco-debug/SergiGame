@@ -25,3 +25,13 @@ func fire(ctrl: WeaponController) -> void:
 	var hit := ctrl.hitscan(ctrl.aim_dir(), 200.0)
 	ctrl.tracer(hit, color if not airborne else Color(1, 1, 1))
 	ctrl.damage_hit(hit, dmg)
+
+
+## Pistola pesada de una mano: cuerpo corto, raíl de energía amarillo.
+func build_view_model(root: Node3D) -> void:
+	var body := Art.plate(Color(0.16, 0.17, 0.2), 0.55, 0.4)
+	var dark := Art.plate(Color(0.08, 0.085, 0.1), 0.3, 0.7)
+	Art.box(root, Vector3(0.06, 0.1, 0.34), Vector3(0, 0.07, -0.15), body)
+	Art.box(root, Vector3(0.04, 0.04, 0.1), Vector3(0, 0.08, -0.36), dark)
+	Art.box(root, Vector3(0.05, 0.13, 0.07), Vector3(0, -0.03, 0.0), dark, Vector3(0.25, 0, 0))
+	Art.box(root, Vector3(0.018, 0.012, 0.24), Vector3(0, 0.126, -0.15), Art.glow(color, 1.1))

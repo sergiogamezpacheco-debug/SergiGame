@@ -2,7 +2,7 @@
 
 FPS móvil frenético (Android). Proyecto en **Godot 4.8**.
 
-Estado: **Fase 5, integración y optimización.** Demo jugable con movimiento, cuatro armas, cuatro enemigos y oleadas en una sala de pruebas. **No es un juego terminado**: falta contenido (niveles, progresión, menús, arte y sonido definitivos) y probarlo a fondo en móviles reales. Todos los valores son provisionales.
+Estado: **Fase 6, protagonista y mapa de prueba.** Se juega en la Fundición Ceniza-4 (muelle de aprendizaje + nave de combate), con los brazos de Esquirla en primera persona. **No es un juego terminado**: falta más contenido (niveles, menús, progresión, sonido definitivo) y probarlo a fondo en móviles reales. Todos los valores son provisionales.
 
 ## Probar la demo en Android
 
@@ -20,7 +20,7 @@ También queda como artefacto de cada ejecución.
 | Movimiento | Abajo a la izquierda | Joystick en todas las direcciones, sin aceleración |
 | Cámara y disparo | Mitad derecha | Mantener quieto 0,3 s = disparar (y arrastrar para apuntar disparando); tocar y arrastrar enseguida = solo cámara |
 | Salto / doble salto / deslizamiento | Rectángulo abajo en el centro | Toque corto = salto; dos toques rápidos = doble salto; mantener = deslizar (gasta estamina) |
-| Carrera por paredes | Paredes cian | Automática al saltar contra ellas; gasta estamina |
+| Carrera por paredes | Paredes con franjas ámbar | Automática al saltar contra ellas; gasta estamina |
 | Rueda de armas | Arriba a la derecha | Mantener, arrastrar hacia el arma y soltar (Pulsador, Dispersor, Cadena, Mortero adhesivo) |
 | Menú y ajustes | Botón "II" arriba a la izquierda | Sensibilidad, transparencia, editor de controles, tutorial |
 
@@ -42,6 +42,8 @@ scripts/game/weapon_controller.gd Disparo, impactos y daño comunes a todas las 
 scripts/weapons/                  Un archivo por arma + registry.gd (lista de armas)
 scripts/enemies/                  Un archivo por enemigo + proyectiles enemigos
 scripts/game/arena.gd             Oleadas de enemigos
+scripts/game/foundry_level.gd     Mapa Fundición Ceniza-4 (Fase 6)
+scripts/art/                      Materiales, modelo de Esquirla y brazos en primera persona
 scripts/game/sfx.gd, fx.gd        Sonidos procedurales y efectos de impacto (con reserva de objetos)
 scripts/ui/combat_overlay.gd      Vida, aviso de daño, calor del arma, oleadas
 scripts/game/tutorial.gd          Tutorial interactivo
@@ -53,7 +55,8 @@ docs/                             Documentos de cada fase
 ## Pruebas automáticas
 
 ```
-godot --headless --path . res://tests/test_scene.tscn
+godot --headless --path . res://tests/test_scene.tscn     # controles, movimiento, combate
+godot --headless --path . res://tests/foundry_test.tscn   # mapa Fundición y brazos
 ```
 
 Inyectan eventos táctiles reales (`InputEventScreenTouch` y `InputEventScreenDrag`) por el mismo
@@ -70,3 +73,4 @@ Se ejecutan también en GitHub Actions antes de compilar el APK.
 - [Fase 3: carrera por paredes, estamina y gestos](docs/fase3-paredes-estamina-gestos.md)
 - [Fase 4: armas, combate y enemigos](docs/fase4-combate.md)
 - [Fase 5: integración, optimización y pruebas](docs/fase5-integracion.md)
+- [Fase 6: protagonista y mapa de prueba](docs/fase6-personaje-y-mapa.md)

@@ -21,6 +21,7 @@ func _init() -> void:
 	fire_rate = 14.0
 	sound = "shot_auto"
 	kick = 0.03
+	two_handed = true
 	shape = [Vector2(-1.0, -0.15), Vector2(-0.5, -0.2), Vector2(0.9, -0.2), Vector2(0.9, -0.05),
 		Vector2(0.3, -0.05), Vector2(0.25, 0.4), Vector2(0.05, 0.4), Vector2(0.1, -0.05),
 		Vector2(-0.2, -0.05), Vector2(-0.35, 0.3), Vector2(-0.55, 0.3), Vector2(-0.5, 0.05),
@@ -61,3 +62,26 @@ func hud_meter() -> float:
 
 func hud_meter_color() -> Color:
 	return Color(1, 0.25, 0.2) if locked > 0.0 else color.lerp(Color(1, 0.4, 0.1), heat)
+
+
+## Automática larga de cañones rotativos, a dos manos. Los cañones giran al disparar.
+var _barrels: Node3D
+
+
+func build_view_model(root: Node3D) -> void:
+	var body := Art.plate(Color(0.15, 0.17, 0.2), 0.5, 0.45)
+	var dark := Art.plate(Color(0.08, 0.085, 0.1), 0.3, 0.7)
+	Art.box(root, Vector3(0.1, 0.12, 0.34), Vector3(0, 0.06, -0.12), body)
+	Art.box(root, Vector3(0.05, 0.12, 0.07), Vector3(0, -0.03, 0.0), dark, Vector3(0.25, 0, 0))
+	_barrels = Node3D.new()
+	_barrels.position = Vector3(0, 0.07, -0.5)
+	root.add_child(_barrels)
+	for i in 3:
+		var a := i * TAU / 3.0
+		Art.box(_barrels, Vector3(0.025, 0.025, 0.4), Vector3(cos(a) * 0.03, sin(a) * 0.03, 0), dark)
+	Art.box(root, Vector3(0.02, 0.012, 0.26), Vector3(0, 0.126, -0.12), Art.glow(color, 1.0))
+
+
+func view_model_tick(delta: float, firing: bool) -> void:
+	if is_instance_valid(_barrels):
+		_barrels.rotation.z += delta * (30.0 if firing else 2.0) * (1.0 - 0.7 * float(locked > 0.0))

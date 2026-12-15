@@ -49,6 +49,12 @@ jobs:
           # Cualquier error de script durante las pruebas también hace fallar la compilación.
           if grep -q "SCRIPT ERROR" test_out.txt; then echo "Hay errores de script"; exit 1; fi
 
+      - name: Pruebas del mapa Fundición y de los brazos
+        run: |
+          godot --headless --path . res://tests/foundry_test.tscn 2>&1 | tee foundry_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" foundry_out.txt; then echo "Hay errores de script"; exit 1; fi
+
       - name: Configurar SDK de Android y clave de depuración
         run: |
           keytool -genkeypair -v -keystore "$HOME/debug.keystore" -storepass android -alias androiddebugkey \

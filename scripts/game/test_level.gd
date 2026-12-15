@@ -54,11 +54,11 @@ func _ready() -> void:
 	# Columnas para moverse alrededor.
 	for p in [Vector3(-4, 2, -8), Vector3(4, 2, -14), Vector3(-14, 2, -22), Vector3(10, 2, -26)]:
 		_box(p, Vector3(1.5, 4, 1.5), Color(0.5, 0.5, 0.55), Color(0.42, 0.42, 0.47))
-	# Paredes válidas para correr (color cian). Solo estas activan la carrera por paredes,
+	# Paredes válidas para correr (color ámbar, como en la Fundición). Solo estas activan la carrera por paredes,
 	# para que columnas y plataformas no enganchen al jugador por accidente.
 	for w in [[Vector3(-22, 3.5, -15), Vector3(1, 7, 24)], [Vector3(-28, 3.5, -15), Vector3(1, 7, 24)],
 			[Vector3(26, 3.5, 2), Vector3(1, 7, 20)], [Vector3(6, 3.5, -33), Vector3(20, 7, 1)]]:
-		var wall := _box(w[0], w[1], Color(0.2, 0.75, 0.85), Color(0.15, 0.55, 0.7), 1.0)
+		var wall := _box(w[0], w[1], Color(0.95, 0.58, 0.18), Color(0.75, 0.42, 0.12), 1.0)
 		wall.add_to_group("wallrun")
 	# Dianas.
 	for p in [Vector3(-3, 1.5, -12), Vector3(0, 2.5, -20), Vector3(4, 1.5, -18),

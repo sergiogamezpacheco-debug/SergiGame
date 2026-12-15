@@ -162,3 +162,23 @@ func _explode(ctrl: WeaponController, i: int) -> void:
 		var dir := (center - at).normalized()
 		var strength := SELF_IMPULSE * (1.0 - 0.5 * d / RADIUS)
 		ctrl.player.apply_impulse(dir * strength + Vector3.UP * strength * 0.5)
+
+
+## Lanzador de tubo apoyado en el antebrazo, con la carga magenta a la vista.
+func build_view_model(root: Node3D) -> void:
+	var body := Art.plate(Color(0.16, 0.16, 0.19), 0.5, 0.45)
+	var dark := Art.plate(Color(0.08, 0.085, 0.1), 0.3, 0.7)
+	var tube := CylinderMesh.new()
+	tube.top_radius = 0.06
+	tube.bottom_radius = 0.07
+	tube.height = 0.5
+	tube.radial_segments = 10
+	var mi := MeshInstance3D.new()
+	mi.mesh = tube
+	mi.material_override = body
+	mi.rotation.x = PI / 2.0
+	mi.position = Vector3(0, 0.09, -0.2)
+	root.add_child(mi)
+	Art.box(root, Vector3(0.05, 0.12, 0.07), Vector3(0, -0.03, 0.0), dark, Vector3(0.25, 0, 0))
+	Art.box(root, Vector3(0.06, 0.06, 0.06), Vector3(0, 0.09, -0.47), Art.glow(color, 1.1))
+	Art.box(root, Vector3(0.02, 0.05, 0.2), Vector3(0.07, 0.09, -0.15), Art.glow(color, 0.8))

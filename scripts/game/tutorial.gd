@@ -19,7 +19,7 @@ var steps := [
 	{"text": "4/8  SALTO\nToca rápido el botón rectangular de abajo para saltar.", "goal": 1.0},
 	{"text": "5/8  DOBLE SALTO\nToca dos veces seguidas el botón rectangular: la segunda en el aire.", "goal": 1.0},
 	{"text": "6/8  DESLIZAMIENTO\nMantén pulsado el botón rectangular mientras corres. Gasta estamina (barra azul). Pasa bajo el túnel bajo.", "goal": 0.6},
-	{"text": "7/8  CARRERA POR PAREDES\nCorre hacia una pared cian, salta y pégate a ella: correrás solo por la pared. Gasta estamina.", "goal": 1.0},
+	{"text": "7/8  CARRERA POR PAREDES\nCorre hacia una pared con franjas ámbar, salta y pégate a ella: correrás solo por la pared. Gasta estamina.", "goal": 1.0},
 	{"text": "8/8  RUEDA DE ARMAS\nMantén el botón de arriba a la derecha, arrastra hacia otra arma y suelta.", "goal": 1.0},
 ]
 var targets_hit := 0

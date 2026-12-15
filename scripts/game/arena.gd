@@ -22,6 +22,9 @@ const SPAWN_POINTS := [
 	Vector3(34, 0.5, -8), Vector3(30, 0.5, 30), Vector3(-30, 0.5, 30), Vector3(14, 0.5, -36),
 ]
 
+## Puntos de aparición del nivel cargado (por defecto, los de la sala de pruebas).
+static var spawn_list: Array = SPAWN_POINTS
+
 var player: Player
 var wave := 0
 var active := false
@@ -119,10 +122,10 @@ func _physics_process(delta: float) -> void:
 	if not queue.is_empty() and _spawn_timer <= 0.0 and alive_enemies.size() < MAX_ACTIVE:
 		_spawn_timer = 0.6
 		# El punto de aparición más lejano de los visibles al jugador entre unos cuantos al azar.
-		var best: Vector3 = SPAWN_POINTS[0]
+		var best: Vector3 = spawn_list[0]
 		var best_d := -1.0
 		for i in 3:
-			var p: Vector3 = SPAWN_POINTS[randi() % SPAWN_POINTS.size()]
+			var p: Vector3 = spawn_list[randi() % spawn_list.size()]
 			var d := p.distance_to(player.global_position)
 			if d > best_d:
 				best_d = d
