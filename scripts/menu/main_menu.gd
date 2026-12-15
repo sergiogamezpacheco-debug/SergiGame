@@ -1,0 +1,661 @@
+class_name MainMenu
+extends Node3D
+## Menú principal: JUGAR, PERSONAJE Y ARSENAL, CONFIGURACIÓN y SALIR, sobre el fondo 3D.
+## Todo lo que se elige aquí se guarda solo (Settings) y se usa al entrar en la partida.
+
+const MainScript := preload("res://scripts/main.gd")
+const GAME_SCENE := "res://main.tscn"
+const LEVELS := [
+	{"id": "foundry", "name": "FUNDICIÓN CENIZA-4", "text": "Mapa principal: muelle de aprendizaje y nave de colada con oleadas."},
+	{"id": "test", "name": "SALA DE PRUEBAS", "text": "Sala gris sencilla para practicar los controles y el movimiento."},
+]
+const POSE_NAMES := {"idle": "Reposo", "run": "Carrera", "jump": "Salto", "fall": "Caída", "slide": "Deslizar", "wallrun": "Pared"}
+
+## Pantalla que se abre al volver al menú (p. ej. "settings" tras editar los controles).
+static var open_screen := ""
+## Las pruebas automáticas los sustituyen para no cambiar de escena ni cerrar el juego.
+static var scene_changer := Callable()
+static var quit_handler := Callable()
+
+
+static func change_scene(tree: SceneTree, path: String) -> void:
+	if scene_changer.is_valid():
+		scene_changer.call(path)
+	else:
+		tree.change_scene_to_file(path)
+
+var bg: MenuBackground
+var ui: Control
+var u := 720.0
+var screens := {}
+var current := ""
+var fader: ColorRect
+var settings_screen: SettingsScreen
+var _busy := false
+# Personaje
+var _zoom_slider: HSlider
+var _equip_list: VBoxContainer
+var _touches := {}
+var _pinch_start := 0.0
+var _zoom_start := 0.0
+# Arsenal
+var _weapons: Array[Weapon] = []
+var _selected := 0
+var _cat := "fuego"
+var _list_box: VBoxContainer
+var _detail: VBoxContainer
+var _cat_buttons := {}
+
+
+func _ready() -> void:
+	get_tree().paused = false
+	bg = MenuBackground.new()
+	add_child(bg)
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var vs := get_viewport().get_visible_rect().size
+	u = minf(vs.x, vs.y)
+	ui = Control.new()
+	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.theme = UiTheme.make(u)
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(ui)
+	_weapons = WeaponRegistry.create_all()
+	_build_home()
+	_build_levels()
+	_build_character()
+	_build_arsenal()
+	_build_settings()
+	_build_quit()
+	fader = ColorRect.new()
+	fader.color = Color.BLACK
+	fader.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fader.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(fader)
+	var tw := create_tween()
+	tw.tween_property(fader, "color:a", 0.0, 0.6)
+	var first := open_screen if open_screen != "" else "home"
+	open_screen = ""
+	show_screen(first)
+	if first == "settings":
+		settings_screen.show_tab(1)
+
+
+# ------------------------------------------------------------------ navegación
+
+func show_screen(name: String) -> void:
+	for k in screens:
+		(screens[k] as Control).visible = false
+	current = name
+	var s: Control = screens[name]
+	UiTheme.fade_in(s)
+	match name:
+		"character":
+			bg.set_mode("character")
+			_refresh_equipment()
+		"arsenal":
+			bg.set_mode("arsenal")
+			_refresh_arsenal()
+		"settings":
+			bg.set_mode("home")
+			settings_screen.open()
+		_:
+			bg.set_mode("home")
+	if name == "levels":
+		_refresh_levels()
+
+
+func go_back() -> void:
+	match current:
+		"home":
+			show_screen("quit")
+		"character", "arsenal", "levels", "settings", "quit":
+			show_screen("home")
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		go_back()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		go_back()
+	if current == "character":
+		_character_input(event)
+
+
+## Empieza la partida en el nivel elegido (con fundido a negro).
+func start_game(level_id: String) -> void:
+	if _busy:
+		return
+	_busy = true
+	Settings.set_value("last_level", level_id)
+	Settings.save_settings()
+	MainScript.level_kind = level_id
+	MainScript.auto_start_combat = true
+	MainScript.edit_layout_on_start = false
+	_fade_to(GAME_SCENE)
+
+
+func _fade_to(scene: String) -> void:
+	var tw := create_tween()
+	tw.tween_property(fader, "color:a", 1.0, 0.35)
+	tw.tween_callback(func() -> void: MainMenu.change_scene(get_tree(), scene))
+
+
+func _screen(name: String) -> Control:
+	var c := Control.new()
+	c.set_anchors_preset(Control.PRESET_FULL_RECT)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.visible = false
+	ui.add_child(c)
+	screens[name] = c
+	return c
+
+
+func _panel(parent: Control, left: float, top: float, right: float, bottom: float, scroll := false) -> VBoxContainer:
+	var p := PanelContainer.new()
+	p.anchor_left = left
+	p.anchor_top = top
+	p.anchor_right = right
+	p.anchor_bottom = bottom
+	parent.add_child(p)
+	var v := VBoxContainer.new()
+	if scroll:
+		# En pantallas bajas el contenido se desplaza en vez de salirse.
+		var sc := ScrollContainer.new()
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		p.add_child(sc)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sc.add_child(v)
+	else:
+		p.add_child(v)
+	return v
+
+
+func _header(v: VBoxContainer, text: String) -> void:
+	var h := HBoxContainer.new()
+	v.add_child(h)
+	h.add_child(UiTheme.button("‹ VOLVER", go_back, Vector2(u * 0.26, u * 0.1)))
+	var t := UiTheme.title(text, int(u * 0.05), UiTheme.ORANGE)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(t)
+
+
+func _dim(text: String, size := 0.034) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.modulate = UiTheme.DIM
+	l.add_theme_font_size_override("font_size", int(u * size))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+# ------------------------------------------------------------------ portada
+
+func _build_home() -> void:
+	var s := _screen("home")
+	# Oscurece la izquierda para que el texto se lea sobre el fondo.
+	var shade := TextureRect.new()
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var g := Gradient.new()
+	g.set_color(0, Color(0, 0, 0, 0.75))
+	g.set_color(1, Color(0, 0, 0, 0.0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill_to = Vector2(0.6, 0)
+	shade.texture = gt
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	s.add_child(shade)
+
+	var logo := VBoxContainer.new()
+	logo.anchor_left = 0.0
+	logo.anchor_right = 1.0
+	logo.offset_top = u * 0.05
+	logo.add_theme_constant_override("separation", 0)
+	s.add_child(logo)
+	var t := UiTheme.title("SERGIGAME", int(u * 0.13), UiTheme.ORANGE)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_constant_override("outline_size", int(u * 0.012))
+	t.add_theme_color_override("font_outline_color", UiTheme.RED_DARK)
+	logo.add_child(t)
+	var sub := UiTheme.title("INFIERNO DE ACERO", int(u * 0.035), UiTheme.AMBER)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_constant_override("outline_size", int(u * 0.01))
+	sub.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	logo.add_child(sub)
+	# Pulso lento del logo, como brasas.
+	var tw := t.create_tween().set_loops()
+	tw.tween_property(t, "modulate", Color(1.15, 1.0, 0.95), 1.6).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(t, "modulate", Color(0.85, 0.8, 0.8), 1.6).set_trans(Tween.TRANS_SINE)
+
+	var col := VBoxContainer.new()
+	col.anchor_left = 0.06
+	col.anchor_right = 0.06
+	col.anchor_top = 0.38
+	col.anchor_bottom = 0.95
+	col.offset_right = u * 0.75
+	col.add_theme_constant_override("separation", int(u * 0.025))
+	s.add_child(col)
+	var size := Vector2(u * 0.75, u * 0.11)
+	var play := UiTheme.button("JUGAR", func() -> void: show_screen("levels"), size)
+	play.add_theme_font_size_override("font_size", int(u * 0.05))
+	col.add_child(play)
+	col.add_child(UiTheme.button("PERSONAJE Y ARSENAL", func() -> void: show_screen("character"), size))
+	col.add_child(UiTheme.button("CONFIGURACIÓN", func() -> void: show_screen("settings"), size))
+	col.add_child(UiTheme.button("SALIR", func() -> void: show_screen("quit"), size))
+	for b in col.get_children():
+		b.name = (b as Button).text.replace(" ", "_")
+
+	var ver := _dim("v" + str(ProjectSettings.get_setting("application/config/version")) + "  ·  demo", 0.028)
+	ver.anchor_left = 1.0
+	ver.anchor_right = 1.0
+	ver.anchor_top = 1.0
+	ver.anchor_bottom = 1.0
+	ver.offset_left = -u * 0.4
+	ver.offset_top = -u * 0.06
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	s.add_child(ver)
+
+
+# ------------------------------------------------------------------ niveles
+
+func _build_levels() -> void:
+	var s := _screen("levels")
+	var v := _panel(s, 0.05, 0.08, 0.6, 0.92)
+	_header(v, "ELIGE NIVEL")
+	for lv in LEVELS:
+		var b := UiTheme.button("", start_game.bind(lv["id"]), Vector2(0, u * 0.22))
+		b.name = "level_" + lv["id"]
+		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var box := VBoxContainer.new()
+		box.set_anchors_preset(Control.PRESET_FULL_RECT)
+		box.offset_left = u * 0.05
+		box.offset_top = u * 0.02
+		box.offset_right = -u * 0.03
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(UiTheme.title(lv["name"], int(u * 0.045), UiTheme.TEXT))
+		var d := _dim(lv["text"])
+		d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(d)
+		var best := _dim("", 0.032)
+		best.name = "best"
+		best.modulate = UiTheme.AMBER
+		best.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(best)
+		for c in box.get_children():
+			(c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(box)
+		v.add_child(b)
+
+
+func _refresh_levels() -> void:
+	for lv in LEVELS:
+		var b: Button = screens["levels"].find_child("level_" + lv["id"], true, false)
+		var best: Label = b.find_child("best", true, false)
+		var w := int(Settings.get_value("best_wave_" + lv["id"]))
+		var last: bool = str(Settings.get_value("last_level")) == lv["id"]
+		best.text = ("Mejor oleada: %d" % w if w > 0 else "Sin récord todavía") + ("   ·   último jugado" if last else "")
+
+
+# ------------------------------------------------------------------ personaje
+
+func _build_character() -> void:
+	var s := _screen("character")
+	var v := _panel(s, 0.03, 0.05, 0.47, 0.95, true)
+	_header(v, "PERSONAJE")
+	_tabs(v, "character")
+	v.add_child(UiTheme.title("ESQUIRLA", int(u * 0.06), UiTheme.TEXT))
+	v.add_child(_dim("Unidad de asalto de la fundición. Armadura de grafito, visor cian y aletas de disipación que se ponen al rojo con los impulsos de velocidad."))
+	var poses := GridContainer.new()
+	poses.columns = 3
+	v.add_child(poses)
+	for p in EsquirlaModel.POSES:
+		var b := UiTheme.button(POSE_NAMES[p], _pose.bind(p), Vector2(u * 0.2, u * 0.08))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		poses.add_child(b)
+	var zh := HBoxContainer.new()
+	v.add_child(zh)
+	var zl := Label.new()
+	zl.text = "Zoom"
+	zh.add_child(zl)
+	_zoom_slider = HSlider.new()
+	_zoom_slider.min_value = 0.0
+	_zoom_slider.max_value = 1.0
+	_zoom_slider.step = 0.01
+	_zoom_slider.value = bg.zoom
+	_zoom_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_zoom_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_zoom_slider.focus_mode = Control.FOCUS_NONE
+	_zoom_slider.value_changed.connect(func(x: float) -> void: bg.zoom = x)
+	zh.add_child(_zoom_slider)
+	v.add_child(UiTheme.title("EQUIPAMIENTO", int(u * 0.034), UiTheme.ORANGE))
+	_equip_list = VBoxContainer.new()
+	v.add_child(_equip_list)
+	var skin := OptionButton.new()
+	skin.add_item("Apariencia: Estándar")
+	skin.focus_mode = Control.FOCUS_NONE
+	v.add_child(skin)
+	v.add_child(_dim("Todavía no hay más apariencias desbloqueables.", 0.028))
+	var hint := _dim("Arrastra sobre el personaje para girarlo. Pellizca o usa la rueda para acercar.", 0.03)
+	hint.anchor_left = 0.5
+	hint.anchor_right = 0.97
+	hint.anchor_top = 0.9
+	hint.anchor_bottom = 0.97
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	s.add_child(hint)
+
+
+func _tabs(v: VBoxContainer, active: String) -> void:
+	var h := HBoxContainer.new()
+	v.add_child(h)
+	for t in [["character", "PERSONAJE"], ["arsenal", "ARMAS"]]:
+		var b := UiTheme.button(t[1], show_screen.bind(t[0]), Vector2(0, u * 0.085))
+		b.toggle_mode = true
+		b.set_pressed_no_signal(t[0] == active)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(b)
+
+
+func _pose(p: String) -> void:
+	bg.model.pose = p
+	bg.model.heat = 1.0 if p in ["slide", "wallrun"] else 0.0
+	bg.model.set_pose(p, 0.3)
+
+
+func _refresh_equipment() -> void:
+	_clear(_equip_list)
+	for w in WeaponRegistry.create_equipped():
+		var h := HBoxContainer.new()
+		var icon := WeaponIcon.new()
+		icon.weapon = w
+		icon.custom_minimum_size = Vector2(u * 0.12, u * 0.06)
+		h.add_child(icon)
+		var l := Label.new()
+		var fav: bool = w.id in Settings.get_value("favorite_weapons")
+		l.text = ("★ " if fav else "") + w.display_name
+		h.add_child(l)
+		_equip_list.add_child(h)
+
+
+func _character_input(event: InputEvent) -> void:
+	var vs := get_viewport().get_visible_rect().size
+	if event is InputEventScreenTouch:
+		if event.pressed and event.position.x > vs.x * 0.48:
+			_touches[event.index] = event.position
+		else:
+			_touches.erase(event.index)
+		if _touches.size() == 2:
+			var p: Array = _touches.values()
+			_pinch_start = (p[0] as Vector2).distance_to(p[1])
+			_zoom_start = bg.zoom
+	elif event is InputEventScreenDrag and _touches.has(event.index):
+		_touches[event.index] = event.position
+		if _touches.size() == 1:
+			bg.model_yaw += event.relative.x * 0.01
+		elif _touches.size() == 2 and _pinch_start > 1.0:
+			var p: Array = _touches.values()
+			var d := (p[0] as Vector2).distance_to(p[1])
+			_set_zoom(_zoom_start + (d - _pinch_start) / (u * 0.6))
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_set_zoom(bg.zoom + 0.08)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_set_zoom(bg.zoom - 0.08)
+
+
+func _set_zoom(z: float) -> void:
+	bg.zoom = clampf(z, 0.0, 1.0)
+	_zoom_slider.set_value_no_signal(bg.zoom)
+
+
+# ------------------------------------------------------------------ arsenal
+
+func _build_arsenal() -> void:
+	var s := _screen("arsenal")
+	var v := _panel(s, 0.03, 0.05, 0.64, 0.95)
+	_header(v, "ARSENAL")
+	_tabs(v, "arsenal")
+	var cats := HBoxContainer.new()
+	v.add_child(cats)
+	for c in [["fuego", "ARMAS DE FUEGO"], ["cuerpo", "CUERPO A CUERPO"]]:
+		var b := UiTheme.button(c[1], _set_cat.bind(c[0]), Vector2(0, u * 0.075))
+		b.toggle_mode = true
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cats.add_child(b)
+		_cat_buttons[c[0]] = b
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(body)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size.x = u * 0.46
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
+	_list_box = VBoxContainer.new()
+	_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_list_box)
+	var dscroll := ScrollContainer.new()
+	dscroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(dscroll)
+	_detail = VBoxContainer.new()
+	_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dscroll.add_child(_detail)
+
+
+func _set_cat(c: String) -> void:
+	_cat = c
+	_selected = -1
+	for k in _weapons.size():
+		if _weapons[k].category == c:
+			_selected = k
+			break
+	_refresh_arsenal()
+
+
+func select_weapon(i: int) -> void:
+	_selected = i
+	_refresh_arsenal()
+
+
+func _refresh_arsenal() -> void:
+	for k in _cat_buttons:
+		(_cat_buttons[k] as Button).set_pressed_no_signal(k == _cat)
+	if _selected >= 0 and _weapons[_selected].category != _cat:
+		_selected = -1
+	if _selected < 0:
+		for k in _weapons.size():
+			if _weapons[k].category == _cat:
+				_selected = k
+				break
+	_clear(_list_box)
+	_clear(_detail)
+	var eq: Array = Settings.get_value("equipped_weapons")
+	var fav: Array = Settings.get_value("favorite_weapons")
+	for k in _weapons.size():
+		var w := _weapons[k]
+		if w.category != _cat:
+			continue
+		var b := UiTheme.button("", select_weapon.bind(k), Vector2(u * 0.44, u * 0.12))
+		b.name = "weapon_" + w.id
+		b.toggle_mode = true
+		b.set_pressed_no_signal(k == _selected)
+		var h := HBoxContainer.new()
+		h.set_anchors_preset(Control.PRESET_FULL_RECT)
+		h.offset_left = u * 0.03
+		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var icon := WeaponIcon.new()
+		icon.weapon = w
+		icon.custom_minimum_size = Vector2(u * 0.13, 0)
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(icon)
+		var names := VBoxContainer.new()
+		names.alignment = BoxContainer.ALIGNMENT_CENTER
+		names.add_theme_constant_override("separation", 0)
+		names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		names.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(names)
+		var l := Label.new()
+		l.text = ("★ " if w.id in fav else "") + w.display_name
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		l.clip_text = true
+		names.add_child(l)
+		var st := Label.new()
+		st.text = "EQUIPADA" if w.id in eq else "sin equipar"
+		st.modulate = UiTheme.AMBER if w.id in eq else UiTheme.DIM
+		st.add_theme_font_size_override("font_size", int(u * 0.026))
+		st.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		names.add_child(st)
+		b.add_child(h)
+		_list_box.add_child(b)
+	if _selected < 0:
+		_list_box.add_child(_dim("Todavía no hay armas cuerpo a cuerpo implementadas. Aparecerán aquí cuando existan."))
+		bg.show_weapon(null)
+		return
+	var w := _weapons[_selected]
+	bg.show_weapon(w)
+	_detail.add_child(UiTheme.title(w.display_name.to_upper(), int(u * 0.048), w.color))
+	_detail.add_child(_dim(("Arma de fuego" if w.category == "fuego" else "Cuerpo a cuerpo") + "  ·  " + w.description))
+	for st in w.stats():
+		var row := VBoxContainer.new()
+		row.add_theme_constant_override("separation", 0)
+		var top := HBoxContainer.new()
+		var n := Label.new()
+		n.text = st[0]
+		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(n)
+		var val := Label.new()
+		val.text = st[2]
+		val.modulate = UiTheme.DIM
+		val.add_theme_font_size_override("font_size", int(u * 0.028))
+		top.add_child(val)
+		row.add_child(top)
+		if float(st[1]) > 0.0:
+			var bar := ProgressBar.new()
+			bar.max_value = 1.0
+			bar.value = clampf(float(st[1]), 0.0, 1.0)
+			bar.show_percentage = false
+			bar.custom_minimum_size.y = u * 0.018
+			row.add_child(bar)
+		_detail.add_child(row)
+	var on := w.id in eq
+	var eb := UiTheme.button("DESEQUIPAR" if on else "EQUIPAR", toggle_equipped.bind(w.id), Vector2(0, u * 0.09))
+	eb.name = "equip"
+	eb.disabled = on and eq.size() <= 1
+	_detail.add_child(eb)
+	var fb := UiTheme.button("★ QUITAR DE FAVORITAS" if w.id in fav else "☆ MARCAR FAVORITA", toggle_favorite.bind(w.id), Vector2(0, u * 0.09))
+	fb.name = "favorite"
+	_detail.add_child(fb)
+	if eb.disabled:
+		_detail.add_child(_dim("Necesitas llevar al menos un arma.", 0.028))
+	_detail.add_child(_dim("Equipadas: %d de %d. En partida la rueda muestra solo las equipadas; las favoritas van primero y la primera es la que llevas al empezar." % [eq.size(), _weapons.size()], 0.028))
+
+
+func toggle_equipped(id: String) -> void:
+	var eq: Array = (Settings.get_value("equipped_weapons") as Array).duplicate()
+	if id in eq:
+		if eq.size() <= 1:
+			return
+		eq.erase(id)
+	else:
+		eq.append(id)
+	Settings.set_value("equipped_weapons", eq)
+	_refresh_arsenal()
+
+
+func toggle_favorite(id: String) -> void:
+	var fav: Array = (Settings.get_value("favorite_weapons") as Array).duplicate()
+	if id in fav:
+		fav.erase(id)
+	else:
+		fav.append(id)
+		var eq: Array = (Settings.get_value("equipped_weapons") as Array).duplicate()
+		if not id in eq:
+			eq.append(id)  # una favorita siempre va equipada
+			Settings.set_value("equipped_weapons", eq)
+	Settings.set_value("favorite_weapons", fav)
+	_refresh_arsenal()
+
+
+# ------------------------------------------------------------------ configuración y salir
+
+func _build_settings() -> void:
+	var s := _screen("settings")
+	settings_screen = SettingsScreen.new(false)
+	settings_screen.u = u
+	settings_screen.anchor_left = 0.04
+	settings_screen.anchor_right = 0.96
+	settings_screen.anchor_top = 0.04
+	settings_screen.anchor_bottom = 0.96
+	s.add_child(settings_screen)
+	settings_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
+	settings_screen.offset_left = u * 0.04
+	settings_screen.offset_right = -u * 0.04
+	settings_screen.offset_top = u * 0.03
+	settings_screen.offset_bottom = -u * 0.03
+	settings_screen.closed.connect(func() -> void: show_screen("home"))
+	settings_screen.edit_layout_requested.connect(_edit_layout)
+
+
+## Editar la distribución táctil: se abre la partida en modo edición, sin enemigos,
+## y al terminar se vuelve aquí.
+func _edit_layout() -> void:
+	if _busy:
+		return
+	_busy = true
+	MainScript.level_kind = str(Settings.get_value("last_level"))
+	MainScript.auto_start_combat = false
+	MainScript.edit_layout_on_start = true
+	_fade_to(GAME_SCENE)
+
+
+func _build_quit() -> void:
+	var s := _screen("quit")
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	s.add_child(dim)
+	var v := _panel(s, 0.3, 0.3, 0.7, 0.7)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	var t := UiTheme.title("¿SALIR DEL JUEGO?", int(u * 0.05), UiTheme.ORANGE)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t)
+	v.add_child(_dim("Tu configuración y tu equipamiento ya están guardados."))
+	var h := HBoxContainer.new()
+	v.add_child(h)
+	var no := UiTheme.button("CANCELAR", func() -> void: show_screen("home"), Vector2(0, u * 0.1))
+	no.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(no)
+	var yes := UiTheme.button("SALIR", quit_game, Vector2(0, u * 0.1))
+	yes.name = "confirm_quit"
+	yes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(yes)
+
+
+## Vacía un contenedor al momento (sin esperar al final del fotograma).
+func _clear(box: Node) -> void:
+	for c in box.get_children():
+		box.remove_child(c)
+		c.queue_free()
+
+
+func quit_game() -> void:
+	Settings.save_settings()
+	if quit_handler.is_valid():
+		quit_handler.call()
+	else:
+		get_tree().quit()
+
+
+## Icono de arma: su silueta a color (la misma que en la rueda de armas).
+class WeaponIcon extends Control:
+	var weapon: Weapon
+
+	func _draw() -> void:
+		if weapon:
+			var hs := minf(size.x, size.y * 2.0) * 0.45
+			WeaponWheelControl.draw_silhouette(self, weapon.shape, weapon.color, size * 0.5, hs)

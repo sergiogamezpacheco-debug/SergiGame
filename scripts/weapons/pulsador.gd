@@ -35,3 +35,10 @@ func build_view_model(root: Node3D) -> void:
 	Art.box(root, Vector3(0.04, 0.04, 0.1), Vector3(0, 0.08, -0.36), dark)
 	Art.box(root, Vector3(0.05, 0.13, 0.07), Vector3(0, -0.03, 0.0), dark, Vector3(0.25, 0, 0))
 	Art.box(root, Vector3(0.018, 0.012, 0.24), Vector3(0, 0.126, -0.15), Art.glow(color, 1.1))
+
+
+func stats() -> Array:
+	return [["Daño", DAMAGE / 70.0, "%d (x%.1f en el aire)" % [DAMAGE, AIR_BONUS]],
+		["Cadencia", fire_rate / 15.0, "%.0f disparos/s" % fire_rate],
+		["Alcance", 1.0, "200 m, instantáneo"],
+		["Tipo", 0.0, "Semiautomática"]]

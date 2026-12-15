@@ -8,10 +8,14 @@ extends RefCounted
 ##   3. Programa fire(ctrl) con lo que hace el disparo. Usa los ayudantes del
 ##      WeaponController: ctrl.hitscan(), ctrl.damage_hit(), ctrl.aim_dir()...
 ##   4. Añade una línea en scripts/weapons/registry.gd.
+##   6. Opcional: stats() para la ficha del arsenal (daño, alcance, etc.).
 ##   5. Opcional: build_view_model() para su aspecto en primera persona (si no, un modelo genérico).
 ## La rueda de armas, el HUD y los controles táctiles se adaptan solos.
 
+var id := ""                  # identificador para guardar el equipamiento (lo pone el registro)
 var display_name := "Arma"
+## "fuego" o "cuerpo a cuerpo" (por ahora todas son de fuego).
+var category := "fuego"
 var description := ""
 var color := Color.WHITE
 ## Silueta para la rueda: polígono en coordenadas -1..1.
@@ -61,3 +65,8 @@ func hud_meter() -> float:
 
 func hud_meter_color() -> Color:
 	return color
+
+
+## Ficha para el arsenal: pares [nombre, valor 0..1, texto]. Por defecto solo la cadencia.
+func stats() -> Array:
+	return [["Cadencia", clampf(fire_rate / 15.0, 0.05, 1.0), "%s disparos/s" % str(snappedf(fire_rate, 0.1))]]

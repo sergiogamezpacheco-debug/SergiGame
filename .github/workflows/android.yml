@@ -61,6 +61,12 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" enemies_out.txt; then echo "Hay errores de script"; exit 1; fi
 
+      - name: Pruebas del menú principal, configuración, pausa y guardado
+        run: |
+          godot --headless --path . res://tests/menu_test.tscn 2>&1 | tee menu_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" menu_out.txt; then echo "Hay errores de script"; exit 1; fi
+
       - name: Configurar SDK de Android y clave de depuración
         run: |
           keytool -genkeypair -v -keystore "$HOME/debug.keystore" -storepass android -alias androiddebugkey \

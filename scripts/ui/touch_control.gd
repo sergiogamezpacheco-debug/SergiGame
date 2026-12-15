@@ -30,7 +30,7 @@ func apply_layout(screen_size: Vector2) -> void:
 	unit = minf(screen_size.x, screen_size.y)
 	if control_id != "":
 		var cfg: Dictionary = Settings.control_cfg(control_id)
-		user_scale = float(cfg["scale"])
+		user_scale = float(cfg["scale"]) * float(Settings.get_value("controls_scale"))
 		user_opacity = float(cfg["opacity"])
 		center = clamp_center(Vector2(cfg["pos"]) * screen_size)
 	modulate.a = clampf(user_opacity * float(Settings.get_value("global_opacity")), 0.05, 1.0)

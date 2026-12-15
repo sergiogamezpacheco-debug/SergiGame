@@ -1,5 +1,7 @@
 extends Node
-## Ajustes persistentes del jugador: disposición del HUD, sensibilidad y opciones de control.
+## Ajustes y partida guardada del jugador: disposición del HUD, sensibilidad, gráficos, audio,
+## equipamiento (armas equipadas y favoritas) y progreso por nivel. Se guarda solo en
+## user://settings.cfg cada vez que algo cambia y al cerrar o salir de la aplicación.
 ## Las posiciones se guardan como fracción de la pantalla (0..1) y los tamaños como
 ## multiplicador, así la disposición se adapta a cualquier resolución.
 
@@ -9,10 +11,22 @@ const SAVE_PATH := "user://settings.cfg"
 ## Subir este número cuando cambien los valores por defecto de los ajustes de prueba:
 ## al cargar una versión anterior se conservan las preferencias del jugador y la
 ## disposición del HUD, pero los valores de prueba vuelven a los nuevos por defecto.
-const SETTINGS_VERSION := 10
+const SETTINGS_VERSION := 11
 const PLAYER_PREFS := ["look_sensitivity", "invert_y", "look_mode", "floating_move_stick",
 	"global_opacity", "slide_hold_ms", "double_tap_window_ms", "show_fps", "tutorial_done", "camera_shake",
-	"fps_limit", "render_scale", "speed_effects"]
+	"fps_limit", "render_scale", "speed_effects",
+	# Menú principal (Prompt 9): todo lo que elige el jugador se conserva entre versiones.
+	"aim_sensitivity", "controls_scale", "quality", "shadows", "effects_level",
+	"master_volume", "music_volume", "sfx_volume", "show_speed", "show_damage_dirs", "show_wave_info",
+	"vibration", "language", "equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test",
+	"last_level", "character_skin"]
+
+## Presets de calidad gráfica: Baja, Media, Alta.
+const QUALITY_PRESETS := [
+	{"render_scale": 0.7, "shadows": false, "effects_level": 0},
+	{"render_scale": 0.0, "shadows": false, "effects_level": 1},
+	{"render_scale": 1.0, "shadows": true, "effects_level": 2},
+]
 
 const DEFAULT_LAYOUT := {
 	"move": {"pos": Vector2(0.16, 0.72), "scale": 1.0, "opacity": 1.0},
@@ -62,17 +76,110 @@ const DEFAULTS := {
 	"camera_shake": true,
 	"speed_effects": true,         # líneas de velocidad y campo de visión más abierto a alta velocidad
 	"tutorial_done": false,
+	# Menú principal (Prompt 9).
+	"aim_sensitivity": 1.0,        # multiplica la sensibilidad mientras disparas (modo A)
+	"controls_scale": 1.0,         # tamaño de todos los botones táctiles (se suma al de cada uno)
+	"quality": 1,                  # 0 Baja, 1 Media, 2 Alta, -1 Personalizada
+	"shadows": false,              # sombras de la luz principal
+	"effects_level": 1,            # 0 bajo, 1 medio, 2 alto: fragmentos, chispas y partículas
+	"master_volume": 0.9,
+	"music_volume": 0.6,
+	"sfx_volume": 0.9,
+	"show_speed": true,
+	"show_damage_dirs": true,      # flechas rojas que indican de dónde viene el daño
+	"show_wave_info": true,        # oleada y enemigos restantes
+	"vibration": true,
+	"language": "es",              # solo hay español por ahora
+	"equipped_weapons": ["pulsador", "dispersor", "cadena", "mortero"],
+	"favorite_weapons": [],
+	"best_wave_foundry": 0,        # progreso: mejor oleada alcanzada en cada nivel
+	"best_wave_test": 0,
+	"last_level": "foundry",
+	"character_skin": "estandar",  # solo existe la apariencia estándar
 }
 
 var layout: Dictionary = {}
 var values: Dictionary = {}
 
 
+var _dirty := false
+
+
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_ensure_audio_buses()
 	load_settings()
 	changed.connect(apply_performance)
+	changed.connect(apply_audio)
+	changed.connect(_mark_dirty)
 	get_tree().root.size_changed.connect(apply_performance)
 	apply_performance()
+	apply_audio()
+	_dirty = false
+
+
+## Guardado automático: al final del fotograma en que algo cambió.
+func _mark_dirty() -> void:
+	if not _dirty:
+		_dirty = true
+		_flush.call_deferred()
+
+
+func _flush() -> void:
+	if _dirty:
+		_dirty = false
+		save_settings()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		save_settings()
+
+
+func _ensure_audio_buses() -> void:
+	for bus in ["Music", "SFX"]:
+		if AudioServer.get_bus_index(bus) < 0:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, bus)
+			AudioServer.set_bus_send(i, "Master")
+
+
+func apply_audio() -> void:
+	for pair in [["Master", "master_volume"], ["Music", "music_volume"], ["SFX", "sfx_volume"]]:
+		var i := AudioServer.get_bus_index(pair[0])
+		if i < 0:
+			continue
+		var v := clampf(float(get_value(pair[1])), 0.0, 1.0)
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001)))
+		AudioServer.set_bus_mute(i, v <= 0.001)
+
+
+## Aplica un preset de calidad (0 Baja, 1 Media, 2 Alta).
+func apply_quality_preset(q: int) -> void:
+	var p: Dictionary = QUALITY_PRESETS[clampi(q, 0, 2)]
+	for k in p.keys():
+		values[k] = p[k]
+	values["quality"] = q
+	changed.emit()
+
+
+## Factor para fragmentos, chispas y partículas según "Efectos visuales".
+func effects_factor() -> float:
+	return [0.4, 0.7, 1.0][clampi(int(get_value("effects_level")), 0, 2)]
+
+
+## Vibración corta (si está activada y el dispositivo la tiene).
+func vibrate(ms: int) -> void:
+	if bool(get_value("vibration")) and OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms)
+
+
+## Mejor oleada alcanzada en un nivel (progreso guardado).
+func record_wave(level: String, wave: int) -> void:
+	var key := "best_wave_" + level
+	if values.has(key) and wave > int(values[key]):
+		set_value(key, wave)
 
 
 ## Límite de FPS y resolución del 3D (el HUD siempre se dibuja a resolución nativa).
@@ -80,6 +187,9 @@ func apply_performance() -> void:
 	Engine.max_fps = int(values.get("fps_limit", 60))
 	var root := get_tree().root
 	root.scaling_3d_scale = effective_render_scale()
+	# Sombras: solo la luz principal de cada nivel (grupo "shadow_light").
+	for l in get_tree().get_nodes_in_group("shadow_light"):
+		(l as Light3D).shadow_enabled = bool(values.get("shadows", false))
 
 
 func effective_render_scale() -> float:
@@ -100,12 +210,28 @@ func reset_all() -> void:
 	reset_layout()
 
 
+## Restablece solo la configuración: conserva equipamiento, progreso y tutorial.
+func reset_config() -> void:
+	var keep := {}
+	for k in ["equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test", "last_level", "tutorial_done", "character_skin"]:
+		keep[k] = values.get(k)
+	reset_all()
+	for k in keep.keys():
+		values[k] = keep[k]
+	changed.emit()
+
+
 func get_value(key: String):
 	return values.get(key, DEFAULTS.get(key))
 
 
 func set_value(key: String, value) -> void:
 	values[key] = value
+	# Tocar un ajuste de gráficos suelto convierte el preset en "Personalizada".
+	if key in ["render_scale", "shadows", "effects_level"]:
+		var q := int(values.get("quality", 1))
+		if q >= 0 and QUALITY_PRESETS[q].get(key) != value:
+			values["quality"] = -1
 	changed.emit()
 
 
@@ -129,6 +255,18 @@ func load_settings() -> void:
 	for key in DEFAULTS.keys():
 		if same_version or key in PLAYER_PREFS:
 			values[key] = cfg.get_value("values", key, DEFAULTS[key])
+	# Equipamiento: solo armas que existen, y al menos una.
+	var known := WeaponRegistry.ids()
+	var eq: Array = []
+	for id in values["equipped_weapons"]:
+		if id in known and not id in eq:
+			eq.append(id)
+	values["equipped_weapons"] = eq if not eq.is_empty() else [known[0]]
+	var fav: Array = []
+	for id in values["favorite_weapons"]:
+		if id in known and not id in fav:
+			fav.append(id)
+	values["favorite_weapons"] = fav
 	for id in DEFAULT_LAYOUT.keys():
 		var c: Dictionary = DEFAULT_LAYOUT[id].duplicate(true)
 		for key in c.keys():

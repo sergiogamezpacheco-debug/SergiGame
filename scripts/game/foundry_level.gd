@@ -352,7 +352,10 @@ func _build_environment() -> void:
 	moon.rotation_degrees = Vector3(-60, 35, 0)
 	moon.light_color = Color(0.55, 0.62, 0.8)
 	moon.light_energy = 0.7
-	moon.shadow_enabled = false  # sin sombras dinámicas: prioridad al rendimiento en móvil
+	# Sombras solo si se activan en Configuración > Gráficos (gastan batería en móvil).
+	moon.shadow_enabled = bool(Settings.get_value("shadows"))
+	moon.directional_shadow_max_distance = 40.0
+	moon.add_to_group("shadow_light")
 	add_child(moon)
 
 

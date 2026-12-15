@@ -90,7 +90,10 @@ func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -30, 0)
 	sun.light_energy = 1.1
-	sun.shadow_enabled = false  # sin sombras dinámicas: prioridad al rendimiento en móvil
+	# Sombras solo si se activan en Configuración > Gráficos (gastan batería en móvil).
+	sun.shadow_enabled = bool(Settings.get_value("shadows"))
+	sun.directional_shadow_max_distance = 40.0
+	sun.add_to_group("shadow_light")
 	add_child(sun)
 
 

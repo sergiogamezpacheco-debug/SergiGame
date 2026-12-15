@@ -2,13 +2,13 @@
 
 FPS móvil frenético (Android). Proyecto en **Godot 4.8**.
 
-Estado: **enemigos del infierno tecnológico** (Condenado, Desgarrador, Calavera, Verdugo y Ejecutor), sobre el movimiento ultrarrápido de la Fase 7 y el mapa de la Fase 6. Se juega en la Fundición Ceniza-4 (muelle de aprendizaje + nave de combate), con los brazos de Esquirla en primera persona. **No es un juego terminado**: falta más contenido (niveles, menús, progresión, sonido definitivo) y probarlo a fondo en móviles reales. Todos los valores son provisionales.
+Estado: **menú principal, personaje y arsenal, configuración y pausa** (v0.9.0), sobre los enemigos del infierno tecnológico, el movimiento ultrarrápido y el mapa Fundición Ceniza-4. **No es un juego terminado**: falta más contenido (niveles, progresión, armas cuerpo a cuerpo, sonido y música definitivos) y probarlo a fondo en móviles reales. Todos los valores son provisionales.
 
 ## Probar la demo en Android
 
 1. En el móvil, abre la página de releases del repositorio y entra en **"Demo de controles (último build)"**.
 2. Descarga `SergiGame.apk` e instálalo (Android pedirá permitir instalar apps de origen desconocido).
-3. Se abre en horizontal. La primera vez empieza el tutorial.
+3. Se abre en horizontal, en el menú principal. Pulsa JUGAR y elige nivel; la primera vez empieza el tutorial.
 
 El APK se compila solo en GitHub Actions con cada cambio en `main` (workflow `Android APK`).
 También queda como artefacto de cada ejecución.
@@ -22,21 +22,25 @@ También queda como artefacto de cada ejecución.
 | Salto / doble salto / deslizamiento | Rectángulo abajo en el centro | Toque corto = salto; dos toques rápidos = doble salto; mantener = deslizar (gasta estamina) |
 | Carrera por paredes | Paredes con franjas ámbar | Automática al saltar contra ellas; gasta estamina |
 | Rueda de armas | Arriba a la derecha | Mantener, arrastrar hacia el arma y soltar (Pulsador, Dispersor, Cadena, Mortero adhesivo) |
-| Menú y ajustes | Botón "II" arriba a la izquierda | Sensibilidad, transparencia, editor de controles, tutorial |
+| Pausa | Botón "II" arriba a la izquierda o botón Atrás de Android | Continuar, Configuración, Reiniciar nivel, Volver al menú principal |
 
 En ordenador (solo para depurar): WASD para moverse, espacio para saltar, clic y arrastrar en la mitad derecha para mirar y disparar.
 
 ## Estructura
 
 ```
-main.tscn / scripts/main.gd       Escena principal de la demo
-scripts/settings.gd               Ajustes persistentes (disposición del HUD, sensibilidad...)
+menu.tscn / scripts/menu/         Menú principal (escena de arranque), fondo 3D, personaje y arsenal
+main.tscn / scripts/main.gd       Partida: nivel, jugador, HUD, oleadas, reinicio y vuelta al menú
+scripts/settings.gd               Guardado: configuración, equipamiento, favoritas, progreso, controles
+scripts/music.gd                  Música de ambiente provisional (generada por código, bus "Music")
+scripts/ui/settings_screen.gd     Pantalla de Configuración (la misma en el menú y en la pausa)
+scripts/ui/ui_theme.gd            Estilo visual de la interfaz (colores, letras Orbitron y Rajdhani)
 scripts/ui/touch_router.gd        Reparto de dedos (multitouch) entre controles
 scripts/ui/move_stick.gd          Joystick de movimiento
 scripts/ui/look_fire_zone.gd      Control combinado de cámara y disparo
 scripts/ui/jump_button.gd         Botón de salto / doble salto / deslizamiento
 scripts/ui/weapon_wheel.gd        Rueda de armas
-scripts/ui/hud.gd                 HUD, menú de ajustes y editor de disposición
+scripts/ui/hud.gd                 HUD, menú de pausa y editor de disposición
 scripts/game/player.gd            Jugador: movimiento, paredes, estamina, vida y reaparición
 scripts/game/weapon_controller.gd Disparo, impactos y daño comunes a todas las armas
 scripts/weapons/                  Un archivo por arma + registry.gd (lista de armas)
@@ -57,6 +61,8 @@ docs/                             Documentos de cada fase
 ```
 godot --headless --path . res://tests/test_scene.tscn     # controles, movimiento, combate
 godot --headless --path . res://tests/foundry_test.tscn   # mapa Fundición y brazos
+godot --headless --path . res://tests/enemies_test.tscn   # los cinco enemigos
+godot --headless --path . res://tests/menu_test.tscn      # menú, arsenal, configuración, pausa y guardado
 ```
 
 Inyectan eventos táctiles reales (`InputEventScreenTouch` y `InputEventScreenDrag`) por el mismo
@@ -76,3 +82,4 @@ Se ejecutan también en GitHub Actions antes de compilar el APK.
 - [Fase 6: protagonista y mapa de prueba](docs/fase6-personaje-y-mapa.md)
 - [Fase 7: movimiento ultrarrápido](docs/fase7-movimiento.md)
 - [Enemigos del infierno tecnológico](docs/enemigos-infierno.md)
+- [Menú principal, personaje y personalización](docs/fase9-menu.md)

@@ -44,6 +44,9 @@ func _on_damaged(amount: float, from_pos: Vector3) -> void:
 	var to := from_pos - player.global_position
 	var local := player.global_transform.basis.inverse() * to
 	var ang := atan2(local.x, -local.z)
+	Settings.vibrate(clampi(int(amount * 4.0), 30, 120))
+	if not bool(Settings.get_value("show_damage_dirs")):
+		return
 	_hurt_dirs.append([ang, 1.0])
 	if _hurt_dirs.size() > 4:
 		_hurt_dirs.pop_front()
@@ -108,7 +111,7 @@ func _draw() -> void:
 	if _banner_time > 0.0:
 		var tw := font.get_string_size(_banner, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string(font, Vector2((s.x - tw) * 0.5, s.y * 0.3), _banner, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, minf(_banner_time, 1.0)))
-	if arena and arena.active:
+	if arena and arena.active and bool(Settings.get_value("show_wave_info")):
 		var t := "Oleada %d · %d enemigos" % [arena.wave, arena.remaining()]
 		var fs2 := int(u * 0.03)
 		var tw2 := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x

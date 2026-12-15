@@ -51,18 +51,28 @@ func _ready() -> void:
 	tutorial.level = level
 	add_child(tutorial)
 	hud.replay_tutorial_requested.connect(func(): arena.stop(); player.respawn(); tutorial.start())
+	hud.restart_requested.connect(restart_level)
+	hud.menu_requested.connect(back_to_menu)
+	hud.editor_closed.connect(_on_editor_closed)
 	tutorial.finished.connect(func(): _start_combat_soon())
+	arena.wave_started.connect(func(n: int) -> void: Settings.record_wave(level_kind, n))
 
-	if not bool(Settings.get_value("tutorial_done")):
+	if edit_layout_on_start:
+		# Se viene de Configuración > Editar distribución táctil: sin tutorial ni enemigos.
+		hud.open_editor.call_deferred()
+	elif not bool(Settings.get_value("tutorial_done")):
 		tutorial.start()
 	elif auto_start_combat:
 		_start_combat_soon()
+	_fade_from_black()
 
 
 ## Las pruebas automáticas lo desactivan para controlar cuándo aparecen enemigos.
 static var auto_start_combat := true
 ## "foundry" (mapa de la Fase 6) o "test" (sala de pruebas, la usan las pruebas automáticas).
 static var level_kind := "foundry"
+## Se abre directamente el editor de controles y al terminar se vuelve al menú.
+static var edit_layout_on_start := false
 ## Teclado WASD de depuración en ordenador. Las pruebas que mueven al jugador directamente lo apagan.
 static var keyboard_debug := true
 
@@ -70,14 +80,76 @@ static var keyboard_debug := true
 func _start_combat_soon() -> void:
 	if not auto_start_combat:
 		return
-	await get_tree().create_timer(3.0).timeout
+	var gen := _combat_gen
+	# Temporizadores de partida: se detienen con la pausa (process_always = false).
+	await get_tree().create_timer(3.0, false).timeout
 	# En la Fundición los enemigos esperan a que entres en la nave (el muelle es para aprender).
 	while level is FoundryLevel and player.global_position.z > 0.0:
-		await get_tree().create_timer(0.5).timeout
+		await get_tree().create_timer(0.5, false).timeout
+		if gen != _combat_gen:
+			return
 		if tutorial.is_running():
 			return
-	if not arena.active and not tutorial.is_running():
+	if gen == _combat_gen and not arena.active and not tutorial.is_running():
 		arena.start(1)
+
+
+var _combat_gen := 0
+
+
+## REINICIAR NIVEL: fuera enemigos y proyectiles, el jugador vuelve al inicio y las
+## oleadas empiezan de nuevo desde la primera.
+func restart_level() -> void:
+	get_tree().paused = false
+	_combat_gen += 1
+	arena.stop()
+	projectiles.clear()
+	player.respawn()
+	if tutorial.is_running():
+		tutorial.start()
+	else:
+		_start_combat_soon()
+
+
+## VOLVER AL MENÚ PRINCIPAL: se guarda todo y se cambia de escena (la partida se descarta).
+func back_to_menu(screen := "") -> void:
+	Settings.save_settings()
+	_combat_gen += 1
+	MainMenu.open_screen = screen
+	var fader := _fader()
+	fader.color.a = 0.0
+	var tw := create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(fader, "color:a", 1.0, 0.3)
+	tw.tween_callback(func() -> void:
+		get_tree().paused = false
+		MainMenu.change_scene(get_tree(), "res://menu.tscn"))
+
+
+func _on_editor_closed() -> void:
+	if edit_layout_on_start:
+		edit_layout_on_start = false
+		back_to_menu("settings")
+
+
+func _fader() -> ColorRect:
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	var r := ColorRect.new()
+	r.color = Color.BLACK
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(r)
+	return r
+
+
+func _fade_from_black() -> void:
+	var r := _fader()
+	var tw := create_tween()
+	tw.tween_property(r, "color:a", 0.0, 0.5)
+	tw.tween_callback(r.get_parent().queue_free)
 
 
 ## Teclado y ratón solo para probar en ordenador; en Android se usan los controles táctiles.
@@ -87,8 +159,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_SPACE:
 				if not player.request_double_jump():
 					player.request_jump()
-			KEY_ESCAPE:
-				hud.open_settings()
 
 
 func _physics_process(_delta: float) -> void:

@@ -1367,6 +1367,9 @@ func test_p5_many_presses() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1234
 	var events := 0
+	# Los toques aleatorios pueden abrir la pausa; aquí no se permite salir al menú.
+	var to_menu: Button = hud.pause_buttons[3]
+	to_menu.disabled = true
 	for f in 600:
 		for n in 6:
 			var idx := rng.randi_range(0, 4)
@@ -1384,10 +1387,11 @@ func test_p5_many_presses() -> void:
 				down[idx] = pos
 			events += 1
 		await get_tree().physics_frame
-		if hud.settings_panel.visible:
-			hud.close_settings()
 		if hud.edit_panel.visible:
 			hud.close_editor()
+		if hud.is_paused():
+			hud.resume()
+	to_menu.disabled = false
 	for idx in down:
 		touch(idx, down[idx], false)
 	await _frames(3)

@@ -1,12 +1,49 @@
 class_name WeaponRegistry
-## Lista de armas del juego, en el orden en que aparecen en la rueda.
-## Para añadir un arma, crea su archivo (ver weapon.gd) y añádela aquí.
+## Lista de armas del juego. Para añadir un arma, crea su archivo (ver weapon.gd) y añádela aquí
+## con un identificador corto (se usa para guardar el equipamiento).
+##
+## En partida solo aparecen en la rueda las armas EQUIPADAS en "Personaje y arsenal",
+## con las favoritas primero (la primera favorita es la que llevas al empezar).
+
+const ALL := {
+	"pulsador": preload("res://scripts/weapons/pulsador.gd"),
+	"dispersor": preload("res://scripts/weapons/dispersor.gd"),
+	"cadena": preload("res://scripts/weapons/cadena.gd"),
+	"mortero": preload("res://scripts/weapons/mortero_adhesivo.gd"),
+}
+
+
+static func ids() -> Array:
+	return ALL.keys()
+
+
+static func create(id: String) -> Weapon:
+	var w: Weapon = (ALL[id] as GDScript).new()
+	w.id = id
+	return w
 
 
 static func create_all() -> Array[Weapon]:
-	return [
-		Pulsador.new(),
-		Dispersor.new(),
-		Cadena.new(),
-		MorteroAdhesivo.new(),
-	]
+	var out: Array[Weapon] = []
+	for id in ALL.keys():
+		out.append(create(id))
+	return out
+
+
+## Armas equipadas según los ajustes guardados: favoritas primero, luego el orden normal.
+static func create_equipped() -> Array[Weapon]:
+	var settings: Node = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("/root/Settings")
+	if settings == null:
+		return create_all()
+	var eq: Array = settings.get_value("equipped_weapons")
+	var fav: Array = settings.get_value("favorite_weapons")
+	var out: Array[Weapon] = []
+	for id in ALL.keys():
+		if id in eq and id in fav:
+			out.append(create(id))
+	for id in ALL.keys():
+		if id in eq and not id in fav:
+			out.append(create(id))
+	if out.is_empty():
+		out.append(create(ALL.keys()[0]))
+	return out

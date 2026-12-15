@@ -69,6 +69,8 @@ func spark(pos: Vector3, color := Color(1, 0.9, 0.4), size := 1.0) -> void:
 
 ## Estallido de fragmentos del color del enemigo. Duran menos de 1 s para no tapar la vista.
 func burst(pos: Vector3, color: Color, count := 10, speed := 7.0) -> void:
+	# "Efectos visuales" en Configuración: menos fragmentos en calidad baja.
+	count = maxi(2, roundi(count * Settings.effects_factor()))
 	for i in count:
 		var mi := _shards[_shard_next]
 		_shard_vel[_shard_next] = Vector3(randf_range(-1, 1), randf_range(0.2, 1.4), randf_range(-1, 1)).normalized() * speed * randf_range(0.6, 1.2)

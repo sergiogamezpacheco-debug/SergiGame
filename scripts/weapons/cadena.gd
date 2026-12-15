@@ -85,3 +85,10 @@ func build_view_model(root: Node3D) -> void:
 func view_model_tick(delta: float, firing: bool) -> void:
 	if is_instance_valid(_barrels):
 		_barrels.rotation.z += delta * (30.0 if firing else 2.0) * (1.0 - 0.7 * float(locked > 0.0))
+
+
+func stats() -> Array:
+	return [["Daño", DAMAGE * fire_rate / 120.0, "%d por bala (%d por segundo)" % [DAMAGE, DAMAGE * fire_rate]],
+		["Cadencia", fire_rate / 15.0, "%.0f disparos/s" % fire_rate],
+		["Alcance", 0.8, "largo, poca dispersión"],
+		["Tipo", 0.0, "Automática, se sobrecalienta"]]

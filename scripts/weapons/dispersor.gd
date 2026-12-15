@@ -53,3 +53,10 @@ func build_view_model(root: Node3D) -> void:
 	Art.box(root, Vector3(0.1, 0.06, 0.14), Vector3(0, 0.02, -0.46), body)
 	Art.box(root, Vector3(0.05, 0.12, 0.07), Vector3(0, -0.03, 0.0), dark, Vector3(0.25, 0, 0))
 	Art.box(root, Vector3(0.02, 0.012, 0.2), Vector3(0, 0.116, -0.12), Art.glow(color, 1.0))
+
+
+func stats() -> Array:
+	return [["Daño", PELLETS * PELLET_DAMAGE / 100.0, "%d perdigones x %d (+%d %% a toda velocidad)" % [PELLETS, PELLET_DAMAGE, int(SPEED_BONUS * 100)]],
+		["Cadencia", fire_rate / 15.0, "%.1f disparos/s" % fire_rate],
+		["Alcance", MAX_RANGE / 200.0, "pleno hasta %d m, máx. %d m" % [FULL_RANGE, MAX_RANGE]],
+		["Tipo", 0.0, "Semiautomática"]]

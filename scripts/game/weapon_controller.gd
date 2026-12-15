@@ -40,7 +40,7 @@ var _tracer_mats: Dictionary = {}
 func setup(cam: Camera3D, p: Player) -> void:
 	camera = cam
 	player = p
-	weapons = WeaponRegistry.create_all()
+	weapons = WeaponRegistry.create_equipped()
 	var box := BoxMesh.new()
 	box.size = Vector3(0.015, 0.015, 1.0)
 	for i in TRACERS:

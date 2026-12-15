@@ -15,7 +15,7 @@ var enabled := true
 func _ready() -> void:
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
-		p.bus = "Master"
+		p.bus = "SFX"
 		add_child(p)
 		_players.append(p)
 	# nombre: [duración s, frecuencia inicial, frecuencia final, ruido 0..1, caída, volumen]

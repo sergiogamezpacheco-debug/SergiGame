@@ -111,6 +111,10 @@ func _ai(delta: float) -> void:
 			velocity.x = go.x * SPEED
 			velocity.z = go.z * SPEED
 			var arrived := spot != Vector3.INF and Vector2(global_position.x - spot.x, global_position.z - spot.z).length() < 1.2
+			# Si no llega al sitio elegido (pilar, esquina) y no te ve, busca otro.
+			if not sees and _repo_time > REPOSITION_MAX:
+				spot = _find_spot()
+				_repo_time = 0.0
 			if sees and (arrived or _repo_time > REPOSITION_MAX or spot == Vector3.INF):
 				state = State.AIM
 				timer = AIM_TIME

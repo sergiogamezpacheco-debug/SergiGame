@@ -5,6 +5,9 @@ extends CanvasLayer
 ## de la pantalla, así se ve igual en cualquier resolución.
 
 signal replay_tutorial_requested
+signal restart_requested
+signal menu_requested
+signal editor_closed
 
 var player: Player
 var router: TouchRouter
@@ -27,7 +30,11 @@ var tutorial_panel: PanelContainer
 var tutorial_label: Label
 var tutorial_progress: ProgressBar
 var tutorial_skip: Button
-var settings_panel: PanelContainer
+var settings_panel: SettingsScreen
+var pause_panel: Control
+var pause_title: Label
+var pause_buttons: Array[Button] = []
+var _from_pause := false
 var edit_panel: PanelContainer
 var edit_title: Label
 var edit_scale: HSlider
@@ -106,20 +113,25 @@ func unit() -> float:
 
 func _rescale() -> void:
 	var u := unit()
-	var theme := Theme.new()
-	theme.default_font_size = int(maxf(14.0, u * 0.04))
-	root.theme = theme
+	root.theme = UiTheme.make(u)
+	settings_panel.u = u
+	pause_title.add_theme_font_size_override("font_size", int(u * 0.07))
+	for b in pause_buttons:
+		b.custom_minimum_size = Vector2(u * 0.8, u * 0.105)
 	menu_button.custom_minimum_size = Vector2(u * 0.12, u * 0.09)
 	tutorial_panel.custom_minimum_size.x = u * 0.95
 	tutorial_progress.custom_minimum_size.y = u * 0.02
 	tutorial_skip.custom_minimum_size = Vector2(u * 0.3, u * 0.08)
-	settings_panel.custom_minimum_size = Vector2(u * 1.1, u * 0.85)
+	settings_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	settings_panel.offset_left = u * 0.04
+	settings_panel.offset_right = -u * 0.04
+	settings_panel.offset_top = u * 0.03
+	settings_panel.offset_bottom = -u * 0.03
 	edit_panel.custom_minimum_size.x = u * 0.9
 	tutorial_label.custom_minimum_size.x = u * 0.9
 	edit_title.custom_minimum_size.x = u * 0.85
 	for s in [edit_scale, edit_opacity]:
 		s.custom_minimum_size.y = u * 0.07
-	_style_sliders(settings_panel, u)
 
 
 func _style_sliders(n: Node, u: float) -> void:
@@ -147,6 +159,7 @@ func _update_weapon_label() -> void:
 
 func _on_settings_changed() -> void:
 	fps_label.visible = bool(Settings.get_value("show_fps"))
+	speed_label.visible = bool(Settings.get_value("show_speed"))
 
 
 # ---------------------------------------------------------------- barra superior
@@ -160,7 +173,7 @@ func _build_top_bar() -> void:
 	menu_button = Button.new()
 	menu_button.text = "II"
 	menu_button.focus_mode = Control.FOCUS_NONE
-	menu_button.pressed.connect(open_settings)
+	menu_button.pressed.connect(open_pause)
 	box.add_child(menu_button)
 	var info := VBoxContainer.new()
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -173,6 +186,7 @@ func _build_top_bar() -> void:
 	fps_label.modulate.a = 0.7
 	fps_label.visible = bool(Settings.get_value("show_fps"))
 	info.add_child(fps_label)
+	speed_label.visible = bool(Settings.get_value("show_speed"))
 
 
 # ---------------------------------------------------------------- tutorial
@@ -248,173 +262,112 @@ func _row(parent: Node, text: String, ctrl: Control) -> void:
 	parent.add_child(h)
 
 
-func _slider(min_v: float, max_v: float, step: float, key: String) -> HSlider:
-	var s := HSlider.new()
-	s.min_value = min_v
-	s.max_value = max_v
-	s.step = step
-	s.value = float(Settings.get_value(key))
-	s.focus_mode = Control.FOCUS_NONE
-	s.value_changed.connect(func(v): Settings.set_value(key, int(v) if step >= 1.0 else v))
-	s.set_meta("key", key)
-	return s
-
-
-func _options(key: String, labels: Array, vals: Array) -> OptionButton:
-	var o := OptionButton.new()
-	for i in labels.size():
-		o.add_item(labels[i], i)
-	o.focus_mode = Control.FOCUS_NONE
-	o.set_meta("key", key)
-	o.set_meta("values", vals)
-	o.selected = _option_index(vals, Settings.get_value(key))
-	o.item_selected.connect(func(i): Settings.set_value(key, vals[i]))
-	return o
-
-
-func _option_index(vals: Array, val) -> int:
-	for i in vals.size():
-		if is_equal_approx(float(vals[i]), float(val)):
-			return i
-	return 0
-
-
-func _check(text: String, key: String) -> CheckButton:
-	var c := CheckButton.new()
-	c.text = text
-	c.button_pressed = bool(Settings.get_value(key))
-	c.focus_mode = Control.FOCUS_NONE
-	c.toggled.connect(func(v): Settings.set_value(key, v))
-	c.set_meta("key", key)
-	return c
-
-
 func _build_settings_panel() -> void:
-	settings_panel = PanelContainer.new()
-	settings_panel.set_anchors_preset(Control.PRESET_CENTER)
-	settings_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	settings_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	# Menú de pausa.
+	pause_panel = Control.new()
+	pause_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_panel.visible = false
+	root.add_child(pause_panel)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.55)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_panel.add_child(dim)
+	var box := PanelContainer.new()
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	pause_panel.add_child(box)
+	var v := VBoxContainer.new()
+	box.add_child(v)
+	pause_title = UiTheme.title("PAUSA", 40, UiTheme.ORANGE)
+	pause_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(pause_title)
+	for pair in [["CONTINUAR", resume], ["CONFIGURACIÓN", _settings_from_pause],
+			["REINICIAR NIVEL", func() -> void: resume(); restart_requested.emit()],
+			["VOLVER AL MENÚ PRINCIPAL", func() -> void: menu_requested.emit()]]:
+		var b := UiTheme.button(pair[0], pair[1])
+		b.name = (pair[0] as String).replace(" ", "_")
+		v.add_child(b)
+		pause_buttons.append(b)
+	# Configuración (la misma pantalla que en el menú principal).
+	settings_panel = SettingsScreen.new(true)
+	settings_panel.u = unit()
 	settings_panel.visible = false
 	root.add_child(settings_panel)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	settings_panel.add_child(scroll)
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(v)
-
-	var title := Label.new()
-	title.text = "Ajustes de control"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(title)
-
-	_row(v, "Sensibilidad de cámara", _slider(0.2, 3.0, 0.05, "look_sensitivity"))
-	_row(v, "Transparencia general", _slider(0.15, 1.0, 0.05, "global_opacity"))
-	_row(v, "Pulsación para deslizar (ms)", _slider(100, 400, 10, "slide_hold_ms"))
-	_row(v, "Ventana del doble salto (ms)", _slider(200, 900, 10, "double_tap_window_ms"))
-
-	var mode := OptionButton.new()
-	mode.add_item("Arrastre directo", 0)
-	mode.add_item("Joystick de velocidad", 1)
-	mode.selected = 0 if Settings.get_value("look_mode") == "drag" else 1
-	mode.focus_mode = Control.FOCUS_NONE
-	mode.item_selected.connect(func(i): Settings.set_value("look_mode", "drag" if i == 0 else "stick"))
-	mode.set_meta("key", "look_mode")
-	_row(v, "Modo de cámara", mode)
-
-	v.add_child(_check("Invertir eje vertical", "invert_y"))
-	v.add_child(_check("Joystick flotante (aparece donde tocas)", "floating_move_stick"))
-	v.add_child(_check("Mostrar FPS", "show_fps"))
-	_row(v, "Límite de FPS", _options("fps_limit", ["30", "60", "Sin límite"], [30, 60, 0]))
-	_row(v, "Resolución 3D", _options("render_scale", ["Automática", "100 %", "85 %", "70 %"], [0.0, 1.0, 0.85, 0.7]))
-	v.add_child(_check("Sacudida de cámara", "camera_shake"))
-	v.add_child(_check("Efectos de velocidad (líneas y campo de visión)", "speed_effects"))
-
-	var test_title := Label.new()
-	test_title.text = "Ajustes de prueba (provisionales)"
-	test_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(test_title)
-	_row(v, "Mantener para disparar (ms)", _slider(0, 600, 10, "fire_hold_ms"))
-	_row(v, "Movimiento para solo cámara", _slider(0.005, 0.06, 0.005, "look_slop"))
-	v.add_child(_check("Toque rápido dispara un tiro (semiautomáticas)", "tap_fires"))
-	_row(v, "Gasto deslizando (/s)", _slider(5, 120, 1, "stamina_slide_cost"))
-	_row(v, "Gasto en pared (/s)", _slider(5, 120, 1, "stamina_wallrun_cost"))
-	_row(v, "Recuperación total (s)", _slider(2, 8, 0.1, "stamina_regen_time"))
-	_row(v, "Impulso al deslizar (m/s)", _slider(0, 30, 1, "slide_boost"))
-	_row(v, "Duración del golpe al deslizar (s)", _slider(0.1, 2.0, 0.05, "slide_burst_time"))
-	_row(v, "Parte del golpe que se mantiene", _slider(0.0, 1.0, 0.05, "slide_sustain"))
-	_row(v, "Velocidad al caminar (m/s)", _slider(4, 25, 0.5, "walk_speed"))
-	_row(v, "Velocidad al correr (m/s)", _slider(6, 35, 0.5, "move_speed"))
-	_row(v, "Aceleración en el suelo (m/s²)", _slider(40, 400, 10, "ground_accel"))
-	_row(v, "Pérdida de velocidad sobrante (m/s²)", _slider(5, 120, 1, "over_speed_decel"))
-	_row(v, "Aceleración en el aire (m/s²)", _slider(10, 150, 5, "air_accel"))
-	_row(v, "Giro en el aire (grados/s)", _slider(90, 1440, 30, "air_turn"))
-	_row(v, "Impulso conservado al saltar", _slider(0.0, 1.0, 0.05, "jump_keep"))
-	_row(v, "Frenada al terminar de deslizar (s)", _slider(0.0, 2.0, 0.05, "slide_end_fade"))
-	_row(v, "Frenada al terminar el wall-run (s)", _slider(0.0, 3.0, 0.05, "wallrun_end_fade"))
-	_row(v, "Impulso en pared (m/s)", _slider(0, 30, 1, "wallrun_boost"))
-	_row(v, "Velocidad extra se mantiene (s)", _slider(0, 6, 0.1, "bonus_hold"))
-	_row(v, "Velocidad extra se pierde en (s)", _slider(0.2, 5, 0.1, "bonus_fade"))
-	_row(v, "Velocidad máxima (m/s)", _slider(15, 70, 1, "max_speed"))
-	_row(v, "Espera para recuperar vida (s)", _slider(0, 6, 0.1, "health_regen_delay"))
-	_row(v, "Recuperación de vida (/s)", _slider(5, 100, 1, "health_regen_rate"))
-
-	var buttons := HFlowContainer.new()
-	v.add_child(buttons)
-	for pair in [["Editar controles", open_editor], ["Repetir tutorial", _replay_tutorial],
-			["Reiniciar oleadas", _restart_waves], ["Restablecer todo", _reset_all], ["Cerrar", close_settings]]:
-		var b := Button.new()
-		b.text = pair[0]
-		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(pair[1])
-		buttons.add_child(b)
+	settings_panel.closed.connect(close_settings)
+	settings_panel.edit_layout_requested.connect(open_editor)
+	settings_panel.replay_tutorial_requested.connect(_replay_tutorial)
 
 
-func _sync_settings_widgets(n: Node) -> void:
-	for c in n.get_children():
-		if c.has_meta("key"):
-			var val = Settings.get_value(c.get_meta("key"))
-			if c is HSlider:
-				c.value = float(val)
-			elif c is CheckButton:
-				c.set_pressed_no_signal(bool(val))
-			elif c is OptionButton and c.has_meta("values"):
-				c.selected = _option_index(c.get_meta("values"), val)
-			elif c is OptionButton:
-				c.selected = 0 if val == "drag" else 1
-		_sync_settings_widgets(c)
+func is_paused() -> bool:
+	return pause_panel.visible or settings_panel.visible
+
+
+## Pausa: se congela el árbol (jugador, enemigos, proyectiles y temporizadores de partida)
+## y se sueltan todos los dedos para que no quede ningún disparo o movimiento pegado.
+func open_pause() -> void:
+	if edit_panel.visible:
+		return
+	router.set_enabled(false)
+	settings_panel.visible = false
+	UiTheme.fade_in(pause_panel, 0.15)
+	get_tree().paused = true
+
+
+func resume() -> void:
+	pause_panel.visible = false
+	settings_panel.visible = false
+	_from_pause = false
+	Settings.save_settings()
+	get_tree().paused = false
+	router.set_enabled(true)
+
+
+func _settings_from_pause() -> void:
+	_from_pause = true
+	open_settings()
 
 
 func open_settings() -> void:
 	router.set_enabled(false)
-	_sync_settings_widgets(settings_panel)
-	settings_panel.visible = true
+	pause_panel.visible = false
+	settings_panel.open()
 	get_tree().paused = true
 
 
 func close_settings() -> void:
 	settings_panel.visible = false
 	Settings.save_settings()
-	get_tree().paused = false
-	router.set_enabled(true)
+	if _from_pause:
+		_from_pause = false
+		open_pause()
+	else:
+		resume()
 
 
-func _reset_all() -> void:
-	var done := bool(Settings.get_value("tutorial_done"))
-	Settings.reset_all()
-	Settings.values["tutorial_done"] = done
-	_sync_settings_widgets(settings_panel)
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		toggle_pause()
 
 
-func _restart_waves() -> void:
-	close_settings()
-	if arena:
-		player.respawn()
-		arena.start(1)
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		toggle_pause()
+
+
+func toggle_pause() -> void:
+	if edit_panel.visible:
+		close_editor()
+	elif settings_panel.visible:
+		close_settings()
+	elif pause_panel.visible:
+		resume()
+	else:
+		open_pause()
 
 
 func _replay_tutorial() -> void:
-	close_settings()
+	resume()
 	replay_tutorial_requested.emit()
 
 
@@ -464,6 +417,8 @@ func _build_edit_panel() -> void:
 
 func open_editor() -> void:
 	settings_panel.visible = false
+	pause_panel.visible = false
+	_from_pause = false
 	edit_panel.visible = true
 	router.set_enabled(true)
 	router.set_editing(true)
@@ -477,6 +432,8 @@ func close_editor() -> void:
 	edit_panel.visible = false
 	Settings.save_settings()
 	get_tree().paused = false
+	router.set_enabled(true)
+	editor_closed.emit()
 
 
 func _edit_set(key: String, val: float) -> void:

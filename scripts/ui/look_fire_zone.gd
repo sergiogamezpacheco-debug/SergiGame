@@ -54,7 +54,9 @@ func _hold_ms() -> int:
 
 func _sensitivity_per_px() -> float:
 	# 1.0 de sensibilidad = arrastrar la altura de la pantalla gira 180 grados.
-	return float(Settings.get_value("look_sensitivity")) * PI / maxf(screen.y, 1.0)
+	# "Sensibilidad de apuntado": se aplica mientras disparas (modo A).
+	var aim := float(Settings.get_value("aim_sensitivity")) if gesture == Gesture.FIRE else 1.0
+	return float(Settings.get_value("look_sensitivity")) * aim * PI / maxf(screen.y, 1.0)
 
 
 func touch_down(index: int, pos: Vector2) -> void:
