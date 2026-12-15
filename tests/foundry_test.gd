@@ -179,6 +179,12 @@ func test_shutters_need_slide() -> void:
 	check(blocked and passed_under, "F: las persianas solo se cruzan deslizándose (de pie x=%.1f)" % player.global_position.x, "blocked=%s passed=%s" % [blocked, passed_under])
 
 
+## Como haría un jugador: una vez encima de la repisa, tira del joystick hacia atrás para frenar.
+func _brake_over_ledge() -> void:
+	if player.global_position.x > -24.5:
+		player.move_input = Vector2(0, -1)
+
+
 func test_ledge_needs_double_jump() -> void:
 	# Un salto no basta para subir a la repisa de 2,6 m; el doble salto sí.
 	await _reset(Vector3(-28.0, 0.1, 9), -PI / 2.0)
@@ -189,6 +195,7 @@ func test_ledge_needs_double_jump() -> void:
 	var single_on_top := false
 	for i in 60:
 		await get_tree().physics_frame
+		_brake_over_ledge()
 		max_single = maxf(max_single, player.global_position.y)
 		if player.is_on_floor() and player.global_position.y > 2.5:
 			single_on_top = true
@@ -201,6 +208,7 @@ func test_ledge_needs_double_jump() -> void:
 	var double_on_top := false
 	for i in 60:
 		await get_tree().physics_frame
+		_brake_over_ledge()
 		if player.is_on_floor() and player.global_position.y > 2.5:
 			double_on_top = true
 			break

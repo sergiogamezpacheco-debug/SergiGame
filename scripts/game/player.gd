@@ -34,6 +34,9 @@ const WALLRUN_TILT := deg_to_rad(8.0)
 const WALL_JUMP_PUSH := 7.0
 
 const SLIDE_OVER_RUN := 4.0
+const RUN_THRESHOLD := 0.85   # joystick por debajo = caminar (proporcional); al borde = correr
+const RUN_FULL := 0.95        # entre ambos se pasa suavemente de caminar a correr
+const STEP_HEIGHT := 0.45     # escalones y bordillos que se suben sin frenar
 
 const STAMINA_MAX := 100.0
 const HEALTH_MAX := 100.0
@@ -74,6 +77,8 @@ var _bonus_start := 0.0
 var _bonus_hold := 0.0
 var _bonus_fade := 0.0
 var _tilt := 0.0
+var jump_momentum := false        # saltando: la velocidad sobrante se conserva hasta aterrizar
+var steps_climbed := 0
 
 # Estadísticas para el tutorial y las pruebas.
 var distance_moved := 0.0
@@ -194,7 +199,22 @@ func request_double_jump() -> bool:
 	return false
 
 
+## Fase 7: al saltar se conserva la velocidad que se traía (una parte de la sobrante,
+## "jump_keep"), y no se pierde en el aire hasta volver a tocar el suelo.
+func _keep_momentum_on_jump() -> void:
+	var h := Vector2(velocity.x, velocity.z)
+	var base := current_max_speed()
+	var spd := h.length()
+	if spd > base:
+		spd = base + (spd - base) * _cost("jump_keep")
+		h = h.normalized() * spd
+		velocity.x = h.x
+		velocity.z = h.y
+	jump_momentum = true
+
+
 func _do_jump() -> void:
+	_keep_momentum_on_jump()
 	if jumps_used == 0 and not can_ground_jump():
 		jumps_used = 1  # caer de un borde consume el primer salto
 	velocity.y = JUMP_VELOCITY
@@ -213,6 +233,7 @@ func _wall_jump() -> void:
 	var n := wall_normal
 	_end_wallrun("salto", false)
 	velocity += n * WALL_JUMP_PUSH
+	_keep_momentum_on_jump()
 	velocity.y = JUMP_VELOCITY
 	jumps_used = 1
 	jump_count += 1
@@ -378,6 +399,19 @@ func move_speed() -> float:
 	return _cost("move_speed")
 
 
+func walk_speed() -> float:
+	return _cost("walk_speed")
+
+
+## Velocidad objetivo según cuánto se empuja el joystick: caminar proporcional y, al llevarlo
+## al borde, correr (con la velocidad extra de los impulsos, si la hay).
+func target_speed(stick: float) -> float:
+	if stick <= RUN_THRESHOLD:
+		return walk_speed() * stick / RUN_THRESHOLD
+	var t := clampf((stick - RUN_THRESHOLD) / (RUN_FULL - RUN_THRESHOLD), 0.0, 1.0)
+	return lerpf(walk_speed(), current_max_speed(), t)
+
+
 ## Impulsos externos (onda del Mortero): la velocidad extra se conserva un rato y luego baja poco a poco.
 func _grant_bonus(total_speed: float) -> void:
 	var extra := total_speed - move_speed()
@@ -456,7 +490,9 @@ func _wish_dir() -> Vector3:
 
 
 const FOV_BASE := 90.0
-const FOV_BOOST := 8.0
+const FOV_BOOST := 12.0
+const FOV_START_OVER_RUN := 1.0  # empieza a abrirse 1 m/s por encima de correr
+const FOV_SPAN := 15.0           # y llega al máximo 15 m/s más arriba
 
 
 ## Campo de visión algo más abierto a gran velocidad (efecto de velocidad, desactivable).
@@ -466,8 +502,11 @@ func _process(delta: float) -> void:
 	var target := FOV_BASE
 	if bool(Settings.get_value("speed_effects")):
 		var hs := Vector2(velocity.x, velocity.z).length()
-		target += FOV_BOOST * clampf((hs - 16.0) / 20.0, 0.0, 1.0)
-	camera.fov = lerpf(camera.fov, target, minf(delta * 6.0, 1.0))
+		# Progresivo: empieza por encima de la velocidad de correr y llega al máximo cerca del
+		# tope. Se suaviza despacio para que no dé tirones ni maree.
+		var t := clampf((hs - move_speed() - FOV_START_OVER_RUN) / FOV_SPAN, 0.0, 1.0)
+		target += FOV_BOOST * t * t * (3.0 - 2.0 * t)
+	camera.fov = lerpf(camera.fov, target, minf(delta * 4.0, 1.0))
 
 
 func _physics_process(delta: float) -> void:
@@ -504,14 +543,7 @@ func _physics_process(delta: float) -> void:
 				if is_on_floor():
 					slide_time += delta
 		if not is_sliding:
-			var wish := _wish_dir()
-			if is_on_floor() or wish != Vector3.ZERO:
-				# Sin aceleración artificial: la velocidad sigue al joystick al instante.
-				# La entrada llega limitada a un círculo: en diagonal no se pierde velocidad.
-				var spd := current_max_speed()
-				velocity.x = wish.x * spd
-				velocity.z = wish.z * spd
-			# En el aire y sin tocar el joystick se conserva la inercia que se traía.
+			_move_free(delta)
 
 	if _want_stand:
 		_try_stand()
@@ -520,7 +552,13 @@ func _physics_process(delta: float) -> void:
 	_update_health(delta)
 
 	var before := global_position
+	var intended := velocity
+	var was_on_floor := is_on_floor()
 	move_and_slide()
+	if was_on_floor and not is_wall_running:
+		_try_step_up(intended, before, delta)
+	if is_on_floor() and velocity.y <= 0.0:
+		jump_momentum = false
 	var moved := global_position - before
 	moved.y = 0
 	distance_moved += moved.length()
@@ -538,6 +576,93 @@ func _physics_process(delta: float) -> void:
 
 	if global_position.y < -30.0:
 		respawn()
+
+
+## Movimiento libre (sin deslizar ni pared). Fase 7:
+## - Suelo: la dirección sigue al joystick al instante (giros sin perder velocidad) y la
+##   velocidad llega a la objetivo casi al momento ("ground_accel"). Lo que sobre de un
+##   impulso se pierde poco a poco ("over_speed_decel"), no de golpe.
+## - Aire: se conserva la velocidad. El joystick gira la trayectoria rápido ("air_turn") y
+##   puede acelerar hasta la de correr, pero nunca frena. Si no se saltó (caer de un borde o
+##   de una pared), la velocidad sobrante se pierde igual que en el suelo.
+func _move_free(delta: float) -> void:
+	var wish := _wish_dir()
+	var stick := minf(move_input.length(), 1.0)
+	var h := Vector2(velocity.x, velocity.z)
+	var spd := h.length()
+	var target := target_speed(stick)
+	var wish2 := Vector2(wish.x, wish.z)
+	if wish2.length() > 0.001:
+		wish2 = wish2.normalized()
+	if is_on_floor():
+		if stick < 0.01:
+			spd = move_toward(spd, 0.0, _cost("ground_accel") * delta)
+			h = h.normalized() * spd if spd > 0.0 else Vector2.ZERO
+		else:
+			if spd < target:
+				spd = move_toward(spd, target, _cost("ground_accel") * delta)
+			else:
+				spd = move_toward(spd, target, maxf(_cost("over_speed_decel"), _bonus_drop_rate()) * delta)
+			h = wish2 * spd
+	else:
+		if stick < 0.01:
+			pass  # sin tocar el joystick se conserva la inercia
+		else:
+			var dir := h.normalized() if spd > 0.5 else wish2
+			var ang := dir.angle_to(wish2)
+			if absf(ang) > deg_to_rad(110.0) and spd > 0.5:
+				# Joystick hacia atrás: frena en el aire (para aterrizar donde quieras).
+				spd = move_toward(spd, 0.0, _cost("air_accel") * 1.5 * delta)
+			else:
+				var max_turn := deg_to_rad(_cost("air_turn")) * delta
+				dir = dir.rotated(clampf(ang, -max_turn, max_turn))
+				if spd < target:
+					spd = move_toward(spd, target, _cost("air_accel") * delta)
+				elif not jump_momentum:
+					spd = move_toward(spd, target, maxf(_cost("over_speed_decel"), _bonus_drop_rate()) * delta)
+			h = dir * spd
+	if h.length() > _cost("max_speed"):
+		h = h.normalized() * _cost("max_speed")
+	velocity.x = h.x
+	velocity.z = h.y
+
+
+## Ritmo al que baja ahora la velocidad extra (para que la frenada al terminar de deslizar o
+## el wall-run dure lo decidido por Sergio, 0,5 s, aunque "over_speed_decel" sea menor).
+func _bonus_drop_rate() -> float:
+	if bonus_speed <= 0.0 or _bonus_timer < _bonus_hold:
+		return 0.0
+	return _bonus_start / maxf(_bonus_fade, 0.05)
+
+
+## Sube escalones y bordillos bajos sin frenar: si un obstáculo de menos de STEP_HEIGHT
+## cortó el avance, prueba el mismo movimiento un poco más arriba y vuelve a bajar al suelo.
+func _try_step_up(intended: Vector3, start: Vector3, delta: float) -> void:
+	var want := Vector3(intended.x, 0, intended.z) * delta
+	if want.length() < 0.001:
+		return
+	var got := global_position - start
+	got.y = 0
+	if got.length() >= want.length() * 0.9:
+		return
+	var rest := want - got
+	var t := global_transform
+	var up := Vector3(0, STEP_HEIGHT, 0)
+	if test_move(t, up):
+		return
+	t.origin += up
+	if test_move(t, rest):
+		return
+	t.origin += rest
+	var col := KinematicCollision3D.new()
+	if not test_move(t, -up * 1.2, col):
+		return  # no hay suelo al otro lado: no es un escalón
+	if col.get_normal().y < 0.7:
+		return
+	global_position = t.origin + col.get_travel()
+	velocity.x = intended.x
+	velocity.z = intended.z
+	steps_climbed += 1
 
 
 var spawn_point := SPAWN_POINT

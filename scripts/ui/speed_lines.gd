@@ -1,11 +1,11 @@
 class_name SpeedLines
 extends Control
-## Líneas de velocidad en los bordes de la pantalla por encima de ~18 m/s.
+## Líneas de velocidad en los bordes de la pantalla cuando vas más rápido que corriendo.
 ## Solo en los bordes: el centro queda limpio para apuntar. Desactivable en ajustes.
 
 const LINES := 22
-const START_SPEED := 18.0
-const FULL_SPEED := 34.0
+const START_OVER_RUN := 3.0   # empiezan 3 m/s por encima de correr
+const FULL_OVER_RUN := 18.0   # y están completas 18 m/s por encima
 
 var player: Player
 var strength := 0.0
@@ -27,7 +27,8 @@ func _process(delta: float) -> void:
 		return
 	var hs := Vector2(player.velocity.x, player.velocity.z).length()
 	var on := bool(Settings.get_value("speed_effects"))
-	var target := clampf((hs - START_SPEED) / (FULL_SPEED - START_SPEED), 0.0, 1.0) if on else 0.0
+	var run := player.move_speed()
+	var target := clampf((hs - run - START_OVER_RUN) / (FULL_OVER_RUN - START_OVER_RUN), 0.0, 1.0) if on else 0.0
 	strength = lerpf(strength, target, minf(delta * 8.0, 1.0))
 	_t += delta * (1.0 + strength * 3.0)
 	if strength > 0.01 or visible:

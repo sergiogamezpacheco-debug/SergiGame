@@ -74,6 +74,12 @@ func _run() -> void:
 	await test_p5_combo_sequence()
 	await test_p5_many_presses()
 	await test_p5_restart_and_reload()
+	await test_p7_walk_and_run()
+	await test_p7_direction_change()
+	await test_p7_jump_keeps_momentum()
+	await test_p7_run_jump_slide()
+	await test_p7_small_bumps()
+	await test_p7_fov()
 
 	print("\n==== RESULTADOS ====")
 	for r in results:
@@ -718,6 +724,9 @@ func test_slide_stamina() -> void:
 
 func test_p3_9_slide_boost() -> void:
 	await _reset_player()
+	# Fase 7: corriendo a 20 m/s el recorrido es largo; se empieza al fondo de la sala.
+	player.global_position = Vector3(0, 0.1, 30)
+	await _frames(2)
 	var c := stick_center()
 	touch(0, c, true)
 	drag(0, c + Vector2(0, -200), Vector2(0, -200))
@@ -1451,3 +1460,220 @@ func test_p5_restart_and_reload() -> void:
 	print("RECARGA: objetos tras liberar %s, carga %s ms, memoria estática %.1f MB" % [str(objs), str(load_ms), Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0])
 	check(moving and absi(objs[2] - objs[1]) < 50, "P5-10: recargar la partida 3 veces funciona y no acumula objetos (%s)" % str(objs))
 	check(load_ms.max() < 1500, "P5: la partida carga en %d ms en esta CPU" % load_ms.max())
+
+
+# ------------------------------------------------------------------ Fase 7: movimiento ultrarrápido
+
+## Empieza al fondo de la sala para tener recorrido a 20 m/s.
+func _p7_start() -> void:
+	await _reset_player()
+	player.global_position = Vector3(0, 0.1, 30)
+	player.yaw = 0.0
+	player.add_look(0, 0)
+	await _frames(3)
+
+
+func _stick(v: Vector2) -> void:
+	var c := stick_center()
+	var r := hud.move_stick.radius()
+	drag(0, c + v * r, v * r)
+
+
+func test_p7_walk_and_run() -> void:
+	await _p7_start()
+	var c := stick_center()
+	touch(0, c, true)
+	_stick(Vector2(0, -0.5))
+	await _frames(12)
+	var walk := hspeed()
+	_stick(Vector2(0, -1.5))
+	var t_full := -1
+	for i in 30:
+		await get_tree().physics_frame
+		if hspeed() >= player.move_speed() - 0.1 and t_full < 0:
+			t_full = i + 1
+	var run := hspeed()
+	touch(0, c, false)
+	var stop_frames := 0
+	for i in 30:
+		await get_tree().physics_frame
+		stop_frames = i + 1
+		if hspeed() < 0.1:
+			break
+	check(walk > 6.0 and walk < player.walk_speed(), "P7-1: joystick a medias = caminar (%.1f m/s; antes 6,5)" % walk)
+	check(absf(run - player.move_speed()) < 0.2, "P7-2: joystick al borde = correr a %.1f m/s (antes 13)" % run)
+	check(t_full > 0 and t_full <= 8, "P7-1: de caminar a correr en %d fotogramas (%.2f s)" % [t_full, t_full / 60.0])
+	check(stop_frames <= 8, "P7-1: al soltar se para en %d fotogramas, sin deslizar como sobre hielo" % stop_frames)
+
+
+func test_p7_direction_change() -> void:
+	await _p7_start()
+	var c := stick_center()
+	touch(0, c, true)
+	_stick(Vector2(0, -1.5))
+	await _frames(20)
+	_stick(Vector2(1.5, 0))  # 90°: de frente a la derecha
+	await _frames(2)
+	var v := Vector2(player.velocity.x, player.velocity.z)
+	var right := Vector2(1, 0)
+	var side_ok := v.normalized().dot(right) > 0.98 and v.length() > player.move_speed() - 0.5
+	var side_speed := v.length()
+	_stick(Vector2(-1.5, 0))  # 180°
+	await _frames(2)
+	v = Vector2(player.velocity.x, player.velocity.z)
+	var back_ok := v.normalized().dot(-right) > 0.98 and v.length() > player.move_speed() * 0.9
+	touch(0, c, false)
+	check(side_ok, "P7-3: giro de 90° en 2 fotogramas sin perder velocidad (%.1f m/s)" % side_speed)
+	check(back_ok, "P7-3: media vuelta en 2 fotogramas a %.1f m/s" % v.length())
+
+
+func test_p7_jump_keeps_momentum() -> void:
+	# Correr, deslizar y saltar desde el deslizamiento: en el aire se conserva el impulso.
+	await _p7_start()
+	var c := stick_center()
+	touch(0, c, true)
+	_stick(Vector2(0, -1.5))
+	await _frames(15)
+	touch(2, jump_center(), true)
+	await _sec(0.35)  # mantener = deslizar
+	var before := hspeed()
+	touch(2, jump_center(), false)  # soltar termina el deslizamiento...
+	await _frames(2)
+	touch(2, jump_center(), true)   # ...y un toque rápido salta
+	touch(2, jump_center(), false)
+	await _frames(3)
+	var took_off := not player.is_on_floor()
+	var min_air := 999.0
+	var frames_air := 0
+	for i in 60:
+		await get_tree().physics_frame
+		if player.is_on_floor():
+			break
+		frames_air += 1
+		min_air = minf(min_air, hspeed())
+	var landed := hspeed()
+	await _sec(0.6)
+	var later := hspeed()
+	touch(0, c, false)
+	var keep: float = Settings.get_value("jump_keep")
+	var expect: float = player.move_speed() + (before - player.move_speed()) * keep - 0.5
+	check(took_off and frames_air > 10 and min_air >= expect, "P7-4: saltar desde el deslizamiento conserva el impulso en el aire (%.1f -> mínimo %.1f m/s en %d fotogramas)" % [before, min_air, frames_air])
+	check(landed > player.move_speed() + 2.0 and absf(later - player.move_speed()) < 0.5, "P7-4: al aterrizar la velocidad sobrante se pierde poco a poco (%.1f -> %.1f m/s a los 0,6 s)" % [landed, later])
+	# Saltar corriendo no frena.
+	await _p7_start()
+	touch(0, c, true)
+	_stick(Vector2(0, -1.5))
+	await _frames(15)
+	touch(2, jump_center(), true)
+	touch(2, jump_center(), false)
+	await _frames(15)
+	var air_run := hspeed()
+	# Tirar del joystick hacia atrás en el aire frena (para aterrizar donde quieras).
+	_stick(Vector2(0, 1.5))
+	await _frames(10)
+	var braked := hspeed()
+	touch(0, c, false)
+	await _wait_floor()
+	check(absf(air_run - player.move_speed()) < 0.3, "P7-4: saltar corriendo mantiene %.1f m/s en el aire" % air_run)
+	check(braked < air_run - 8.0, "P7-4: joystick hacia atrás frena en el aire (%.1f -> %.1f m/s en 10 fotogramas)" % [air_run, braked])
+
+
+func test_p7_run_jump_slide() -> void:
+	# Correr -> saltar -> mantener el botón al caer = deslizar al aterrizar, sin perder velocidad.
+	await _p7_start()
+	var c := stick_center()
+	touch(0, c, true)
+	_stick(Vector2(0, -1.5))
+	await _frames(15)
+	touch(2, jump_center(), true)
+	touch(2, jump_center(), false)
+	await _sec(0.5)  # fuera de la ventana de doble salto, aún en el aire
+	var in_air := not player.is_on_floor()
+	touch(2, jump_center(), true)  # mantener al caer
+	var slid := false
+	var peak := 0.0
+	var min_speed := 999.0
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 900:
+		await get_tree().physics_frame
+		min_speed = minf(min_speed, hspeed())
+		if player.is_sliding:
+			slid = true
+			peak = maxf(peak, hspeed())
+	touch(2, jump_center(), false)
+	await _frames(2)
+	touch(2, jump_center(), true)
+	touch(2, jump_center(), false)  # y otra vez a saltar desde el deslizamiento
+	await _frames(4)
+	var jumped_again := not player.is_on_floor()
+	touch(0, c, false)
+	await _wait_floor()
+	check(in_air and slid and peak > player.move_speed() + 6.0, "P7-5: carrera -> salto -> deslizamiento al aterrizar (pico %.1f m/s)" % peak, "en el aire=%s deslizó=%s" % [in_air, slid])
+	check(min_speed > player.move_speed() - 1.0, "P7-5: en toda la transición no baja de correr (mínimo %.1f m/s)" % min_speed)
+	check(jumped_again, "P7-5: desde el deslizamiento se vuelve a saltar")
+
+
+func test_p7_small_bumps() -> void:
+	# Un bordillo de 0,35 m no para al jugador; un muro de 1 m sí.
+	await _p7_start()
+	var low := _bump(Vector3(0, 0.175, 22), Vector3(6, 0.35, 1))
+	var c := stick_center()
+	touch(0, c, true)
+	_stick(Vector2(0, -1.5))
+	var steps0 := player.steps_climbed
+	var min_speed := 999.0
+	for i in 40:
+		await get_tree().physics_frame
+		if i > 8:
+			min_speed = minf(min_speed, hspeed())
+	var over := player.global_position.z < 20.5
+	touch(0, c, false)
+	low.queue_free()
+	await _p7_start()
+	var high := _bump(Vector3(0, 0.5, 22), Vector3(6, 1.0, 1))
+	touch(0, c, true)
+	_stick(Vector2(0, -1.5))
+	await _frames(40)
+	var blocked := player.global_position.z > 22.4
+	touch(0, c, false)
+	high.queue_free()
+	await _frames(2)
+	check(over and player.steps_climbed > steps0 and min_speed > player.move_speed() - 3.0, "P7-6: un bordillo de 0,35 m se sube sin frenar (mínimo %.1f m/s)" % min_speed)
+	check(blocked, "P7-6: un obstáculo de 1 m sigue parando (hay que saltarlo)")
+
+
+func _bump(pos: Vector3, size: Vector3) -> StaticBody3D:
+	var b := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	b.add_child(cs)
+	main.add_child(b)
+	b.global_position = pos
+	return b
+
+
+func test_p7_fov() -> void:
+	await _p7_start()
+	var c := stick_center()
+	touch(0, c, true)
+	_stick(Vector2(0, -1.5))
+	await _sec(0.6)
+	var fov_run := player.camera.fov
+	touch(2, jump_center(), true)
+	var fov_max := 0.0
+	var max_step := 0.0
+	var prev := player.camera.fov
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 900:
+		await get_tree().process_frame
+		fov_max = maxf(fov_max, player.camera.fov)
+		max_step = maxf(max_step, absf(player.camera.fov - prev))
+		prev = player.camera.fov
+	touch(2, jump_center(), false)
+	touch(0, c, false)
+	await _wait_floor()
+	check(absf(fov_run - Player.FOV_BASE) < 0.5, "P7-2: corriendo el campo de visión no cambia (%.1f°)" % fov_run)
+	check(fov_max > Player.FOV_BASE + 3.0 and fov_max <= Player.FOV_BASE + Player.FOV_BOOST, "P7-2: deslizando se abre progresivamente hasta %.1f° (máx. +%d°)" % [fov_max, int(Player.FOV_BOOST)])
+	check(max_step < 1.0, "P7-2: sin tirones de cámara (cambio máximo %.2f° por fotograma)" % max_step)

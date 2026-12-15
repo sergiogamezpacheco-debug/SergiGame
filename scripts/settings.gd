@@ -9,7 +9,7 @@ const SAVE_PATH := "user://settings.cfg"
 ## Subir este número cuando cambien los valores por defecto de los ajustes de prueba:
 ## al cargar una versión anterior se conservan las preferencias del jugador y la
 ## disposición del HUD, pero los valores de prueba vuelven a los nuevos por defecto.
-const SETTINGS_VERSION := 9
+const SETTINGS_VERSION := 10
 const PLAYER_PREFS := ["look_sensitivity", "invert_y", "look_mode", "floating_move_stick",
 	"global_opacity", "slide_hold_ms", "double_tap_window_ms", "show_fps", "tutorial_done", "camera_shake",
 	"fps_limit", "render_scale", "speed_effects"]
@@ -39,22 +39,28 @@ const DEFAULTS := {
 	"stamina_slide_cost": 55.0,    # puntos por segundo deslizando (máximo 100): ~1,8 s con la barra llena
 	"stamina_wallrun_cost": 60.0,  # puntos por segundo corriendo por la pared: ~1,7 s
 	"stamina_regen_time": 4.5,     # segundos para recuperar de 0 a 100
-	# Velocidad. VALORES PROVISIONALES (correr = 10 m/s).
+	# Velocidad. VALORES PROVISIONALES. Fase 7: movimiento ultrarrápido.
 	"slide_boost": 12.0,           # m/s que se suman de golpe al empezar a deslizar
 	"slide_burst_time": 0.6,       # segundos en que ese golpe baja hasta la velocidad sostenida
 	"slide_sustain": 0.3,          # parte del golpe que se mantiene mientras sigues deslizando
-	"move_speed": 13.0,            # velocidad al correr (antes 10)
+	"walk_speed": 14.0,            # caminar: joystick sin llevar al borde (antes no había distinción)
+	"move_speed": 20.0,            # correr: joystick al borde (Fase 7; antes 13)
+	"ground_accel": 220.0,         # m/s² al arrancar o acelerar en el suelo: 0 a 20 m/s en ~0,09 s
+	"over_speed_decel": 35.0,      # m/s² con que se pierde la velocidad sobrante en el suelo
+	"air_accel": 60.0,             # m/s² para ganar velocidad en el aire con el joystick
+	"air_turn": 720.0,             # grados/s que gira la trayectoria en el aire sin perder velocidad
+	"jump_keep": 0.9,              # parte de la velocidad sobrante que se conserva al saltar, hasta aterrizar
 	"wallrun_end_fade": 0.5,       # segundos en volver a correr normal al terminar el wall-run (0 = de golpe)
 	"slide_end_fade": 0.5,         # segundos en volver a correr normal al terminar de deslizar (0 = de golpe)
 	"wallrun_boost": 8.0,          # m/s que se suman al engancharse a una pared
 	"bonus_hold": 2.5,             # segundos que se conserva la velocidad extra completa
 	"bonus_fade": 2.0,             # segundos en volver a la velocidad normal
-	"max_speed": 40.0,             # tope de velocidad horizontal
+	"max_speed": 45.0,             # tope de velocidad horizontal
 	# Combate. VALORES PROVISIONALES.
 	"health_regen_delay": 2.0,     # segundos sin recibir daño antes de recuperar vida
 	"health_regen_rate": 25.0,     # puntos de vida por segundo (máximo 100)
 	"camera_shake": true,
-	"speed_effects": true,         # líneas de velocidad y campo de visión más abierto a alta velocidad          # sacudida de cámara al disparar y al recibir daño
+	"speed_effects": true,         # líneas de velocidad y campo de visión más abierto a alta velocidad
 	"tutorial_done": false,
 }
 
