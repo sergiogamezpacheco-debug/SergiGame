@@ -7,6 +7,7 @@ extends PanelContainer
 signal closed
 signal edit_layout_requested
 signal replay_tutorial_requested
+signal show_log_requested
 
 const TABS := ["GRÁFICOS", "CONTROLES", "AUDIO", "JUEGO", "AVANZADO"]
 
@@ -164,6 +165,8 @@ func _build_game(v: VBoxContainer) -> void:
 	_row(v, "Idioma", lang, "Por ahora solo hay español.")
 	var tut := UiTheme.button("Repetir tutorial", _on_tutorial, Vector2(u * 0.6, u * 0.1))
 	v.add_child(tut)
+	if not in_game:
+		v.add_child(UiTheme.button("Ver registro de errores", func() -> void: show_log_requested.emit(), Vector2(u * 0.6, u * 0.1)))
 
 
 func _build_advanced(v: VBoxContainer) -> void:

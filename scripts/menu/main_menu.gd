@@ -67,6 +67,7 @@ func _ready() -> void:
 	_build_arsenal()
 	_build_settings()
 	_build_quit()
+	_build_report()
 	fader = ColorRect.new()
 	fader.color = Color.BLACK
 	fader.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -79,6 +80,9 @@ func _ready() -> void:
 	show_screen(first)
 	if first == "settings":
 		settings_screen.show_tab(1)
+	elif CrashReport.previous_unclean:
+		CrashReport.previous_unclean = false
+		show_report(true)
 
 
 # ------------------------------------------------------------------ navegación
@@ -109,7 +113,7 @@ func go_back() -> void:
 	match current:
 		"home":
 			show_screen("quit")
-		"character", "arsenal", "levels", "settings", "quit":
+		"character", "arsenal", "levels", "settings", "quit", "report":
 			show_screen("home")
 
 
@@ -599,6 +603,7 @@ func _build_settings() -> void:
 	settings_screen.offset_bottom = -u * 0.03
 	settings_screen.closed.connect(func() -> void: show_screen("home"))
 	settings_screen.edit_layout_requested.connect(_edit_layout)
+	settings_screen.show_log_requested.connect(func() -> void: show_report(false))
 
 
 ## Editar la distribución táctil: se abre la partida en modo edición, sin enemigos,
@@ -641,6 +646,43 @@ func _clear(box: Node) -> void:
 	for c in box.get_children():
 		box.remove_child(c)
 		c.queue_free()
+
+
+var _report_label: TextEdit
+var _report_title: Label
+
+
+func _build_report() -> void:
+	var s := _screen("report")
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.7)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	s.add_child(dim)
+	var v := _panel(s, 0.06, 0.06, 0.94, 0.94)
+	_report_title = UiTheme.title("", int(u * 0.045), UiTheme.ORANGE)
+	_report_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(_report_title)
+	_report_label = TextEdit.new()
+	_report_label.editable = false
+	_report_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_report_label.add_theme_font_size_override("font_size", int(u * 0.026))
+	_report_label.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	v.add_child(_report_label)
+	var h := HBoxContainer.new()
+	v.add_child(h)
+	var copy := UiTheme.button("COPIAR", func() -> void: DisplayServer.clipboard_set(_report_label.text), Vector2(0, u * 0.1))
+	copy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(copy)
+	var close := UiTheme.button("CERRAR", func() -> void: show_screen("home"), Vector2(0, u * 0.1))
+	close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(close)
+
+
+## Muestra los errores del registro. Tras un cierre inesperado se abre sola al arrancar.
+func show_report(after_crash: bool) -> void:
+	_report_title.text = "El juego se cerró de forma inesperada la última vez. Pulsa COPIAR y pégalo en el chat para que se pueda arreglar." if after_crash else "Registro de errores de la última sesión"
+	_report_label.text = CrashReport.errors_text(true)
+	show_screen("report")
 
 
 func quit_game() -> void:

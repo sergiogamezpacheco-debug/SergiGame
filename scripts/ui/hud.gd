@@ -306,6 +306,7 @@ func is_paused() -> bool:
 ## Pausa: se congela el árbol (jugador, enemigos, proyectiles y temporizadores de partida)
 ## y se sueltan todos los dedos para que no quede ningún disparo o movimiento pegado.
 func open_pause() -> void:
+	print("[juego] pausa")
 	if edit_panel.visible:
 		return
 	router.set_enabled(false)

@@ -11,6 +11,7 @@ var arena: Arena
 
 
 func _ready() -> void:
+	print("[juego] entrando en partida, nivel: ", level_kind)
 	# Nivel: la Fundición Ceniza-4 (Fase 6). Las pruebas automáticas usan la sala de pruebas.
 	if level_kind == "test":
 		level = TestLevel.new()
@@ -21,6 +22,7 @@ func _ready() -> void:
 		Arena.spawn_list = FoundryLevel.SPAWN_POINTS
 		Enemy.doorways = FoundryLevel.DOORWAYS
 	add_child(level)
+	print("[juego] nivel creado")
 
 	fx = Fx.new()
 	add_child(fx)
@@ -33,6 +35,7 @@ func _ready() -> void:
 		player.spawn_yaw = FoundryLevel.PLAYER_YAW
 	add_child(player)
 	player.respawn()
+	print("[juego] jugador listo, armas: ", player.weapons.weapons.map(func(w): return w.id))
 
 	arena = Arena.new()
 	arena.player = player
@@ -44,6 +47,7 @@ func _ready() -> void:
 	add_child(hud)
 	hud.setup(player)
 	hud.attach_arena(arena)
+	print("[juego] HUD listo")
 
 	tutorial = Tutorial.new()
 	tutorial.player = player
@@ -65,6 +69,7 @@ func _ready() -> void:
 	elif auto_start_combat:
 		_start_combat_soon()
 	_fade_from_black()
+	print("[juego] partida en marcha")
 
 
 ## Las pruebas automáticas lo desactivan para controlar cuándo aparecen enemigos.

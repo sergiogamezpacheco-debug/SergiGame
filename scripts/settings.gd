@@ -107,6 +107,7 @@ var _dirty := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	CrashReport.start_session()
 	_ensure_audio_buses()
 	load_settings()
 	changed.connect(apply_performance)
@@ -134,6 +135,11 @@ func _flush() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		save_settings()
+	# Si Android cierra la app estando en segundo plano no es un fallo del juego.
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_EXIT_TREE:
+		CrashReport.mark("closed")
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		CrashReport.mark("open")
 
 
 func _ensure_audio_buses() -> void:
@@ -172,7 +178,7 @@ func effects_factor() -> float:
 ## Vibración corta (si está activada y el dispositivo la tiene).
 func vibrate(ms: int) -> void:
 	if bool(get_value("vibration")) and OS.has_feature("mobile"):
-		Input.vibrate_handheld(ms)
+		Input.vibrate_handheld(ms, 0.6)  # intensidad explícita (no la de por defecto)
 
 
 ## Mejor oleada alcanzada en un nivel (progreso guardado).

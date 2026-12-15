@@ -81,6 +81,7 @@ func _begin_wave(n: int) -> void:
 			queue.append(kind)
 	queue.shuffle()
 	_spawn_timer = 0.5
+	print("[juego] oleada ", n)
 	wave_started.emit(n)
 	enemies_changed.emit(remaining())
 

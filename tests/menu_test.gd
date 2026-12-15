@@ -44,6 +44,7 @@ func _run() -> void:
 	MainScript.keyboard_debug = false
 	MainMenu.scene_changer = func(p: String) -> void: last_scene = p
 	MainMenu.quit_handler = func() -> void: quit_called = true
+	CrashReport.previous_unclean = false
 
 	await _open_menu()
 	await test_home()
