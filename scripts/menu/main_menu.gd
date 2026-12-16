@@ -80,6 +80,7 @@ func _ready() -> void:
 	open_screen = ""
 	show_screen(first)
 	print("[menu] menú listo")
+	_log_alive()
 	if first == "settings":
 		settings_screen.show_tab(1)
 	elif CrashReport.previous_unclean:
@@ -93,6 +94,7 @@ func show_screen(name: String) -> void:
 	for k in screens:
 		(screens[k] as Control).visible = false
 	current = name
+	print("[menu] pantalla: ", name)
 	var s: Control = screens[name]
 	UiTheme.fade_in(s)
 	match name:
@@ -131,11 +133,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		_character_input(event)
 
 
+## Marcas en el registro para saber cuánto aguanta abierto el menú.
+func _log_alive() -> void:
+	for t in [3, 10, 30]:
+		await get_tree().create_timer(t).timeout
+		if not is_inside_tree():
+			return
+		print("[menu] sigue abierto, %d s más, FPS %d" % [t, Engine.get_frames_per_second()])
+
+
 ## Empieza la partida en el nivel elegido (con fundido a negro).
 func start_game(level_id: String) -> void:
 	if _busy:
 		return
 	_busy = true
+	print("[menu] nivel elegido: ", level_id)
 	Settings.set_value("last_level", level_id)
 	Settings.save_settings()
 	MainScript.level_kind = level_id
