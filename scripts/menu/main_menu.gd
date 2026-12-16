@@ -135,7 +135,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Marcas en el registro para saber cuánto aguanta abierto el menú.
 func _log_alive() -> void:
-	for t in [3, 10, 30]:
+	for t in [3, 3, 4, 5, 15]:
 		await get_tree().create_timer(t).timeout
 		if not is_inside_tree():
 			return

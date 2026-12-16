@@ -14,6 +14,7 @@ var _buf := PackedByteArray()
 var _i := 0
 var _n := 0
 var _noise := 0.0
+var _loops := 0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -42,12 +43,20 @@ func _process(_delta: float) -> void:
 		s.format = AudioStreamWAV.FORMAT_16_BITS
 		s.mix_rate = RATE
 		s.data = _buf
-		s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		s.loop_begin = 0
-		s.loop_end = _n
+		# Sin loop_mode: en algunos Android (Samsung A53, Mali) el juego se cerraba justo
+		# cuando el WAV llegaba al punto de repetición. Se vuelve a lanzar al terminar.
+		s.loop_mode = AudioStreamWAV.LOOP_DISABLED
 		player.stream = s
+		player.finished.connect(_on_finished)
 		player.play()
 		print("[musica] lista")
+
+
+func _on_finished() -> void:
+	_loops += 1
+	if _loops <= 3:
+		print("[musica] vuelta ", _loops)
+	player.play()
 
 
 ## Todas las frecuencias completan ciclos enteros en 8 s, así el bucle no tiene saltos.
