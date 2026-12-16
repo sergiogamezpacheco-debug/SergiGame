@@ -267,7 +267,7 @@ func load_settings() -> void:
 	for id in values["equipped_weapons"]:
 		if id in known and not id in eq:
 			eq.append(id)
-	values["equipped_weapons"] = eq if not eq.is_empty() else [known[0]]
+	values["equipped_weapons"] = eq.slice(0, WeaponRegistry.MAX_EQUIPPED) if not eq.is_empty() else [known[0]]
 	var fav: Array = []
 	for id in values["favorite_weapons"]:
 		if id in known and not id in fav:

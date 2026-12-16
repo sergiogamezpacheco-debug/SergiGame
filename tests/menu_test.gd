@@ -200,13 +200,36 @@ func test_arsenal() -> void:
 	_btn_text(menu.screens["character"], "ARMAS").pressed.emit()
 	await _frames(5)
 	check(_visible("arsenal") and menu.bg.mode == "arsenal", "M-15: la pestaña ARMAS abre el arsenal")
+	var n_fire := 0
+	var n_melee := 0
+	for id in WeaponRegistry.ids():
+		if WeaponRegistry.create(id).is_melee():
+			n_melee += 1
+		else:
+			n_fire += 1
 	var listed := menu._list_box.find_children("weapon_*", "Button", true, false).size()
-	check(listed == WeaponRegistry.ids().size(), "M-16: se listan solo las armas implementadas (%d)" % WeaponRegistry.ids().size(), "listadas %d" % listed)
+	check(listed == n_fire, "M-16: ARMAS DE FUEGO lista solo las implementadas (%d)" % n_fire, "listadas %d" % listed)
 	check(menu.bg.weapon_root.get_child_count() > 0, "M-17: el arma elegida se ve en 3D en el expositor")
 	menu._set_cat("cuerpo")
 	await _frames(2)
 	var melee := menu._list_box.find_children("weapon_*", "Button", true, false).size()
-	check(melee == 0 and menu._list_box.get_child_count() > 0, "M-18: CUERPO A CUERPO no muestra armas ficticias, solo un aviso")
+	check(melee == n_melee and n_melee == 4, "M-18: CUERPO A CUERPO lista las 4 armas cuerpo a cuerpo", "listadas %d" % melee)
+	# Límite de 4 armas equipadas (de fuego o cuerpo a cuerpo).
+	var keep: Array = (settings.get_value("equipped_weapons") as Array).duplicate()
+	settings.set_value("equipped_weapons", ["pulsador", "dispersor", "cadena", "mortero"])
+	_btn(menu._list_box, "weapon_espada").pressed.emit()
+	await _frames(2)
+	check(_btn(menu._detail, "equip").disabled, "M-18b: con 4 equipadas no se puede equipar una quinta")
+	_btn(menu._detail, "favorite").pressed.emit()
+	await _frames(2)
+	check(not "espada" in settings.get_value("favorite_weapons") and (settings.get_value("equipped_weapons") as Array).size() == 4, "M-18c: marcar favorita no se salta el límite de 4")
+	settings.set_value("equipped_weapons", ["pulsador", "dispersor", "cadena"])
+	menu._refresh_arsenal()
+	await _frames(2)
+	_btn(menu._detail, "equip").pressed.emit()
+	await _frames(2)
+	check("espada" in settings.get_value("equipped_weapons"), "M-18d: se puede llevar un arma cuerpo a cuerpo entre las 4")
+	settings.set_value("equipped_weapons", keep)
 	menu._set_cat("fuego")
 	await _frames(2)
 	var cadena := _btn(menu._list_box, "weapon_cadena")

@@ -38,6 +38,21 @@ func _ready() -> void:
 	_make("mech_alert", 0.25, 220, 330, 0.35, 8.0, 0.4)     # Condenado: te ha visto
 	_make("growl", 0.35, 90, 60, 0.75, 5.0, 0.55)           # Desgarrador: va a embestir
 	_make("claw", 0.08, 1800, 600, 0.7, 35.0, 0.45)         # Desgarrador: zarpazo
+	# Arsenal ampliado (provisionales).
+	_make("reload", 0.16, 900, 1300, 0.35, 14.0, 0.35)      # recarga (chasquido metálico)
+	_make("empty", 0.04, 2400, 2000, 0.2, 60.0, 0.3)        # gatillo sin munición
+	_make("revolver", 0.25, 420, 70, 0.6, 11.0, 0.85)       # Revólver infernal: estampido
+	_make("shotgun2", 0.32, 160, 40, 0.85, 8.0, 0.95)       # Escopeta abismal: doble trueno
+	_make("nail", 0.05, 1500, 900, 0.3, 55.0, 0.35)         # Clavadora: clac
+	_make("rail_charge", 0.12, 500, 1400, 0.05, 3.0, 0.3)   # Rifle de ruptura: carga
+	_make("rail", 0.4, 2600, 300, 0.25, 7.0, 0.85)          # Rifle de ruptura: rayo
+	_make("rocket", 0.3, 260, 120, 0.7, 7.0, 0.7)           # Lanzador infernal: salida del cohete
+	_make("plasma", 0.08, 1100, 600, 0.05, 30.0, 0.4)       # Cañón de plasma
+	_make("sword", 0.14, 2200, 500, 0.85, 22.0, 0.5)        # Espada: tajo
+	_make("punch", 0.12, 140, 60, 0.6, 18.0, 0.9)           # Puño: golpe seco
+	_make("saw", 0.09, 180, 240, 0.55, 2.0, 0.45)           # Sierra: motor (se repite)
+	_make("block", 0.1, 700, 500, 0.4, 25.0, 0.5)           # Guantelete: bloqueo
+	_make("parry", 0.35, 1800, 3200, 0.1, 6.0, 0.8)         # Guantelete: parada perfecta
 	_make("fireball", 0.30, 160, 380, 0.85, 7.0, 0.55)      # Calavera: bola de fuego
 	_make("skull_cackle", 0.30, 700, 1200, 0.3, 9.0, 0.3)   # Calavera: carga
 	_make("heavy_shot", 0.28, 140, 45, 0.8, 9.0, 0.8)       # Verdugo: proyectil pesado

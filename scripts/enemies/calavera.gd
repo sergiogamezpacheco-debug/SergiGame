@@ -198,3 +198,11 @@ func _death_anim(k: float) -> void:
 		f.visible = false
 	for m: StandardMaterial3D in _mats:
 		m.emission = (_glow[m] as Color) * (1.0 - k)
+
+
+## Puño: cancela la bola de fuego que estaba cargando.
+func _on_interrupt() -> bool:
+	var was := state == State.CHARGE
+	state = State.FLY
+	timer = 0.0
+	return was

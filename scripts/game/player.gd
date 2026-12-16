@@ -448,9 +448,18 @@ func current_max_speed() -> float:
 var invulnerable := false  # solo para pruebas
 
 
+## Filtro opcional del daño recibido (el Guantelete lo usa para bloquear y parar):
+## recibe (cantidad, origen) y devuelve la cantidad final.
+var damage_filter := Callable()
+
+
 func take_damage(amount: float, from_position: Vector3) -> void:
 	if health <= 0.0 or invulnerable:
 		return
+	if damage_filter.is_valid():
+		amount = damage_filter.call(amount, from_position)
+		if amount <= 0.0:
+			return
 	health = maxf(health - amount, 0.0)
 	_since_damage = 0.0
 	add_shake(0.25)
@@ -673,6 +682,8 @@ var spawn_yaw := 0.0
 func respawn() -> void:
 	global_position = spawn_point
 	health = HEALTH_MAX
+	if weapons:
+		weapons.refill_all()
 	_since_damage = 100.0
 	_shake = 0.0
 	velocity = Vector3.ZERO

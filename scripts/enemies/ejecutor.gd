@@ -245,3 +245,13 @@ func _animate(_delta: float) -> void:
 
 func _on_death() -> void:
 	_laser.visible = false
+
+
+## Puño: corta el apuntado con láser y el disparo.
+func _on_interrupt() -> bool:
+	var was := state == State.AIM or state == State.LOCK
+	_laser.visible = false
+	if was:
+		state = State.RECOVER
+		timer = RECOVER_TIME
+	return was

@@ -28,6 +28,8 @@ var _vel: Array[Vector3] = []
 var _dmg: Array[float] = []
 var _life: Array[float] = []
 var _kind: Array[String] = []
+var _mine: Array[bool] = []       # devuelto por el Guantelete: ahora daña a los enemigos
+var deflected := 0
 var _next := 0
 var _kind_mesh: Dictionary = {}
 var hits_on_player := 0
@@ -61,6 +63,7 @@ func _ready() -> void:
 		_dmg.append(0.0)
 		_life.append(0.0)
 		_kind.append("bullet")
+		_mine.append(false)
 
 
 func spawn(pos: Vector3, vel: Vector3, damage: float, kind := "bullet") -> void:
@@ -71,12 +74,35 @@ func spawn(pos: Vector3, vel: Vector3, damage: float, kind := "bullet") -> void:
 	_dmg[i] = damage
 	_life[i] = 5.0
 	_kind[i] = kind
+	_mine[i] = false
 	var mi := _meshes[i]
 	mi.mesh = _kind_mesh[kind]
 	var stretch: float = KINDS[kind]["stretch"]
 	var up := Vector3.UP if absf(vel.normalized().y) < 0.95 else Vector3.RIGHT
 	mi.global_transform = Transform3D(Basis.looking_at(vel, up).scaled(Vector3(1, 1, stretch)), pos)
 	mi.visible = true
+
+
+## Parada perfecta del Guantelete: los proyectiles enemigos a menos de `radius` metros del
+## punto `at`, que vienen hacia el jugador, salen rebotados hacia `dir` y pasan a dañar a
+## los enemigos (con más daño). Devuelve cuántos ha devuelto.
+func deflect(at: Vector3, dir: Vector3, radius: float, damage_mult := 2.0) -> int:
+	var n := 0
+	for i in POOL:
+		if _life[i] <= 0.0 or _mine[i]:
+			continue
+		if _pos[i].distance_to(at) > radius:
+			continue
+		var speed := maxf(_vel[i].length() * 1.4, 45.0)
+		_vel[i] = dir.normalized() * speed
+		_dmg[i] *= damage_mult
+		_mine[i] = true
+		_life[i] = 3.0
+		_meshes[i].global_transform = Transform3D(Basis.looking_at(_vel[i], Vector3.UP if absf(dir.normalized().y) < 0.95 else Vector3.RIGHT)
+			.scaled(Vector3(1, 1, KINDS[_kind[i]]["stretch"])), _pos[i])
+		n += 1
+	deflected += n
+	return n
 
 
 func active_count() -> int:
@@ -100,15 +126,18 @@ func _physics_process(delta: float) -> void:
 			continue
 		_life[i] -= delta
 		var to := _pos[i] + _vel[i] * delta
-		var q := PhysicsRayQueryParameters3D.create(_pos[i], to, WeaponController.LAYER_WORLD | WeaponController.LAYER_PLAYER)
+		var mask := WeaponController.LAYER_WORLD | (WeaponController.LAYER_ENEMY if _mine[i] else WeaponController.LAYER_PLAYER)
+		var q := PhysicsRayQueryParameters3D.create(_pos[i], to, mask)
 		var hit := space.intersect_ray(q)
 		if not hit.is_empty():
 			var col: Object = hit["collider"]
 			var d: Dictionary = KINDS[_kind[i]]
-			if col is Player:
+			if _mine[i]:
+				_hit_enemies(col, hit["position"], _dmg[i], float(d["splash"]))
+			elif col is Player:
 				(col as Player).take_damage(_dmg[i], _pos[i] - _vel[i].normalized() * 3.0)
 				hits_on_player += 1
-			elif float(d["splash"]) > 0.0:
+			elif float(d["splash"]) > 0.0 and not _mine[i]:
 				_splash(hit["position"], d["splash"], _dmg[i] * 0.6)
 			if Fx.instance:
 				Fx.instance.spark(hit["position"], d["color"], 1.0 + float(d["splash"]))
@@ -119,6 +148,20 @@ func _physics_process(delta: float) -> void:
 		_meshes[i].global_position = to
 		if _life[i] <= 0.0:
 			_meshes[i].visible = false
+
+
+## Proyectil devuelto: daña al enemigo alcanzado (y alrededor si explota).
+func _hit_enemies(col: Object, at: Vector3, dmg: float, splash: float) -> void:
+	var ctrl: WeaponController = null
+	var p := get_tree().get_first_node_in_group("player") as Player
+	if p:
+		ctrl = p.weapons
+	if col is Enemy:
+		var res: Dictionary = (col as Enemy).apply_area_damage(dmg, at)
+		if ctrl:
+			ctrl._report(col, res)
+	if splash > 0.0 and ctrl:
+		ctrl.area_damage(at, splash + 1.0, dmg * 0.6)
 
 
 ## Explosión pequeña al chocar con el escenario: daña al jugador si está cerca y a la vista.

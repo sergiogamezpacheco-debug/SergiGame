@@ -90,6 +90,26 @@ func _draw() -> void:
 		draw_arc(center, r2, PI * 0.25, PI * 0.25 - PI * 0.5, 16, Color(0, 0, 0, 0.35), maxf(3.0, u * 0.008), true)
 		if m > 0.0:
 			draw_arc(center, r2, PI * 0.25, PI * 0.25 - PI * 0.5 * m, 16, player.weapons.weapon().hud_meter_color(), maxf(3.0, u * 0.008), true)
+	# Munición junto a la mira (pequeña, abajo a la derecha) y anillo de recarga.
+	var aw := player.weapons.weapon()
+	var afont := get_theme_default_font()
+	var ammo_at := center + Vector2(u * 0.075, u * 0.085)
+	var afs := int(u * 0.03)
+	var arp := aw.reload_progress()
+	if arp >= 0.0:
+		var ar3 := u * 0.045
+		draw_arc(center, ar3, -PI * 0.5, -PI * 0.5 + TAU * arp, 24, Color(1, 0.75, 0.3, 0.85), maxf(2.0, u * 0.006), true)
+		draw_string_outline(afont, ammo_at, "RECARGANDO", HORIZONTAL_ALIGNMENT_LEFT, -1, afs, 4, Color(0, 0, 0, 0.7))
+		draw_string(afont, ammo_at, "RECARGANDO", HORIZONTAL_ALIGNMENT_LEFT, -1, afs, Color(1, 0.75, 0.3))
+	elif aw.out_of_ammo():
+		draw_string_outline(afont, ammo_at, "SIN MUNICIÓN", HORIZONTAL_ALIGNMENT_LEFT, -1, afs, 4, Color(0, 0, 0, 0.7))
+		draw_string(afont, ammo_at, "SIN MUNICIÓN", HORIZONTAL_ALIGNMENT_LEFT, -1, afs, Color(1, 0.25, 0.2))
+	else:
+		var atext := aw.ammo_text()
+		if atext != "":
+			var alow := (aw.mag_size > 0 and aw.mag <= maxi(1, aw.mag_size / 4)) or (aw.uses_energy and (aw.energy < 0.25 or aw.energy_locked))
+			draw_string_outline(afont, ammo_at, atext, HORIZONTAL_ALIGNMENT_LEFT, -1, afs, 4, Color(0, 0, 0, 0.7))
+			draw_string(afont, ammo_at, atext, HORIZONTAL_ALIGNMENT_LEFT, -1, afs, Color(1, 0.35, 0.25) if alow else Color(1, 1, 1, 0.85))
 	# Marca de eliminación.
 	if _kill_flash > 0.0:
 		var k := _kill_flash / 0.2

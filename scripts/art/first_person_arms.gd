@@ -91,6 +91,7 @@ func _build_weapon() -> void:
 	var w := player.weapons.weapon()
 	var model := Node3D.new()
 	weapon_root.add_child(model)
+	w.vm = model
 	w.build_view_model(model)
 
 

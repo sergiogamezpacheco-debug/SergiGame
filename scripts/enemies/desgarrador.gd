@@ -251,3 +251,11 @@ func _animate(_delta: float) -> void:
 		var off := 0.0 if i == 0 or i == 3 else PI  # patas en diagonal a la vez
 		_legs[i].rotation.x = sin(ph + off) * 0.7 * k
 	bob.y = absf(sin(ph)) * 0.06 * k
+
+
+## Puño: cancela zarpazo, embestida o salto y queda aturdido.
+func _on_interrupt() -> bool:
+	var was := state != State.CHASE and state != State.STUNNED
+	state = State.STUNNED
+	timer = STUN_TIME
+	return was

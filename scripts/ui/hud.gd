@@ -26,6 +26,7 @@ var menu_button: Button
 var fps_label: Label
 var speed_label: Label
 var weapon_label: Label
+var reload_button: Button
 var tutorial_panel: PanelContainer
 var tutorial_label: Label
 var tutorial_progress: ProgressBar
@@ -93,6 +94,7 @@ func setup(p: Player) -> void:
 	print("[juego] HUD: pausa y configuración creadas")
 	_build_edit_panel()
 	router.blocked_rects.append(func(): return menu_button.get_global_rect().grow(8))
+	router.blocked_rects.append(func(): return reload_button.get_global_rect().grow(8) if reload_button.visible else Rect2())
 	router.blocked_rects.append(func(): return tutorial_skip.get_global_rect().grow(8) if tutorial_panel.visible else Rect2())
 	router.blocked_rects.append(func(): return edit_panel.get_global_rect() if edit_panel.visible else Rect2())
 	router.control_selected.connect(_on_edit_selected)
@@ -121,6 +123,7 @@ func _rescale() -> void:
 	for b in pause_buttons:
 		b.custom_minimum_size = Vector2(u * 0.8, u * 0.105)
 	menu_button.custom_minimum_size = Vector2(u * 0.12, u * 0.09)
+	reload_button.custom_minimum_size = Vector2(u * 0.2, u * 0.075)
 	tutorial_panel.custom_minimum_size.x = u * 0.95
 	tutorial_progress.custom_minimum_size.y = u * 0.02
 	tutorial_skip.custom_minimum_size = Vector2(u * 0.3, u * 0.08)
@@ -151,11 +154,17 @@ func _process(_delta: float) -> void:
 	speed_label.modulate = Color.WHITE.lerp(Color(1, 0.55, 0.2), clampf((hs - player.move_speed()) / 20.0, 0.0, 1.0))
 	if fps_label.visible:
 		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
+	var w := player.weapons.weapon()
+	reload_button.visible = w.mag_size > 0
+	if reload_button.visible:
+		reload_button.text = "%s  ⟳" % w.ammo_text()
+		reload_button.disabled = not w.can_reload()
 
 
 func _update_weapon_label() -> void:
 	var w := player.weapons.weapon()
-	weapon_label.text = "%s (%s)" % [w.display_name, "auto" if w.automatic else "semi"]
+	var mode := "cuerpo a cuerpo" if w.is_melee() else ("auto" if w.automatic else "semi")
+	weapon_label.text = "%s (%s)" % [w.display_name, mode]
 	weapon_label.add_theme_color_override("font_color", w.color)
 
 
@@ -180,8 +189,17 @@ func _build_top_bar() -> void:
 	var info := VBoxContainer.new()
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(info)
+	var wrow := HBoxContainer.new()
+	wrow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	info.add_child(wrow)
 	weapon_label = Label.new()
-	info.add_child(weapon_label)
+	wrow.add_child(weapon_label)
+	# Tocar el contador recarga a mano (al vaciar el cargador se recarga solo).
+	reload_button = Button.new()
+	reload_button.name = "reload_button"
+	reload_button.focus_mode = Control.FOCUS_NONE
+	reload_button.pressed.connect(func(): player.weapons.reload())
+	wrow.add_child(reload_button)
 	speed_label = Label.new()
 	info.add_child(speed_label)
 	fps_label = Label.new()

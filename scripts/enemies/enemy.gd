@@ -527,7 +527,14 @@ func _physics_process(delta: float) -> void:
 	_update_perception(delta)
 	if uses_gravity and not is_on_floor():
 		velocity.y -= GRAVITY * delta
-	_ai(delta)
+	if _stagger > 0.0:
+		# Aturdido por un golpe: sale despedido y no actúa.
+		_stagger -= delta
+		velocity.x = _knock.x
+		velocity.z = _knock.z
+		_knock = _knock.move_toward(Vector3.ZERO, delta * 30.0)
+	else:
+		_ai(delta)
 	var wanted := Vector2(velocity.x, velocity.z).length()
 	var before := global_position
 	move_and_slide()
@@ -545,6 +552,38 @@ func _physics_process(delta: float) -> void:
 	visual.position = _jolt + bob
 	if global_position.y < -30.0:
 		die()
+
+
+var _stagger := 0.0
+var _knock := Vector3.ZERO
+var interrupts := 0
+## Los enemigos muy pesados (Verdugo) no se dejan empujar ni interrumpir.
+var heavy := false
+
+
+## Golpe cuerpo a cuerpo: empuja y aturde. Si estaba preparando un ataque, lo interrumpe.
+func knockback(vel: Vector3, stagger: float) -> void:
+	if not alive:
+		return
+	if heavy:
+		_jolt += vel.normalized() * 0.15
+		return
+	_knock = Vector3(vel.x, 0, vel.z)
+	if vel.y > 0.0 and uses_gravity:
+		velocity.y = vel.y
+	if stagger > 0.0:
+		_stagger = maxf(_stagger, stagger)
+		if _on_interrupt():
+			interrupts += 1
+
+
+## Cancela el ataque en preparación (avisos y láseres incluidos). true si había alguno.
+func _on_interrupt() -> bool:
+	return false
+
+
+func is_staggered() -> bool:
+	return _stagger > 0.0
 
 
 ## Detecta si lleva rato sin avanzar. Último recurso: si sigue atascado 5 s y el jugador

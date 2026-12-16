@@ -10,7 +10,19 @@ const ALL := {
 	"dispersor": preload("res://scripts/weapons/dispersor.gd"),
 	"cadena": preload("res://scripts/weapons/cadena.gd"),
 	"mortero": preload("res://scripts/weapons/mortero_adhesivo.gd"),
+	"revolver": preload("res://scripts/weapons/revolver_infernal.gd"),
+	"escopeta": preload("res://scripts/weapons/escopeta_abismal.gd"),
+	"clavadora": preload("res://scripts/weapons/clavadora.gd"),
+	"rifle": preload("res://scripts/weapons/rifle_ruptura.gd"),
+	"lanzador": preload("res://scripts/weapons/lanzador_infernal.gd"),
+	"plasma": preload("res://scripts/weapons/canon_plasma.gd"),
+	"espada": preload("res://scripts/weapons/espada_abismo.gd"),
+	"puno": preload("res://scripts/weapons/puno_sangriento.gd"),
+	"sierra": preload("res://scripts/weapons/sierra_infernal.gd"),
+	"guantelete": preload("res://scripts/weapons/guantelete_contraataque.gd"),
 }
+
+const MAX_EQUIPPED := 4
 
 
 static func ids() -> Array:
@@ -46,4 +58,4 @@ static func create_equipped() -> Array[Weapon]:
 			out.append(create(id))
 	if out.is_empty():
 		out.append(create(ALL.keys()[0]))
-	return out
+	return out.slice(0, MAX_EQUIPPED)

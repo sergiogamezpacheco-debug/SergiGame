@@ -8,13 +8,16 @@ extends RefCounted
 ##   3. Programa fire(ctrl) con lo que hace el disparo. Usa los ayudantes del
 ##      WeaponController: ctrl.hitscan(), ctrl.damage_hit(), ctrl.aim_dir()...
 ##   4. Añade una línea en scripts/weapons/registry.gd.
-##   6. Opcional: stats() para la ficha del arsenal (daño, alcance, etc.).
 ##   5. Opcional: build_view_model() para su aspecto en primera persona (si no, un modelo genérico).
+##   6. Opcional: stats() para la ficha del arsenal (daño, alcance, etc.).
+##   7. Opcional: munición (mag_size, reserve_max, reload_time...) o energía (uses_energy...).
+##      Con mag_size = 0 el arma tiene munición infinita y nunca recarga.
+##   8. Cuerpo a cuerpo: category = "cuerpo" y en fire() usa ctrl.melee_sweep().
 ## La rueda de armas, el HUD y los controles táctiles se adaptan solos.
 
 var id := ""                  # identificador para guardar el equipamiento (lo pone el registro)
 var display_name := "Arma"
-## "fuego" o "cuerpo a cuerpo" (por ahora todas son de fuego).
+## "fuego" o "cuerpo" (cuerpo a cuerpo).
 var category := "fuego"
 var description := ""
 var color := Color.WHITE
@@ -27,6 +30,132 @@ var sound := "shot_light"
 var kick := 0.05              # sacudida visual de cámara por disparo (no mueve la mira)
 ## Se sujeta con las dos manos (la mano izquierda va al cañón en primera persona).
 var two_handed := false
+
+# ------------------------------------------------------------------ munición y energía
+## Cargador: 0 = sin cargador (munición infinita, nunca recarga), como las 4 primeras armas.
+var mag_size := 0
+var mag := 0
+var ammo_per_shot := 1
+var reload_time := 1.2
+var reload_left := 0.0            # > 0 mientras recarga
+## Reserva fuera del cargador. < 0 = infinita (solo recarga). Las armas pesadas la tienen limitada.
+var reserve_max := -1
+var reserve := 0
+var reserve_regen := 0.0          # balas por segundo que vuelven solas a la reserva
+var reserve_per_kill := 0         # balas que vuelven al eliminar un enemigo
+var _regen_acc := 0.0
+## Energía (0..1) en lugar de balas: se gasta al usar el arma y se recupera sola al soltarla.
+var uses_energy := false
+var energy := 1.0
+var energy_per_shot := 0.0        # por disparo (o por segundo en armas de uso continuo)
+var energy_regen := 0.35          # por segundo
+var energy_regen_delay := 0.5
+var energy_locked := false        # se agotó: espera a recuperar el 35 %
+var _since_use := 99.0
+## El modelo en primera persona (para las animaciones propias del arma).
+var vm: Node3D
+
+
+func is_melee() -> bool:
+	return category == "cuerpo"
+
+
+## Llena cargador, reserva y energía (al empezar y al reaparecer).
+func refill() -> void:
+	mag = mag_size
+	reserve = maxi(reserve_max, 0)
+	energy = 1.0
+	energy_locked = false
+	reload_left = 0.0
+
+
+func has_ammo() -> bool:
+	if uses_energy:
+		return not energy_locked and energy > 0.0
+	if mag_size > 0:
+		return mag >= ammo_per_shot
+	return true
+
+
+## Gasta la munición de un disparo. Al vaciar el cargador empieza a recargar solo.
+func consume() -> void:
+	if uses_energy:
+		energy = maxf(energy - energy_per_shot, 0.0)
+		_since_use = 0.0
+		if energy <= 0.0:
+			energy_locked = true
+	elif mag_size > 0:
+		mag -= ammo_per_shot
+		if mag < ammo_per_shot:
+			start_reload()
+
+
+func can_reload() -> bool:
+	return mag_size > 0 and mag < mag_size and reload_left <= 0.0 and (reserve_max < 0 or reserve > 0)
+
+
+func start_reload() -> bool:
+	if not can_reload():
+		return false
+	reload_left = reload_time
+	Sfx.play("reload", 1.0, -6.0)
+	return true
+
+
+## 0..1 del progreso de recarga (o -1 si no recarga).
+func reload_progress() -> float:
+	return 1.0 - reload_left / reload_time if reload_left > 0.0 else -1.0
+
+
+func needs_reload() -> bool:
+	return mag_size > 0 and mag < ammo_per_shot
+
+
+func out_of_ammo() -> bool:
+	return mag_size > 0 and mag < ammo_per_shot and reserve_max >= 0 and reserve <= 0
+
+
+## Munición, recarga y energía. Lo llama el WeaponController cada fotograma de física.
+func ammo_tick(delta: float, is_current: bool) -> void:
+	if reload_left > 0.0:
+		if not is_current:
+			reload_left = 0.0  # cambiar de arma cancela la recarga
+		else:
+			reload_left -= delta
+			if reload_left <= 0.0:
+				reload_left = 0.0
+				var want := mag_size - mag
+				var got := want if reserve_max < 0 else mini(want, reserve)
+				mag += got
+				if reserve_max >= 0:
+					reserve -= got
+	if reserve_max >= 0 and reserve < reserve_max and reserve_regen > 0.0:
+		_regen_acc += reserve_regen * delta
+		if _regen_acc >= 1.0:
+			reserve = mini(reserve + int(_regen_acc), reserve_max)
+			_regen_acc -= floorf(_regen_acc)
+	if uses_energy:
+		_since_use += delta
+		if _since_use >= energy_regen_delay:
+			energy = minf(energy + energy_regen * delta, 1.0)
+		if energy_locked and energy >= 0.35:
+			energy_locked = false
+
+
+func on_kill() -> void:
+	if reserve_max >= 0 and reserve_per_kill > 0:
+		reserve = mini(reserve + reserve_per_kill, reserve_max)
+
+
+## Texto de munición para el HUD ("" = no mostrar nada).
+func ammo_text() -> String:
+	if uses_energy:
+		return "%d %%" % roundi(energy * 100.0)
+	if mag_size <= 0:
+		return ""
+	if reserve_max < 0:
+		return "%d" % mag
+	return "%d / %d" % [mag, reserve]
 
 
 ## Construye el modelo en primera persona dentro de `root`. El origen es la empuñadura,
@@ -43,6 +172,15 @@ func fire(_ctrl: WeaponController) -> void:
 	pass
 
 
+## Al apoyar / levantar el dedo de disparo con esta arma en la mano (bloqueos, cargas...).
+func trigger_pressed(_ctrl: WeaponController) -> void:
+	pass
+
+
+func trigger_released(_ctrl: WeaponController) -> void:
+	pass
+
+
 ## Se llama cada fotograma de física para todas las armas (calor, proyectiles en vuelo...).
 func tick(_ctrl: WeaponController, _delta: float, _trigger_held: bool, _is_current: bool) -> void:
 	pass
@@ -53,9 +191,10 @@ func view_model_tick(_delta: float, _firing: bool) -> void:
 	pass
 
 
-## false bloquea el disparo (por ejemplo, sobrecalentada).
+## false bloquea el disparo (por ejemplo, sobrecalentada, recargando o sin munición).
+## Si un arma la sobrescribe, conviene que llame a super.can_fire().
 func can_fire() -> bool:
-	return true
+	return has_ammo() and reload_left <= 0.0
 
 
 ## Medidor opcional para el HUD (0..1), -1 si el arma no tiene.

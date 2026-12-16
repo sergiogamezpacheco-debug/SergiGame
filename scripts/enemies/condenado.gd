@@ -185,3 +185,11 @@ func _animate(delta: float) -> void:
 	_arm_l.rotation.x = -swing * 0.6
 	bob.y = absf(sin(anim_time * 10.0)) * 0.04 * clampf(spd / SPEED, 0.0, 1.0)
 	_arm_gun.position.z = move_toward(_arm_gun.position.z, 0.0, delta * 0.8)
+
+
+## Puño: corta la ráfaga o el apuntado y vuelve a moverse.
+func _on_interrupt() -> bool:
+	var was := state == State.AIM or state == State.BURST
+	state = State.MOVE
+	timer = 0.0
+	return was

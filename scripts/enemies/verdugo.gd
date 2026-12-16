@@ -53,6 +53,7 @@ var _next_muzzle := 0
 
 
 func _build() -> void:
+	heavy = true  # demasiado pesado para empujarlo o interrumpirlo
 	enemy_name = "Verdugo blindado"
 	max_health = 450.0
 	color = Color(1, 0.2, 0.05)

@@ -575,14 +575,17 @@ func _refresh_arsenal() -> void:
 	var on := w.id in eq
 	var eb := UiTheme.button("DESEQUIPAR" if on else "EQUIPAR", toggle_equipped.bind(w.id), Vector2(0, u * 0.09))
 	eb.name = "equip"
-	eb.disabled = on and eq.size() <= 1
+	var full := not on and eq.size() >= WeaponRegistry.MAX_EQUIPPED
+	eb.disabled = (on and eq.size() <= 1) or full
 	_detail.add_child(eb)
 	var fb := UiTheme.button("★ QUITAR DE FAVORITAS" if w.id in fav else "☆ MARCAR FAVORITA", toggle_favorite.bind(w.id), Vector2(0, u * 0.09))
 	fb.name = "favorite"
 	_detail.add_child(fb)
-	if eb.disabled:
+	if full:
+		_detail.add_child(_dim("Ya llevas %d armas. Desequipa una para llevar esta." % WeaponRegistry.MAX_EQUIPPED, 0.028))
+	elif eb.disabled:
 		_detail.add_child(_dim("Necesitas llevar al menos un arma.", 0.028))
-	_detail.add_child(_dim("Equipadas: %d de %d. En partida la rueda muestra solo las equipadas; las favoritas van primero y la primera es la que llevas al empezar." % [eq.size(), _weapons.size()], 0.028))
+	_detail.add_child(_dim("Equipadas: %d de %d (de fuego o cuerpo a cuerpo). En partida la rueda muestra solo las equipadas; las favoritas van primero y la primera es la que llevas al empezar." % [eq.size(), WeaponRegistry.MAX_EQUIPPED], 0.028))
 
 
 func toggle_equipped(id: String) -> void:
@@ -592,6 +595,8 @@ func toggle_equipped(id: String) -> void:
 			return
 		eq.erase(id)
 	else:
+		if eq.size() >= WeaponRegistry.MAX_EQUIPPED:
+			return
 		eq.append(id)
 	Settings.set_value("equipped_weapons", eq)
 	_refresh_arsenal()
@@ -605,6 +610,9 @@ func toggle_favorite(id: String) -> void:
 		fav.append(id)
 		var eq: Array = (Settings.get_value("equipped_weapons") as Array).duplicate()
 		if not id in eq:
+			if eq.size() >= WeaponRegistry.MAX_EQUIPPED:
+				_refresh_arsenal()
+				return  # no cabe: hay que desequipar otra antes
 			eq.append(id)  # una favorita siempre va equipada
 			Settings.set_value("equipped_weapons", eq)
 	Settings.set_value("favorite_weapons", fav)

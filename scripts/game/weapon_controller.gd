@@ -11,6 +11,8 @@ signal weapon_changed(weapon_index: int)
 signal target_hit(target: Node)
 signal enemy_hit(enemy: Node, damage: float, crit: bool)
 signal enemy_killed(enemy: Node)
+signal reload_started(weapon_index: int)
+signal empty_click(weapon_index: int)
 
 const PRESS_BUFFER := 0.15
 const LAYER_WORLD := 1
@@ -41,6 +43,8 @@ func setup(cam: Camera3D, p: Player) -> void:
 	camera = cam
 	player = p
 	weapons = WeaponRegistry.create_equipped()
+	refill_all()
+	enemy_killed.connect(func(_e): for w in weapons: w.on_kill())
 	var box := BoxMesh.new()
 	box.size = Vector3(0.015, 0.015, 1.0)
 	for i in TRACERS:
@@ -65,28 +69,61 @@ func get_weapon(i: int) -> Weapon:
 	return weapons[clampi(i, 0, weapons.size() - 1)]
 
 
-## Cambio instantáneo, sin animación.
+## Munición llena en todas las armas (al empezar, reaparecer o reiniciar).
+func refill_all() -> void:
+	for w in weapons:
+		w.refill()
+
+
+## Recarga manual del arma actual (tocar el contador de munición).
+func reload() -> bool:
+	if weapon().start_reload():
+		reload_started.emit(current)
+		return true
+	return false
+
+
+## Cambio instantáneo: se puede disparar enseguida y nunca frena el movimiento.
+## Los brazos hacen una animación corta de cambio (first_person_arms.gd).
 func select(index: int) -> void:
 	index = clampi(index, 0, weapons.size() - 1)
 	if index == current:
 		return
+	var old := weapon()
+	if trigger_held:
+		old.trigger_released(self)
 	current = index
 	cooldown = 0.0
 	buffered_press = 0.0
 	weapon_changed.emit(current)
+	if trigger_held:
+		weapon().trigger_pressed(self)
 
 
 ## Llamado desde el gesto táctil: el disparo sale en ese mismo instante.
 func trigger_down() -> void:
 	trigger_held = true
-	if cooldown <= 0.0 and weapon().can_fire():
+	var w := weapon()
+	w.trigger_pressed(self)
+	if w.needs_reload():
+		_empty()
+		return
+	if cooldown <= 0.0 and w.can_fire():
 		_fire()
-	elif not weapon().automatic:
+	elif not w.automatic:
 		buffered_press = PRESS_BUFFER
 
 
 func trigger_up() -> void:
 	trigger_held = false
+	weapon().trigger_released(self)
+
+
+## Gatillo sin munición: clic y, si se puede, recarga.
+func _empty() -> void:
+	Sfx.play("empty", 1.0, -4.0)
+	empty_click.emit(current)
+	reload()
 
 
 func _physics_process(delta: float) -> void:
@@ -96,6 +133,7 @@ func _physics_process(delta: float) -> void:
 func tick(delta: float) -> void:
 	cooldown = maxf(cooldown - delta, 0.0)
 	for i in weapons.size():
+		weapons[i].ammo_tick(delta, i == current)
 		weapons[i].tick(self, delta, trigger_held, i == current)
 	if buffered_press > 0.0:
 		buffered_press -= delta
@@ -117,10 +155,14 @@ func _fire() -> void:
 	shots_fired += 1
 	if camera and is_inside_tree():
 		w.fire(self)
-	Sfx.play(w.sound)
+	w.consume()
+	if w.sound != "":
+		Sfx.play(w.sound)
 	if player:
 		player.add_shake(w.kick)
 	fired.emit(current)
+	if w.reload_left > 0.0:
+		reload_started.emit(current)
 
 
 # ------------------------------------------------------------------ ayudantes para las armas
@@ -183,6 +225,44 @@ func _report(col: Object, res: Dictionary) -> void:
 		target_hit.emit(col)
 	if res.get("killed", false):
 		enemy_killed.emit(col)
+
+
+## Ataque cuerpo a cuerpo: golpea a los enemigos delante, dentro de `reach` metros y de un
+## arco de `arc_deg` grados alrededor de la mira (sin atravesar paredes). push empuja al
+## enemigo hacia atrás (m/s) y stagger lo aturde ese tiempo (interrumpe ataques si puede).
+## Devuelve los enemigos golpeados.
+func melee_sweep(reach: float, arc_deg: float, damage: float, push := 0.0, stagger := 0.0) -> Array:
+	var out := []
+	var eye := camera.global_position
+	var fwd := aim_dir()
+	var cos_arc := cos(deg_to_rad(arc_deg * 0.5))
+	var space := get_world_3d().direct_space_state
+	for e in get_tree().get_nodes_in_group("enemies"):
+		var en := e as Enemy
+		var c := en.global_position + Vector3(0, 0.9, 0)
+		var to := c - eye
+		var d := to.length() - en.radius
+		if d > reach:
+			continue
+		# Muy cerca siempre cuenta; si no, tiene que estar dentro del arco.
+		if d > 0.6 and to.normalized().dot(fwd) < cos_arc:
+			continue
+		var q := PhysicsRayQueryParameters3D.create(eye, c, LAYER_WORLD)
+		if not space.intersect_ray(q).is_empty():
+			continue
+		var hit_at := eye + to.normalized() * maxf(to.length() - en.radius, 0.3)
+		_report(en, en.apply_area_damage(damage, hit_at))
+		if Fx.instance:
+			Fx.instance.spark(hit_at, Color(1, 0.3, 0.15), 1.4)
+		if push > 0.0 or stagger > 0.0:
+			var flat := Vector3(to.x, 0, to.z).normalized()
+			en.knockback(flat * push + Vector3.UP * push * 0.25, stagger)
+		out.append(en)
+	for t in get_tree().get_nodes_in_group("targets"):
+		var tp := (t as Node3D).global_position
+		if tp.distance_to(eye) <= reach + 0.5 and (tp - eye).normalized().dot(fwd) > cos_arc and t.on_hit():
+			target_hit.emit(t)
+	return out
 
 
 ## Trazadora corta desde el arma hasta el impacto.
