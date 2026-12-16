@@ -105,7 +105,7 @@ func _place(i: int) -> void:
 	var t := meshes[i].global_transform
 	if v.length() > 0.01:
 		var up := Vector3.UP if absf(v.normalized().y) < 0.95 else Vector3.RIGHT
-		t.basis = Basis.looking_at(v, up).scaled(meshes[i].scale)
+		t.basis = Basis.looking_at(v, up) * Basis.from_scale(meshes[i].scale)
 	t.origin = pos[i]
 	meshes[i].global_transform = t
 

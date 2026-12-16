@@ -20,6 +20,7 @@ const ALL := {
 	"puno": preload("res://scripts/weapons/puno_sangriento.gd"),
 	"sierra": preload("res://scripts/weapons/sierra_infernal.gd"),
 	"guantelete": preload("res://scripts/weapons/guantelete_contraataque.gd"),
+	"voltaico": preload("res://scripts/weapons/canon_voltaico.gd"),
 }
 
 const MAX_EQUIPPED := 4

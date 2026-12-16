@@ -15,6 +15,16 @@ Todos los valores son **provisionales** y están pensados para ajustarse tras pr
 | Lanzador infernal | Cohetes que estallan en área. Su explosión no te hiere: solo te empuja (sirve para ganar altura). | 110 en 4,5 m (+30 si da de lleno) | 3 cohetes, reserva de 12 |
 | Cañón de plasma | Fuego continuo de orbes que salpican. Gasta energía, no balas: no hay que recargar. Si se agota se bloquea hasta recuperar un 35 %. | 13 por orbe + salpicadura | Energía para ~3 s seguidos, vuelve sola |
 
+### Cañón voltaico (v0.11.0)
+
+Pedido como "Electric Railcannon". El nombre y la imagen de referencia son de ULTRAKILL, así que se hizo con nombre y diseño propios (decidido por Sergio: "Cañón voltaico").
+
+- Un toque suelta una descarga eléctrica instantánea de **200 de daño** que atraviesa a **todos** los enemigos en línea hasta chocar con una pared.
+- Cada disparo vacía su batería, que se recarga sola: un disparo cada ~3,5 s. No hay que recargar a mano. Junto a la mira se ve la energía y **LISTO** cuando está cargado, con un pitido.
+- Efectos: rayo azul en zigzag que chisporrotea, destello en la boca, chispas azules sobre los enemigos alcanzados durante 0,6 s y sonido propio. Son mallas reutilizadas sin luces, para que sea barato en Android.
+- Modelo: cuerpo de metal oscuro, dos raíles con bobinas que brillan más cuanto más cargado está, núcleo azul y batería.
+- Archivo: `scripts/weapons/canon_voltaico.gd`. 8 pruebas nuevas en `weapons_test` (75/75 en total).
+
 ## Armas cuerpo a cuerpo
 
 Se usan con la misma zona de cámara y disparo. No gastan munición (salvo el combustible de la sierra) y nunca frenan el movimiento.

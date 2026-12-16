@@ -2,7 +2,7 @@ extends Node
 ## Capturas de las armas nuevas en primera persona, en partida (con su HUD de munición).
 ## xvfb-run godot --rendering-driver opengl3 --resolution 1280x720 --path . res://tests/capture_weapons.tscn
 
-const IDS := ["revolver", "escopeta", "clavadora", "rifle", "lanzador", "plasma", "espada", "puno", "sierra", "guantelete"]
+const IDS := ["voltaico", "revolver", "escopeta", "clavadora", "rifle", "lanzador", "plasma", "espada", "puno", "sierra", "guantelete"]
 
 
 func _ready() -> void:
@@ -41,7 +41,7 @@ func _run() -> void:
 			await get_tree().physics_frame
 		# Dispara (o ataca) y captura en mitad del efecto.
 		ctrl.trigger_down()
-		var hold := 70 if id in ["rifle", "plasma", "clavadora", "sierra"] else 4
+		var hold := 1 if id == "voltaico" else 70 if id in ["rifle", "plasma", "clavadora", "sierra"] else 4
 		for i in hold:
 			await get_tree().physics_frame
 		if id != "rifle":

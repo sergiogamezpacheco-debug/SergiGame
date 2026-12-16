@@ -60,6 +60,7 @@ func _run() -> void:
 	await test_puno()
 	await test_sierra()
 	await test_guantelete()
+	await test_voltaico()
 	await test_switching()
 	await test_ammo_recovery()
 	await test_performance()
@@ -96,6 +97,7 @@ func _equip(id: String) -> Weapon:
 	ctrl.weapons = [w]
 	ctrl.current = 0
 	ctrl.cooldown = 0.0
+	ctrl.buffered_press = 0.0  # como hace select() al cambiar de arma
 	ctrl.weapon_changed.emit(0)
 	await _frames(12)  # deja terminar la animación de cambio
 	return w
@@ -149,7 +151,7 @@ func _hold(t: float) -> void:
 
 func test_registry() -> void:
 	var ids := WeaponRegistry.ids()
-	check(ids.size() == 14, "Registro: 4 armas anteriores + 10 nuevas", str(ids.size()))
+	check(ids.size() == 15, "Registro: 4 armas anteriores + 11 nuevas", str(ids.size()))
 	var bad := []
 	var melee := 0
 	for id in ids:
@@ -486,6 +488,35 @@ func test_guantelete() -> void:
 	player.take_damage(20.0, player.camera.global_position + player.camera.global_transform.basis.z * -3.0)
 	ctrl.trigger_up()
 	check(Player.HEALTH_MAX - player.health >= 19.0, "Guantelete: sin él en la mano no hay bloqueo", "%.1f" % (Player.HEALTH_MAX - player.health))
+
+
+func test_voltaico() -> void:
+	await _place_player()
+	var w := await _equip("voltaico") as CanonVoltaico
+	var a := _dummy("condenado", Vector3(0, 0, -4))
+	var b := _dummy("desgarrador", Vector3(0, 0, -9))
+	var c := _dummy("verdugo", Vector3(0, 0, -15))
+	await _frames(2)
+	_aim_at(_center(a))
+	var ha := a.health
+	var shots := ctrl.shots_fired
+	await _tap()
+	await _frames(2)
+	check(ctrl.shots_fired == shots + 1, "Voltaico: dispara al instante con un toque")
+	check(ha - a.health >= 150.0, "Voltaico: daño muy alto", "%.0f" % (ha - a.health))
+	check(w.pierced_last >= 3 and b.health < b.max_health and c.health < c.max_health, "Voltaico: atraviesa a varios enemigos alineados", "atravesados %d" % w.pierced_last)
+	check(w.energy < 0.05 and not w.has_ammo(), "Voltaico: cada disparo vacía la batería", "%.2f" % w.energy)
+	check(w.hud_meter() >= 0.0 and w.ammo_text() != "", "Voltaico: muestra su energía en el HUD")
+	shots = ctrl.shots_fired
+	await _sec(1.0)
+	await _tap()
+	check(ctrl.shots_fired == shots, "Voltaico: cadencia muy baja (no dispara con la batería a medias)")
+	await _sec(3.0)
+	check(w.has_ammo(), "Voltaico: la batería se recarga sola", "%.2f" % w.energy)
+	await _tap()
+	check(ctrl.shots_fired == shots + 1, "Voltaico: recargado vuelve a disparar")
+	for e in [a, b, c]:
+		_free(e)
 
 
 func test_switching() -> void:

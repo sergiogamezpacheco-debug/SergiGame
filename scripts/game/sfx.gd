@@ -46,6 +46,8 @@ func _ready() -> void:
 	_make("nail", 0.05, 1500, 900, 0.3, 55.0, 0.35)         # Clavadora: clac
 	_make("rail_charge", 0.12, 500, 1400, 0.05, 3.0, 0.3)   # Rifle de ruptura: carga
 	_make("rail", 0.4, 2600, 300, 0.25, 7.0, 0.85)          # Rifle de ruptura: rayo
+	_make("volt_shot", 0.7, 3200, 60, 0.55, 5.0, 1.0)       # Cañón voltaico: descarga
+	_make("volt_ready", 0.18, 900, 1800, 0.1, 10.0, 0.35)   # Cañón voltaico: cargado
 	_make("rocket", 0.3, 260, 120, 0.7, 7.0, 0.7)           # Lanzador infernal: salida del cohete
 	_make("plasma", 0.08, 1100, 600, 0.05, 30.0, 0.4)       # Cañón de plasma
 	_make("sword", 0.14, 2200, 500, 0.85, 22.0, 0.5)        # Espada: tajo
