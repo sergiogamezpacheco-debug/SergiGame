@@ -31,6 +31,7 @@ var spot := Vector3.INF
 var shots := 0
 var relocations_done := 0
 var _repo_time := 0.0
+var _hunt_left := 0.0          # sin sitio alcanzable: va hacia el jugador hasta verlo
 var _last_spot := Vector3.INF
 
 var _laser: MeshInstance3D
@@ -100,7 +101,8 @@ func _ai(delta: float) -> void:
 			_laser.visible = false
 			set_glow(_eye_mat, Color(1, 0.03, 0.05) * 3.0)
 			_repo_time += delta
-			if spot == Vector3.INF and aware:
+			_hunt_left = maxf(_hunt_left - delta, 0.0)
+			if spot == Vector3.INF and aware and _hunt_left <= 0.0:
 				spot = _find_spot()
 			var go := Vector3.ZERO
 			if spot != Vector3.INF:
@@ -112,8 +114,10 @@ func _ai(delta: float) -> void:
 			velocity.z = go.z * SPEED
 			var arrived := spot != Vector3.INF and Vector2(global_position.x - spot.x, global_position.z - spot.z).length() < 1.2
 			# Si no llega al sitio elegido (pilar, esquina) y no te ve, busca otro.
+			# Si ya falló una vez, deja de elegir sitios y va a buscarte hasta tenerte a la vista.
 			if aware and spot != Vector3.INF and not sees and _repo_time > REPOSITION_MAX:
-				spot = _find_spot()
+				spot = Vector3.INF
+				_hunt_left = REPOSITION_MAX
 				_repo_time = 0.0
 			if sees and (arrived or _repo_time > REPOSITION_MAX or spot == Vector3.INF):
 				state = State.AIM
