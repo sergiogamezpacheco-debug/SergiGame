@@ -9,10 +9,10 @@ extends Enemy
 
 enum State { MOVE, AIM, BURST, RELOAD }
 
-const SPEED := 6.5
+const SPEED := 5.5
 const NEAR := 8.0
 const FAR := 16.0
-const AIM_TIME := 0.45
+const AIM_TIME := 0.55
 const SHOTS := 4
 const SHOT_GAP := 0.11
 const RELOAD_MIN := 1.6
@@ -39,6 +39,7 @@ var _muzzle: Node3D
 
 
 func _build() -> void:
+	accel = 30.0
 	enemy_name = "Condenado mecánico"
 	max_health = 55.0
 	color = Color(0.9, 0.2, 0.1)
@@ -95,7 +96,7 @@ func _ai(delta: float) -> void:
 	strafe_timer -= delta
 	if strafe_timer <= 0.0:
 		strafe = -strafe
-		strafe_timer = randf_range(1.2, 2.4)
+		strafe_timer = randf_range(2.5, 4.0)  # cambia de lado pocas veces: se le puede leer
 	var sees := can_see_player()
 	if sees and not _alerted:
 		_alerted = true

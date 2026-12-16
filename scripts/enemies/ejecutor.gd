@@ -13,7 +13,7 @@ extends Enemy
 
 enum State { REPOSITION, AIM, LOCK, RECOVER }
 
-const SPEED := 8.0
+const SPEED := 7.0
 const DIST_MIN := 16.0
 const DIST_MAX := 28.0
 const AIM_TIME := 1.3
@@ -44,6 +44,7 @@ var _rifle: Node3D
 
 
 func _build() -> void:
+	accel = 35.0
 	enemy_name = "Ejecutor infernal"
 	max_health = 50.0
 	color = Color(1, 0.05, 0.1)

@@ -53,6 +53,7 @@ func _run() -> void:
 	await test_calavera()
 	await test_verdugo()
 	await test_ejecutor()
+	await test_balance()
 
 	print("\n==== RESULTADOS ENEMIGOS ====")
 	for r in results:
@@ -499,3 +500,56 @@ func test_ejecutor() -> void:
 	check(e.shots == 1 and player.health == h0, "%s: corriendo, el láser se queda atrás y el disparo falla" % L, "disparos=%d vida=%.0f" % [e.shots, player.health])
 	await _free(e)
 	await _test_damage_and_death("ejecutor", L, Vector3(0, 0.1, 0), Vector3(0, 1.2, 0), Vector3(0, 1.95, 0))
+
+
+# ------------------------------------------------------------------ equilibrio (velocidad y movimiento)
+
+var _free_prev := false
+
+
+func test_balance() -> void:
+	# 1) Ninguno atraviesa al jugador: un Desgarrador persiguiendo se queda pegado, no pasa a través.
+	await _place_player(Vector3(0, 0.1, 0))
+	var d := _spawn("desgarrador", Vector3(0, 0.1, -6))
+	d.aware = true
+	d.last_seen_pos = player.global_position
+	d.cooldown = 99.0  # solo persigue
+	var min_d := 99.0
+	var passed_through := false
+	for i in 120:
+		await get_tree().physics_frame
+		var rel := d.global_position - player.global_position
+		min_d = minf(min_d, Vector2(rel.x, rel.z).length())
+		if rel.z > 0.5:
+			passed_through = true
+	check(not passed_through and min_d > 0.5, "Equilibrio: los enemigos no atraviesan al jugador (mín. %.2f m)" % min_d)
+	await _free(d)
+	# 2) Cambios de dirección fluidos: la velocidad no salta de golpe entre fotogramas.
+	for kind in ["condenado", "desgarrador", "calavera", "verdugo", "ejecutor"]:
+		await _place_player(Vector3(0, 0.1, 6))
+		var e := _spawn(kind, Vector3(6, 0.1 if kind != "calavera" else 4.0, -8))
+		e.aware = true
+		e.last_seen_pos = player.global_position
+		var max_jump := 0.0
+		var prev := Vector2.ZERO
+		var top := 0.0
+		for i in 240:
+			await get_tree().physics_frame
+			# El jugador se mueve de lado a lado para forzar cambios de dirección.
+			player.global_position.x = sin(i * 0.05) * 6.0
+			var v := Vector2(e.velocity.x, e.velocity.z)
+			var attacking: bool = e.burst_move or (e is Desgarrador and (e as Desgarrador).state in [Desgarrador.State.CHARGE, Desgarrador.State.POUNCE, Desgarrador.State.STUNNED])
+			# Solo cuenta lo que decide el enemigo (no los choques, que paran en seco).
+			var free_move := e.get_slide_collision_count() == 0 or (e.get_slide_collision_count() == 1 and e.is_on_floor() and not e.is_on_wall())
+			if i > 0 and not attacking and not e.is_staggered() and free_move and _free_prev:
+				max_jump = maxf(max_jump, (v - prev).length())
+			_free_prev = free_move
+			prev = v
+			if not attacking:
+				top = maxf(top, v.length())
+		check(max_jump <= e.accel / 60.0 + 0.05, "Equilibrio: %s cambia de dirección sin quiebros (máx. %.2f m/s por fotograma)" % [kind, max_jump])
+		print("[equilibrio] ", kind, ": velocidad máx. ", snappedf(top, 0.1), " m/s, aceleración ", e.accel, " m/s²")
+		await _free(e)
+	# 3) El jugador corriendo (más rápido que todos ellos) puede dejarlos atrás.
+	check(Desgarrador.SPEED < 14.0 and Condenado.SPEED < 14.0 and Ejecutor.SPEED < 14.0 and Calavera.SPEED < 14.0,
+		"Equilibrio: correr (14-20 m/s) es más rápido que cualquier enemigo persiguiendo")

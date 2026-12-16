@@ -13,22 +13,22 @@ extends Enemy
 
 enum State { CHASE, CLAW_WINDUP, CHARGE_WINDUP, CHARGE, POUNCE_WINDUP, POUNCE, STUNNED }
 
-const SPEED := 15.0
+const SPEED := 11.0
 const CLAW_RANGE := 2.3
-const CLAW_WINDUP := 0.3
+const CLAW_WINDUP := 0.4
 const CLAW_DAMAGE := 10.0
 const ATTACK_MIN := 5.0
 const ATTACK_MAX := 13.0
-const WINDUP := 0.5
-const CHARGE_SPEED := 30.0
-const CHARGE_TIME := 0.45
+const WINDUP := 0.65
+const CHARGE_SPEED := 25.0
+const CHARGE_TIME := 0.55
 const CHARGE_DAMAGE := 18.0
 const CHARGE_HEIGHT := 1.2      # por encima de esto (saltando) la embestida no te alcanza
-const POUNCE_SPEED := 24.0
+const POUNCE_SPEED := 20.0
 const POUNCE_HEIGHT := 1.35     # altura del cuerpo durante el salto
 const POUNCE_DAMAGE := 18.0
 const STUN_TIME := 0.8
-const COOLDOWN := 1.4
+const COOLDOWN := 1.9
 
 var state := State.CHASE
 var timer := 0.0
@@ -51,6 +51,7 @@ var _claw: Node3D
 
 
 func _build() -> void:
+	accel = 60.0  # ágil, pero sin quiebros instantáneos
 	enemy_name = "Desgarrador"
 	max_health = 45.0
 	color = Color(1, 0.15, 0.05)
@@ -138,7 +139,7 @@ func _ai(delta: float) -> void:
 					player.take_damage(CLAW_DAMAGE, global_position)
 					hits += 1
 				state = State.CHASE
-				cooldown = 0.7
+				cooldown = 1.0  # pausa tras el zarpazo para poder reaccionar
 		State.CHARGE_WINDUP:
 			# Aviso: se pega al suelo y el núcleo destella en rojo.
 			face(dir, delta * 10.0)
@@ -153,6 +154,7 @@ func _ai(delta: float) -> void:
 				attack_dir = dir
 				attack_hit = false
 		State.CHARGE:
+			burst_move = true
 			_set_pose(0.6, 0.0)
 			velocity.x = attack_dir.x * CHARGE_SPEED
 			velocity.z = attack_dir.z * CHARGE_SPEED
@@ -182,6 +184,8 @@ func _ai(delta: float) -> void:
 				_travelled = 0.0
 				uses_gravity = false
 		State.POUNCE:
+			burst_move = true
+			blocks_player = false  # pasa por encima: si te deslizas, te esquiva
 			_set_pose(0.0, 0.3)
 			var t := clampf(_travelled / _pounce_dist, 0.0, 1.0)
 			var lift := POUNCE_HEIGHT * clampf(minf(t, 1.0 - t) * 5.0, 0.0, 1.0)
@@ -199,6 +203,7 @@ func _ai(delta: float) -> void:
 				player.take_damage(POUNCE_DAMAGE, global_position)
 			if _travelled >= _pounce_dist or (is_on_wall() and _travelled > 1.0):
 				uses_gravity = true
+				blocks_player = true
 				_end_attack()
 		State.STUNNED:
 			uses_gravity = true

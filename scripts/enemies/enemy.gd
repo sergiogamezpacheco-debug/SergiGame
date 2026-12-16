@@ -65,7 +65,8 @@ var damage_taken := 0.0
 func _ready() -> void:
 	add_to_group("enemies")
 	collision_layer = WeaponController.LAYER_ENEMY
-	collision_mask = WeaponController.LAYER_WORLD
+	# No atraviesa paredes, ni al jugador, ni a otros enemigos.
+	collision_mask = WeaponController.LAYER_WORLD | WeaponController.LAYER_PLAYER | WeaponController.LAYER_ENEMY
 	visual = Node3D.new()
 	add_child(visual)
 	_build()
@@ -534,10 +535,21 @@ func _physics_process(delta: float) -> void:
 		velocity.z = _knock.z
 		_knock = _knock.move_toward(Vector3.ZERO, delta * 30.0)
 	else:
+		var prev := Vector2(_h_vel.x, _h_vel.y)
 		_ai(delta)
+		# Aceleración limitada: sin giros ni frenazos instantáneos (salvo ataques rápidos,
+		# que ya se anuncian antes con su aviso).
+		if not burst_move:
+			var want := Vector2(velocity.x, velocity.z)
+			var cur := prev.move_toward(want, accel * delta)
+			velocity.x = cur.x
+			velocity.z = cur.y
+		burst_move = false
+	set_collision_mask_value(2, blocks_player)  # capa 2 = jugador
 	var wanted := Vector2(velocity.x, velocity.z).length()
 	var before := global_position
 	move_and_slide()
+	_h_vel = Vector2(velocity.x, velocity.z)
 	_track_stuck(delta, wanted, before)
 	# Reacción visual al impacto: destello y pequeña sacudida (sin aturdir).
 	if _flash > 0.0:
@@ -553,6 +565,14 @@ func _physics_process(delta: float) -> void:
 	if global_position.y < -30.0:
 		die()
 
+
+## Aceleración máxima en m/s²: cambios de dirección fluidos y previsibles.
+var accel := 45.0
+## true durante un fotograma = movimiento instantáneo (embestidas ya avisadas).
+var burst_move := false
+## false = puede pasar a través del jugador (p. ej. el salto del Desgarrador por encima).
+var blocks_player := true
+var _h_vel := Vector2.ZERO
 
 var _stagger := 0.0
 var _knock := Vector3.ZERO

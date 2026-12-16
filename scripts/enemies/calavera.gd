@@ -10,7 +10,7 @@ extends Enemy
 
 enum State { FLY, CHARGE, RECOVER }
 
-const SPEED := 7.0
+const SPEED := 6.5
 const ORBIT_MIN := 10.0
 const ORBIT_MAX := 15.0
 const HEIGHT_MIN := 3.0
@@ -38,6 +38,7 @@ var _flames: Array[Node3D] = []
 
 
 func _build() -> void:
+	accel = 10.0  # vuelo fluido: gira en curva, sin quiebros
 	enemy_name = "Calavera voladora"
 	max_health = 90.0
 	color = Color(1, 0.35, 0.05)
@@ -99,7 +100,7 @@ func _ai(delta: float) -> void:
 			h = HEIGHT_MIN + randf() * 0.8 if height > (HEIGHT_MIN + HEIGHT_MAX) * 0.5 else HEIGHT_MAX - randf() * 0.8
 		height = h
 		_height_timer = randf_range(2.0, 3.5)
-		if randf() < 0.3:
+		if randf() < 0.15:
 			orbit_dir = -orbit_dir
 	var sees := can_see_player()
 	_blind = 0.0 if sees else _blind + delta
@@ -125,7 +126,7 @@ func _ai(delta: float) -> void:
 		orbit_dir = -orbit_dir if randf() < 0.02 else orbit_dir
 	var vel := want.normalized() * SPEED if want.length() > 0.01 else Vector3.ZERO
 	var climb := height + (4.0 if _blind > 1.0 or stuck_time > 0.5 else 0.0)
-	vel.y = clampf((player.global_position.y + climb - global_position.y) * 2.0, -5.0, 5.0)
+	vel.y = clampf((player.global_position.y + climb - global_position.y) * 1.2, -3.5, 3.5)
 	vel = _keep_inside(vel)
 	var slow := 0.35 if state == State.CHARGE else 1.0
 	velocity = Vector3(vel.x * slow, vel.y, vel.z * slow)
