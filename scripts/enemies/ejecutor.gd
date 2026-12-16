@@ -129,6 +129,7 @@ func _ai(delta: float) -> void:
 				aim_point = target + side * (2.5 if randf() < 0.5 else -2.5)
 				Sfx.play("sniper_charge", 1.0, -6.0)
 		State.AIM:
+			burst_move = true  # se planta en seco para apuntar
 			velocity.x = 0
 			velocity.z = 0
 			_face_point(target, delta)
@@ -145,6 +146,7 @@ func _ai(delta: float) -> void:
 				Sfx.play("sniper_charge", 1.6, -2.0)
 		State.LOCK:
 			# Último aviso: el láser se queda fijo y parpadea.
+			burst_move = true  # se planta en seco para apuntar
 			velocity.x = 0
 			velocity.z = 0
 			_draw_laser(0.06 if fmod(anim_time, 0.1) < 0.05 else 0.02)
@@ -156,6 +158,7 @@ func _ai(delta: float) -> void:
 				timer = RECOVER_TIME
 		State.RECOVER:
 			_laser.visible = false
+			burst_move = true  # se planta en seco para apuntar
 			velocity.x = 0
 			velocity.z = 0
 			_rifle.position.z = move_toward(_rifle.position.z, 0.0, delta * 0.6)
@@ -222,8 +225,8 @@ func _find_spot() -> Vector3:
 		if g.is_empty() or (g["normal"] as Vector3).y < 0.7:
 			continue
 		var ground: Vector3 = g["position"]
-		if absf(ground.y - global_position.y) > 3.0:
-			continue  # no sabe trepar: solo sitios a su altura
+		if absf(ground.y - global_position.y) > 0.8:
+			continue  # no sabe trepar: solo sitios a su altura (no plataformas)
 		var eye := ground + Vector3(0, 1.9, 0)
 		var los := PhysicsRayQueryParameters3D.create(eye, player_target(), WeaponController.LAYER_WORLD)
 		if not space.intersect_ray(los).is_empty():

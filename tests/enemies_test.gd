@@ -538,16 +538,18 @@ func test_balance() -> void:
 			# El jugador se mueve de lado a lado para forzar cambios de dirección.
 			player.global_position.x = sin(i * 0.05) * 6.0
 			var v := Vector2(e.velocity.x, e.velocity.z)
-			var attacking: bool = e.burst_move or (e is Desgarrador and (e as Desgarrador).state in [Desgarrador.State.CHARGE, Desgarrador.State.POUNCE, Desgarrador.State.STUNNED])
+			var attacking: bool = e.burst_last or (e is Desgarrador and (e as Desgarrador).state in [Desgarrador.State.CHARGE, Desgarrador.State.POUNCE, Desgarrador.State.STUNNED])
 			# Solo cuenta lo que decide el enemigo (no los choques, que paran en seco).
-			var free_move := e.get_slide_collision_count() == 0 or (e.get_slide_collision_count() == 1 and e.is_on_floor() and not e.is_on_wall())
+			# (Rodeando una pared giran más rápido a propósito, para no atascarse.)
+			var free_move := (e.get_slide_collision_count() == 0 or (e.get_slide_collision_count() == 1 and e.is_on_floor() and not e.is_on_wall())) \
+				and e._detour_time <= 0.0 and e.stuck_time <= 0.3
 			if i > 0 and not attacking and not e.is_staggered() and free_move and _free_prev:
 				max_jump = maxf(max_jump, (v - prev).length())
 			_free_prev = free_move
 			prev = v
 			if not attacking:
 				top = maxf(top, v.length())
-		check(max_jump <= e.accel / 60.0 + 0.05, "Equilibrio: %s cambia de dirección sin quiebros (máx. %.2f m/s por fotograma)" % [kind, max_jump])
+		check(max_jump <= e.accel / 60.0 + 0.05, "Equilibrio: %s cambia de dirección sin quiebros en campo abierto (máx. %.2f m/s por fotograma)" % [kind, max_jump])
 		print("[equilibrio] ", kind, ": velocidad máx. ", snappedf(top, 0.1), " m/s, aceleración ", e.accel, " m/s²")
 		await _free(e)
 	# 3) El jugador corriendo (más rápido que todos ellos) puede dejarlos atrás.

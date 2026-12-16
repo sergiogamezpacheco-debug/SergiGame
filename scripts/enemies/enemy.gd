@@ -65,8 +65,9 @@ var damage_taken := 0.0
 func _ready() -> void:
 	add_to_group("enemies")
 	collision_layer = WeaponController.LAYER_ENEMY
-	# No atraviesa paredes, ni al jugador, ni a otros enemigos.
-	collision_mask = WeaponController.LAYER_WORLD | WeaponController.LAYER_PLAYER | WeaponController.LAYER_ENEMY
+	# No atraviesa paredes ni al jugador. Entre enemigos no chocan: en grupo se atascarían
+	# en pasillos y rampas (lo vimos en las pruebas de la Fundición).
+	collision_mask = WeaponController.LAYER_WORLD | WeaponController.LAYER_PLAYER
 	visual = Node3D.new()
 	add_child(visual)
 	_build()
@@ -465,6 +466,7 @@ func nav_dir(want: Vector3, delta: float) -> Vector3:
 				if _detour_time <= 0.0 or _detour.dot(n) < -0.1:
 					_detour = tangent * _side
 				_detour_time = 0.7
+				_detour_n = n
 	if stuck_time > 0.5 and _detour_time <= 0.0:
 		# Atascado sin pared delante (p. ej. bajo una rampa): se aparta hacia un lado.
 		if _side == 0.0:
@@ -478,6 +480,10 @@ func nav_dir(want: Vector3, delta: float) -> Vector3:
 		stuck_time = 0.0
 	if _detour_time > 0.0:
 		_detour_time -= delta
+		# Sigue rodeando mientras la pared siga delante del camino que quiere: si no, con la
+		# aceleración limitada se quedaría yendo y viniendo junto a la pared sin avanzar.
+		if _detour_time <= 0.05 and _detour_n != Vector3.ZERO and want.dot(_detour_n) < -0.25 and _wall_ahead(-_detour_n):
+			_detour_time = 0.3
 		# En una esquina (dos paredes a la vez): si el rodeo empuja contra alguna, el otro lado.
 		if _pushes_into_wall(_detour):
 			if not _pushes_into_wall(-_detour):
@@ -487,6 +493,16 @@ func nav_dir(want: Vector3, delta: float) -> Vector3:
 				_detour = (-want).normalized()
 		return _detour
 	return want
+
+
+var _detour_n := Vector3.ZERO
+
+
+## ¿Hay pared a menos de 1,2 m en esa dirección? (un rayo; solo al acabar un rodeo)
+func _wall_ahead(dir: Vector3) -> bool:
+	var from := global_position + Vector3(0, 0.6, 0)
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir.normalized() * (radius + 1.2), WeaponController.LAYER_WORLD)
+	return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
 func _pushes_into_wall(dir: Vector3) -> bool:
@@ -541,9 +557,13 @@ func _physics_process(delta: float) -> void:
 		# que ya se anuncian antes con su aviso).
 		if not burst_move:
 			var want := Vector2(velocity.x, velocity.z)
-			var cur := prev.move_toward(want, accel * delta)
+			# Rodeando una pared o atascado: maniobra sin suavizar (como antes), para no
+			# quedarse yendo y viniendo junto al obstáculo.
+			var a := INF if _detour_time > 0.0 or is_on_wall() or stuck_time > 0.3 else accel
+			var cur := want if a == INF else prev.move_toward(want, a * delta)
 			velocity.x = cur.x
 			velocity.z = cur.y
+		burst_last = burst_move
 		burst_move = false
 	set_collision_mask_value(2, blocks_player)  # capa 2 = jugador
 	var wanted := Vector2(velocity.x, velocity.z).length()
@@ -570,6 +590,7 @@ func _physics_process(delta: float) -> void:
 var accel := 45.0
 ## true durante un fotograma = movimiento instantáneo (embestidas ya avisadas).
 var burst_move := false
+var burst_last := false        # si el último fotograma fue un movimiento instantáneo (pruebas)
 ## false = puede pasar a través del jugador (p. ej. el salto del Desgarrador por encima).
 var blocks_player := true
 var _h_vel := Vector2.ZERO
