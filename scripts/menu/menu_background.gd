@@ -46,9 +46,9 @@ func _build_world() -> void:
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.22, 0.04, 0.02)
 	env.fog_density = 0.035
-	env.glow_enabled = true
-	env.glow_intensity = 0.7
-	env.glow_bloom = 0.15
+	# Sin resplandor (glow): en algunas gráficas móviles con el renderizador Compatibility
+	# da problemas; el brillo lo dan los materiales emisivos.
+	env.glow_enabled = false
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new()
 	we.environment = env
