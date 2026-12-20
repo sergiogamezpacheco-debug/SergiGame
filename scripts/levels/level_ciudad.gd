@@ -331,6 +331,8 @@ func _gameplay() -> void:
 			[["condenado", Vector3(8, 0.1, -9)], ["condenado", Vector3(4, 0.1, 9)], ["condenado", Vector3(20, 0.1, -4)],
 				["desgarrador", Vector3(30, 0.1, -10)], ["desgarrador", Vector3(30, 0.1, 6)]],
 			[["verdugo", Vector3(36, 0.1, -4)], ["ejecutor", Vector3(-36, ROOF + 0.1, 30)], ["calavera", Vector3(0, 12.0, 0)]],
+			# Primera aparición del Ninja infernal: solo, para conocer sus habilidades.
+			[["ninja", Vector3(24, 0.1, 0)]],
 		]},
 		{"name": "Oficinas tomadas", "trigger": aabb(-52, -24, -1, 4, 20, 44), "overlap": 0, "waves": [
 			[["condenado", Vector3(-30, 5.1, 26)], ["condenado", Vector3(-40, 10.1, 26)], ["desgarrador", Vector3(-36, 5.1, 37)]],

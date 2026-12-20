@@ -73,6 +73,11 @@ func _ready() -> void:
 	# Arsenal oficial
 	_make("rail_chain", 0.18, 3200, 900, 0.5, 14.0, 0.5)     # salto del rayo a otro enemigo
 	_make("katana", 0.16, 900, 2600, 0.7, 16.0, 0.55)       # tajo de la katana
+	_make("ninja_throw", 0.14, 1400, 3200, 0.8, 18.0, 0.45)  # Ninja: lanza shurikens
+	_make("ninja_dash", 0.22, 300, 1200, 0.9, 10.0, 0.5)     # Ninja: desplazamiento sombrío
+	_make("ninja_parry", 0.18, 3200, 2600, 0.15, 14.0, 0.5)  # Ninja: desvía un disparo
+	_make("ninja_slash", 0.12, 1200, 3400, 0.7, 20.0, 0.55)  # Ninja: tajo
+	_make("ninja_cry", 0.4, 220, 520, 0.5, 4.0, 0.5)         # Ninja: aviso del salto y último ataque
 	_make("katana_fire", 0.3, 200, 90, 0.85, 7.0, 0.4)      # rastro de fuego
 	_make("missile", 0.4, 160, 520, 0.7, 4.0, 0.75)          # salida del misil
 	_make("big_boom", 0.9, 90, 25, 0.85, 3.2, 1.0)           # explosión del misil

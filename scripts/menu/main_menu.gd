@@ -10,7 +10,7 @@ const LEVELS := [
 	{"id": "nivel2", "name": "2 · FUNDICIÓN", "text": "Fábrica infernal en marcha: hornos, ríos de metal fundido, prensas y el abismo de colada."},
 	{"id": "nivel3", "name": "3 · CIUDAD CONDENADA", "text": "Ciudad futurista destruida: avenidas, interiores, tejados, autopistas rotas y la torre demoníaca."},
 	{"id": "foundry", "name": "ENTRENAMIENTO · CENIZA-4", "text": "Mapa de entrenamiento: muelle de aprendizaje y nave de colada con oleadas sin fin."},
-	{"id": "bestias", "name": "ZONA DE PRUEBAS · BESTIAS", "text": "Enfréntate al Loupoli, al Depredador óseo y al Juggernaut: primero por separado y luego juntos."},
+	{"id": "bestias", "name": "ZONA DE PRUEBAS · BESTIAS", "text": "Enfréntate al Loupoli, al Depredador óseo, al Juggernaut y al Ninja infernal: primero por separado y luego juntos."},
 	{"id": "test", "name": "SALA DE PRUEBAS", "text": "Sala gris sencilla para practicar los controles y el movimiento."},
 ]
 const POSE_NAMES := {"idle": "Reposo", "run": "Carrera", "jump": "Salto", "fall": "Caída", "slide": "Deslizar", "wallrun": "Pared"}

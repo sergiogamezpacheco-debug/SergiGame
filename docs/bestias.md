@@ -9,6 +9,8 @@ Para probarlos: **JUGAR > ZONA DE PRUEBAS · BESTIAS**. Las oleadas van en este 
 3. Un Juggernaut.
 4. Loupoli y Depredador.
 5. Los tres juntos.
+6. Un Ninja infernal.
+7. Ninja, Loupoli y Depredador.
 
 Después se repiten con más enemigos.
 

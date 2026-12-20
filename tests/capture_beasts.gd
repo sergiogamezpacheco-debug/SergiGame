@@ -48,6 +48,27 @@ func _ready() -> void:
 			for f in 4:
 				await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png("res://build/screens/bestia_%s_%d.png" % [kind, i])
+		if en is NinjaInfernal:
+			await _ninja_poses(en as NinjaInfernal, cam)
 		en.queue_free()
 		await get_tree().process_frame
 	get_tree().quit()
+
+
+## Poses del Ninja (lanzar, katana alzada, tajo, caída) para revisar sus animaciones.
+func _ninja_poses(en: NinjaInfernal, cam: Camera3D) -> void:
+	var S := NinjaInfernal.State
+	var poses := [[S.THROW_WINDUP, "lanzar"], [S.SLASH_WINDUP, "alzar"], [S.SLASH, "tajo"], [S.LEAP, "caida"]]
+	var v := Vector3(0.8, 0.3, -0.6).normalized()
+	cam.global_position = Vector3(0, 1.2, 0) + v * 5.0
+	cam.look_at(Vector3(0, 1.0, 0), Vector3.UP)
+	for p: Array in poses:
+		en.state = p[0]
+		en._hand_star.visible = p[0] == S.THROW_WINDUP
+		en.timer = en.slash_gap * 0.5
+		en._slash_i = 1
+		for i in 40:
+			en._animate(0.05)
+		for f in 4:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://build/screens/ninja_pose_%s.png" % p[1])

@@ -29,6 +29,8 @@ const BEAST_WAVES := [
 	{"juggernaut": 1},
 	{"loupoli": 1, "depredador": 1},
 	{"loupoli": 1, "depredador": 2, "juggernaut": 1},
+	{"ninja": 1},
+	{"ninja": 1, "depredador": 1, "loupoli": 1},
 ]
 ## Oleadas del nivel cargado (por defecto, las de siempre).
 static var wave_list: Array = WAVES
@@ -107,6 +109,7 @@ static func create_enemy(kind: String) -> Enemy:
 		"loupoli": return Loupoli.new()
 		"depredador": return DepredadorOseo.new()
 		"juggernaut": return Juggernaut.new()
+		"ninja": return NinjaInfernal.new()
 	return null
 
 
