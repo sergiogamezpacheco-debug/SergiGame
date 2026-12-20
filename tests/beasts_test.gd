@@ -52,8 +52,9 @@ func _test_model(kind: String, label: String, max_parts: int, max_tris: int) -> 
 		parts += 1
 		for s in mi.mesh.get_surface_count():
 			var arr := mi.mesh.surface_get_arrays(s)
-			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-			tris += (idx.size() if idx.size() > 0 else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+			var idx = arr[Mesh.ARRAY_INDEX]
+			var n_idx: int = (idx as PackedInt32Array).size() if idx != null else 0
+			tris += (n_idx if n_idx > 0 else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 	var on_floor := e.is_on_floor()
 	check(parts >= 10 and parts <= max_parts and tris <= max_tris and on_floor,
 		"%s: el modelo aparece sobre el suelo, low-poly (%d piezas, %d triángulos)" % [label, parts, tris], "suelo=%s" % on_floor)
@@ -202,7 +203,7 @@ func _dep_attack(kind: String, dist: float, dodge: String, dodge_state: int, at 
 
 func test_depredador() -> void:
 	var L := "Depredador óseo"
-	await _test_model("depredador", L, 50, 2500)
+	await _test_model("depredador", L, 60, 2500)
 	await _test_detection("depredador", L, Vector3(0, 0.1, -8), Vector3(0, 0.1, 8))
 	# Te busca rodeando la pared y, al verte, te rodea a unos 8 m buscando un ángulo.
 	var top := await _test_chase("depredador", L, 10.5, Vector3(0, 0.1, -20), 10.5)

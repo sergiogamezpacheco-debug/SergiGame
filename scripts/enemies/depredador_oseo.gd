@@ -100,49 +100,69 @@ func _build() -> void:
 	_rib_mat = glow_mat(Color(0.9, 0.04, 0.04), 1.6)
 	_horn_mat = make_mat(Color(0.85, 0.82, 0.78), 0.04, 0.0, 0.8)
 	_tip_mat = make_mat(Color(0.85, 0.82, 0.78), 0.04, 0.0, 0.8)
+	var LP := LowPoly
 
 	_body = add_pivot(Vector3.ZERO)
-	# Cuerpo alargado y bajo, con costillas rojas a los lados.
-	add_mesh(box(Vector3(0.5, 0.42, 1.5)), Vector3(0, 0.82, 0.1), black, _body)
-	add_mesh(box(Vector3(0.56, 0.16, 0.7)), Vector3(0, 1.06, -0.2), bone, _body)
+	# Cuerpo alargado y bajo, facetado: más alto en los hombros y afinado hacia la cola.
+	var torso := add_mesh(LP.loft([[-0.95, 0.2, 0.18], [-0.45, 0.3, 0.26], [0.25, 0.27, 0.24], [0.85, 0.16, 0.15]], 0.1, 0.03, 21), Vector3(0, 0.84, 0.0), black, _body)
+	torso.rotation.x = PI / 2.0
+	# Costillas rojas en franjas inclinadas.
 	for sx in [-1.0, 1.0]:
-		for z in [-0.25, 0.0, 0.25]:
-			add_mesh(box(Vector3(0.04, 0.28, 0.08)), Vector3(sx * 0.27, 0.82, z), _rib_mat, _body)
-	# Púas de hueso del lomo (se levantan para la lluvia de espinas).
-	for z in [-0.35, 0.05, 0.45]:
-		var sp := add_pivot(Vector3(0, 1.1, z), _body)
-		add_mesh(prism(Vector3(0.22, 0.5, 0.16)), Vector3(0, 0.22, 0.04), bone, sp).rotation.x = 0.45
+		for z in [-0.3, 0.0, 0.3]:
+			var rib := add_mesh(box(Vector3(0.03, 0.34, 0.05)), Vector3(sx * 0.27, 0.8, z), _rib_mat, _body)
+			rib.rotation.x = 0.35
+	# Fragmentos de hueso en hombros y caderas.
+	for sx in [-1.0, 1.0]:
+		var sh := add_mesh(LP.spike(0.1, 0.42, 3, 0.1), Vector3(sx * 0.26, 1.02, -0.5), bone, _body)
+		sh.rotation = Vector3(0.9, 0, -sx * 0.5)
+		var hp := add_mesh(LP.spike(0.08, 0.32, 3, 0.1), Vector3(sx * 0.2, 0.98, 0.5), bone, _body)
+		hp.rotation = Vector3(1.0, 0, -sx * 0.45)
+	# Púas de hueso del lomo, afiladas e inclinadas hacia atrás (se levantan para la lluvia de espinas).
+	for i in 3:
+		var sp := add_pivot(Vector3(0, 1.08, -0.35 + i * 0.38), _body)
+		add_mesh(LP.spike(0.11, 0.62 - i * 0.08, 3, 0.15), Vector3.ZERO, bone, sp).rotation.x = 0.75
 		_spikes.append(sp)
-	# Cabeza baja: cráneo de hueso, cuerno hacia delante y mandíbula con brillo rojo.
+	# Cabeza baja: cráneo blanco en cuña, cuerno largo hacia arriba y atrás, mandíbula con líneas rojas.
 	_head = add_pivot(Vector3(0, 0.82, -0.75), _body)
-	add_mesh(box(Vector3(0.34, 0.3, 0.5)), Vector3(0, 0, -0.28), black, _head)
-	add_mesh(prism(Vector3(0.38, 0.22, 0.6)), Vector3(0, 0.18, -0.28), bone, _head).rotation.x = -PI / 2.0 + 0.2
-	var horn := add_mesh(prism(Vector3(0.14, 0.75, 0.14)), Vector3(0, 0.42, -0.2), _horn_mat, _head)
-	horn.rotation.x = -0.55
+	var skull := add_mesh(LP.loft([[0.0, 0.17, 0.15], [0.3, 0.15, 0.13], [0.62, 0.05, 0.06]], 0.07, 0.015, 22), Vector3(0, 0.02, -0.05), bone, _head)
+	skull.rotation.x = -PI / 2.0
+	add_mesh(LP.block(Vector3(0.32, 0.16, 0.45), 0.05, 0.75, 0.01, 23), Vector3(0, -0.1, -0.22), black, _head)
+	var horn := add_mesh(LP.spike(0.08, 0.85, 4, -0.25), Vector3(0, 0.12, -0.15), _horn_mat, _head)
+	horn.rotation.x = -0.6
 	for sx in [-1.0, 1.0]:
-		add_mesh(box(Vector3(0.05, 0.04, 0.22)), Vector3(sx * 0.12, 0.02, -0.48), _rib_mat, _head)
-	_jaw = add_pivot(Vector3(0, -0.1, -0.08), _head)
-	add_mesh(box(Vector3(0.28, 0.08, 0.5)), Vector3(0, -0.04, -0.24), bone, _jaw)
-	# Cuatro patas: hueso blanco arriba, negro abajo, garras blancas.
-	for p in [Vector3(-0.3, 0.8, -0.45), Vector3(0.3, 0.8, -0.45), Vector3(-0.3, 0.8, 0.55), Vector3(0.3, 0.8, 0.55)]:
+		var eye := add_mesh(box(Vector3(0.04, 0.03, 0.14)), Vector3(sx * 0.1, 0.05, -0.38), _rib_mat, _head)
+		eye.rotation.y = sx * 0.25
+	_jaw = add_pivot(Vector3(0, -0.12, -0.08), _head)
+	add_mesh(LP.block(Vector3(0.24, 0.07, 0.52), 0.03, 0.5, 0.0), Vector3(0, -0.04, -0.26), bone, _jaw)
+	for sx in [-1.0, 1.0]:
+		add_mesh(box(Vector3(0.03, 0.03, 0.4)), Vector3(sx * 0.1, 0.0, -0.26), _rib_mat, _jaw)
+	# Cuatro patas delgadas: muslo negro con astilla de hueso, espinilla y garras curvas blancas.
+	for p in [Vector3(-0.3, 0.8, -0.45), Vector3(0.3, 0.8, -0.45), Vector3(-0.28, 0.8, 0.55), Vector3(0.28, 0.8, 0.55)]:
 		var leg := add_pivot(p, _body)
-		var up := add_mesh(box(Vector3(0.14, 0.45, 0.18)), Vector3(0, -0.18, -0.06), bone, leg)
+		var up := add_mesh(LP.loft([[-0.42, 0.06, 0.08], [0.0, 0.1, 0.13]], 0.04, 0.01), Vector3(0, -0.02, -0.04), black, leg)
 		up.rotation.x = 0.3
-		add_mesh(box(Vector3(0.1, 0.42, 0.1)), Vector3(0, -0.55, 0.02), black, leg)
-		add_mesh(prism(Vector3(0.16, 0.24, 0.08)), Vector3(0, -0.76, -0.1), bone, leg).rotation.x = -PI / 2.0
+		add_mesh(LP.spike(0.05, 0.25, 3, 0.05), Vector3(signf(p.x) * 0.06, -0.15, 0.02), bone, leg).rotation = Vector3(1.2, 0, 0)
+		add_mesh(LP.loft([[-0.8, 0.04, 0.05], [-0.4, 0.06, 0.07]], 0.03), Vector3(0, 0, 0.04), black, leg)
+		for cx in [-0.05, 0.05]:
+			var claw := add_mesh(LP.spike(0.035, 0.2, 3, 0.08), Vector3(cx, -0.78, -0.02), bone, leg)
+			claw.rotation.x = -PI / 2.0 + 0.3
 		_legs.append(leg)
-	# Cola larga y segmentada con espinas (cada segmento cuelga del anterior).
+	# Cola larga y segmentada, con púas blancas en punta de flecha (cada segmento cuelga del anterior).
 	var parent := _body
 	var pos := Vector3(0, 0.95, 0.85)
 	for i in 7:
 		var seg := add_pivot(pos, parent)
-		var sz := 0.2 - i * 0.02
-		add_mesh(box(Vector3(sz, sz, 0.34)), Vector3(0, 0, 0.17), black, seg)
-		add_mesh(prism(Vector3(sz * 1.3, 0.24, 0.12)), Vector3(0, sz * 0.5 + 0.08, 0.16), _tip_mat if i >= 5 else bone, seg)
+		var sz := 0.11 - i * 0.01
+		var piece := add_mesh(LP.loft([[0.0, sz, sz], [0.36, sz * 0.8, sz * 0.8]], sz * 0.35), Vector3.ZERO, black, seg)
+		piece.rotation.x = PI / 2.0
+		var tip := add_mesh(LP.spike(0.08 + (0.05 if i == 6 else 0.0), 0.22 + (0.15 if i == 6 else 0.0), 3), Vector3(0, sz * 0.7, 0.18), _tip_mat if i >= 5 else bone, seg)
+		tip.rotation.x = 0.55
 		seg.rotation.x = -0.35 * (0.2 + i * 0.12)   # la cola se curva hacia arriba
 		_tail.append(seg)
 		parent = seg
 		pos = Vector3(0, 0, 0.34)
+	# Punta de la cola: flecha blanca grande.
+	add_mesh(LP.spike(0.12, 0.42, 4), Vector3(0, 0, 0.34), _tip_mat, parent).rotation.x = PI / 2.0
 
 
 func vulnerable_multiplier() -> float:

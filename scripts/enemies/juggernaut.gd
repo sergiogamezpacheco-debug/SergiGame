@@ -116,61 +116,84 @@ func _build() -> void:
 	head.size = Vector3(0.5, 0.55, 0.55)
 	weak_shape = add_shape(head, Vector3(0, 2.78, -0.08))
 
-	var armor := make_mat(Color(0.1, 0.09, 0.09), 0.02, 0.6, 0.55)
-	var plate := make_mat(Color(0.17, 0.15, 0.15), 0.02, 0.5, 0.6)
-	var cloth := make_mat(Color(0.45, 0.03, 0.03), 0.15, 0.0, 0.9)
+	var armor := make_mat(Color(0.15, 0.12, 0.115), 0.02, 0.35, 0.7)
+	var plate := make_mat(Color(0.22, 0.18, 0.17), 0.02, 0.35, 0.7)
+	var cloth := make_mat(Color(0.55, 0.04, 0.04), 0.2, 0.0, 0.9)
 	_glow_mat = glow_mat(Color(1, 0.08, 0.04), 1.5)
 	_gun_mat = glow_mat(Color(1, 0.12, 0.04), 1.2)
 	_visor_mat = glow_mat(Color(1, 0.06, 0.03), 2.2)
+	var LP := LowPoly
 
-	# Piernas gruesas con grietas rojas.
+	# Piernas abiertas y robustas: muslo, rodillera con grieta roja en Y, espinilla y bota con púa.
 	for sx in [-1.0, 1.0]:
-		var leg := add_pivot(Vector3(sx * 0.42, 1.2, 0.05))
-		add_mesh(box(Vector3(0.58, 0.62, 0.62)), Vector3(0, -0.25, 0), armor, leg)
-		add_mesh(box(Vector3(0.5, 0.55, 0.55)), Vector3(0, -0.8, 0.02), plate, leg)
-		add_mesh(prism(Vector3(0.22, 0.2, 0.05)), Vector3(0, -0.72, -0.27), _glow_mat, leg).rotation.z = PI
-		add_mesh(box(Vector3(0.62, 0.2, 0.85)), Vector3(0, -1.12, -0.12), armor, leg)
-		add_mesh(prism(Vector3(0.2, 0.25, 0.2)), Vector3(sx * 0.2, -0.92, 0.25), plate, leg)
+		var leg := add_pivot(Vector3(sx * 0.5, 1.25, 0.05))
+		add_mesh(LP.loft([[-0.6, 0.27, 0.29], [-0.25, 0.32, 0.33], [0.05, 0.3, 0.3]], 0.09, 0.025, 3), Vector3.ZERO, armor, leg)
+		add_mesh(LP.block(Vector3(0.48, 0.42, 0.2), 0.08, 0.8, 0.02, 4), Vector3(0, -0.62, -0.3), plate, leg).rotation.x = 0.2
+		for a in [0.0, 2.1, -2.1]:
+			var crack := add_mesh(box(Vector3(0.04, 0.14, 0.03)), Vector3(sin(a) * 0.06, -0.62 + cos(a) * 0.06, -0.41), _glow_mat, leg)
+			crack.rotation.z = -a
+		add_mesh(LP.loft([[-1.0, 0.25, 0.27], [-0.62, 0.29, 0.31]], 0.08, 0.02, 5), Vector3.ZERO, armor, leg)
+		add_mesh(LP.block(Vector3(0.56, 0.3, 0.9), 0.1, 0.75, 0.02, 6), Vector3(0, -1.1, -0.12), plate, leg)
+		var toe := add_mesh(LP.spike(0.12, 0.35, 4), Vector3(sx * 0.12, -1.0, 0.25), plate, leg)
+		toe.rotation.x = 1.1
 		_legs.append(leg)
 	_torso = add_pivot(Vector3(0, 1.2, 0))
-	# Cintura, faldón rojo y pecho blindado.
-	add_mesh(box(Vector3(1.0, 0.4, 0.7)), Vector3(0, 0.15, 0), plate, _torso)
-	add_mesh(box(Vector3(0.45, 0.85, 0.04)), Vector3(0, -0.3, -0.38), cloth, _torso)
-	add_mesh(box(Vector3(1.55, 1.05, 1.0)), Vector3(0, 0.85, 0), armor, _torso)
-	add_mesh(box(Vector3(1.1, 0.5, 0.1)), Vector3(0, 1.05, -0.52), plate, _torso)
+	# Cintura, faldón rojo con el borde rasgado y pecho blindado que se ensancha hacia arriba.
+	add_mesh(LP.loft([[-0.05, 0.46, 0.34], [0.32, 0.52, 0.36]], 0.1, 0.02, 7), Vector3.ZERO, plate, _torso)
+	add_mesh(LP.loft([[-0.75, 0.2, 0.025], [0.0, 0.27, 0.025]], 0.02), Vector3(0, 0, -0.38), cloth, _torso)
+	for x in [-0.14, 0.0, 0.14]:
+		var rag := add_mesh(LP.spike(0.06, 0.22 + absf(x), 3), Vector3(x, -0.72, -0.38), cloth, _torso)
+		rag.rotation.x = PI
+	add_mesh(LP.loft([[0.28, 0.6, 0.42], [0.8, 0.86, 0.52], [1.22, 0.8, 0.48], [1.45, 0.5, 0.36]], 0.14, 0.035, 8), Vector3.ZERO, armor, _torso)
+	add_mesh(LP.block(Vector3(0.5, 0.55, 0.12), 0.06, 0.8, 0.02, 9), Vector3(0, 0.95, -0.53), plate, _torso)
+	add_mesh(box(Vector3(0.05, 0.4, 0.03)), Vector3(0, 0.95, -0.6), _glow_mat, _torso)
 	for sx in [-1.0, 1.0]:
-		var crack := add_mesh(box(Vector3(0.32, 0.06, 0.04)), Vector3(sx * 0.4, 0.62, -0.51), _glow_mat, _torso)
-		crack.rotation.z = sx * 0.5
-	# Hombreras enormes con púas y grietas rojas.
+		var crack := add_mesh(box(Vector3(0.34, 0.05, 0.03)), Vector3(sx * 0.42, 0.62, -0.55), _glow_mat, _torso)
+		crack.rotation.z = sx * 0.55
+	# Casco de caballero con cresta, cuernos y visera roja vertical.
+	add_mesh(LP.loft([[1.38, 0.24, 0.27], [1.72, 0.27, 0.3], [1.95, 0.17, 0.22]], 0.08, 0.015, 10), Vector3(0, 0, -0.05), plate, _torso)
+	add_mesh(box(Vector3(0.07, 0.36, 0.04)), Vector3(0, 1.64, -0.36), _visor_mat, _torso)
+	add_mesh(box(Vector3(0.3, 0.06, 0.04)), Vector3(0, 1.76, -0.35), _visor_mat, _torso)
+	add_mesh(LP.spike(0.08, 0.3, 4, 0.1), Vector3(0, 1.92, -0.05), plate, _torso).rotation.x = 0.3
 	for sx in [-1.0, 1.0]:
-		add_mesh(box(Vector3(0.75, 0.6, 0.85)), Vector3(sx * 0.98, 1.35, 0), armor, _torso)
-		add_mesh(box(Vector3(0.05, 0.3, 0.5)), Vector3(sx * 1.36, 1.35, 0), _glow_mat, _torso)
-		for z in [-0.2, 0.2]:
-			add_mesh(prism(Vector3(0.18, 0.45, 0.18)), Vector3(sx * 1.05, 1.85, z), plate, _torso)
-	# Casco con cuernos y visera roja en T.
-	add_mesh(box(Vector3(0.5, 0.55, 0.55)), Vector3(0, 1.58, -0.08), plate, _torso)
-	add_mesh(box(Vector3(0.36, 0.07, 0.04)), Vector3(0, 1.65, -0.36), _visor_mat, _torso)
-	add_mesh(box(Vector3(0.08, 0.3, 0.04)), Vector3(0, 1.5, -0.36), _visor_mat, _torso)
+		var horn := add_mesh(LP.spike(0.08, 0.4, 4, -0.12), Vector3(sx * 0.24, 1.82, -0.04), plate, _torso)
+		horn.rotation.z = -sx * 0.75
+	# Hombreras enormes y facetadas, con costura roja y dos púas cada una.
 	for sx in [-1.0, 1.0]:
-		var horn := add_mesh(prism(Vector3(0.14, 0.4, 0.14)), Vector3(sx * 0.3, 1.95, -0.05), plate, _torso)
-		horn.rotation.z = -sx * 0.6
-	# Brazos que sujetan la minigun por delante.
+		var sh := add_pivot(Vector3(sx * 0.98, 1.28, 0), _torso)
+		add_mesh(LP.loft([[-0.28, 0.34, 0.42], [0.12, 0.46, 0.52], [0.36, 0.32, 0.4]], 0.14, 0.04, 11), Vector3.ZERO, armor, sh)
+		add_mesh(box(Vector3(0.05, 0.36, 0.5)), Vector3(sx * 0.47, 0.0, 0), _glow_mat, sh)
+		add_mesh(box(Vector3(0.5, 0.05, 0.05)), Vector3(0, 0.05, -0.53), _glow_mat, sh)
+		for z in [-0.18, 0.2]:
+			add_mesh(LP.spike(0.12, 0.5, 4, 0.05), Vector3(sx * 0.1, 0.3, z), plate, sh).rotation.z = -sx * 0.25
+	# Brazos gruesos con guanteletes, cerrados sobre la minigun.
 	for sx in [-1.0, 1.0]:
-		var arm := add_mesh(box(Vector3(0.42, 0.75, 0.45)), Vector3(sx * 0.75, 0.6, -0.35), armor, _torso)
-		arm.rotation.x = 0.7
-	# Minigun de doble cañón: carcasa con luz roja, anillo rojo y dos cañones que giran.
-	_gun = add_pivot(Vector3(0.3, 0.3, -0.7), _torso)
-	_gun.scale = Vector3.ONE * 1.3   # arma enorme, como en la referencia
-	add_mesh(box(Vector3(0.55, 0.55, 0.9)), Vector3(0, 0, -0.2), armor, _gun)
-	add_mesh(box(Vector3(0.2, 0.15, 0.04)), Vector3(-0.2, 0.05, -0.4), _gun_mat, _gun)
-	var ring := add_mesh(cylinder(0.3, 0.3, 0.12, 8), Vector3(0, 0, -0.7), _gun_mat, _gun)
-	ring.rotation.x = PI / 2.0
-	_barrels = add_pivot(Vector3(0, 0, -0.75), _gun)
+		var arm := add_pivot(Vector3(sx * 0.9, 1.05, 0), _torso)
+		add_mesh(LP.loft([[-0.55, 0.2, 0.22], [0.0, 0.24, 0.26]], 0.07, 0.02, 12), Vector3.ZERO, armor, arm)
+		var fore := add_mesh(LP.loft([[0.0, 0.26, 0.28], [0.5, 0.22, 0.24]], 0.08, 0.03, 13), Vector3(-sx * 0.15, -0.55, -0.05), plate, arm)
+		fore.rotation = Vector3(-1.3, sx * 0.5, 0)
+		add_mesh(box(Vector3(0.05, 0.05, 0.3)), Vector3(-sx * 0.3, -0.6, -0.35), _glow_mat, arm)
+	# Minigun de doble cañón: carcasa octogonal con luz roja, anillos rojos, dos cañones que
+	# giran y una boca con dos agujeros rojos.
+	_gun = add_pivot(Vector3(0.3, 0.3, -0.62), _torso)
+	_gun.scale = Vector3.ONE * 1.25
+	var housing := add_mesh(LP.loft([[-0.25, 0.27, 0.27], [0.55, 0.3, 0.3]], 0.11, 0.0), Vector3.ZERO, armor, _gun)
+	housing.rotation.x = -PI / 2.0
+	add_mesh(box(Vector3(0.04, 0.16, 0.18)), Vector3(-0.31, 0.02, -0.12), _gun_mat, _gun)
+	for z in [-0.6, -0.68]:
+		var rg := add_mesh(LP.loft([[-0.03, 0.33, 0.33], [0.03, 0.33, 0.33]], 0.12), Vector3(0, 0, z), _gun_mat, _gun)
+		rg.rotation.x = -PI / 2.0
+	_barrels = add_pivot(Vector3(0, 0, -0.72), _gun)
 	for sx in [-1.0, 1.0]:
-		var b := add_mesh(cylinder(0.09, 0.09, 1.1, 6), Vector3(sx * 0.12, 0, -0.55), plate, _barrels)
-		b.rotation.x = PI / 2.0
-	var tip := add_mesh(cylinder(0.24, 0.24, 0.1, 8), Vector3(0, 0, -1.05), _gun_mat, _barrels)
-	tip.rotation.x = PI / 2.0
+		var b := add_mesh(LP.loft([[0.0, 0.1, 0.1], [1.0, 0.1, 0.1]], 0.04), Vector3(sx * 0.12, 0, 0), plate, _barrels)
+		b.rotation.x = -PI / 2.0
+	var band := add_mesh(LP.loft([[0.0, 0.3, 0.17], [0.1, 0.3, 0.17]], 0.08), Vector3(0, 0, -0.62), plate, _barrels)
+	band.rotation.x = -PI / 2.0
+	var cap := add_mesh(LP.loft([[0.0, 0.29, 0.17], [0.12, 0.29, 0.17]], 0.1), Vector3(0, 0, -1.0), _gun_mat, _barrels)
+	cap.rotation.x = -PI / 2.0
+	for sx in [-1.0, 1.0]:
+		var hole := add_mesh(cylinder(0.07, 0.07, 0.03, 6), Vector3(sx * 0.12, 0, -1.13), armor, _barrels)
+		hole.rotation.x = PI / 2.0
 	_muzzle = add_pivot(Vector3(0, 0, -1.2), _barrels)
 
 	_ring = make_ground_warning(barrage_radius)

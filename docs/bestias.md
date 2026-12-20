@@ -112,3 +112,14 @@ El resto de baterías siguen bien:
 - **Sonidos sintetizados provisionales**: son nuevos para cada enemigo (chillido, huesos, púas, minigun, rugido y pisotón), pero no son definitivos.
 - **No están en los niveles de campaña todavía**: de momento solo salen en la zona de pruebas. Queda pendiente tu respuesta a si sustituyen a los cinco enemigos anteriores o se suman a ellos.
 - **Pasos estrechos**: el Juggernaut es muy ancho y gira despacio. En pasos de menos de 2 m entre obstáculos puede tardar en encontrar el camino. En los niveles las puertas son anchas, pero conviene vigilarlo cuando entre en ellos.
+
+## v0.14.1 — Modelos facetados
+
+Los tres modelos se rehicieron con geometría propia de vértices (`scripts/enemies/lowpoly.gd`):
+cuerpos facetados con biseles (`LowPoly.loft`), placas en cuña (`LowPoly.block`) y púas y garras
+curvas (`LowPoly.spike`), con sombreado plano para que se vean las caras como en las referencias.
+Se mantienen los mismos pivotes, animaciones, colisiones y puntos débiles.
+
+- Loupoli: 30 piezas, ~960 triángulos.
+- Depredador óseo: 57 piezas, ~1.150 triángulos.
+- Juggernaut: 58 piezas, ~1.370 triángulos.

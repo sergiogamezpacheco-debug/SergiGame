@@ -89,48 +89,49 @@ func _build() -> void:
 	_claw_mat = glow_mat(Color(0.35, 1, 0.12), 1.2)
 	_tank_mat = glow_mat(Color(0.4, 1, 0.15), 1.8)
 	_mask_mat = glow_mat(Color(0.75, 0.04, 0.06), 1.2)
+	var LP := LowPoly
 
 	_body = add_pivot(Vector3.ZERO)
-	# Torso compacto, más alto por delante (se apoya en los brazos).
-	var torso := add_mesh(box(Vector3(0.95, 0.7, 1.15)), Vector3(0, 1.05, 0.1), shell, _body)
-	torso.rotation.x = -0.25
-	add_mesh(box(Vector3(0.75, 0.45, 0.6)), Vector3(0, 0.85, 0.65), dark, _body)
-	# Cabeza baja con la máscara roja en V.
-	add_mesh(box(Vector3(0.5, 0.42, 0.5)), Vector3(0, 1.08, -0.62), shell, _body)
+	# Torso facetado y encorvado: ancho en los hombros, más estrecho hacia la cadera.
+	var torso := add_mesh(LP.loft([[-0.75, 0.3, 0.3], [-0.2, 0.45, 0.38], [0.35, 0.55, 0.42], [0.7, 0.42, 0.34]], 0.14, 0.04, 31), Vector3(0, 1.05, 0.15), shell, _body)
+	torso.rotation.x = PI / 2.0 + 0.25
+	# Cabeza en punta con la máscara roja en V.
+	var head := add_mesh(LP.loft([[0.0, 0.25, 0.22], [0.28, 0.22, 0.2], [0.5, 0.06, 0.08]], 0.08, 0.02, 32), Vector3(0, 1.02, -0.5), shell, _body)
+	head.rotation.x = -PI / 2.0 - 0.15
 	for sx in [-1.0, 1.0]:
-		var v := add_mesh(box(Vector3(0.1, 0.46, 0.06)), Vector3(sx * 0.1, 1.1, -0.88), _mask_mat, _body)
+		var v := add_mesh(box(Vector3(0.08, 0.4, 0.05)), Vector3(sx * 0.09, 1.05, -0.86), _mask_mat, _body)
 		v.rotation.z = -sx * 0.5   # las dos barras forman una V roja
-	add_mesh(prism(Vector3(0.18, 0.14, 0.08)), Vector3(0, 0.86, -0.87), _mask_mat, _body).rotation.z = PI
-	# Depósitos verdes en el lomo y conductos en arco.
+	# Depósitos verdes en el lomo, con tapas facetadas, y conductos en arco hacia los hombros.
 	for sx in [-1.0, 1.0]:
-		add_mesh(cylinder(0.14, 0.14, 0.42, 8), Vector3(sx * 0.2, 1.62, 0.15), _tank_mat, _body)
-		add_mesh(cylinder(0.16, 0.16, 0.06, 8), Vector3(sx * 0.2, 1.84, 0.15), dark, _body)
+		add_mesh(LP.loft([[0.0, 0.14, 0.14], [0.42, 0.14, 0.14]], 0.06), Vector3(sx * 0.2, 1.42, 0.2), _tank_mat, _body)
+		add_mesh(LP.block(Vector3(0.34, 0.08, 0.34), 0.1, 0.8), Vector3(sx * 0.2, 1.87, 0.2), dark, _body)
 		var tm := TorusMesh.new()
 		tm.inner_radius = 0.26
-		tm.outer_radius = 0.33
-		tm.rings = 12
+		tm.outer_radius = 0.32
+		tm.rings = 8
 		tm.ring_segments = 4
-		var arc := add_mesh(tm, Vector3(sx * 0.52, 1.25, 0.1), _tank_mat, _body)
+		var arc := add_mesh(tm, Vector3(sx * 0.5, 1.4, 0.15), _tank_mat, _body)
 		arc.rotation.z = PI / 2.0
-	# Patas traseras pequeñas.
+	# Patas traseras pequeñas y dobladas.
 	for sx in [-1.0, 1.0]:
 		var leg := add_pivot(Vector3(sx * 0.35, 0.8, 0.75), _body)
-		add_mesh(box(Vector3(0.2, 0.45, 0.24)), Vector3(0, -0.2, 0), shell, leg)
-		add_mesh(box(Vector3(0.16, 0.4, 0.18)), Vector3(0, -0.55, 0.08), dark, leg)
-		add_mesh(box(Vector3(0.24, 0.1, 0.32)), Vector3(0, -0.76, 0.0), shell, leg)
+		add_mesh(LP.loft([[-0.42, 0.09, 0.11], [0.0, 0.12, 0.15]], 0.05, 0.02), Vector3(0, 0, 0), shell, leg)
+		add_mesh(LP.loft([[-0.75, 0.07, 0.08], [-0.38, 0.09, 0.1]], 0.04), Vector3(0, 0, 0.08), dark, leg)
+		add_mesh(LP.block(Vector3(0.22, 0.1, 0.32), 0.04, 0.7), Vector3(0, -0.76, -0.02), shell, leg)
 		_hind.append(leg)
-	# Brazos enormes: hombro, antebrazo gordo y tres dedos largos que brillan en verde.
+	# Brazos enormes: hombro masivo, brazo, antebrazo gordo con banda verde y tres garras
+	# largas y curvas que brillan en verde.
 	for sx in [-1.0, 1.0]:
 		var arm := add_pivot(Vector3(sx * 0.62, 1.35, -0.35), _body)
-		add_mesh(box(Vector3(0.42, 0.45, 0.45)), Vector3(0, 0, 0), shell, arm)
-		add_mesh(box(Vector3(0.3, 0.55, 0.34)), Vector3(sx * 0.05, -0.42, 0), dark, arm)
+		add_mesh(LP.loft([[-0.3, 0.26, 0.26], [0.05, 0.32, 0.32], [0.3, 0.2, 0.22]], 0.12, 0.04, 33), Vector3(0, 0, 0), shell, arm)
+		add_mesh(LP.loft([[-0.72, 0.15, 0.17], [-0.25, 0.19, 0.2]], 0.07, 0.02, 34), Vector3(sx * 0.05, 0, 0), dark, arm)
 		var fore := add_pivot(Vector3(sx * 0.05, -0.7, 0), arm)
-		add_mesh(box(Vector3(0.5, 0.6, 0.55)), Vector3(0, -0.22, 0), shell, fore)
-		add_mesh(box(Vector3(0.52, 0.06, 0.57)), Vector3(0, -0.02, 0), _claw_mat, fore)
+		add_mesh(LP.loft([[-0.55, 0.22, 0.25], [-0.2, 0.3, 0.3], [0.05, 0.24, 0.25]], 0.1, 0.035, 35), Vector3(0, 0, 0), shell, fore)
+		add_mesh(LP.loft([[-0.05, 0.3, 0.3], [0.0, 0.3, 0.3]], 0.1), Vector3(0, -0.2, 0), _claw_mat, fore)
 		for f in 3:
 			var x := (f - 1) * 0.16
-			var claw := add_mesh(prism(Vector3(0.1, 0.85, 0.1)), Vector3(x, -0.48, -0.42), _claw_mat, fore)
-			claw.rotation.x = -PI / 2.0 - 0.35
+			var claw := add_mesh(LP.spike(0.07, 1.15, 4, 0.35), Vector3(x, -0.48, -0.2), _claw_mat, fore)
+			claw.rotation = Vector3(-PI / 2.0 - 0.35, -x * 0.6, 0)
 		_arms.append(arm)
 		_forearms.append(fore)
 	_ring = make_ground_warning(leap_radius)
