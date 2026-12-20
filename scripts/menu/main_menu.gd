@@ -6,7 +6,10 @@ extends Node3D
 const MainScript := preload("res://scripts/main.gd")
 const GAME_SCENE := "res://main.tscn"
 const LEVELS := [
-	{"id": "foundry", "name": "FUNDICIÓN CENIZA-4", "text": "Mapa principal: muelle de aprendizaje y nave de colada con oleadas."},
+	{"id": "nivel1", "name": "1 · DESPERTAR", "text": "Complejo industrial infernal abandonado: calderas, turbinas, pasarelas y la gran compuerta."},
+	{"id": "nivel2", "name": "2 · FUNDICIÓN", "text": "Fábrica infernal en marcha: hornos, ríos de metal fundido, prensas y el abismo de colada."},
+	{"id": "nivel3", "name": "3 · CIUDAD CONDENADA", "text": "Ciudad futurista destruida: avenidas, interiores, tejados, autopistas rotas y la torre demoníaca."},
+	{"id": "foundry", "name": "ENTRENAMIENTO · CENIZA-4", "text": "Mapa de entrenamiento: muelle de aprendizaje y nave de colada con oleadas sin fin."},
 	{"id": "test", "name": "SALA DE PRUEBAS", "text": "Sala gris sencilla para practicar los controles y el movimiento."},
 ]
 const POSE_NAMES := {"idle": "Reposo", "run": "Carrera", "jump": "Salto", "fall": "Caída", "slide": "Deslizar", "wallrun": "Pared"}
@@ -295,12 +298,21 @@ func _build_home() -> void:
 
 func _build_levels() -> void:
 	var s := _screen("levels")
-	var v := _panel(s, 0.05, 0.08, 0.6, 0.92)
-	_header(v, "ELIGE NIVEL")
+	var v0 := _panel(s, 0.05, 0.08, 0.6, 0.92)
+	_header(v0, "ELIGE NIVEL")
+	# Lista desplazable: con 5 niveles no caben todos en un móvil apaisado.
+	var sc := ScrollContainer.new()
+	sc.name = "level_scroll"
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v0.add_child(sc)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", int(u * 0.02))
+	sc.add_child(v)
 	for lv in LEVELS:
-		var b := UiTheme.button("", start_game.bind(lv["id"]), Vector2(0, u * 0.22))
+		var b := UiTheme.button("", start_game.bind(lv["id"]), Vector2(0, u * 0.2))
 		b.name = "level_" + lv["id"]
-		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		var box := VBoxContainer.new()
 		box.set_anchors_preset(Control.PRESET_FULL_RECT)
 		box.offset_left = u * 0.05
@@ -326,9 +338,15 @@ func _refresh_levels() -> void:
 	for lv in LEVELS:
 		var b: Button = screens["levels"].find_child("level_" + lv["id"], true, false)
 		var best: Label = b.find_child("best", true, false)
-		var w := int(Settings.get_value("best_wave_" + lv["id"]))
 		var last: bool = str(Settings.get_value("last_level")) == lv["id"]
-		best.text = ("Mejor oleada: %d" % w if w > 0 else "Sin récord todavía") + ("   ·   último jugado" if last else "")
+		var rec := ""
+		if lv["id"] in Campaign.LEVEL_ORDER:
+			var prog: Dictionary = Settings.get_value("campaign_progress").get(lv["id"], {})
+			rec = ("Completado · mejor tiempo %s" % Campaign.format_time(float(prog.get("best_time", 0.0)))) if prog.get("done", false) else "Sin completar"
+		else:
+			var w := int(Settings.get_value("best_wave_" + lv["id"]))
+			rec = "Mejor oleada: %d" % w if w > 0 else "Sin récord todavía"
+		best.text = rec + ("   ·   último jugado" if last else "")
 
 
 # ------------------------------------------------------------------ personaje

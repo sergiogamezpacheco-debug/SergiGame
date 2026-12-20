@@ -43,6 +43,15 @@ var _side := 0.0
 ## está al otro lado del muro, el enemigo va primero hacia el hueco en vez de empujar
 ## contra el muro. La define cada nivel (vacía en la sala de pruebas).
 static var doorways: Array = []
+## Mapa de navegación de los niveles de campaña (vacío en la Fundición y la sala de
+## pruebas, que siguen usando la persecución con rodeos de siempre).
+static var nav_map := RID()
+## Zonas de lava del nivel actual (AABB): no baja a ellas por su cuenta.
+static var hazard_boxes: Array = []
+var _path := PackedVector3Array()
+var _path_i := 0
+var _path_goal := Vector3.INF
+var _path_timer := 0.0
 var stuck_time := 0.0        # segundos seguidos intentando moverse sin conseguirlo
 var relocations := 0
 
@@ -400,11 +409,36 @@ func flat_dir_to_player() -> Vector3:
 ## Dirección hacia un punto, pasando por la puerta si hay un muro largo en medio.
 func flat_dir_to(goal: Vector3) -> Vector3:
 	var d := goal - global_position
-	var via := _doorway_target(goal)
+	var via := _nav_point(goal)
+	if via == Vector3.INF:
+		via = _doorway_target(goal)
 	if via != Vector3.INF:
 		d = via - global_position
 	d.y = 0
 	return d.normalized() if d.length() > 0.01 else Vector3.FORWARD
+
+
+## Siguiente punto del camino por el mapa de navegación (rampas, escaleras, rodeos de
+## varias salas). INF si no hay mapa, si vuela o si ya va en línea recta.
+func _nav_point(goal: Vector3) -> Vector3:
+	if not nav_map.is_valid() or not uses_gravity:
+		return Vector3.INF
+	_path_timer -= get_physics_process_delta_time()
+	if _path_timer <= 0.0 or goal.distance_to(_path_goal) > 2.5:
+		_path_timer = 0.35 + randf() * 0.2
+		_path_goal = goal
+		var from := NavigationServer3D.map_get_closest_point(nav_map, global_position)
+		var to := NavigationServer3D.map_get_closest_point(nav_map, goal)
+		_path = NavigationServer3D.map_get_path(nav_map, from, to, true)
+		_path_i = 1
+	while _path_i < _path.size():
+		var wp := _path[_path_i]
+		if Vector2(wp.x - global_position.x, wp.z - global_position.z).length() > 0.9:
+			break
+		_path_i += 1
+	if _path_i >= _path.size() - 1:
+		return Vector3.INF if _path_i >= _path.size() else _path[_path_i]
+	return _path[_path_i]
 
 
 func _doorway_target(goal: Vector3) -> Vector3:
@@ -566,6 +600,8 @@ func _physics_process(delta: float) -> void:
 		burst_last = burst_move
 		burst_move = false
 	set_collision_mask_value(2, blocks_player)  # capa 2 = jugador
+	if _stagger <= 0.0:
+		_guard_ledge()
 	var wanted := Vector2(velocity.x, velocity.z).length()
 	var before := global_position
 	move_and_slide()
@@ -627,12 +663,42 @@ func is_staggered() -> bool:
 	return _stagger > 0.0
 
 
+## No se tira al vacío ni a la lava por su cuenta: si delante no hay suelo a menos de
+## 6 m de caída, o el suelo está en una zona de lava, frena en el borde (un empujón del
+## jugador sí puede tirarlo). Los desniveles normales los sigue bajando.
+func _guard_ledge() -> void:
+	if not uses_gravity or not is_on_floor():
+		return
+	var h := Vector3(velocity.x, 0, velocity.z)
+	var sp := h.length()
+	if sp < 0.5:
+		return
+	var ahead := global_position + h / sp * clampf(sp * 0.15, 0.7, 1.8)
+	var q := PhysicsRayQueryParameters3D.create(ahead + Vector3(0, 0.6, 0), ahead + Vector3(0, -6.0, 0), 1)
+	q.exclude = [get_rid()]
+	q.hit_from_inside = true  # delante hay un escalón o muro: no es un borde
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var safe := not hit.is_empty()
+	if safe:
+		var at: Vector3 = hit["position"] + Vector3(0, 0.3, 0)
+		for box: AABB in hazard_boxes:
+			if box.has_point(at):
+				safe = false
+				break
+	if not safe:
+		velocity.x = 0.0
+		velocity.z = 0.0
+
+
 ## Detecta si lleva rato sin avanzar. Último recurso: si sigue atascado 5 s y el jugador
 ## no lo ve (o 10 s aunque lo vea), reaparece en un punto de aparición (sin que se note).
 var _no_progress := 0.0
+var _home := Vector3.INF
 
 
 func _track_stuck(delta: float, wanted: float, before: Vector3) -> void:
+	if _home == Vector3.INF and is_on_floor():
+		_home = global_position
 	var moved := Vector2(global_position.x - before.x, global_position.z - before.z).length() / maxf(delta, 0.001)
 	if wanted > 2.0 and moved < wanted * 0.25:
 		stuck_time += delta
@@ -643,5 +709,10 @@ func _track_stuck(delta: float, wanted: float, before: Vector3) -> void:
 	if (_no_progress > 5.0 and not can_see_player()) or _no_progress > 10.0:
 		_no_progress = 0.0
 		relocations += 1
-		global_position = Arena.spawn_list[randi() % Arena.spawn_list.size()]
+		if Arena.spawn_list.is_empty():
+			# Niveles de campaña: vuelve a donde apareció.
+			if _home != Vector3.INF:
+				global_position = _home
+		else:
+			global_position = Arena.spawn_list[randi() % Arena.spawn_list.size()]
 		velocity = Vector3.ZERO
