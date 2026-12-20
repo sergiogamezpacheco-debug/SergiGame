@@ -117,6 +117,10 @@ func _drive(points: Array, timeout := 14.0) -> Dictionary:
 		var best := INF
 		var since_best := 0.0
 		while true:
+			if campaign.finished:
+				# llegó a la salida antes del último punto: recorrido completo
+				player.move_input = Vector2.ZERO
+				return {"ok": campaign.falls == falls0, "reached": points.size(), "at": player.global_position, "fell": campaign.falls > falls0}
 			var d := Vector2(target.x - player.global_position.x, target.z - player.global_position.z)
 			if d.length() < 1.3:
 				break
@@ -204,19 +208,49 @@ func test_wallruns(id: String) -> void:
 func test_lava(id: String) -> void:
 	if level.hazards.is_empty():
 		return
-	var hz: Dictionary = level.hazards[0]
-	var area: AABB = hz["area"]
-	var c := area.get_center()
+	# Busca un punto de lava abierta (sin puente ni pasarela encima).
+	var space := level.get_world_3d().direct_space_state
+	var area := AABB()
+	var spot := Vector3.INF
+	for hz in level.hazards:
+		area = hz["area"]
+		var top := area.position.y + area.size.y
+		for i in range(1, 8):
+			for j in range(1, 8):
+				var x := area.position.x + area.size.x * i / 8.0
+				var z := area.position.z + area.size.z * j / 8.0
+				var q := PhysicsRayQueryParameters3D.create(Vector3(x, top + 4.0, z), Vector3(x, top - 0.8, z), 1)
+				if space.intersect_ray(q).is_empty():
+					spot = Vector3(x, top + 0.5, z)
+					break
+			if spot != Vector3.INF:
+				break
+		if spot != Vector3.INF:
+			break
+	if spot == Vector3.INF:
+		check(false, id + ": la lava hace daño", "no hay lava abierta donde probar")
+		return
 	player.invulnerable = false
 	player.health = Player.HEALTH_MAX
-	await _place(Vector3(c.x, area.position.y + area.size.y + 0.5, c.z), 0.0)
+	player.stop_slide()
+	player.move_input = Vector2.ZERO
+	player.velocity = Vector3.ZERO
+	player.global_position = spot
 	var h0 := player.health
-	var max_y := -INF
-	for k in 90:
+	var h_min := h0
+	var entered := false
+	var rose := false
+	var top_y := area.position.y + area.size.y
+	for k in 120:
 		await get_tree().physics_frame
-		max_y = maxf(max_y, player.global_position.y)
-	check(player.health < h0, id + ": la lava hace daño", "%.0f → %.0f" % [h0, player.health])
-	check(max_y > area.position.y + area.size.y, id + ": la lava te lanza hacia arriba para salir")
+		var p := player.global_position
+		h_min = minf(h_min, player.health)
+		if area.has_point(p):
+			entered = true
+		elif entered and p.y > top_y + 0.5:
+			rose = true
+	check(entered and h_min < h0, id + ": la lava hace daño", "%.0f → %.0f en (%.1f, %.1f)" % [h0, h_min, spot.x, spot.z])
+	check(rose, id + ": la lava te lanza hacia arriba para salir")
 	player.invulnerable = true
 	player.health = Player.HEALTH_MAX
 
@@ -277,7 +311,7 @@ func test_encounters(id: String) -> void:
 				near += 1
 			elif e.global_position.distance_to(s0) < 2.0:
 				stuck.append("%s en %s" % [e.get_class() if e.get_script() == null else e.get_script().get_global_name(), str(e.global_position).substr(0, 30)])
-		var total := main.arena.alive_enemies.size()
+		var total: int = main.arena.alive_enemies.size()
 		check(fell == 0 and total > 0, id + ": " + enc["name"] + ": ningún enemigo se cae del mapa", "%d enemigos" % total)
 		check(stuck.is_empty(), id + ": " + enc["name"] + ": ninguno se queda clavado lejos del jugador", ", ".join(stuck))
 	main.arena._clear()

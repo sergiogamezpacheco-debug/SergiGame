@@ -59,7 +59,7 @@ func _zone_a() -> void:
 	cable(Vector3(-131, 9.0, -8), Vector3(-119, 8.5, -11), 1.5)
 	cable(Vector3(-131, 9.0, 8), Vector3(-119, 8.5, 11), 1.8)
 	sparks(Vector3(-119, 8.0, -11))
-	smoke(Vector3(-111, 1.0, 0), 2.5, 6, Color(0.14, 0.1, 0.1, 0.35), 0.6)
+	smoke(Vector3(-111, 1.0, -3.5), 2.5, 6, Color(0.14, 0.1, 0.1, 0.35), 0.6)
 	# muro este reventado: cascotes en el hueco y vigas caídas
 	rubble(Vector3(-92, 0, 8.5), 2.8, 12, 1, "concrete")
 	rubble(Vector3(-92, 0, -8.5), 2.6, 10, 2, "concrete")
@@ -68,7 +68,7 @@ func _zone_a() -> void:
 	barrel(Vector3(-126, 0, -8))
 	barrel(Vector3(-125.2, 0, -8.6), Color(0.2, 0.25, 0.3))
 	barrel(Vector3(-126, 0, 9), Color(0.55, 0.45, 0.1))
-	container(Vector3(-112, 0, 0), 90.0, Color(0.28, 0.3, 0.33))
+	container(Vector3(-111, 0, -6.5), 90.0, Color(0.28, 0.3, 0.33))
 
 
 func _control_desk(p: Vector3, yaw: float) -> void:
@@ -89,13 +89,15 @@ func _zone_b() -> void:
 	# turbinas en el eje central: dos carriles junto a las paredes de carrera
 	for x: float in [-80.0, -62.0]:
 		turbine(Vector3(x, 0, 0), 1.7, 11.0, -90.0)
-	# conducto caído atravesado: deslizarse por debajo o doble salto por encima
-	duct(Vector3(-48, 1.6, -13.4), Vector3(-48, 1.6, 13.4), 1.4, 1.1, "paint", true)
-	for z: float in [-12.8, -4.0, 4.0, 12.8]:
+	# conducto caído atravesado: deslizarse por debajo o doble salto por encima.
+	# Se partió junto a la pared sur: queda un paso de 4 m para rodearlo.
+	duct(Vector3(-48, 1.6, -13.4), Vector3(-48, 1.6, 8.6), 1.4, 1.1, "paint", true)
+	for z: float in [-12.8, -4.0, 4.0, 8.0]:
 		add(Kit.bbox(Vector3(0.3, 1.05, 0.3), 0.0), Kit.at(Vector3(-48, 0.52, z)), M["trim"], 1)
-	floor_stripe(Vector3(-50.5, 0, 0), Vector2(1.0, 26.0))
-	floor_stripe(Vector3(-45.5, 0, 0), Vector2(1.0, 26.0))
-	sparks(Vector3(-48, 2.2, 9.4))
+	floor_stripe(Vector3(-50.5, 0, -2.4), Vector2(1.0, 22.0))
+	floor_stripe(Vector3(-45.5, 0, -2.4), Vector2(1.0, 22.0))
+	rubble(Vector3(-46.8, 0, 12.4), 0.8, 5, 4, "steel", false)
+	sparks(Vector3(-48, 2.0, 8.9))
 	# techo técnico
 	duct(Vector3(-89, 10.2, -6), Vector3(-31, 10.2, -6), 1.4, 0.9)
 	pipe_bundle(Vector3(-89, 9.0, 12.6), Vector3(-31, 9.0, 12.6), 3, 0.18, 0.5, Vector3.DOWN, ["paint2", "steel", "paint"])

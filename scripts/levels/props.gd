@@ -392,6 +392,29 @@ static func _c_profile(h: float, w: float) -> PackedVector2Array:
 		Vector2(t, h * 0.5 - t), Vector2(w, h * 0.5 - t), Vector2(w, h * 0.5), Vector2(0, h * 0.5)])
 
 
+## Barandilla suelta (bordes de muelles y plataformas), con colisión.
+func railing(a: Vector3, b: Vector3, mat_key := "paint") -> void:
+	var l := a.distance_to(b)
+	var xf := Kit.along(a, b)
+	var n := maxi(1, int(l / 1.6))
+	for k in n + 1:
+		add(Kit.bbox(Vector3(0.06, 1.1, 0.06), 0.0), Transform3D(xf.basis, a.lerp(b, float(k) / n) + Vector3(0, 0.55, 0)), M["steel"], 2)
+	add(Kit.cyl(0.035, 0.035, l, 6, false), Transform3D(xf.basis * Basis(Vector3.RIGHT, PI / 2), (a + b) * 0.5 + Vector3(0, 1.1, 0)), M[mat_key], 1)
+	add(Kit.cyl(0.025, 0.025, l, 6, false), Transform3D(xf.basis * Basis(Vector3.RIGHT, PI / 2), (a + b) * 0.5 + Vector3(0, 0.6, 0)), M["steel"], 2)
+	col(Transform3D(xf.basis, (a + b) * 0.5 + Vector3(0, 0.55, 0)), Vector3(0.12, 1.1, l))
+
+
+## Molde de colada con lingotes incandescentes (atrezo de la fundición).
+func mold_row(a: Vector3, b: Vector3, count := 6) -> void:
+	var xf := Kit.along(a, b)
+	var l := a.distance_to(b)
+	add(Kit.bbox(Vector3(1.6, 0.5, l + 0.4), 0.04), Transform3D(xf.basis, (a + b) * 0.5 + Vector3(0, 0.25, 0)), M["trim"], 1)
+	for k in count:
+		var p := a.lerp(b, (k + 0.5) / count) + Vector3(0, 0.52, 0)
+		add(Kit.bbox(Vector3(1.1, 0.06, l / count * 0.7), 0.0), Transform3D(xf.basis, p), M["lava"] if k % 3 != 2 else M["dark"], 1)
+	col(Transform3D(xf.basis, (a + b) * 0.5 + Vector3(0, 0.25, 0)), Vector3(1.6, 0.5, l + 0.4))
+
+
 ## Escalera de peldaños (la colisión es una rampa lisa para no frenar al correr).
 ## Empieza en `base` (pie de la escalera) y sube hacia `dir_yaw`.
 func stairs(base: Vector3, rise: float, w := 2.4, yaw_deg := 0.0, rails := true) -> void:
@@ -720,7 +743,7 @@ func chimney(p: Vector3, r := 2.0, h := 30.0, base := true) -> void:
 
 ## Grúa puente: dos vigas carril sobre columnas, puente móvil, carro y cuchara de colada
 ## colgando de cadenas. El puente recorre el carril de un extremo a otro.
-func crane(a: Vector3, b: Vector3, span := 14.0, travel_time := 18.0, ladle := true) -> void:
+func crane(a: Vector3, b: Vector3, span := 14.0, travel_time := 18.0, ladle := true, columns := true, hang := 8.0) -> void:
 	var xf := Kit.along(a, b)
 	var basis := xf.basis
 	var right := basis.x
@@ -732,7 +755,7 @@ func crane(a: Vector3, b: Vector3, span := 14.0, travel_time := 18.0, ladle := t
 		var n := maxi(1, int(l / 12.0))
 		for k in n + 1:
 			var cp := ra.lerp(rb, float(k) / n)
-			if cp.y > 1.0:
+			if columns and cp.y > 1.0:
 				_hcolumn(Vector3(cp.x, 0.0, cp.z), cp.y - 0.6, 0.8, basis, M["trim"], 0)
 				col_box(Vector3(cp.x, (cp.y - 0.6) * 0.5, cp.z), Vector3(0.8, cp.y - 0.6, 0.8))
 	var bridge := Node3D.new()
@@ -742,7 +765,7 @@ func crane(a: Vector3, b: Vector3, span := 14.0, travel_time := 18.0, ladle := t
 		[Kit.bbox(Vector3(span + 1.0, 0.5, 2.8), 0.0), Vector3(0, 2.1, 0), M["hazard"]],
 		[Kit.bbox(Vector3(2.6, 1.6, 3.0), 0.08), Vector3(0, 0.6, 0), M["trim"]],
 		[Kit.cyl(1.1, 1.1, 0.12, 12), Vector3(0, -0.2, 0), M["glow_amber"]]]
-	var chain_len := a.y - 4.5
+	var chain_len := hang
 	if ladle:
 		for s: float in [-0.5, 0.5]:
 			for k in int(chain_len / 0.3):

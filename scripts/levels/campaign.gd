@@ -25,6 +25,7 @@ var _wave := 0
 var _done: Array[bool] = []
 var _reached: Array[bool] = []
 var _hazard_tick := 0.0
+var _lava_cd := 0.0
 var _last_safe := Vector3.ZERO
 var _panel: CanvasLayer
 
@@ -116,10 +117,14 @@ func _hazards(delta: float, p: Vector3) -> void:
 	var tick := _hazard_tick <= 0.0
 	if tick:
 		_hazard_tick = 0.25
+	_lava_cd -= delta
 	for hz in level.hazards:
 		var area: AABB = hz["area"]
 		if area.has_point(p):
-			if tick:
+			# El rebote te saca en uno o dos fotogramas: el daño se aplica al
+			# tocar, y como mucho cada 0,25 s mientras sigas dentro.
+			if _lava_cd <= 0.0:
+				_lava_cd = 0.25
 				player.take_damage(float(hz["dps"]) * 0.25, p + Vector3(0, -1, 0))
 			if player.velocity.y < float(hz["lift"]):
 				player.velocity.y = float(hz["lift"])
