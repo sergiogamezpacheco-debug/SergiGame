@@ -494,10 +494,14 @@ func _bake_navigation() -> void:
 	nav_region.navigation_mesh = nm
 	add_child(nav_region)
 	Enemy.nav_map = map
+	Enemy.hazard_boxes = []
+	for hz in hazards:
+		Enemy.hazard_boxes.append(hz["area"])
 
 
 func _exit_tree() -> void:
 	Enemy.nav_map = RID()
+	Enemy.hazard_boxes = []
 
 
 # ====================================================================== utilidades

@@ -55,6 +55,7 @@ func _ready() -> void:
 	cam.far = 400.0
 	add_child(cam)
 	cam.current = true
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/screens"))
 	var shots: Array = SHOTS.get(id, [])
 	for i in shots.size():
 		if only != "" and str(i) != only:

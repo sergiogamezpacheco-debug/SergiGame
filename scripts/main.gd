@@ -16,6 +16,7 @@ func _ready() -> void:
 	print("[juego] entrando en partida, nivel: ", level_kind)
 	# Nivel: la Fundición Ceniza-4 (Fase 6). Las pruebas automáticas usan la sala de pruebas.
 	Enemy.nav_map = RID()
+	Enemy.hazard_boxes = []
 	if level_kind == "test":
 		level = TestLevel.new()
 		Arena.spawn_list = Arena.SPAWN_POINTS

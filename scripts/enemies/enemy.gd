@@ -46,6 +46,8 @@ static var doorways: Array = []
 ## Mapa de navegación de los niveles de campaña (vacío en la Fundición y la sala de
 ## pruebas, que siguen usando la persecución con rodeos de siempre).
 static var nav_map := RID()
+## Zonas de lava del nivel actual (AABB): no baja a ellas por su cuenta.
+static var hazard_boxes: Array = []
 var _path := PackedVector3Array()
 var _path_i := 0
 var _path_goal := Vector3.INF
@@ -662,7 +664,8 @@ func is_staggered() -> bool:
 
 
 ## No se tira al vacío ni a la lava por su cuenta: si delante no hay suelo a menos de
-## 1,6 m de caída, frena en el borde (un empujón del jugador sí puede tirarlo).
+## 6 m de caída, o el suelo está en una zona de lava, frena en el borde (un empujón del
+## jugador sí puede tirarlo). Los desniveles normales los sigue bajando.
 func _guard_ledge() -> void:
 	if not uses_gravity or not is_on_floor():
 		return
@@ -671,9 +674,18 @@ func _guard_ledge() -> void:
 	if sp < 0.5:
 		return
 	var ahead := global_position + h / sp * clampf(sp * 0.15, 0.7, 1.8)
-	var q := PhysicsRayQueryParameters3D.create(ahead + Vector3(0, 0.6, 0), ahead + Vector3(0, -1.6, 0), 1)
+	var q := PhysicsRayQueryParameters3D.create(ahead + Vector3(0, 0.6, 0), ahead + Vector3(0, -6.0, 0), 1)
 	q.exclude = [get_rid()]
-	if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+	q.hit_from_inside = true  # delante hay un escalón o muro: no es un borde
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var safe := not hit.is_empty()
+	if safe:
+		var at: Vector3 = hit["position"] + Vector3(0, 0.3, 0)
+		for box: AABB in hazard_boxes:
+			if box.has_point(at):
+				safe = false
+				break
+	if not safe:
 		velocity.x = 0.0
 		velocity.z = 0.0
 

@@ -380,5 +380,5 @@ func _gameplay() -> void:
 		{"name": "muro de anuncios de la avenida", "p": Vector3(-84, 0.1, -4.5), "dir": Vector3(1, 0, 0.45)},
 		{"name": "podio de un rascacielos de la avenida", "p": Vector3(-90, 0.1, -15), "dir": Vector3(1, 0, -0.45)},
 		{"name": "cartelera de la plaza", "p": Vector3(100, 0.1, -19.5), "dir": Vector3(1, 0, -0.45)},
-		{"name": "muro de obsidiana de la arena", "p": Vector3(172, 0.1, -23.5), "dir": Vector3(1, 0, -0.45)},
+		{"name": "muro de basalto de la arena", "p": Vector3(172, 0.1, -23.5), "dir": Vector3(1, 0, -0.45)},
 	]
