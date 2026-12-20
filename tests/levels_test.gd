@@ -1,0 +1,293 @@
+extends Node
+## Pruebas de los niveles de campaña (Despertar, Fundición, Ciudad condenada):
+##   - el jugador aparece sobre suelo firme
+##   - recorrido completo de principio a fin con piloto automático (sin enemigos):
+##     llega a la salida con la compuerta abierta, sin caídas ni bloqueos
+##   - rutas alternativas (pasarelas, salas laterales, tejados) son recorribles
+##   - las paredes marcadas permiten correr por ellas
+##   - la lava hace daño y te expulsa hacia arriba
+##   - cada encuentro: los enemigos aparecen sobre suelo, tienen camino hasta el jugador
+##     por el mapa de navegación, no se caen del mapa y no se quedan clavados
+##   - reiniciar el nivel deja todo como al principio
+##   - tiempo de construcción y tamaño de la geometría
+## Ejecutar:  godot --headless --path . res://tests/levels_test.tscn   (LEVELS=nivel1,nivel2 para elegir)
+
+const MainScript := preload("res://scripts/main.gd")
+
+var main: Node
+var player: Player
+var level: LevelBase
+var campaign: Campaign
+var failures := 0
+var passed := 0
+var results: Array[String] = []
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func check(cond: bool, name: String, detail := "") -> void:
+	if cond:
+		passed += 1
+		results.append("OK    " + name + ("  (" + detail + ")" if detail != "" else ""))
+	else:
+		failures += 1
+		results.append("FALLO " + name + ("  -> " + detail if detail != "" else ""))
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func _place(pos: Vector3, yaw: float) -> void:
+	player.stop_slide()
+	player.move_input = Vector2.ZERO
+	player.global_position = pos
+	player.yaw = yaw
+	player.pitch = 0
+	player.add_look(0, 0)
+	player.velocity = Vector3.ZERO
+	await _frames(2)
+	for i in 120:
+		if player.is_on_floor():
+			break
+		await get_tree().physics_frame
+
+
+func _run() -> void:
+	get_tree().root.size = Vector2i(1280, 720)
+	var settings = get_node("/root/Settings")
+	settings.reset_all()
+	settings.values["tutorial_done"] = true
+	MainScript.auto_start_combat = false
+	MainScript.keyboard_debug = false
+	var ids: Array = Campaign.LEVEL_ORDER.duplicate()
+	var env := OS.get_environment("LEVELS")
+	if env != "":
+		ids = Array(env.split(","))
+	for id in ids:
+		await _test_level(id)
+	print("\n==== RESULTADOS NIVELES ====")
+	for r in results:
+		print(r)
+	print("Pasadas: %d  Fallidas: %d" % [passed, failures])
+	get_tree().quit(1 if failures > 0 else 0)
+
+
+func _test_level(id: String) -> void:
+	results.append("---- " + id)
+	MainScript.level_kind = id
+	Campaign.enemies_enabled = false
+	main = load("res://main.tscn").instantiate()
+	get_tree().root.add_child(main)
+	await _frames(10)
+	player = main.player
+	level = main.level
+	campaign = main.campaign
+	player.invulnerable = true
+	check(campaign != null and level is LevelBase, id + ": se carga como nivel de campaña")
+	check(level.build_ms < 4000, id + ": se construye rápido", "%d ms + navegación %d ms; %s" % [level.build_ms, level.nav_ms, level.stats])
+	await test_spawn(id)
+	await test_route(id)
+	await test_alt_routes(id)
+	await test_wallruns(id)
+	await test_lava(id)
+	await test_encounters(id)
+	await test_restart(id)
+	main.queue_free()
+	await _frames(5)
+
+
+func test_spawn(id: String) -> void:
+	await _frames(40)
+	var d := player.global_position.distance_to(level.player_start)
+	check(player.is_on_floor() and d < 1.5, id + ": aparece sobre suelo firme en el inicio", "a %.2f m" % d)
+
+
+## Piloto automático: mira hacia cada punto y corre; salto o doble salto donde se indica.
+func _drive(points: Array, timeout := 14.0) -> Dictionary:
+	var falls0 := campaign.falls
+	var reached := 0
+	var max_stall := 0.0
+	for wp: Dictionary in points:
+		var target: Vector3 = wp["p"]
+		var t := 0.0
+		var best := INF
+		var since_best := 0.0
+		while true:
+			var d := Vector2(target.x - player.global_position.x, target.z - player.global_position.z)
+			if d.length() < 1.3:
+				break
+			player.yaw = atan2(-d.x, -d.y)
+			player.add_look(0, 0)
+			player.move_input = Vector2(0, 1)
+			await get_tree().physics_frame
+			t += 1.0 / 60.0
+			if d.length() < best - 0.05:
+				best = d.length()
+				since_best = 0.0
+			else:
+				since_best += 1.0 / 60.0
+			max_stall = maxf(max_stall, since_best)
+			if t > timeout or since_best > 4.0 or campaign.falls > falls0:
+				player.move_input = Vector2.ZERO
+				return {"ok": false, "reached": reached, "at": player.global_position, "target": target,
+					"fell": campaign.falls > falls0}
+		reached += 1
+		var j: int = wp.get("jump", 0)
+		if j >= 1:
+			player.request_jump()
+		if j >= 2:
+			for k in 18:
+				await get_tree().physics_frame
+			player.request_double_jump()
+		var w: float = wp.get("wait", 0.0)
+		if w > 0.0:
+			player.move_input = Vector2.ZERO
+			for k in int(w * 60.0):
+				await get_tree().physics_frame
+	player.move_input = Vector2.ZERO
+	return {"ok": campaign.falls == falls0, "reached": reached, "at": player.global_position, "fell": campaign.falls > falls0}
+
+
+func test_route(id: String) -> void:
+	campaign.reset()
+	await _place(level.player_start, level.player_yaw)
+	var t0 := campaign.time
+	var r := await _drive(level.route)
+	# tras el último punto, unos pasos más hacia la salida
+	for k in 120:
+		if campaign.finished:
+			break
+		await get_tree().physics_frame
+	check(r["ok"] and r["reached"] == level.route.size(), id + ": recorrido principal de principio a fin sin caídas ni bloqueos",
+		"%d/%d puntos, parado en %s%s" % [r["reached"], level.route.size(), str(r["at"]).substr(0, 40), " (CAÍDA)" if r["fell"] else ""])
+	check(campaign.finished, id + ": la compuerta se abre y se llega a la salida", "tiempo %.1f s" % (campaign.time - t0))
+	if campaign.finished:
+		get_tree().paused = false
+		if campaign._panel:
+			campaign._panel.queue_free()
+			campaign._panel = null
+		campaign.finished = false
+
+
+func test_alt_routes(id: String) -> void:
+	for ar: Dictionary in level.alt_routes:
+		campaign.reset()
+		await _place(ar["start"], ar.get("yaw", 0.0))
+		var r := await _drive(ar["points"])
+		var y_ok := player.global_position.y >= float(ar.get("min_y", -100.0))
+		check(r["ok"] and r["reached"] == (ar["points"] as Array).size() and y_ok, id + ": ruta alternativa: " + ar["name"],
+			"%d/%d puntos, final en %s" % [r["reached"], (ar["points"] as Array).size(), str(player.global_position).substr(0, 40)])
+
+
+func test_wallruns(id: String) -> void:
+	for wc: Dictionary in level.wallrun_checks:
+		var dir: Vector3 = (wc["dir"] as Vector3).normalized()
+		await _place(wc["p"], atan2(-dir.x, -dir.z))
+		player.move_input = Vector2(0, 1)
+		var ran := false
+		for k in 20:
+			await get_tree().physics_frame
+		player.request_jump()
+		for k in 90:
+			await get_tree().physics_frame
+			if player.is_wall_running:
+				ran = true
+				break
+		player.move_input = Vector2.ZERO
+		check(ran, id + ": se puede correr por la pared: " + wc["name"])
+
+
+func test_lava(id: String) -> void:
+	if level.hazards.is_empty():
+		return
+	var hz: Dictionary = level.hazards[0]
+	var area: AABB = hz["area"]
+	var c := area.get_center()
+	player.invulnerable = false
+	player.health = Player.HEALTH_MAX
+	await _place(Vector3(c.x, area.position.y + area.size.y + 0.5, c.z), 0.0)
+	var h0 := player.health
+	var max_y := -INF
+	for k in 90:
+		await get_tree().physics_frame
+		max_y = maxf(max_y, player.global_position.y)
+	check(player.health < h0, id + ": la lava hace daño", "%.0f → %.0f" % [h0, player.health])
+	check(max_y > area.position.y + area.size.y, id + ": la lava te lanza hacia arriba para salir")
+	player.invulnerable = true
+	player.health = Player.HEALTH_MAX
+
+
+func test_encounters(id: String) -> void:
+	Campaign.enemies_enabled = true
+	var map := Enemy.nav_map
+	check(map.is_valid(), id + ": hay mapa de navegación para los enemigos")
+	for i in level.encounters.size():
+		var enc: Dictionary = level.encounters[i]
+		main.arena._clear()
+		campaign.reset()
+		var area: AABB = enc["trigger"]
+		var spot := area.get_center()
+		spot.y = area.position.y + 2.5
+		await _place(spot, 0.0)
+		var bad_floor: Array[String] = []
+		var no_path: Array[String] = []
+		for wave in enc["waves"]:
+			for s in wave:
+				var pos: Vector3 = s[1]
+				if s[0] == "calavera":
+					continue
+				var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0, 0.5, 0), pos + Vector3(0, -1.5, 0), 1)
+				if level.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+					bad_floor.append("%s %s" % [s[0], pos])
+				var a := NavigationServer3D.map_get_closest_point(map, pos)
+				var b := NavigationServer3D.map_get_closest_point(map, player.global_position)
+				var path := NavigationServer3D.map_get_path(map, a, b, true)
+				if a.distance_to(pos) > 1.6 or path.is_empty() or path[path.size() - 1].distance_to(b) > 1.0:
+					no_path.append("%s %s" % [s[0], pos])
+		check(bad_floor.is_empty(), id + ": " + enc["name"] + ": los enemigos aparecen sobre suelo", ", ".join(bad_floor))
+		check(no_path.is_empty(), id + ": " + enc["name"] + ": todos tienen camino hasta el jugador", ", ".join(no_path))
+		# Se lanzan todas las tandas a la vez y se dejan 10 s con el jugador quieto.
+		for wave in enc["waves"]:
+			for s in wave:
+				main.arena.spawn(s[0], s[1])
+		var start := {}
+		var moved := {}
+		for e: Enemy in main.arena.alive_enemies:
+			start[e.get_instance_id()] = e.global_position
+		var fell := 0
+		for k in 600:
+			await get_tree().physics_frame
+			player.global_position = spot
+			player.velocity = Vector3.ZERO
+			for e: Enemy in main.arena.alive_enemies:
+				if is_instance_valid(e) and e.global_position.y < level.kill_y:
+					fell += 1
+		var near := 0
+		var stuck: Array[String] = []
+		for e: Enemy in main.arena.alive_enemies:
+			if not is_instance_valid(e):
+				continue
+			var s0: Vector3 = start.get(e.get_instance_id(), e.global_position)
+			var d_player := e.global_position.distance_to(player.global_position)
+			if d_player < 30.0 or e.can_see_player():
+				near += 1
+			elif e.global_position.distance_to(s0) < 2.0:
+				stuck.append("%s en %s" % [e.get_class() if e.get_script() == null else e.get_script().get_global_name(), str(e.global_position).substr(0, 30)])
+		var total := main.arena.alive_enemies.size()
+		check(fell == 0 and total > 0, id + ": " + enc["name"] + ": ningún enemigo se cae del mapa", "%d enemigos" % total)
+		check(stuck.is_empty(), id + ": " + enc["name"] + ": ninguno se queda clavado lejos del jugador", ", ".join(stuck))
+	main.arena._clear()
+	Campaign.enemies_enabled = false
+
+
+func test_restart(id: String) -> void:
+	await _place(level.player_start + Vector3(10, 0, 0), 0.0)
+	level.open_gate()
+	main.restart_level()
+	await _frames(5)
+	check(player.global_position.distance_to(level.player_start) < 1.5 and not level.gate_open and campaign.remaining_encounters() == level.encounters.size(),
+		id + ": reiniciar el nivel vuelve al inicio con la compuerta cerrada y los encuentros pendientes")

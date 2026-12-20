@@ -8,14 +8,21 @@ var tutorial: Tutorial
 var fx: Fx
 var projectiles: EnemyProjectiles
 var arena: Arena
+## Solo en los niveles de campaña (Despertar, Fundición, Ciudad condenada).
+var campaign: Campaign
 
 
 func _ready() -> void:
 	print("[juego] entrando en partida, nivel: ", level_kind)
 	# Nivel: la Fundición Ceniza-4 (Fase 6). Las pruebas automáticas usan la sala de pruebas.
+	Enemy.nav_map = RID()
 	if level_kind == "test":
 		level = TestLevel.new()
 		Arena.spawn_list = Arena.SPAWN_POINTS
+		Enemy.doorways = []
+	elif is_campaign():
+		level = create_campaign_level(level_kind)
+		Arena.spawn_list = []
 		Enemy.doorways = []
 	else:
 		level = FoundryLevel.new()
@@ -33,6 +40,9 @@ func _ready() -> void:
 	if level is FoundryLevel:
 		player.spawn_point = FoundryLevel.PLAYER_START
 		player.spawn_yaw = FoundryLevel.PLAYER_YAW
+	elif level is LevelBase:
+		player.spawn_point = (level as LevelBase).player_start
+		player.spawn_yaw = (level as LevelBase).player_yaw
 	add_child(player)
 	player.respawn()
 	print("[juego] jugador listo, armas: ", player.weapons.weapons.map(func(w): return w.id))
@@ -61,10 +71,18 @@ func _ready() -> void:
 	hud.editor_closed.connect(_on_editor_closed)
 	tutorial.finished.connect(func(): _start_combat_soon())
 	arena.wave_started.connect(func(n: int) -> void: Settings.record_wave(level_kind, n))
+	if level is LevelBase:
+		campaign = Campaign.new()
+		campaign.name = "Campaign"
+		add_child(campaign)
+		campaign.setup(level, player, arena, hud)
+		hud.combat.show_banner((level as LevelBase).title)
 
 	if edit_layout_on_start:
 		# Se viene de Configuración > Editar distribución táctil: sin tutorial ni enemigos.
 		hud.open_editor.call_deferred()
+	elif campaign:
+		pass   # en la campaña no hay oleadas: los enemigos aparecen al entrar en cada zona
 	elif not bool(Settings.get_value("tutorial_done")):
 		tutorial.start()
 	elif auto_start_combat:
@@ -76,7 +94,8 @@ func _ready() -> void:
 
 ## Las pruebas automáticas lo desactivan para controlar cuándo aparecen enemigos.
 static var auto_start_combat := true
-## "foundry" (mapa de la Fase 6) o "test" (sala de pruebas, la usan las pruebas automáticas).
+## "foundry" (mapa de la Fase 6), "test" (sala de pruebas, la usan las pruebas automáticas)
+## o un nivel de campaña: "nivel1" Despertar, "nivel2" Fundición, "nivel3" Ciudad condenada.
 static var level_kind := "foundry"
 ## Se abre directamente el editor de controles y al terminar se vuelve al menú.
 static var edit_layout_on_start := false
@@ -84,8 +103,19 @@ static var edit_layout_on_start := false
 static var keyboard_debug := true
 
 
+static func is_campaign() -> bool:
+	return level_kind in Campaign.LEVEL_ORDER
+
+
+static func create_campaign_level(id: String) -> LevelBase:
+	match id:
+		"nivel2": return LevelFundicion.new()
+		"nivel3": return LevelCiudad.new()
+	return LevelDespertar.new()
+
+
 func _start_combat_soon() -> void:
-	if not auto_start_combat:
+	if not auto_start_combat or campaign:
 		return
 	var gen := _combat_gen
 	# Temporizadores de partida: se detienen con la pausa (process_always = false).
@@ -111,7 +141,11 @@ func restart_level() -> void:
 	_combat_gen += 1
 	arena.stop()
 	projectiles.clear()
+	if campaign:
+		campaign.reset()
 	player.respawn()
+	if campaign:
+		return
 	if tutorial.is_running():
 		tutorial.start()
 	else:

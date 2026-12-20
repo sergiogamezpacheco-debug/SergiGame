@@ -1,0 +1,48 @@
+extends Node3D
+## Capturas de los niveles de campaña desde puntos fijos (revisión visual y estadísticas
+## de dibujo). Uso: LEVEL=nivel1 xvfb-run godot --rendering-driver opengl3 res://tests/capture_levels.tscn
+
+const MainScript := preload("res://scripts/main.gd")
+const SHOTS := {
+	"nivel1": [
+		[Vector3(-126, 1.7, 3), Vector3(-100, 4, -2)],
+		[Vector3(-95, 7, 10), Vector3(-120, 3, -10)],
+		[Vector3(-86, 1.7, -6), Vector3(-40, 2, 4)],
+		[Vector3(-26, 8, -30), Vector3(30, 0, 10)],
+		[Vector3(-20, 1.7, 14), Vector3(30, 2, -5)],
+		[Vector3(55, 7.7, 40), Vector3(0, 0, -20)],
+		[Vector3(30, 7.7, -50), Vector3(10, 4, -70)],
+		[Vector3(20, 1.7, 47), Vector3(30, 2, 70)],
+		[Vector3(63, 1.7, 0), Vector3(130, 4, 0)],
+		[Vector3(72, 7.7, -30), Vector3(120, 2, 10)],
+	],
+}
+
+
+func _ready() -> void:
+	var id := OS.get_environment("LEVEL")
+	if id == "":
+		id = "nivel1"
+	var only := OS.get_environment("SHOT")
+	var lv: LevelBase = MainScript.create_campaign_level(id)
+	add_child(lv)
+	var cam := Camera3D.new()
+	cam.fov = 78.0
+	cam.far = 400.0
+	add_child(cam)
+	cam.current = true
+	var shots: Array = SHOTS.get(id, [])
+	for i in shots.size():
+		if only != "" and str(i) != only:
+			continue
+		var s: Array = shots[i]
+		cam.global_position = s[0]
+		cam.look_at(s[1], Vector3.UP)
+		for f in 4:
+			await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		img.save_png("res://build/screens/%s_%02d.png" % [id, i])
+		print("[captura] %s %d: llamadas de dibujo %d, primitivas %d" % [id, i,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	get_tree().quit()

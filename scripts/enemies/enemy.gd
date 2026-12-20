@@ -43,6 +43,13 @@ var _side := 0.0
 ## está al otro lado del muro, el enemigo va primero hacia el hueco en vez de empujar
 ## contra el muro. La define cada nivel (vacía en la sala de pruebas).
 static var doorways: Array = []
+## Mapa de navegación de los niveles de campaña (vacío en la Fundición y la sala de
+## pruebas, que siguen usando la persecución con rodeos de siempre).
+static var nav_map := RID()
+var _path := PackedVector3Array()
+var _path_i := 0
+var _path_goal := Vector3.INF
+var _path_timer := 0.0
 var stuck_time := 0.0        # segundos seguidos intentando moverse sin conseguirlo
 var relocations := 0
 
@@ -400,11 +407,36 @@ func flat_dir_to_player() -> Vector3:
 ## Dirección hacia un punto, pasando por la puerta si hay un muro largo en medio.
 func flat_dir_to(goal: Vector3) -> Vector3:
 	var d := goal - global_position
-	var via := _doorway_target(goal)
+	var via := _nav_point(goal)
+	if via == Vector3.INF:
+		via = _doorway_target(goal)
 	if via != Vector3.INF:
 		d = via - global_position
 	d.y = 0
 	return d.normalized() if d.length() > 0.01 else Vector3.FORWARD
+
+
+## Siguiente punto del camino por el mapa de navegación (rampas, escaleras, rodeos de
+## varias salas). INF si no hay mapa, si vuela o si ya va en línea recta.
+func _nav_point(goal: Vector3) -> Vector3:
+	if not nav_map.is_valid() or not uses_gravity:
+		return Vector3.INF
+	_path_timer -= get_physics_process_delta_time()
+	if _path_timer <= 0.0 or goal.distance_to(_path_goal) > 2.5:
+		_path_timer = 0.35 + randf() * 0.2
+		_path_goal = goal
+		var from := NavigationServer3D.map_get_closest_point(nav_map, global_position)
+		var to := NavigationServer3D.map_get_closest_point(nav_map, goal)
+		_path = NavigationServer3D.map_get_path(nav_map, from, to, true)
+		_path_i = 1
+	while _path_i < _path.size():
+		var wp := _path[_path_i]
+		if Vector2(wp.x - global_position.x, wp.z - global_position.z).length() > 0.9:
+			break
+		_path_i += 1
+	if _path_i >= _path.size() - 1:
+		return Vector3.INF if _path_i >= _path.size() else _path[_path_i]
+	return _path[_path_i]
 
 
 func _doorway_target(goal: Vector3) -> Vector3:
