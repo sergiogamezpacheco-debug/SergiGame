@@ -952,7 +952,7 @@ func molten_fall(top: Vector3, bottom_y: float, r := 0.6) -> void:
 ## Rascacielos: podio con escaparates y marquesina, fuste con fachada de ventanas y
 ## costillas verticales, retranqueo, coronación con maquinaria y antena; puede estar
 ## partido (sin remate, vigas al aire y fuego).
-func tower(x0: float, x1: float, z0: float, z1: float, h: float, seed := 0, broken := false, collide := true) -> void:
+func tower(x0: float, x1: float, z0: float, z1: float, h: float, seed := 0, broken := false, collide := true, wallrun := false) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed * 31 + 7
 	var c := Vector3((x0 + x1) * 0.5, 0, (z0 + z1) * 0.5)
@@ -1030,15 +1030,21 @@ func tower(x0: float, x1: float, z0: float, z1: float, h: float, seed := 0, brok
 		smoke(c + Vector3(0, top + 6.0, 0), 3.0, 8, Color(0.08, 0.06, 0.06, 0.6), 3.0)
 		glow_light(c + Vector3(0, top + 2.0, top_d * 0.4), Color(1.0, 0.4, 0.1), 22.0, 1.4)
 	if collide:
-		col_box(c + Vector3(0, podium_h * 0.5, 0), Vector3(w + 1.0, podium_h, d + 1.0))
+		col_box(c + Vector3(0, podium_h * 0.5, 0), Vector3(w + 1.0, podium_h, d + 1.0), 0.0, wallrun)
 		col_box(c + Vector3(0, (podium_h + top) * 0.5, 0), Vector3(w, top - podium_h, d))
+	if wallrun:
+		# franjas ámbar: el podio admite carrera por la pared
+		for s: float in [-1.0, 1.0]:
+			add(Kit.bbox(Vector3(w + 1.0, 0.14, 0.05), 0.0), Kit.at(c + Vector3(0, 5.6, s * (d * 0.5 + 0.53))), M["glow_amber"], 1)
+			add(Kit.bbox(Vector3(0.05, 0.14, d + 1.0), 0.0), Kit.at(c + Vector3(s * (w * 0.5 + 0.53), 5.6, 0)), M["glow_amber"], 1)
 		occluder(c + Vector3(0, top * 0.5, 0), Vector3(w * 0.95, top * 0.98, d * 0.95))
 
 
 ## Edificio con interior recorrible: forjados, fachada con huecos, pilares, tabiques con
 ## puertas, rampas entre plantas y tejado accesible.
 ## doors: lista de {side: "n"/"s"/"e"/"w", at: posición a lo largo del lado, w}
-func building(x0: float, x1: float, z0: float, z1: float, floors := 2, fh := 5.0, doors: Array = [], seed := 0, ramps: Array = []) -> void:
+## roof_gaps: huecos en el peto del tejado {side, at, w} para puentes y saltos entre azoteas.
+func building(x0: float, x1: float, z0: float, z1: float, floors := 2, fh := 5.0, doors: Array = [], seed := 0, ramps: Array = [], roof_gaps: Array = []) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed * 17 + 3
 	var w := x1 - x0
@@ -1096,8 +1102,29 @@ func building(x0: float, x1: float, z0: float, z1: float, floors := 2, fh := 5.0
 					add(Kit.bbox(Vector3(bay - 0.6, 0.08, 0.5), 0.0), Transform3D(basis, p + Vector3(0, sill + 0.04, 0)), M["trim"], 2)
 		# esquina final y peto del tejado
 		add(Kit.bbox(Vector3(0.6, h, 0.6), 0.04), Kit.at(Vector3(b.x, h * 0.5, b.y)), wall_mat, 0)
-		add(Kit.bbox(Vector3(0.35, 1.0, l), 0.03), Transform3D(basis, Vector3((a.x + b.x) * 0.5, h + 0.5, (a.y + b.y) * 0.5)), wall_mat, 1)
-		col(Transform3D(basis, Vector3((a.x + b.x) * 0.5, h + 0.5, (a.y + b.y) * 0.5)), Vector3(0.35, 1.0, l))
+		var segs: Array = [[0.0, l]]
+		for g in roof_gaps:
+			if g["side"] != key:
+				continue
+			var g0 := float(g["at"]) - float(g.get("w", 4.0)) * 0.5
+			var g1 := float(g["at"]) + float(g.get("w", 4.0)) * 0.5
+			var out: Array = []
+			for sg in segs:
+				if g1 <= sg[0] or g0 >= sg[1]:
+					out.append(sg)
+				else:
+					if g0 > sg[0]:
+						out.append([sg[0], g0])
+					if g1 < sg[1]:
+						out.append([g1, sg[1]])
+			segs = out
+		for sg in segs:
+			var sl: float = sg[1] - sg[0]
+			if sl < 0.2:
+				continue
+			var mid2: Vector2 = a + dir * ((float(sg[0]) + float(sg[1])) * 0.5)
+			add(Kit.bbox(Vector3(0.35, 1.0, sl), 0.03), Transform3D(basis, Vector3(mid2.x, h + 0.5, mid2.y)), wall_mat, 1)
+			col(Transform3D(basis, Vector3(mid2.x, h + 0.5, mid2.y)), Vector3(0.35, 1.0, sl))
 	# pilares interiores
 	var nx := maxi(1, int(w / 9.0))
 	var nz := maxi(1, int(d / 9.0))
@@ -1199,11 +1226,11 @@ func highway(a: Vector3, b: Vector3, w := 14.0, pillars := true, lights := true)
 
 
 ## Extremo roto de un tablero de autopista: losa inclinada colgando y armaduras al aire.
-func highway_break(edge: Vector3, dir: Vector3, w := 14.0, drop := 6.0) -> void:
+func highway_break(edge: Vector3, dir: Vector3, w := 14.0, drop := 6.0, run := 9.0) -> void:
 	var fwd := dir.normalized()
 	var right := Vector3(-fwd.z, 0, fwd.x)
 	var a := edge
-	var b := edge + fwd * 9.0 + Vector3(0, -drop, 0)
+	var b := edge + fwd * run + Vector3(0, -drop, 0)
 	var xf := Kit.along(a, b)
 	add(Kit.bbox(Vector3(w * 0.85, 1.2, a.distance_to(b)), 0.08), Transform3D(xf.basis, (a + b) * 0.5 - Vector3(0, 0.6, 0)), M["concrete"], 0)
 	col(Transform3D(xf.basis, (a + b) * 0.5 - Vector3(0, 0.6, 0)), Vector3(w * 0.85, 1.2, a.distance_to(b)))
@@ -1212,7 +1239,8 @@ func highway_break(edge: Vector3, dir: Vector3, w := 14.0, drop := 6.0) -> void:
 	for k in 10:
 		var p := b + right * rng.randf_range(-w * 0.4, w * 0.4) - Vector3(0, 0.3, 0)
 		add(Kit.cyl(0.03, 0.03, 1.8, 4, false), Kit.span(p, p + fwd * rng.randf_range(0.6, 1.6) + Vector3(0, rng.randf_range(-1.2, 0.6), 0)), M["rust"] if M.has("rust") else M["steel"], 2)
-	rubble(Vector3(b.x, 0, b.z) + fwd * 3.0, 4.0, 10, int(edge.x), "concrete")
+	if b.y < 1.0:
+		rubble(Vector3(b.x, 0, b.z) + fwd * 3.0, 4.0, 10, int(edge.x), "concrete", false)
 
 
 ## Farola (puede estar rota y apagada).
