@@ -598,6 +598,8 @@ func _physics_process(delta: float) -> void:
 		burst_last = burst_move
 		burst_move = false
 	set_collision_mask_value(2, blocks_player)  # capa 2 = jugador
+	if _stagger <= 0.0:
+		_guard_ledge()
 	var wanted := Vector2(velocity.x, velocity.z).length()
 	var before := global_position
 	move_and_slide()
@@ -659,12 +661,32 @@ func is_staggered() -> bool:
 	return _stagger > 0.0
 
 
+## No se tira al vacío ni a la lava por su cuenta: si delante no hay suelo a menos de
+## 1,6 m de caída, frena en el borde (un empujón del jugador sí puede tirarlo).
+func _guard_ledge() -> void:
+	if not uses_gravity or not is_on_floor():
+		return
+	var h := Vector3(velocity.x, 0, velocity.z)
+	var sp := h.length()
+	if sp < 0.5:
+		return
+	var ahead := global_position + h / sp * clampf(sp * 0.15, 0.7, 1.8)
+	var q := PhysicsRayQueryParameters3D.create(ahead + Vector3(0, 0.6, 0), ahead + Vector3(0, -1.6, 0), 1)
+	q.exclude = [get_rid()]
+	if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		velocity.x = 0.0
+		velocity.z = 0.0
+
+
 ## Detecta si lleva rato sin avanzar. Último recurso: si sigue atascado 5 s y el jugador
 ## no lo ve (o 10 s aunque lo vea), reaparece en un punto de aparición (sin que se note).
 var _no_progress := 0.0
+var _home := Vector3.INF
 
 
 func _track_stuck(delta: float, wanted: float, before: Vector3) -> void:
+	if _home == Vector3.INF and is_on_floor():
+		_home = global_position
 	var moved := Vector2(global_position.x - before.x, global_position.z - before.z).length() / maxf(delta, 0.001)
 	if wanted > 2.0 and moved < wanted * 0.25:
 		stuck_time += delta
@@ -675,5 +697,10 @@ func _track_stuck(delta: float, wanted: float, before: Vector3) -> void:
 	if (_no_progress > 5.0 and not can_see_player()) or _no_progress > 10.0:
 		_no_progress = 0.0
 		relocations += 1
-		global_position = Arena.spawn_list[randi() % Arena.spawn_list.size()]
+		if Arena.spawn_list.is_empty():
+			# Niveles de campaña: vuelve a donde apareció.
+			if _home != Vector3.INF:
+				global_position = _home
+		else:
+			global_position = Arena.spawn_list[randi() % Arena.spawn_list.size()]
 		velocity = Vector3.ZERO

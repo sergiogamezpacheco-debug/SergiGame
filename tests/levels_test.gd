@@ -56,6 +56,9 @@ func _place(pos: Vector3, yaw: float) -> void:
 		await get_tree().physics_frame
 
 
+var _debug_drive := OS.get_environment("DEBUG_DRIVE") != ""
+
+
 func _run() -> void:
 	get_tree().root.size = Vector2i(1280, 720)
 	var settings = get_node("/root/Settings")
@@ -89,13 +92,22 @@ func _test_level(id: String) -> void:
 	player.invulnerable = true
 	check(campaign != null and level is LevelBase, id + ": se carga como nivel de campaña")
 	check(level.build_ms < 4000, id + ": se construye rápido", "%d ms + navegación %d ms; %s" % [level.build_ms, level.nav_ms, level.stats])
+	# ONLY=route,alt,wall,lava,enc,restart limita las pruebas (para depurar).
+	var only := OS.get_environment("ONLY")
+	var want := func(k: String) -> bool: return only == "" or k in only.split(",")
 	await test_spawn(id)
-	await test_route(id)
-	await test_alt_routes(id)
-	await test_wallruns(id)
-	await test_lava(id)
-	await test_encounters(id)
-	await test_restart(id)
+	if want.call("route"):
+		await test_route(id)
+	if want.call("alt"):
+		await test_alt_routes(id)
+	if want.call("wall"):
+		await test_wallruns(id)
+	if want.call("lava"):
+		await test_lava(id)
+	if want.call("enc"):
+		await test_encounters(id)
+	if want.call("restart"):
+		await test_restart(id)
 	main.queue_free()
 	await _frames(5)
 
@@ -122,13 +134,16 @@ func _drive(points: Array, timeout := 14.0) -> Dictionary:
 				player.move_input = Vector2.ZERO
 				return {"ok": campaign.falls == falls0, "reached": points.size(), "at": player.global_position, "fell": campaign.falls > falls0}
 			var d := Vector2(target.x - player.global_position.x, target.z - player.global_position.z)
-			if d.length() < 1.3:
+			# "land": la plataforma cuenta como alcanzada al aterrizar en ella.
+			if d.length() < (2.5 if wp.get("land", false) else 1.3) and (not wp.get("land", false) or player.is_on_floor()):
 				break
 			player.yaw = atan2(-d.x, -d.y)
 			player.add_look(0, 0)
 			player.move_input = Vector2(0, 1)
 			await get_tree().physics_frame
 			t += 1.0 / 60.0
+			if _debug_drive and int(t * 60.0) % 6 == 0:
+				print("DRIVE ", reached, " ", player.global_position, " v=", Vector2(player.velocity.x, player.velocity.z).length(), " -> ", target)
 			if d.length() < best - 0.05:
 				best = d.length()
 				since_best = 0.0
@@ -293,6 +308,7 @@ func test_encounters(id: String) -> void:
 		for e: Enemy in main.arena.alive_enemies:
 			start[e.get_instance_id()] = e.global_position
 		var fell := 0
+		var fell_names: Array[String] = []
 		for k in 600:
 			await get_tree().physics_frame
 			player.global_position = spot
@@ -300,6 +316,9 @@ func test_encounters(id: String) -> void:
 			for e: Enemy in main.arena.alive_enemies:
 				if is_instance_valid(e) and e.global_position.y < level.kill_y:
 					fell += 1
+					var nm := "%s desde %s" % [e.get_script().get_global_name(), str(start.get(e.get_instance_id(), Vector3.ZERO)).substr(0, 26)]
+					if not nm in fell_names:
+						fell_names.append(nm)
 		var near := 0
 		var stuck: Array[String] = []
 		for e: Enemy in main.arena.alive_enemies:
@@ -312,7 +331,7 @@ func test_encounters(id: String) -> void:
 			elif e.global_position.distance_to(s0) < 2.0:
 				stuck.append("%s en %s" % [e.get_class() if e.get_script() == null else e.get_script().get_global_name(), str(e.global_position).substr(0, 30)])
 		var total: int = main.arena.alive_enemies.size()
-		check(fell == 0 and total > 0, id + ": " + enc["name"] + ": ningún enemigo se cae del mapa", "%d enemigos" % total)
+		check(fell == 0 and total > 0, id + ": " + enc["name"] + ": ningún enemigo se cae del mapa", "%d enemigos %s" % [total, ", ".join(fell_names)])
 		check(stuck.is_empty(), id + ": " + enc["name"] + ": ninguno se queda clavado lejos del jugador", ", ".join(stuck))
 	main.arena._clear()
 	Campaign.enemies_enabled = false

@@ -470,29 +470,29 @@ func _bake_navigation() -> void:
 	var map := get_world_3d().navigation_map
 	NavigationServer3D.map_set_cell_size(map, 0.4)
 	NavigationServer3D.map_set_cell_height(map, 0.2)
+	# Una sola malla para todo el nivel (unión de las zonas jugables): así los caminos
+	# cruzan de una zona a otra sin costuras entre regiones.
+	var area: AABB = nav_areas[0]
+	for a in nav_areas:
+		area = area.merge(a)
+	var nm := NavigationMesh.new()
+	nm.cell_size = 0.4
+	nm.cell_height = 0.2
+	nm.agent_radius = 0.8
+	nm.agent_height = 1.8
+	nm.agent_max_climb = 0.4
+	nm.agent_max_slope = 42.0
+	nm.region_min_size = 4.0
+	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nm.geometry_collision_mask = 1
+	nm.filter_baking_aabb = area
+	var src := NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(nm, src, self)
+	NavigationServer3D.bake_from_source_geometry_data(nm, src)
 	nav_region = NavigationRegion3D.new()
 	nav_region.name = "Navegacion"
+	nav_region.navigation_mesh = nm
 	add_child(nav_region)
-	for i in nav_areas.size():
-		var area: AABB = nav_areas[i]
-		var nm := NavigationMesh.new()
-		nm.cell_size = 0.4
-		nm.cell_height = 0.2
-		nm.agent_radius = 0.8
-		nm.agent_height = 1.8
-		nm.agent_max_climb = 0.4
-		nm.agent_max_slope = 42.0
-		nm.region_min_size = 4.0
-		nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
-		nm.geometry_collision_mask = 1
-		nm.filter_baking_aabb = area
-		var src := NavigationMeshSourceGeometryData3D.new()
-		NavigationServer3D.parse_source_geometry_data(nm, src, self)
-		NavigationServer3D.bake_from_source_geometry_data(nm, src)
-		var r := NavigationRegion3D.new()
-		r.navigation_mesh = nm
-		r.name = "Zona%d" % i
-		nav_region.add_child(r)
 	Enemy.nav_map = map
 
 
