@@ -128,3 +128,27 @@ static func box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material, rot 
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
+
+
+## Pieza visual con una malla cualquiera (piezas facetadas de LowPoly, cilindros...).
+static func part(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material, rot := Vector3.ZERO, scl := Vector3.ONE) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	mi.scale = scl
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+## Cilindro facetado (sin suavizar) a lo largo de -z, para cañones y tubos.
+static func tube(parent: Node3D, r: float, length: float, pos: Vector3, mat: Material, sides := 8, r_end := -1.0) -> MeshInstance3D:
+	var cm := CylinderMesh.new()
+	cm.top_radius = r
+	cm.bottom_radius = r if r_end < 0.0 else r_end
+	cm.height = length
+	cm.radial_segments = sides
+	cm.rings = 1
+	return part(parent, cm, pos, mat, Vector3(-PI / 2.0, 0, 0))

@@ -654,6 +654,21 @@ func knockback(vel: Vector3, stagger: float) -> void:
 			interrupts += 1
 
 
+## Lo deja clavado en el sitio (llamas del Infierno líquido): no se mueve ni ataca, sin empujarlo.
+## Funciona también con los pesados. Cancela el ataque que estuviera preparando.
+func immobilize(t: float) -> void:
+	if not alive:
+		return
+	_knock = Vector3.ZERO
+	velocity.x = 0.0
+	velocity.z = 0.0
+	if not uses_gravity:
+		velocity.y = 0.0
+	if _stagger <= 0.0 and _on_interrupt():
+		interrupts += 1
+	_stagger = maxf(_stagger, t)
+
+
 ## Cancela el ataque en preparación (avisos y láseres incluidos). true si había alguno.
 func _on_interrupt() -> bool:
 	return false

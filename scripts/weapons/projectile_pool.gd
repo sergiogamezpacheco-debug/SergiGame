@@ -2,7 +2,7 @@ class_name ProjectilePool
 extends RefCounted
 ## Proyectiles del jugador con una reserva fija de mallas (no se crean nodos en combate).
 ## Cada paso se comprueba con un rayo entre la posición anterior y la nueva, así no
-## atraviesan paredes aunque vayan muy rápido. Lo usan Clavadora, Lanzador y Cañón de plasma.
+## atraviesan paredes aunque vayan muy rápido. Lo usan Lanzamisiles y Burst Cola.
 
 var meshes: Array[MeshInstance3D] = []
 var pos: Array[Vector3] = []

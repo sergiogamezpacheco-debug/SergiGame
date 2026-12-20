@@ -32,6 +32,7 @@ const DEFAULT_LAYOUT := {
 	"move": {"pos": Vector2(0.16, 0.72), "scale": 1.0, "opacity": 1.0},
 	"jump": {"pos": Vector2(0.50, 0.90), "scale": 1.0, "opacity": 1.0},
 	"wheel": {"pos": Vector2(0.92, 0.16), "scale": 1.0, "opacity": 1.0},
+	"special": {"pos": Vector2(0.86, 0.58), "scale": 1.0, "opacity": 1.0},
 }
 
 const DEFAULTS := {
@@ -90,7 +91,7 @@ const DEFAULTS := {
 	"show_wave_info": true,        # oleada y enemigos restantes
 	"vibration": true,
 	"language": "es",              # solo hay español por ahora
-	"equipped_weapons": ["pulsador", "dispersor", "cadena", "mortero"],
+	"equipped_weapons": ["matadora", "minigun", "katana", "voltaico"],
 	"favorite_weapons": [],
 	"best_wave_foundry": 0,        # progreso: mejor oleada alcanzada en cada nivel
 	"best_wave_test": 0,
@@ -269,6 +270,13 @@ func load_settings() -> void:
 	for id in values["equipped_weapons"]:
 		if id in known and not id in eq:
 			eq.append(id)
+	# Si alguna guardada ya no existe (arsenal renovado), se completa con las de serie.
+	if eq.size() < (values["equipped_weapons"] as Array).size() or eq.is_empty():
+		for id in DEFAULTS["equipped_weapons"]:
+			if eq.size() >= WeaponRegistry.MAX_EQUIPPED:
+				break
+			if id in known and not id in eq:
+				eq.append(id)
 	values["equipped_weapons"] = eq.slice(0, WeaponRegistry.MAX_EQUIPPED) if not eq.is_empty() else [known[0]]
 	var fav: Array = []
 	for id in values["favorite_weapons"]:

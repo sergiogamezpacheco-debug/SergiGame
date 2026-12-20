@@ -1,9 +1,9 @@
 extends Node
-## Pruebas de las armas nuevas (armas de fuego y cuerpo a cuerpo), en la sala de pruebas.
-## Ejecutar:  godot --headless --path . res://tests/weapons_test.tscn
+## Pruebas del arsenal oficial (8 armas), en la sala de pruebas.
+## Ejecutar:  godot --headless --path . res://tests/weapons_test.tscn   (ONLY=katana,cola... para algunas)
 ##
 ## Cada arma se dispara de verdad con el WeaponController (el mismo camino que el gesto
-## táctil) contra enemigos reales. Se comprueba daño, munición, recarga y lo propio de cada una.
+## táctil) contra enemigos reales. Se comprueba daño, recarga, botones especiales y lo propio de cada una.
 
 var main: Node
 var player: Player
@@ -49,21 +49,10 @@ func _run() -> void:
 	player = main.player
 	ctrl = player.weapons
 
-	test_registry()
-	await test_revolver()
-	await test_escopeta()
-	await test_clavadora()
-	await test_rifle()
-	await test_lanzador()
-	await test_plasma()
-	await test_espada()
-	await test_puno()
-	await test_sierra()
-	await test_guantelete()
-	await test_voltaico()
-	await test_switching()
-	await test_ammo_recovery()
-	await test_performance()
+	var only := OS.get_environment("ONLY")
+	for t in ["registry", "voltaico", "katana", "misiles", "minigun", "cola", "matadora", "infierno", "hojas", "switching", "combined", "performance"]:
+		if only == "" or t in only.split(","):
+			await call("test_" + t)
 
 	print("\n==== RESULTADOS ARMAS ====")
 	for r in results:
@@ -125,7 +114,7 @@ func _dummy(kind: String, pos: Vector3, hp := 5000.0, frozen := true) -> Enemy:
 	return e
 
 
-func _free(e: Enemy) -> void:
+func _free(e) -> void:
 	if is_instance_valid(e):
 		main.arena.alive_enemies.erase(e)
 		e.queue_free()
@@ -149,465 +138,472 @@ func _hold(t: float) -> void:
 
 # ------------------------------------------------------------------ pruebas
 
+
+func _hp_lost(e: Enemy, before: float) -> float:
+	return before - e.health if is_instance_valid(e) else before
+
+
+# ------------------------------------------------------------------ pruebas
+
 func test_registry() -> void:
 	var ids := WeaponRegistry.ids()
-	check(ids.size() == 15, "Registro: 4 armas anteriores + 11 nuevas", str(ids.size()))
+	check(ids == ["voltaico", "katana", "misiles", "minigun", "cola", "matadora", "infierno", "hojas"], "Registro: exactamente las 8 armas oficiales", str(ids))
 	var bad := []
+	var boxy := []
 	var melee := 0
 	for id in ids:
 		var w := WeaponRegistry.create(id)
 		var root := Node3D.new()
 		add_child(root)
+		root.set_meta("left", Node3D.new())
+		root.add_child(root.get_meta("left"))
 		w.vm = root
 		w.build_view_model(root)
-		if root.get_child_count() == 0 or w.shape.size() < 3 or w.stats().is_empty() or w.description == "":
+		var parts := root.find_children("*", "MeshInstance3D", true, false)
+		var boxes := 0
+		for m in parts:
+			if (m as MeshInstance3D).mesh is BoxMesh:
+				boxes += 1
+		if parts.size() < 8 or w.shape.size() < 3 or w.stats().is_empty() or w.description == "" or w.sound == "" and id != "matadora":
 			bad.append(id)
+		# "Que no sean cuadrados": la mayoría de piezas son facetadas, tubos o anillos, no cajas.
+		if float(boxes) / parts.size() > 0.5:
+			boxy.append("%s %d/%d" % [id, boxes, parts.size()])
 		if w.is_melee():
 			melee += 1
 		root.queue_free()
-	check(bad.is_empty(), "Cada arma tiene modelo, silueta, ficha y descripción", str(bad))
-	check(melee == 4, "4 armas cuerpo a cuerpo (espada, puño, sierra, guantelete)", str(melee))
-	# Límite de 4 equipadas.
+	check(bad.is_empty(), "Cada arma tiene modelo propio (8+ piezas), silueta, ficha, descripción y sonido", str(bad))
+	check(boxy.is_empty(), "Modelos no cuadrados: menos de la mitad de las piezas son cajas", str(boxy))
+	check(melee == 2, "2 armas cuerpo a cuerpo (katana y hojas gemelas)", str(melee))
 	var s = get_node("/root/Settings")
-	s.values["equipped_weapons"] = ["revolver", "escopeta", "clavadora", "rifle", "lanzador", "espada"]
+	s.values["equipped_weapons"] = ["voltaico", "katana", "misiles", "minigun", "cola", "matadora"]
 	s.values["favorite_weapons"] = []
 	check(WeaponRegistry.create_equipped().size() == 4, "Nunca se llevan más de 4 armas equipadas")
 	s.reset_all()
 	s.values["tutorial_done"] = true
 
 
-func test_revolver() -> void:
-	await _place_player()
-	var w := await _equip("revolver")
-	var e := _dummy("condenado", Vector3(0, 0, -10))
-	await _frames(2)
-	_aim_at(_center(e))
-	var hp0 := e.health
-	await _tap()
-	await _frames(2)
-	check(e.health < hp0, "Revólver: el disparo hace daño", "%.0f -> %.0f" % [hp0, e.health])
-	check(hp0 - e.health >= 40.0, "Revólver: daño alto por disparo", "%.0f" % (hp0 - e.health))
-	check(w.mag == w.mag_size - 1, "Revólver: gasta una bala", "%d" % w.mag)
-	# Vaciar el cargador: recarga sola y vuelve a estar lleno.
-	for i in 8:
-		await _tap()
-		await _sec(0.42)
-	check(w.reload_left > 0.0 or w.mag == w.mag_size, "Revólver: al vaciarlo recarga solo")
-	await _sec(1.3)
-	check(w.mag == w.mag_size, "Revólver: tras la recarga el tambor está lleno", "%d" % w.mag)
-	_free(e)
-
-
-func test_escopeta() -> void:
-	await _place_player()
-	var w := await _equip("escopeta")
-	var near := _dummy("condenado", Vector3(0, 0, 2.5))
-	await _frames(2)
-	_aim_at(_center(near))
-	var hp0 := near.health
-	await _tap()
-	await _frames(2)
-	var close_dmg := hp0 - near.health
-	_free(near)
-	var far := _dummy("condenado", Vector3(0, 0, -16))
-	await _frames(2)
-	_aim_at(_center(far))
-	await _sec(0.4)
-	hp0 = far.health
-	await _tap()
-	await _frames(2)
-	var far_dmg := hp0 - far.health
-	check(close_dmg >= 80.0, "Escopeta: daño muy alto a corta distancia", "%.0f" % close_dmg)
-	check(far_dmg < close_dmg * 0.5, "Escopeta: mucho menos daño de lejos", "cerca %.0f, lejos %.0f" % [close_dmg, far_dmg])
-	check(w.mag == 0 and w.reload_left > 0.0, "Escopeta: dos cañones y recarga tras dos disparos", "mag %d" % w.mag)
-	# Retroceso: empuja hacia atrás sin frenar el movimiento.
-	await _sec(1.5)
-	player.velocity = Vector3.ZERO
-	_aim_at(player.camera.global_position + Vector3(0, 0, -5))
-	ctrl.trigger_down()
-	var push := player.velocity.z
-	ctrl.trigger_up()
-	check(push > 3.0, "Escopeta: el retroceso empuja hacia atrás", "%.1f" % push)
-	_free(far)
-
-
-func test_clavadora() -> void:
-	await _place_player()
-	var w := await _equip("clavadora")
-	var a := _dummy("condenado", Vector3(0, 0, -6))
-	var b := _dummy("condenado", Vector3(0, 0, -10))
-	await _frames(2)
-	_aim_at(_center(a))
-	var ha := a.health
-	var hb := b.health
-	await _hold(1.0)
-	await _sec(0.3)
-	check(ha - a.health > 50.0, "Clavadora: ráfaga automática hace daño", "%.0f" % (ha - a.health))
-	check(hb - b.health > 0.0, "Clavadora: los clavos atraviesan al primero y dan al de detrás", "%.0f" % (hb - b.health))
-	check(w.mag <= w.mag_size - 12, "Clavadora: gasta munición muy deprisa", "%d" % w.mag)
-	_free(a)
-	_free(b)
-
-
-func test_rifle() -> void:
-	await _place_player()
-	var w := await _equip("rifle")
-	var a := _dummy("condenado", Vector3(0, 0, -5))
-	var b := _dummy("condenado", Vector3(0, 0, -11))
-	await _frames(2)
-	_aim_at(_center(a))
-	var ha := a.health
-	# Un toque corto no dispara: hay que cargar.
-	await _tap()
-	await _frames(3)
-	check(a.health == ha and w.mag == w.mag_size, "Rifle: un toque corto no dispara (necesita carga)")
-	# Carga completa: sale solo.
-	ctrl.trigger_down()
-	await _sec(0.5)
-	check(a.health == ha, "Rifle: mientras carga no ha disparado")
-	await _sec(0.7)
-	ctrl.trigger_up()
-	await _frames(2)
-	check(ha - a.health >= 100.0, "Rifle: carga completa = daño alto", "%.0f" % (ha - a.health))
-	check(b.health < b.max_health, "Rifle: el rayo atraviesa a varios enemigos", "atravesados %d" % (w as RifleRuptura).pierced_last)
-	check(w.mag == w.mag_size - 1, "Rifle: gasta una carga", "%d" % w.mag)
-	_free(a)
-	_free(b)
-
-
-func test_lanzador() -> void:
-	await _place_player()
-	var w := await _equip("lanzador") as LanzadorInfernal
-	var e := _dummy("condenado", Vector3(0, 0, -6))
-	await _frames(2)
-	# Apunta al suelo al lado del enemigo: lo daña la explosión, no el impacto.
-	_aim_at(e.global_position + Vector3(1.5, 0.05, 0))
-	var hp0 := e.health
-	await _tap()
-	await _sec(0.6)
-	check(w.explosions >= 1, "Lanzador: el cohete estalla")
-	check(e.health < hp0, "Lanzador: la explosión daña en área", "%.0f" % (hp0 - e.health))
-	_free(e)
-	# Cohete a los pies: no hiere al jugador, solo lo empuja.
-	await _sec(0.5)
-	player.velocity = Vector3.ZERO
-	var hp_p := player.health
-	_aim_at(player.global_position + Vector3(0, 0, -1.2))
-	await _tap()
-	await _frames(8)
-	check(player.health == hp_p, "Lanzador: su explosión no hiere al jugador", "%.0f" % player.health)
-	check(player.velocity.length() > 2.0 or player.global_position.y > 0.3, "Lanzador: la explosión cercana empuja al jugador", "%.1f" % player.velocity.length())
-
-
-func test_plasma() -> void:
-	await _place_player()
-	var w := await _equip("plasma")
-	var e := _dummy("condenado", Vector3(0, 0, -8))
-	await _frames(2)
-	_aim_at(_center(e))
-	var hp0 := e.health
-	await _hold(1.0)
-	await _sec(0.3)
-	check(hp0 - e.health > 60.0, "Plasma: fuego continuo con daño sostenido", "%.0f" % (hp0 - e.health))
-	check(w.energy < 0.8, "Plasma: gasta energía", "%.2f" % w.energy)
-	# Agotarla: se bloquea, no dispara mientras está bloqueada y después se recupera sola.
-	var saw_lock := false
-	var shots_while_locked := 0
-	ctrl.trigger_down()
-	for k in 240:
-		var before := ctrl.shots_fired
-		var locked := w.energy_locked
-		await get_tree().physics_frame
-		if locked:
-			saw_lock = true
-			if ctrl.shots_fired > before and w.energy_locked:
-				shots_while_locked += 1
-	ctrl.trigger_up()
-	check(saw_lock, "Plasma: al agotarse se bloquea")
-	check(shots_while_locked == 0, "Plasma: bloqueada no dispara", "%d" % shots_while_locked)
-	w.energy = 0.0
-	w.energy_locked = true
-	await _sec(2.0)
-	check(not w.energy_locked and w.energy > 0.35, "Plasma: la energía vuelve sola", "%.2f" % w.energy)
-	_free(e)
-
-
-func test_espada() -> void:
-	await _place_player()
-	var w := await _equip("espada") as EspadaAbismo
-	var e := _dummy("condenado", Vector3(0, 0, 3.8))
-	await _frames(2)
-	_aim_at(_center(e))
-	var hp0 := e.health
-	await _tap()
-	await _frames(2)
-	check(hp0 - e.health >= 30.0, "Espada: el tajo hace daño", "%.0f" % (hp0 - e.health))
-	check(w.combo == 1, "Espada: avanza el combo")
-	# Mantener encadena tajos; el tercero impulsa hacia delante.
-	player.velocity = Vector3.ZERO
-	await _hold(0.5)
-	check(w.combo == 0 or w.combo == 1 or w.combo == 2, "Espada: mantener encadena el combo")
-	check(hp0 - e.health >= 130.0, "Espada: combo de tres golpes", "%.0f" % (hp0 - e.health))
-	# Sin enemigo delante también se puede atacar (no bloquea nada).
-	_free(e)
-	await _sec(0.8)
-	check(w.combo == 1 or w._since > EspadaAbismo.COMBO_RESET, "Espada: el combo se reinicia si dejas de atacar")
-	# Atacar no frena el movimiento: corriendo, la velocidad no baja al dar tajos.
-	player.move_input = Vector2(0, -1)
-	await _sec(0.6)
-	var v0 := Vector2(player.velocity.x, player.velocity.z).length()
-	await _hold(0.5)
-	var v1 := Vector2(player.velocity.x, player.velocity.z).length()
-	player.move_input = Vector2.ZERO
-	check(v1 >= v0 * 0.95, "Espada: atacar no frena al jugador", "%.1f -> %.1f" % [v0, v1])
-
-
-func test_puno() -> void:
-	await _place_player()
-	await _equip("puno")
-	var e := _dummy("desgarrador", Vector3(0, 0, 3.6), 5000.0, false)
-	e.aware = true
-	await _frames(2)
-	_aim_at(_center(e))
-	var hp0 := e.health
-	var pos0 := e.global_position
-	var ints := e.interrupts
-	await _tap()
-	await _sec(0.25)
-	check(hp0 - e.health >= 40.0, "Puño: golpe potente", "%.0f" % (hp0 - e.health))
-	check(e.global_position.distance_to(pos0) > 0.8, "Puño: empuja al enemigo", "%.2f m" % e.global_position.distance_to(pos0))
-	check(e.is_staggered() or e.interrupts > ints, "Puño: aturde / interrumpe")
-	_free(e)
-	# Recuperación: dos toques muy seguidos dan un solo golpe.
-	var c := _dummy("condenado", Vector3(0, 0, 3.6))
-	await _frames(2)
-	_aim_at(_center(c))
-	hp0 = c.health
-	await _tap()
-	await _frames(3)
-	await _tap()
-	await _frames(3)
-	check(hp0 - c.health < 60.0, "Puño: tiene recuperación entre golpes", "%.0f" % (hp0 - c.health))
-	_free(c)
-	# El Verdugo es demasiado pesado para empujarlo.
-	await _sec(0.8)
-	var v := _dummy("verdugo", Vector3(0, 0, 2.8), 5000.0, true)
-	await _frames(2)
-	_aim_at(_center(v) + Vector3(0, 0.6, 0))
-	var vp := v.global_position
-	await _tap()
-	await _sec(0.25)
-	check(v.health < 5000.0, "Puño: golpea al Verdugo", "%.0f" % v.health)
-	check(v._knock == Vector3.ZERO and not v.is_staggered(), "Puño: no puede empujar ni aturdir al Verdugo blindado", "aturdido %s" % v.is_staggered())
-	_free(v)
-
-
-func test_sierra() -> void:
-	await _place_player()
-	var w := await _equip("sierra")
-	var e := _dummy("condenado", Vector3(0, 0, 3.6))
-	await _frames(2)
-	_aim_at(_center(e))
-	var hp0 := e.health
-	await _hold(1.0)
-	await _frames(2)
-	check(hp0 - e.health >= 60.0, "Sierra: mucho daño continuo a corta distancia", "%.0f" % (hp0 - e.health))
-	check(w.energy < 0.95, "Sierra: gasta combustible", "%.2f" % w.energy)
-	_free(e)
-	# Lejos no alcanza.
-	var far := _dummy("condenado", Vector3(0, 0, -6))
-	await _frames(2)
-	_aim_at(_center(far))
-	hp0 = far.health
-	await _hold(0.4)
-	check(far.health == hp0, "Sierra: no alcanza a distancia")
-	_free(far)
-	var fuel := w.energy
-	await _sec(2.0)
-	check(w.energy > fuel, "Sierra: el combustible vuelve solo", "%.2f -> %.2f" % [fuel, w.energy])
-
-
-func test_guantelete() -> void:
-	await _place_player()
-	var g := await _equip("guantelete") as GuanteleteContraataque
-	var e := _dummy("condenado", Vector3(0, 0, -8))
-	await _frames(2)
-	_aim_at(_center(e))
-	await _frames(2)
-	# Parada perfecta: un proyectil enemigo que llega justo al tocar se devuelve.
-	var cam := player.camera.global_position
-	EnemyProjectiles.instance.spawn(cam + Vector3(0, 0, -2.0), Vector3(0, 0, 20), 15.0)
-	var hp_e := e.health
-	var hp_p := player.health
-	await _frames(2)
-	await _tap()
-	await _sec(1.0)
-	check(g.parries >= 1, "Guantelete: parada perfecta en el momento justo")
-	check(player.health == hp_p, "Guantelete: la parada anula el daño")
-	check(e.health < hp_e, "Guantelete: el proyectil devuelto daña al enemigo", "%.0f" % (hp_e - e.health))
-	# Bloqueo mantenido: el daño de frente se reduce.
-	await _sec(1.0)
-	ctrl.trigger_down()
-	await _sec(0.4)  # ya pasó la ventana de parada
-	player.health = Player.HEALTH_MAX
-	player.take_damage(20.0, player.camera.global_position + player.camera.global_transform.basis.z * -3.0)
-	var blocked_dmg := Player.HEALTH_MAX - player.health
-	player.health = Player.HEALTH_MAX
-	player.take_damage(20.0, player.camera.global_position + player.camera.global_transform.basis.z * 3.0)
-	var back_dmg := Player.HEALTH_MAX - player.health
-	ctrl.trigger_up()
-	check(blocked_dmg > 0.0 and blocked_dmg <= 7.0, "Guantelete: bloquear reduce el daño de frente", "%.1f" % blocked_dmg)
-	check(back_dmg >= 19.0, "Guantelete: no protege por la espalda", "%.1f" % back_dmg)
-	# Recuperación: justo después de soltar no se puede volver a parar.
-	check(g.cooldown_left > 0.0, "Guantelete: tiene recuperación al soltar")
-	ctrl.trigger_down()
-	await _frames(1)
-	check(g.parry_left <= 0.0, "Guantelete: durante la recuperación no hay parada")
-	ctrl.trigger_up()
-	# Parada de un golpe cuerpo a cuerpo: anula y aturde al atacante.
-	_free(e)
-	await _sec(1.0)
-	var d := _dummy("desgarrador", Vector3(0, 0, 3.2), 5000.0, false)
-	await _frames(2)
-	_aim_at(_center(d))
-	await _frames(1)
-	ctrl.trigger_down()
-	await _frames(2)
-	player.health = Player.HEALTH_MAX
-	player.take_damage(25.0, d.global_position + Vector3(0, 1, 0))
-	ctrl.trigger_up()
-	check(player.health == Player.HEALTH_MAX, "Guantelete: parar un golpe cuerpo a cuerpo lo anula")
-	check(d.is_staggered() or d.interrupts > 0, "Guantelete: la parada aturde al atacante")
-	_free(d)
-	# Al cambiar a otra arma deja de proteger.
-	await _equip("revolver")
-	await _frames(2)
-	ctrl.trigger_down()
-	await _frames(1)
-	player.health = Player.HEALTH_MAX
-	player.take_damage(20.0, player.camera.global_position + player.camera.global_transform.basis.z * -3.0)
-	ctrl.trigger_up()
-	check(Player.HEALTH_MAX - player.health >= 19.0, "Guantelete: sin él en la mano no hay bloqueo", "%.1f" % (Player.HEALTH_MAX - player.health))
-
-
 func test_voltaico() -> void:
 	await _place_player()
 	var w := await _equip("voltaico") as CanonVoltaico
-	var a := _dummy("condenado", Vector3(0, 0, -4))
-	var b := _dummy("desgarrador", Vector3(0, 0, -9))
-	var c := _dummy("verdugo", Vector3(0, 0, -15))
+	var a := _dummy("condenado", Vector3(0, 0, -5))
+	var b := _dummy("condenado", Vector3(5, 0, -8))
+	var c := _dummy("condenado", Vector3(9, 0, -12))
+	var d := _dummy("condenado", Vector3(13, 0, -16))
+	var far := _dummy("condenado", Vector3(-30, 0, -40))
 	await _frames(2)
 	_aim_at(_center(a))
-	var ha := a.health
+	var hp := [a.health, b.health, c.health, d.health, far.health]
 	var shots := ctrl.shots_fired
 	await _tap()
 	await _frames(2)
 	check(ctrl.shots_fired == shots + 1, "Voltaico: dispara al instante con un toque")
-	check(ha - a.health >= 150.0, "Voltaico: daño muy alto", "%.0f" % (ha - a.health))
-	check(w.pierced_last >= 3 and b.health < b.max_health and c.health < c.max_health, "Voltaico: atraviesa a varios enemigos alineados", "atravesados %d" % w.pierced_last)
-	check(w.energy < 0.05 and not w.has_ammo(), "Voltaico: cada disparo vacía la batería", "%.2f" % w.energy)
-	check(w.hud_meter() >= 0.0 and w.ammo_text() != "", "Voltaico: muestra su energía en el HUD")
+	var lost := [_hp_lost(a, hp[0]), _hp_lost(b, hp[1]), _hp_lost(c, hp[2]), _hp_lost(d, hp[3])]
+	check(absf(lost[0] - w.damage) < 1.0 and absf(lost[1] - w.damage * 0.5) < 1.0 and absf(lost[2] - w.damage * 0.25) < 1.0 and absf(lost[3] - w.damage * 0.125) < 1.0,
+		"Voltaico: el rayo se encadena 100 % / 50 % / 25 % / 12,5 %", "%.1f / %.1f / %.1f / %.1f" % lost)
+	check(w.chain_hits.size() == 4 and far.health == hp[4], "Voltaico: sigue saltando mientras haya enemigos al alcance (y no al lejano)", "%d" % w.chain_hits.size())
+	check(not w.has_ammo(), "Voltaico: cada disparo vacía la batería")
+	await _sec(2.4)
+	await _tap()
+	check(ctrl.shots_fired == shots + 1 and not w.has_ammo(), "Voltaico: no dispara antes de 3 s", "%.2f" % w.energy)
+	await _sec(0.8)
+	check(w.has_ammo(), "Voltaico: recargado a los 3 s", "%.2f" % w.energy)
+	for e in [a, b, c, d, far]:
+		_free(e)
+
+
+func test_katana() -> void:
+	await _place_player()
+	var w := await _equip("katana") as KatanaInfernal
+	var a := _dummy("condenado", Vector3(0, 0, 3.8))
+	await _frames(2)
+	_aim_at(_center(a))
+	player.stamina = Player.STAMINA_MAX
+	var hp := a.health
+	var steps: Array = []
+	ctrl.trigger_down()
+	for i in 70:
+		await get_tree().physics_frame
+		if steps.is_empty() or steps.back() != w.last_step or w.swings > steps.size():
+			if w.swings > steps.size():
+				steps.append(w.last_step)
+	ctrl.trigger_up()
+	check(steps.slice(0, 4) == [0, 1, 2, 3], "Katana: combo fijo de 4 golpes en orden al mantener", str(steps))
+	check(_hp_lost(a, hp) >= w.damage[0] + w.damage[1] + w.damage[2] + w.damage[3], "Katana: los 4 golpes hacen daño", "%.0f" % _hp_lost(a, hp))
+	# Parar el combo tras el primer golpe.
+	await _sec(1.0)
+	await _place_player(Vector3(0, 0.05, 6))
+	player.stamina = Player.STAMINA_MAX
+	var sw := w.swings
+	await _tap()
+	check(player.stamina <= Player.STAMINA_MAX - w.stamina_cost + 1.5, "Katana: cada golpe gasta estamina", "%.1f" % player.stamina)
+	await _sec(0.6)
+	check(w.swings == sw + 1, "Katana: soltar tras el 1.er golpe detiene el combo", "%d" % (w.swings - sw))
+	# Impulso hacia delante.
+	await _place_player(Vector3(0, 0.05, 6))
+	player.stamina = Player.STAMINA_MAX
+	_aim_at(Vector3(0, 1.5, -10))
+	await _frames(25)
+	var z0 := player.global_position.z
+	await _tap()
+	await _sec(0.3)
+	check(player.global_position.z < z0 - 0.6, "Katana: cada golpe impulsa hacia delante", "%.2f m" % (z0 - player.global_position.z))
+	# Sin estamina no golpea.
+	await _sec(0.7)
+	player.stamina = 2.0
+	sw = w.swings
+	await _tap()
+	await _frames(3)
+	check(w.swings == sw, "Katana: sin estamina no hay golpe")
+	check(w.mag_size == 0 and not w.uses_energy, "Katana: sin munición ni recarga")
+	if is_instance_valid(a):
+		_free(a)
+
+
+func test_misiles() -> void:
+	await _place_player()
+	var w := await _equip("misiles") as Lanzamisiles
+	var a := _dummy("condenado", Vector3(0, 0, -14))
+	await _frames(2)
+	_aim_at(_center(a))
+	var hp := a.health
+	await _tap()
+	await _sec(1.0)
+	check(w.explosions == 1 and _hp_lost(a, hp) >= w.damage * 0.9, "Misiles: explosión con muchísimo daño", "%.0f, explosiones %d, jugador %s, enemigo %s" % [_hp_lost(a, hp), w.explosions, player.global_position, a.global_position])
+	check(a.is_staggered() or a._knock.length() > 1.0, "Misiles: la explosión derriba al enemigo")
+	await _sec(2.5)
+	var shots := ctrl.shots_fired
+	await _tap()
+	check(ctrl.shots_fired == shots, "Misiles: no dispara antes de 4 s")
+	await _sec(0.8)
+	check(w.has_ammo(), "Misiles: recarga de 4 s", "%.2f" % w.energy)
+	_free(a)
+	# Corrección ligera: un enemigo algo apartado del camino recibe el misil.
+	var b := _dummy("condenado", Vector3(2.2, 0, -16))
+	await _frames(2)
+	_aim_at(Vector3(0, 1.5, -40))
+	hp = b.health
+	w.steer_total = 0.0
+	await _tap()
+	await _sec(1.0)
+	check(w.steer_total > 0.5 and _hp_lost(b, hp) > w.damage * 0.5, "Misiles: corrige un poco hacia un enemigo cerca de su recorrido", "giro %.1f°" % w.steer_total)
+	_free(b)
+	# Pero no persigue: un enemigo muy a un lado no desvía el misil.
+	await _sec(4.2)
+	var c := _dummy("condenado", Vector3(12, 0, -8))
+	await _frames(2)
+	_aim_at(Vector3(0, 1.5, -40))
+	hp = c.health
+	w.steer_total = 0.0
+	await _tap()
+	await _sec(1.4)
+	check(w.steer_total < 0.01 and c.health == hp, "Misiles: no persiguen a enemigos fuera de su camino")
+	_free(c)
+
+
+func test_minigun() -> void:
+	await _place_player()
+	var other := WeaponRegistry.create("voltaico")
+	var base_speed := player.move_speed()
+	var w := await _equip("minigun") as MinigunDoble
+	var a := _dummy("condenado", Vector3(0, 0, -8))
+	await _frames(2)
+	_aim_at(_center(a))
+	var shots := ctrl.shots_fired
+	ctrl.trigger_down()
+	await _frames(3)
+	var early := ctrl.shots_fired - shots
+	await _sec(1.0)
+	var one := ctrl.shots_fired - shots
+	check(early == 0 and one >= 10, "Minigun: arranca girando y luego dispara muchísimo", "%d al inicio, %d en 1 s" % [early, one])
+	await _sec(4.6)
+	check(w.overheated, "Minigun: se sobrecalienta tras ~5 s de fuego", "calor %.2f" % w.heat)
 	shots = ctrl.shots_fired
+	await _sec(0.5)
+	check(ctrl.shots_fired == shots, "Minigun: sobrecalentada no dispara")
+	ctrl.trigger_up()
+	await _sec(1.9)
+	check(w.overheated, "Minigun: sigue bloqueada mientras se enfría")
+	await _sec(0.9)
+	check(not w.overheated, "Minigun: enfriada a los ~3 s")
+	check(w.mag_size == 0 and w.ammo_text() == "∞", "Minigun: munición ilimitada")
+	check(player.move_speed() < base_speed * 0.9 and player.move_speed() > base_speed * 0.7, "Minigun: reduce un poco la velocidad", "%.1f -> %.1f" % [base_speed, player.move_speed()])
+	check(not player.weapon_allows_wallrun(), "Minigun: no se puede correr por las paredes")
+	# Deslizamiento mucho más lento que con otra arma.
+	player.move_input = Vector2(0, -1)
+	await _sec(0.5)
+	player.start_slide()
+	var slow := player.slide_peak
+	player.stop_slide()
+	ctrl.weapons = [other]
+	ctrl.current = 0
+	await _sec(0.6)
+	player.start_slide()
+	var fast := player.slide_peak
+	player.stop_slide()
+	player.move_input = Vector2.ZERO
+	check(slow < fast - 5.0, "Minigun: el deslizamiento es mucho más lento", "%.1f vs %.1f" % [slow, fast])
+	_free(a)
+
+
+func test_cola() -> void:
+	await _place_player()
+	var w := await _equip("cola") as BurstCola
+	var a := _dummy("condenado", Vector3(0, 0, -7), 80.0)
+	var near := _dummy("desgarrador", Vector3(2.2, 0, -7), 2000.0)
+	await _frames(2)
+	_aim_at(_center(a))
+	ctrl.trigger_down()
+	var swelled := false
+	for i in 120:
+		await get_tree().physics_frame
+		if is_instance_valid(a) and a.alive and is_instance_valid(a.visual) and a.visual.scale.x > 1.05:
+			swelled = true
+		if w.pops > 0:
+			break
+	ctrl.trigger_up()
+	await _sec(0.5)
+	check(swelled, "Burst Cola: los impactos hinchan al enemigo (presión)")
+	check(w.pops >= 1 and (not is_instance_valid(a) or not a.alive), "Burst Cola: al llegar al límite revienta (el pequeño muere)", "reventones %d" % w.pops)
+	check(near.health < near.max_health, "Burst Cola: la explosión daña a los de alrededor")
+	# Reacción en cadena.
+	var b := _dummy("condenado", Vector3(-1, 0, -9), 80.0)
+	var c := _dummy("condenado", Vector3(1, 0, -9), 80.0)
+	await _frames(2)
+	w.add_pressure(ctrl, c, w.threshold(c) - 2.0)
+	var pops := w.pops
+	w.add_pressure(ctrl, b, w.threshold(b))
+	await _sec(1.0)
+	check(w.pops >= pops + 2 and w.chain_pops >= 1, "Burst Cola: puede provocar reacciones en cadena", "%d reventones, cadena %d" % [w.pops - pops, w.chain_pops])
+	# Grandes: daño y empuje, no mueren de golpe.
+	var big := _dummy("juggernaut", Vector3(0, 0, -9), 650.0)
+	await _frames(2)
+	w.add_pressure(ctrl, big, w.threshold(big))
+	await _sec(0.8)
+	check(is_instance_valid(big) and big.alive and big.health < 650.0, "Burst Cola: los grandes reciben daño pero aguantan", "%.0f" % big.health)
+	# Depósito: al vaciarse tarda 3 s en rellenarse.
+	w.refill()
+	_aim_at(Vector3(0, 1, -30))
+	ctrl.trigger_down()
+	await _sec(4.2)
+	ctrl.trigger_up()
+	check(not w.has_ammo(), "Burst Cola: el depósito se vacía y bloquea el disparo")
+	await _sec(2.0)
+	check(not w.has_ammo(), "Burst Cola: no dispara a medio rellenar")
+	await _sec(1.4)
+	check(w.has_ammo(), "Burst Cola: depósito lleno de nuevo a los ~3 s", "%.2f" % w.energy)
+	for e in [near, big]:
+		_free(e)
+
+
+func test_matadora() -> void:
+	await _place_player()
+	var w := await _equip("matadora") as Matadora
+	var a := _dummy("condenado", Vector3(0, 0, -4))
+	await _frames(2)
+	_aim_at(_center(a))
+	var hp := a.health
+	await _tap()
+	await _frames(2)
+	check(w.last_pellet_hits == 8 and absf(_hp_lost(a, hp) - 8.0 * w.pellet_damage) < 1.0, "Matadora: 8 proyectiles grandes por disparo", "%d impactos, %.0f" % [w.last_pellet_hits, _hp_lost(a, hp)])
+	_free(a)
+	var far := _dummy("verdugo", Vector3(0, 0, -30))
+	await _frames(2)
+	_aim_at(_center(far))
 	await _sec(1.0)
 	await _tap()
-	check(ctrl.shots_fired == shots, "Voltaico: cadencia muy baja (no dispara con la batería a medias)")
-	await _sec(3.0)
-	check(w.has_ammo(), "Voltaico: la batería se recarga sola", "%.2f" % w.energy)
+	await _frames(2)
+	check(w.last_pellet_hits == 8, "Matadora: sin dispersión, los 8 siguen juntos a 30 m", "%d" % w.last_pellet_hits)
+	_free(far)
+	# Motosierra con el botón especial.
+	var hud: Hud = main.hud
+	var sb := hud.special_button
+	check(sb.shown(), "Matadora: aparece el botón especial")
+	var c := _dummy("condenado", Vector3(0, 0, 4.0))
+	await _frames(2)
+	_aim_at(_center(c))
+	sb.touch_down(7, sb.center)
+	sb.touch_up(7, sb.center)
+	check(w.mode == Matadora.Mode.PULLING, "Matadora: el especial tira de la cuerda de arranque")
+	var shots := ctrl.shots_fired
 	await _tap()
-	check(ctrl.shots_fired == shots + 1, "Voltaico: recargado vuelve a disparar")
+	check(ctrl.shots_fired == shots, "Matadora: mientras arranca no dispara")
+	await _sec(0.5)
+	check(w.is_saw(), "Matadora: la motosierra se pone en marcha")
+	hp = c.health
+	await _sec(0.5)
+	check(c.health == hp, "Matadora: en marcha sin atacar no corta")
+	ctrl.trigger_down()
+	await _sec(1.0)
+	check(w.revving and _hp_lost(c, hp) > 60.0, "Matadora: al atacar la cadena acelera y corta", "%.0f" % _hp_lost(c, hp))
+	ctrl.trigger_up()
+	ctrl.special()
+	await _sec(0.35)
+	check(w.mode == Matadora.Mode.SHOTGUN and not w.automatic, "Matadora: el especial de nuevo suelta el mango y vuelve a la escopeta")
+	_free(c)
+
+
+func test_infierno() -> void:
+	await _place_player()
+	var w := await _equip("infierno") as InfiernoLiquido
+	var a := _dummy("condenado", Vector3(-2.5, 0, -1))
+	var b := _dummy("condenado", Vector3(0, 0, -2), 5000.0, false)
+	var c := _dummy("condenado", Vector3(2.5, 0, -1))
+	var armored := _dummy("verdugo", Vector3(0, 0, -5))
+	var out := _dummy("condenado", Vector3(0, 0, -20))
+	await _frames(2)
+	_aim_at(Vector3(0, 1.2, -3))
+	var hp := [a.health, b.health, c.health, armored.health, out.health]
+	var b_pos := b.global_position
+	await _tap()
+	await _frames(2)
+	var hits := 0
 	for e in [a, b, c]:
+		if e.health < 5000.0:
+			hits += 1
+	check(hits == 3 and armored.health < hp[3], "Infierno: la llamarada alcanza a varios a la vez", "%d" % hits)
+	check(out.health == hp[4], "Infierno: alcance corto-medio (no llega a 20 m)")
+	check(_hp_lost(a, hp[0]) >= w.initial_damage * 0.95, "Infierno: daño inicial elevado", "%.0f" % _hp_lost(a, hp[0]))
+	check(_hp_lost(armored, hp[3]) < _hp_lost(a, hp[0]) * 0.6, "Infierno: menos eficaz contra blindados", "%.0f vs %.0f" % [_hp_lost(armored, hp[3]), _hp_lost(a, hp[0])])
+	check(b.is_staggered(), "Infierno: deja inmovilizados a los alcanzados")
+	var mid := a.health
+	await _sec(1.2)
+	check(b.global_position.distance_to(b_pos) < 0.3, "Infierno: no los empuja ni se mueven mientras arden", "%.2f m" % b.global_position.distance_to(b_pos))
+	check(a.health < mid - w.burn_dps * 0.8, "Infierno: siguen quemándose después", "%.0f" % (mid - a.health))
+	await _sec(2.4)
+	var after := a.health
+	await _sec(0.6)
+	check(a.health == after, "Infierno: la quemadura dura unos 3 s")
+	var shots := ctrl.shots_fired
+	await _tap()
+	check(ctrl.shots_fired == shots, "Infierno: la presión tarda en volver (no dispara antes de 5 s)")
+	await _sec(1.3)
+	check(w.has_ammo(), "Infierno: presión recuperada a los ~5 s", "%.2f" % w.energy)
+	for e in [a, b, c, armored, out]:
 		_free(e)
+
+
+func test_hojas() -> void:
+	await _place_player()
+	var w := await _equip("hojas") as HojasGemelas
+	var a := _dummy("condenado", Vector3(0, 0, 3.6))
+	await _frames(2)
+	_aim_at(_center(a))
+	var hp := a.health
+	var sw := w.slashes
+	ctrl.trigger_down()
+	await _sec(1.0)
+	ctrl.trigger_up()
+	check(w.slashes - sw >= 6 and _hp_lost(a, hp) >= w.damage * 6.0, "Hojas: tajos rapidísimos encadenados", "%d tajos" % (w.slashes - sw))
+	_free(a)
+	var hud: Hud = main.hud
+	check(hud.special_button.shown(), "Hojas: aparece el botón especial")
+	var t := _dummy("condenado", Vector3(0, 0, -10))
+	await _frames(2)
+	_aim_at(_center(t))
+	hp = t.health
+	ctrl.special()
+	check(w.state == HojasGemelas.Spikes.OUT, "Hojas: el especial lanza las cuatro púas")
+	await _sec(0.8)
+	var out_dmg := _hp_lost(t, hp)
+	check(w.spike_hits == 4 and out_dmg >= w.spike_damage * 3.9, "Hojas: las púas hieren a lo que atraviesan", "%d impactos" % w.spike_hits)
+	ctrl.special()
+	check(w.state == HojasGemelas.Spikes.RETURNING, "Hojas: el especial otra vez las hace volver")
+	await _sec(1.0)
+	check(w.return_hits >= 4, "Hojas: también hieren al volver", "%d" % w.return_hits)
+	check(w.state == HojasGemelas.Spikes.COOLDOWN, "Hojas: al volver todas entra en recarga")
+	ctrl.special()
+	check(w.state == HojasGemelas.Spikes.COOLDOWN, "Hojas: durante la recarga el especial no hace nada")
+	await _sec(5.0)
+	check(w.state == HojasGemelas.Spikes.COOLDOWN, "Hojas: la recarga dura unos 6 s")
+	await _sec(1.2)
+	check(w.state == HojasGemelas.Spikes.READY, "Hojas: lista de nuevo")
+	_free(t)
 
 
 func test_switching() -> void:
 	await _place_player()
-	var s = get_node("/root/Settings")
-	var ws: Array[Weapon] = [WeaponRegistry.create("revolver"), WeaponRegistry.create("espada"), WeaponRegistry.create("lanzador"), WeaponRegistry.create("sierra")]
+	var ws: Array[Weapon] = [WeaponRegistry.create("voltaico"), WeaponRegistry.create("katana"), WeaponRegistry.create("cola"), WeaponRegistry.create("matadora")]
 	for w in ws:
 		w.refill()
 	ctrl.weapons = ws
 	ctrl.current = 0
 	ctrl.weapon_changed.emit(0)
 	await _frames(12)
-	# Cambiar en carrera no frena.
 	player.move_input = Vector2(0, -1)
 	await _sec(0.5)
 	var v0 := Vector2(player.velocity.x, player.velocity.z).length()
-	var errors := 0
 	for i in 12:
 		ctrl.select(i % 4)
 		await _frames(3)
 	var v1 := Vector2(player.velocity.x, player.velocity.z).length()
 	player.move_input = Vector2.ZERO
-	check(v1 >= v0 * 0.9, "Cambio de arma: no frena el movimiento", "%.1f -> %.1f" % [v0, v1])
-	# Disparar justo después de cambiar.
+	check(v1 >= v0 * 0.9, "Cambio de arma: fluido, no frena el movimiento", "%.1f -> %.1f" % [v0, v1])
 	ctrl.select(0)
 	ctrl.cooldown = 0.0
 	var shots := ctrl.shots_fired
 	ctrl.trigger_down()
 	ctrl.trigger_up()
 	check(ctrl.shots_fired == shots + 1, "Cambio de arma: se puede disparar al instante")
-	# Cambiar cancela la recarga (y no la completa en otra arma).
-	var r := ws[0]
-	r.mag = 1
-	r.start_reload()
-	ctrl.select(1)
-	await _sec(1.5)
-	check(r.mag == 1, "Cambio de arma: cancela la recarga", "%d" % r.mag)
-	# Combinar: saltar y deslizar mientras se ataca con cuerpo a cuerpo.
-	ctrl.select(1)
-	ctrl.trigger_down()
-	player.request_jump()
-	await _sec(0.2)
-	check(not player.is_on_floor() or player.velocity.y > 0.0, "Combinado: se puede saltar mientras atacas")
-	ctrl.trigger_up()
-	await _sec(1.0)
-	errors = 0
-	check(errors == 0, "Combinado: sin errores al alternar armas")
+	# La Matadora en modo sierra vuelve a escopeta al guardarla; el botón especial se oculta.
+	ctrl.select(3)
+	ctrl.special()
+	await _sec(0.6)
+	var m := ws[3] as Matadora
+	ctrl.select(2)
+	check(m.mode == Matadora.Mode.SHOTGUN, "Cambio de arma: guardar la Matadora para la motosierra")
+	check(not main.hud.special_button.shown() and not main.hud.special_button.hit_test(main.hud.special_button.center), "Cambio de arma: el botón especial solo aparece con las armas que lo usan")
 
 
-func test_ammo_recovery() -> void:
-	await _place_player()
-	var w := await _equip("lanzador")
-	w.mag = 0
-	w.reserve = 0
-	check(w.out_of_ammo(), "Munición: sin balas se indica \"sin munición\"")
-	var shots := ctrl.shots_fired
-	await _tap()
-	check(ctrl.shots_fired == shots, "Munición: sin balas no dispara")
-	await _sec(5.5)
-	check(w.reserve >= 1, "Munición: las pesadas se recuperan solas con el tiempo", "%d" % w.reserve)
-	var before := w.reserve
-	var e := _dummy("condenado", Vector3(0, 0, -6), 5.0)
-	await _frames(2)
-	ctrl.area_damage(e.global_position, 2.0, 500.0)
-	await _frames(2)
-	check(w.reserve > before, "Munición: eliminar enemigos devuelve munición", "%d -> %d" % [before, w.reserve])
-	# Las armas anteriores siguen con munición infinita.
-	var p := WeaponRegistry.create("pulsador")
-	p.refill()
-	check(not p.out_of_ammo() and p.ammo_text() == "" and p.has_ammo(), "Munición: las 4 armas anteriores siguen infinitas")
+func test_combined() -> void:
+	# Disparar/atacar con cada arma mientras saltas y deslizas: nada se bloquea.
+	var bad := []
+	for id in WeaponRegistry.ids():
+		await _place_player()
+		var w := await _equip(id)
+		player.move_input = Vector2(0, -1)
+		await _sec(0.3)
+		player.stamina = Player.STAMINA_MAX
+		ctrl.trigger_down()
+		player.request_jump()
+		await _sec(0.15)
+		var jumped := player.velocity.y > 0.0 or not player.is_on_floor()
+		await _sec(0.6)
+		var slid := player.start_slide()
+		await _sec(0.2)
+		var still := Vector2(player.velocity.x, player.velocity.z).length() > 3.0
+		ctrl.trigger_up()
+		player.stop_slide()
+		player.move_input = Vector2.ZERO
+		if not (jumped and slid and still):
+			bad.append("%s salto=%s desliza=%s=%s" % [id, jumped, slid, still])
+	check(bad.is_empty(), "Combinado: con las 8 armas se puede saltar y deslizar atacando", str(bad))
+	check(WeaponRegistry.create("katana").allow_wallrun and WeaponRegistry.create("hojas").allow_wallrun and not WeaponRegistry.create("minigun").allow_wallrun,
+		"Combinado: solo la Minigun impide correr por las paredes")
 
 
 func test_performance() -> void:
 	await _place_player()
-	await _equip("clavadora")
 	var es: Array = []
 	for i in 6:
 		es.append(_dummy("condenado", Vector3(-6 + i * 2.4, 0, -10)))
 	await _frames(2)
-	_aim_at(Vector3(0, 0.9, -10))
-	ctrl.trigger_down()
-	var total := 0.0
-	var n := 0
-	for i in 120:
-		player.add_look(sin(i * 0.2) * 0.02, 0)
-		await get_tree().physics_frame
-		total += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
-		n += 1
-	ctrl.trigger_up()
-	var ms := total / n
-	check(ms < 4.0, "Rendimiento: 2 s de clavadora contra 6 enemigos, física por debajo de 4 ms/fotograma (PC, sin gráficos)", "%.2f ms" % ms)
-	print("[rendimiento] clavadora + 6 enemigos: %.2f ms por fotograma de física" % ms)
+	var worst := {}
+	for id in ["minigun", "cola", "infierno", "voltaico"]:
+		await _equip(id)
+		_aim_at(Vector3(0, 0.9, -10))
+		ctrl.trigger_down()
+		var total := 0.0
+		for i in 90:
+			player.add_look(sin(i * 0.2) * 0.02, 0)
+			await get_tree().physics_frame
+			total += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+		ctrl.trigger_up()
+		worst[id] = total / 90.0
+	var mx := 0.0
+	for v in worst.values():
+		mx = maxf(mx, v)
+	check(mx < 4.0, "Rendimiento: física por debajo de 4 ms/fotograma con las armas más cargadas contra 6 enemigos (PC, sin gráficos)", str(worst))
+	print("[rendimiento] ", worst)
 	for e in es:
 		_free(e)

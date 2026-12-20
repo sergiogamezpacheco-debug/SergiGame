@@ -92,6 +92,7 @@ func select(index: int) -> void:
 	var old := weapon()
 	if trigger_held:
 		old.trigger_released(self)
+	old.on_unequip(self)
 	current = index
 	cooldown = 0.0
 	buffered_press = 0.0
@@ -112,6 +113,13 @@ func trigger_down() -> void:
 		_fire()
 	elif not w.automatic:
 		buffered_press = PRESS_BUFFER
+
+
+## Botón especial (Matadora, Hojas gemelas).
+func special() -> void:
+	var w := weapon()
+	if w.has_special:
+		w.special_pressed(self)
 
 
 func trigger_up() -> void:

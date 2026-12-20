@@ -257,8 +257,9 @@ func start_slide() -> bool:
 	# y baja rápido hasta una velocidad sostenida mientras se sigue deslizando.
 	var entry := maxf(horiz.length(), move_speed())
 	var cap := _cost("max_speed")
-	slide_peak = minf(entry + _cost("slide_boost"), cap)
-	slide_floor = minf(maxf(entry + _cost("slide_boost") * _cost("slide_sustain"), move_speed() + SLIDE_OVER_RUN), slide_peak)
+	var smult: float = weapons.weapon().slide_mult if weapons and weapons.count() > 0 else 1.0
+	slide_peak = minf(entry + _cost("slide_boost") * smult, cap)
+	slide_floor = minf(maxf(entry + _cost("slide_boost") * _cost("slide_sustain") * smult, move_speed() + SLIDE_OVER_RUN * smult), slide_peak)
 	slide_speed = slide_peak
 	_slide_elapsed = 0.0
 	is_sliding = true
@@ -306,6 +307,8 @@ static func is_wallrun_surface(collider: Object, normal: Vector3) -> bool:
 
 func _try_start_wallrun() -> void:
 	if is_wall_running or is_on_floor() or stamina < STAMINA_MIN_START or is_sliding or _exhausted_lock:
+		return
+	if not weapon_allows_wallrun():
 		return
 	for i in get_slide_collision_count():
 		var col := get_slide_collision(i)
@@ -397,11 +400,20 @@ func _end_wallrun(reason: String, detach: bool) -> void:
 
 ## Velocidad de correr (ajustable en el menú).
 func move_speed() -> float:
-	return _cost("move_speed")
+	return _cost("move_speed") * weapon_move_mult()
 
 
 func walk_speed() -> float:
-	return _cost("walk_speed")
+	return _cost("walk_speed") * weapon_move_mult()
+
+
+## Las armas pesadas (Minigun) frenan un poco, impiden la pared y acortan el deslizamiento.
+func weapon_move_mult() -> float:
+	return weapons.weapon().move_mult if weapons and weapons.count() > 0 else 1.0
+
+
+func weapon_allows_wallrun() -> bool:
+	return weapons.weapon().allow_wallrun if weapons and weapons.count() > 0 else true
 
 
 ## Velocidad objetivo según cuánto se empuja el joystick: caminar proporcional y, al llevarlo
@@ -486,6 +498,22 @@ func apply_impulse(v: Vector3) -> void:
 	if v.y > 0.0:
 		time_since_floor = COYOTE_TIME + 1.0
 	_grant_bonus(Vector2(velocity.x, velocity.z).length())
+
+
+## Embestida corta de un ataque cuerpo a cuerpo (Katana): avanza en esa dirección durante
+## `time` segundos aunque no se toque el joystick, sin quitar el control.
+var _lunge_t := 0.0
+var _lunge_dir := Vector2.ZERO
+var _lunge_speed := 0.0
+
+
+func lunge(dir: Vector3, speed: float, time := 0.18) -> void:
+	var d := Vector2(dir.x, dir.z)
+	if d.length() < 0.01:
+		return
+	_lunge_dir = d.normalized()
+	_lunge_speed = speed
+	_lunge_t = time
 
 
 func add_shake(amount: float) -> void:
@@ -631,6 +659,11 @@ func _move_free(delta: float) -> void:
 				elif not jump_momentum:
 					spd = move_toward(spd, target, maxf(_cost("over_speed_decel"), _bonus_drop_rate()) * delta)
 			h = dir * spd
+	if _lunge_t > 0.0:
+		_lunge_t -= delta
+		var along := h.dot(_lunge_dir)
+		if along < _lunge_speed:
+			h += _lunge_dir * (_lunge_speed - along)
 	if h.length() > _cost("max_speed"):
 		h = h.normalized() * _cost("max_speed")
 	velocity.x = h.x

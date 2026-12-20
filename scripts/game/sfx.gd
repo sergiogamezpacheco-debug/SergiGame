@@ -4,7 +4,7 @@ extends Node
 ## así no se crea ni destruye nada durante el combate.
 
 const RATE := 22050
-const VOICES := 12
+const VOICES := 14
 
 var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
@@ -70,6 +70,25 @@ func _ready() -> void:
 	_make("jugg_roar", 1.1, 95, 55, 0.45, 1.8, 0.95)         # Juggernaut: rugido del último asalto
 	_make("stomp", 0.5, 70, 35, 0.6, 5.0, 1.0)               # pisotón
 	_make("creature_death", 0.45, 260, 70, 0.6, 6.5, 0.7)
+	# Arsenal oficial
+	_make("rail_chain", 0.18, 3200, 900, 0.5, 14.0, 0.5)     # salto del rayo a otro enemigo
+	_make("katana", 0.16, 900, 2600, 0.7, 16.0, 0.55)       # tajo de la katana
+	_make("katana_fire", 0.3, 200, 90, 0.85, 7.0, 0.4)      # rastro de fuego
+	_make("missile", 0.4, 160, 520, 0.7, 4.0, 0.75)          # salida del misil
+	_make("big_boom", 0.9, 90, 25, 0.85, 3.2, 1.0)           # explosión del misil
+	_make("titan_wake", 1.0, 40, 420, 0.3, 0.9, 0.95)        # Minigun: arranque mecánico enorme
+	_make("minigun_p", 0.05, 600, 260, 0.65, 50.0, 0.45)     # cada disparo de tu minigun
+	_make("cola_shot", 0.09, 420, 900, 0.3, 22.0, 0.45)      # bola de refresco
+	_make("cola_fizz", 0.35, 3000, 5000, 0.95, 6.0, 0.35)    # burbujeo
+	_make("cola_pop", 0.45, 240, 60, 0.9, 6.0, 0.95)         # el enemigo revienta
+	_make("matadora", 0.3, 180, 50, 0.85, 9.0, 0.9)          # escopeta de 8 balas
+	_make("cord_pull", 0.35, 300, 1200, 0.6, 5.0, 0.5)       # tirón de la cuerda de arranque
+	_make("chainsaw_idle", 0.2, 95, 110, 0.55, 1.5, 0.35)    # motosierra en marcha
+	_make("chainsaw_rev", 0.2, 180, 420, 0.6, 2.0, 0.55)     # motosierra acelerando
+	_make("flame", 0.8, 120, 60, 0.95, 2.6, 0.85)            # llamarada
+	_make("blade", 0.1, 1800, 3400, 0.6, 26.0, 0.45)         # hoja gemela
+	_make("blade_launch", 0.25, 700, 2400, 0.5, 9.0, 0.55)   # salen las púas
+	_make("blade_return", 0.3, 2200, 700, 0.5, 7.0, 0.5)     # vuelven las púas
 
 
 func play(name: String, pitch := 1.0, volume_db := 0.0) -> void:

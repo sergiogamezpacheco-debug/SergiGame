@@ -23,7 +23,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	var settings := get_node("/root/Settings")
 	settings.values["tutorial_done"] = true
-	settings.values["favorite_weapons"] = ["pulsador"]
+	settings.values["favorite_weapons"] = ["voltaico"]
 	MainMenu.scene_changer = func(_p: String) -> void: pass
 	menu = load("res://menu.tscn").instantiate()
 	get_tree().root.add_child(menu)

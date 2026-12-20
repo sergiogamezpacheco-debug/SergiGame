@@ -16,6 +16,7 @@ var player: Player
 var right: Node3D        # mano derecha (empuñadura) + antebrazo
 var left: Node3D         # mano izquierda + antebrazo
 var weapon_root: Node3D  # modelo del arma actual
+var left_weapon_root: Node3D  # parte del arma en la mano izquierda (Hojas gemelas)
 var stamina_lights: Array[MeshInstance3D] = []
 
 # Estado observable (también lo usan las pruebas).
@@ -56,6 +57,8 @@ func setup(p: Player) -> void:
 		stamina_lights.append(l)
 	weapon_root = Node3D.new()
 	right.add_child(weapon_root)
+	left_weapon_root = Node3D.new()
+	left.add_child(left_weapon_root)
 	_build_weapon()
 	player.weapons.fired.connect(_on_fired)
 	player.weapons.weapon_changed.connect(_on_weapon_changed)
@@ -88,9 +91,14 @@ func _arm(side: float, heat_mat: Material) -> Node3D:
 func _build_weapon() -> void:
 	for c in weapon_root.get_children():
 		c.queue_free()
+	for c in left_weapon_root.get_children():
+		c.queue_free()
 	var w := player.weapons.weapon()
 	var model := Node3D.new()
 	weapon_root.add_child(model)
+	var lmodel := Node3D.new()
+	left_weapon_root.add_child(lmodel)
+	model.set_meta("left", lmodel)
 	w.vm = model
 	w.build_view_model(model)
 
@@ -144,6 +152,8 @@ func _process(delta: float) -> void:
 
 	# Destino de cada mano según la acción.
 	var l_target := LEFT_SUPPORT if w.two_handed else LEFT_REST
+	if w.dual:
+		l_target = Vector3(-RIGHT_REST.x, RIGHT_REST.y, RIGHT_REST.z)
 	var r_target := RIGHT_REST
 	var l_rot := Vector3.ZERO
 	var r_rot := Vector3.ZERO

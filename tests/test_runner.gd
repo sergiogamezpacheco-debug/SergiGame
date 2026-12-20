@@ -25,6 +25,10 @@ func _run() -> void:
 	var settings = get_tree().root.get_node("/root/Settings")
 	settings.reset_all()
 	settings.values["tutorial_done"] = true
+	# Armas para estas pruebas: 0 semiautomática (Matadora), 1 cuerpo a cuerpo (Katana),
+	# 2 automática (Burst Cola), 3 explosiva (Lanzamisiles).
+	settings.values["equipped_weapons"] = ["matadora", "katana", "cola", "misiles"]
+	settings.values["favorite_weapons"] = ["matadora", "katana", "cola", "misiles"]
 	load("res://scripts/main.gd").auto_start_combat = false
 	load("res://scripts/main.gd").level_kind = "test"
 	main = load("res://main.tscn").instantiate()
@@ -216,25 +220,26 @@ func test_camera_drag_and_fire_same_finger() -> void:
 
 func test_semi_auto_one_shot_per_tap() -> void:
 	await _reset_player()
-	player.weapons.select(0)  # pistola (semi)
+	player.weapons.select(0)  # Matadora (semi)
 	var p := look_point()
 	var s0 := player.weapons.shots_fired
 	touch(1, p, true)
 	await _sec(0.6)
 	touch(1, p, false)
 	check(player.weapons.shots_fired == s0 + 1, "Semiautomática: mantener pulsado = 1 disparo", "disparos=%d" % (player.weapons.shots_fired - s0))
+	await _sec(0.6)
 	s0 = player.weapons.shots_fired
 	for i in 3:
 		touch(1, p, true)
 		await _hold()
 		touch(1, p, false)
-		await _sec(0.1)
+		await _sec(0.85)  # la Matadora dispara 1,25 veces por segundo
 	check(player.weapons.shots_fired == s0 + 3, "Semiautomática: 3 pulsaciones mantenidas = 3 disparos", "disparos=%d" % (player.weapons.shots_fired - s0))
 
 
 func test_automatic_continuous() -> void:
 	await _reset_player()
-	player.weapons.select(2)  # fusil (auto, 12/s)
+	player.weapons.select(2)  # Burst Cola (auto, 8/s)
 	var p := look_point()
 	var s0 := player.weapons.shots_fired
 	touch(1, p, true)
@@ -305,7 +310,7 @@ func test_weapon_wheel_select_and_cancel() -> void:
 	var c := w.center
 	touch(3, c, true)
 	check(w.open, "Rueda: se abre al instante al pulsar")
-	# Arrastrar hacia la ranura del arma 2 (fusil).
+	# Arrastrar hacia la ranura del arma 2 (Burst Cola).
 	var target := w.slot_position(2)
 	var dir := (target - w.wheel_center).normalized() * w.wheel_radius() * 0.6
 	drag(3, c + dir, dir)
@@ -374,7 +379,7 @@ func test_press_release_same_frame() -> void:
 	touch(1, look_point(), false)
 	check(player.weapons.shots_fired == s0, "Automática: un toque rápido no dispara (sin disparos accidentales)")
 	player.weapons.select(0)
-	await _sec(0.3)
+	await _sec(0.85)
 	s0 = player.weapons.shots_fired
 	# Pulsación mantenida que termina antes de que llegue el siguiente fotograma: no se pierde.
 	touch(1, look_point(), true)
@@ -483,7 +488,7 @@ func _look_swipe(dir_x: float) -> Dictionary:
 
 func test_p3_1_look_left_no_fire() -> void:
 	await _reset_player()
-	var r := await _look_swipe(-1.0)  # con pistola (semi): arrastrar nunca dispara
+	var r := await _look_swipe(-1.0)  # con la Matadora (semi): arrastrar nunca dispara
 	check(r["dyaw"] > 0.3 and r["shots"] == 0 and r["gesture"] == LookFireZone.Gesture.LOOK,
 		"P3-1a: mirar a la izquierda sin disparar (giro %.0f°, %d disparos)" % [rad_to_deg(r["dyaw"]), r["shots"]])
 
@@ -882,15 +887,17 @@ func test_p4_1_all_weapons_fire() -> void:
 	await _clear_enemies()
 	var names: Array[String] = []
 	for i in player.weapons.count():
-		var e := _spawn_frozen("condenado", Vector3(0, 0, -2))
-		await _frames(2)
 		player.weapons.select(i)
+		# Cuerpo a cuerpo: el enemigo justo delante; a distancia, a unos metros.
+		var zpos := player.global_position.z - 2.2 if player.weapons.weapon().is_melee() else -2.0
+		var e := _spawn_frozen("condenado", Vector3(0, 0, zpos))
+		await _frames(2)
 		player.weapons.cooldown = 0.0
 		_aim_at(e.global_position + Vector3(0, 0.9, 0))
 		var s0 := player.weapons.shots_fired
 		await _fire_hold(0.45)
-		if player.weapons.weapon() is MorteroAdhesivo:
-			await _sec(1.3)  # vuelo + mecha
+		if player.weapons.weapon() is Lanzamisiles:
+			await _sec(0.6)  # vuelo del misil
 		var w := player.weapons.weapon()
 		var ok := player.weapons.shots_fired > s0 and (not is_instance_valid(e) or e.damage_taken > 0.0)
 		names.append("%s %s" % [w.display_name, "OK" if ok else "FALLO"])
@@ -977,25 +984,40 @@ func test_p4_3b_dodge() -> void:
 func test_p4_4_enemies_take_damage() -> void:
 	await _reset_player()
 	await _clear_enemies()
+	# Arma de precisión para medir el daño: el Cañón voltaico (un rayo, sin dispersión).
+	# Se le llena la batería antes de cada disparo para no esperar su recarga de 3 s.
+	var saved: Weapon = player.weapons.weapons[0]
+	var volt := WeaponRegistry.create("voltaico") as CanonVoltaico
+	volt.refill()
+	player.weapons.weapons[0] = volt
+	player.weapons.select(1)
 	player.weapons.select(0)
+	var dmg := volt.damage
 	# Cabeza (punto débil) frente a cuerpo.
 	var e := _spawn_frozen("condenado", Vector3(0, 0, -2))
+	e.max_health = 5000.0
+	e.health = 5000.0
 	var killed := [false]
 	e.killed.connect(func(_x): killed[0] = true)
 	await _frames(2)
 	_aim_at(e.global_position + Vector3(0, 0.9, 0))
+	volt.energy = 1.0
 	await _fire_hold(0.4)
 	var body := e.damage_taken
 	await _sec(0.3)
 	_aim_at(e.global_position + Vector3(0, 1.72, 0))
 	var before := e.damage_taken
+	volt.energy = 1.0
+	player.weapons.cooldown = 0.0
 	await _fire_hold(0.4)
 	var head := e.damage_taken - before
 	check(body > 0.0 and head >= body * 1.9, "P4-4: el punto débil hace daño crítico (cuerpo %.0f, cabeza %.0f)" % [body, head])
 	# Muerte: animación corta y desaparece.
+	e.health = 300.0
 	for k in 6:
 		if not is_instance_valid(e) or not e.alive:
 			break
+		volt.energy = 1.0
 		player.weapons.cooldown = 0.0
 		await _fire_hold(0.35)
 		await _sec(0.26)
@@ -1004,28 +1026,34 @@ func test_p4_4_enemies_take_damage() -> void:
 	# Blindaje del Verdugo: el cuerpo recibe poco daño; el núcleo del pecho, crítico.
 	var b := _spawn_frozen("verdugo", Vector3(0, 0, -4))
 	b.rotation.y = PI  # mira al jugador
+	b.max_health = 5000.0
+	b.health = 5000.0
 	await _frames(2)
 	_aim_at(b.global_position + Vector3(0.55, 1.0, 0))
+	volt.energy = 1.0
+	player.weapons.cooldown = 0.0
 	await _fire_hold(0.4)
 	var armored := b.damage_taken
 	_aim_at(b.global_transform * Vector3(0, 1.85, -0.55))
+	volt.energy = 1.0
 	player.weapons.cooldown = 0.0
 	await _fire_hold(0.4)
 	var core := b.damage_taken - armored
-	check(armored > 0.0 and armored <= 25.0 * 0.36 and core >= 25.0 * 2.4, "P4-4: el blindaje del Verdugo reduce el daño y el núcleo del pecho recibe crítico (%.1f / %.1f)" % [armored, core])
+	check(armored > 0.0 and armored <= dmg * 0.36 and core >= dmg * 2.4, "P4-4: el blindaje del Verdugo reduce el daño y el núcleo del pecho recibe crítico (%.1f / %.1f)" % [armored, core])
+	player.weapons.weapons[0] = saved
 	# Las explosiones también le dañan (reducidas por el blindaje).
 	player.weapons.select(3)
 	player.weapons.cooldown = 0.0
 	var before_m := b.damage_taken
 	_aim_at(b.global_position + Vector3(0, 1.2, 0))
 	await _fire_hold(0.4)
-	await _sec(1.4)
-	check(b.damage_taken > before_m, "P4-4: la explosión del Mortero daña al Verdugo (%.0f)" % (b.damage_taken - before_m))
+	await _sec(1.0)
+	check(b.damage_taken > before_m, "P4-4: la explosión del misil daña al Verdugo (%.0f)" % (b.damage_taken - before_m))
 	await _clear_enemies()
 
 
 func test_p4_5_fire_while_moving() -> void:
-	# Deslizándose: Cadena contra un enemigo delante.
+	# Deslizándose: Burst Cola contra un enemigo delante.
 	await _reset_player()
 	await _clear_enemies()
 	var e := _spawn_frozen("verdugo", Vector3(0, 0, -14))
@@ -1048,7 +1076,7 @@ func test_p4_5_fire_while_moving() -> void:
 	touch(2, jump_center(), false)
 	touch(0, c, false)
 	check(sliding and dmg > 0.0, "P4-5: disparar mientras te deslizas (%.0f de daño)" % dmg)
-	# Saltando: el Pulsador hace +50 % en el aire.
+	# Saltando: un tiro de Matadora en el aire.
 	await _reset_player()
 	await _clear_enemies()
 	var t := _spawn_frozen("verdugo", Vector3(0, 0, -6))
@@ -1061,13 +1089,13 @@ func test_p4_5_fire_while_moving() -> void:
 	touch(1, look_point(), true)
 	touch(1, look_point(), false)  # toque rápido: un tiro (semiautomática)
 	var air := t.damage_taken
-	check(not player.is_on_floor() and is_equal_approx(air, 25.0 * 1.5 * 2.5), "P4-5: saltar y disparar; Pulsador con bonus en el aire (%.1f de daño)" % air)
+	check(not player.is_on_floor() and air > 0.0, "P4-5: saltar y disparar en el aire (%.1f de daño)" % air)
 	# Corriendo por la pared.
 	await _place_at_wall()
 	await _clear_enemies()
 	var w := _spawn_frozen("verdugo", Vector3(-17, 0, -26))
 	var ok := await _start_wallrun()
-	player.weapons.select(2)
+	player.weapons.select(0)  # Matadora: impacto instantáneo
 	var dmg_w := 0.0
 	if ok:
 		touch(1, look_point(), true)
@@ -1355,7 +1383,8 @@ func test_p5_combo_sequence() -> void:
 	touch(1, look_point(), false)
 	touch(0, c, false)
 	var shots := player.weapons.shots_fired - shots0
-	check(slid and wall and switched and firing and shots > 5, "P5-4: deslizar, saltar, wall-run y cambiar de arma en el aire sin dejar de disparar (%d tiros, máx %.1f m/s)" % [shots, max_speed], "slid=%s wall=%s switched=%s firing=%s" % [slid, wall, switched, firing])
+	# Tras cambiar en el aire a la Matadora (semiautomática) mantener el dedo ya no repite tiros.
+	check(slid and wall and switched and firing and shots >= 4, "P5-4: deslizar, saltar, wall-run y cambiar de arma en el aire sin dejar de disparar (%d tiros, máx %.1f m/s)" % [shots, max_speed], "slid=%s wall=%s switched=%s firing=%s" % [slid, wall, switched, firing])
 
 
 ## Miles de pulsaciones aleatorias con hasta 5 dedos; después todo debe seguir respondiendo.

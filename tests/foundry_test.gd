@@ -290,6 +290,7 @@ func test_arms_react() -> void:
 	check(lit == 1, "Brazos: la muñeca muestra la estamina (20 %% = %d de 3 luces)" % lit)
 	player.stamina = Player.STAMINA_MAX
 	# Wall-run con la pared a la izquierda: la mano izquierda se apoya en ella.
+	player.weapons.select(0)  # con la Minigun no se puede correr por la pared
 	var wall: StaticBody3D = level.wallrun_walls[1]  # paralela oeste (x -27.6)
 	var ok := await _try_wallrun(Vector3(-25.6, 0.1, -14.5), Vector3(0, 0, -1), Vector3(1, 0, 0))
 	await _frames(10)

@@ -30,6 +30,8 @@ var sound := "shot_light"
 var kick := 0.05              # sacudida visual de cámara por disparo (no mueve la mira)
 ## Se sujeta con las dos manos (la mano izquierda va al cañón en primera persona).
 var two_handed := false
+## Un arma en cada brazo (Hojas gemelas): la mano izquierda sube igual que la derecha.
+var dual := false
 
 # ------------------------------------------------------------------ munición y energía
 ## Cargador: 0 = sin cargador (munición infinita, nunca recarga), como las 4 primeras armas.
@@ -54,6 +56,12 @@ var energy_locked := false        # se agotó: espera a recuperar el 35 %
 var _since_use := 99.0
 ## El modelo en primera persona (para las animaciones propias del arma).
 var vm: Node3D
+## Botón especial en pantalla (solo aparece con las armas que lo usan: Matadora, Hojas gemelas).
+var has_special := false
+## Movimiento con el arma en la mano (la Minigun pesa): velocidad, carrera por paredes y deslizamiento.
+var move_mult := 1.0
+var allow_wallrun := true
+var slide_mult := 1.0
 
 
 func is_melee() -> bool:
@@ -183,6 +191,25 @@ func trigger_released(_ctrl: WeaponController) -> void:
 
 ## Se llama cada fotograma de física para todas las armas (calor, proyectiles en vuelo...).
 func tick(_ctrl: WeaponController, _delta: float, _trigger_held: bool, _is_current: bool) -> void:
+	pass
+
+
+## Botón especial pulsado (solo si has_special).
+func special_pressed(_ctrl: WeaponController) -> void:
+	pass
+
+
+## Texto del botón especial y si se puede usar ahora (si no, se ve apagado).
+func special_label() -> String:
+	return ""
+
+
+func special_ready() -> bool:
+	return true
+
+
+## Al guardar el arma (cambio de arma): apaga motores, sueltas el gatillo, etc.
+func on_unequip(_ctrl: WeaponController) -> void:
 	pass
 
 

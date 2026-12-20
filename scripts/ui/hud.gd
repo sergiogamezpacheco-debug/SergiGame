@@ -14,6 +14,7 @@ var router: TouchRouter
 var move_stick: MoveStick
 var look_zone: LookFireZone
 var jump_button: JumpSlideButton
+var special_button: SpecialButton
 var wheel: WeaponWheelControl
 var crosshair: Crosshair
 var stamina_bar: StaminaBar
@@ -63,6 +64,9 @@ func setup(p: Player) -> void:
 	jump_button = JumpSlideButton.new()
 	jump_button.player = player
 	router.add_touch_control(jump_button)
+	special_button = SpecialButton.new()
+	special_button.weapons = player.weapons
+	router.add_touch_control(special_button)
 	move_stick = MoveStick.new()
 	move_stick.player = player
 	router.add_touch_control(move_stick)
@@ -465,7 +469,7 @@ func _edit_set(key: String, val: float) -> void:
 
 func _on_edit_selected(c: TouchControl) -> void:
 	_syncing = true
-	var names := {"move": "Joystick de movimiento", "jump": "Botón de salto / deslizamiento", "wheel": "Rueda de armas"}
+	var names := {"move": "Joystick de movimiento", "jump": "Botón de salto / deslizamiento", "wheel": "Rueda de armas", "special": "Botón especial del arma"}
 	if c == null:
 		edit_title.text = "Toca un control para elegirlo y arrástralo para moverlo"
 		edit_scale.editable = false
