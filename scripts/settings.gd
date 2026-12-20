@@ -19,7 +19,7 @@ const PLAYER_PREFS := ["look_sensitivity", "invert_y", "look_mode", "floating_mo
 	"aim_sensitivity", "controls_scale", "quality", "shadows", "effects_level",
 	"master_volume", "music_volume", "sfx_volume", "show_speed", "show_damage_dirs", "show_wave_info",
 	"vibration", "language", "equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test",
-	"last_level", "character_skin", "campaign_progress"]
+	"best_wave_bestias", "last_level", "character_skin", "campaign_progress"]
 
 ## Presets de calidad gráfica: Baja, Media, Alta.
 const QUALITY_PRESETS := [
@@ -94,6 +94,7 @@ const DEFAULTS := {
 	"favorite_weapons": [],
 	"best_wave_foundry": 0,        # progreso: mejor oleada alcanzada en cada nivel
 	"best_wave_test": 0,
+	"best_wave_bestias": 0,       # zona de pruebas de Loupoli, Depredador óseo y Juggernaut
 	"last_level": "foundry",
 	"campaign_progress": {},      # niveles de campaña: {"nivel1": {"done": true, "best_time": 123.4}, ...}
 	"character_skin": "estandar",  # solo existe la apariencia estándar
@@ -220,7 +221,7 @@ func reset_all() -> void:
 ## Restablece solo la configuración: conserva equipamiento, progreso y tutorial.
 func reset_config() -> void:
 	var keep := {}
-	for k in ["equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test", "last_level", "tutorial_done", "character_skin", "campaign_progress"]:
+	for k in ["equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test", "best_wave_bestias", "last_level", "tutorial_done", "character_skin", "campaign_progress"]:
 		keep[k] = values.get(k)
 	reset_all()
 	for k in keep.keys():

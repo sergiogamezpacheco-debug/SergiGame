@@ -22,6 +22,17 @@ const SPAWN_POINTS := [
 	Vector3(34, 0.5, -8), Vector3(30, 0.5, 30), Vector3(-30, 0.5, 30), Vector3(14, 0.5, -36),
 ]
 
+## Zona de pruebas de los tres enemigos principales: primero uno a uno y luego juntos.
+const BEAST_WAVES := [
+	{"loupoli": 1},
+	{"depredador": 2},
+	{"juggernaut": 1},
+	{"loupoli": 1, "depredador": 1},
+	{"loupoli": 1, "depredador": 2, "juggernaut": 1},
+]
+## Oleadas del nivel cargado (por defecto, las de siempre).
+static var wave_list: Array = WAVES
+
 ## Puntos de aparición del nivel cargado (por defecto, los de la sala de pruebas).
 static var spawn_list: Array = SPAWN_POINTS
 
@@ -74,8 +85,8 @@ func _begin_wave(n: int) -> void:
 	wave = n
 	_break = -1.0
 	queue.clear()
-	var def: Dictionary = WAVES[(n - 1) % WAVES.size()]
-	var extra := (n - 1) / WAVES.size()
+	var def: Dictionary = wave_list[(n - 1) % wave_list.size()]
+	var extra := (n - 1) / wave_list.size()
 	for kind in def.keys():
 		for i in int(def[kind]) + extra:
 			queue.append(kind)
@@ -93,6 +104,9 @@ static func create_enemy(kind: String) -> Enemy:
 		"calavera": return Calavera.new()
 		"verdugo": return Verdugo.new()
 		"ejecutor": return Ejecutor.new()
+		"loupoli": return Loupoli.new()
+		"depredador": return DepredadorOseo.new()
+		"juggernaut": return Juggernaut.new()
 	return null
 
 

@@ -10,13 +10,17 @@ extends Node3D
 ##   fireball bola de fuego de la Calavera: grande, con una pequeña explosión
 ##   shell    proyectil pesado del Verdugo: grande, explota en área
 ##   sniper   disparo del Ejecutor: muy rápido y alargado, mucho daño
+##   spine    púa ósea del Depredador óseo: blanca y alargada
+##   minigun  bala de la minigun del Juggernaut: pequeña, roja y rápida
 
-const POOL := 48
+const POOL := 96
 
 const KINDS := {
 	"bullet": {"radius": 0.16, "color": Color(1.0, 0.45, 0.1), "splash": 0.0, "stretch": 2.2},
 	"fireball": {"radius": 0.32, "color": Color(1.0, 0.3, 0.05), "splash": 1.6, "stretch": 1.0},
 	"shell": {"radius": 0.28, "color": Color(1.0, 0.15, 0.1), "splash": 2.4, "stretch": 1.4},
+	"spine": {"radius": 0.1, "color": Color(0.95, 0.9, 0.82), "splash": 0.0, "stretch": 5.0},
+	"minigun": {"radius": 0.08, "color": Color(1.0, 0.25, 0.1), "splash": 0.0, "stretch": 6.0},
 	"sniper": {"radius": 0.09, "color": Color(1.0, 0.1, 0.25), "splash": 0.0, "stretch": 14.0},
 }
 

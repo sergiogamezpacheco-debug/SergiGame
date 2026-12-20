@@ -1,0 +1,53 @@
+extends Node3D
+## Capturas de los enemigos principales sobre fondo gris, desde tres ángulos (revisión visual).
+## Uso: KINDS=loupoli,depredador xvfb-run godot --rendering-driver opengl3 res://tests/capture_beasts.tscn
+
+
+func _ready() -> void:
+	var kinds := OS.get_environment("KINDS")
+	if kinds == "":
+		kinds = "loupoli,depredador,juggernaut"
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.2, 0.2, 0.21)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.6, 0.6, 0.65)
+	e.ambient_light_energy = 0.7
+	e.glow_enabled = true
+	env.environment = e
+	add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, 35, 0)
+	sun.light_energy = 1.1
+	add_child(sun)
+	var floor_mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(40, 40)
+	floor_mi.mesh = pm
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color(0.16, 0.16, 0.17)
+	floor_mi.material_override = fm
+	add_child(floor_mi)
+	var cam := Camera3D.new()
+	cam.fov = 40.0
+	add_child(cam)
+	cam.current = true
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/screens"))
+	for kind in kinds.split(","):
+		var en := Arena.create_enemy(kind)
+		add_child(en)
+		en.global_position = Vector3.ZERO
+		var h := 1.2 if kind != "juggernaut" else 1.8
+		var dist := 5.5 if kind != "juggernaut" else 8.0
+		var views := [Vector3(0.0, 0.25, -1.0), Vector3(-1.0, 0.2, -0.15), Vector3(0.75, 0.45, -0.65)]
+		for i in views.size():
+			var v: Vector3 = views[i].normalized()
+			cam.global_position = Vector3(0, h, 0) + v * dist
+			cam.look_at(Vector3(0, h * 0.8, 0), Vector3.UP)
+			for f in 4:
+				await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("res://build/screens/bestia_%s_%d.png" % [kind, i])
+		en.queue_free()
+		await get_tree().process_frame
+	get_tree().quit()

@@ -17,10 +17,13 @@ func _ready() -> void:
 	# Nivel: la Fundición Ceniza-4 (Fase 6). Las pruebas automáticas usan la sala de pruebas.
 	Enemy.nav_map = RID()
 	Enemy.hazard_boxes = []
-	if level_kind == "test":
+	Arena.wave_list = Arena.WAVES
+	if level_kind == "test" or level_kind == "bestias":
 		level = TestLevel.new()
 		Arena.spawn_list = Arena.SPAWN_POINTS
 		Enemy.doorways = []
+		if level_kind == "bestias":
+			Arena.wave_list = Arena.BEAST_WAVES
 	elif is_campaign():
 		level = create_campaign_level(level_kind)
 		Arena.spawn_list = []
@@ -95,7 +98,8 @@ func _ready() -> void:
 
 ## Las pruebas automáticas lo desactivan para controlar cuándo aparecen enemigos.
 static var auto_start_combat := true
-## "foundry" (mapa de la Fase 6), "test" (sala de pruebas, la usan las pruebas automáticas)
+## "foundry" (mapa de la Fase 6), "test" (sala de pruebas, la usan las pruebas automáticas),
+## "bestias" (sala de pruebas con oleadas de Loupoli, Depredador óseo y Juggernaut)
 ## o un nivel de campaña: "nivel1" Despertar, "nivel2" Fundición, "nivel3" Ciudad condenada.
 static var level_kind := "foundry"
 ## Se abre directamente el editor de controles y al terminar se vuelve al menú.

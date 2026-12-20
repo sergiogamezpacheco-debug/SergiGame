@@ -62,6 +62,13 @@ func _ready() -> void:
 	_make("sniper_charge", 0.30, 1200, 2400, 0.05, 3.0, 0.3)# Ejecutor: apuntando
 	_make("sniper_shot", 0.35, 2600, 120, 0.55, 10.0, 0.9)  # Ejecutor: disparo
 	_make("mech_death", 0.55, 300, 40, 0.7, 5.5, 0.7)
+	_make("beast_screech", 0.4, 1500, 420, 0.55, 5.5, 0.6)   # Loupoli: chillido antes de saltar
+	_make("bone_rattle", 0.28, 2400, 1700, 0.85, 14.0, 0.5)  # Depredador óseo: huesos y púas
+	_make("bone_spit", 0.12, 1800, 700, 0.5, 25.0, 0.5)      # púa disparada
+	_make("minigun_spin", 0.9, 180, 950, 0.25, 1.2, 0.45)    # Juggernaut: la minigun arranca
+	_make("minigun", 0.06, 520, 220, 0.7, 45.0, 0.45)        # cada disparo de la minigun
+	_make("jugg_roar", 1.1, 95, 55, 0.45, 1.8, 0.95)         # Juggernaut: rugido del último asalto
+	_make("stomp", 0.5, 70, 35, 0.6, 5.0, 1.0)               # pisotón
 	_make("creature_death", 0.45, 260, 70, 0.6, 6.5, 0.7)
 
 
