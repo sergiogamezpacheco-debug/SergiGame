@@ -24,7 +24,7 @@ func _ready() -> void:
 		Enemy.doorways = []
 		if level_kind == "bestias":
 			Arena.wave_list = Arena.BEAST_WAVES
-	elif is_campaign():
+	elif is_campaign() or level_kind == "samurai":
 		level = create_campaign_level(level_kind)
 		Arena.spawn_list = []
 		Enemy.doorways = []
@@ -99,8 +99,10 @@ func _ready() -> void:
 ## Las pruebas automáticas lo desactivan para controlar cuándo aparecen enemigos.
 static var auto_start_combat := true
 ## "foundry" (mapa de la Fase 6), "test" (sala de pruebas, la usan las pruebas automáticas),
-## "bestias" (sala de pruebas con oleadas de Loupoli, Depredador óseo y Juggernaut)
-## o un nivel de campaña: "nivel1" Despertar, "nivel2" Fundición, "nivel3" Ciudad condenada.
+## "bestias" (sala de pruebas con oleadas de Loupoli, Depredador óseo y Juggernaut),
+## "samurai" (zona de pruebas del jefe: la sala del trono del nivel 5)
+## o un nivel de campaña: "nivel1" Despertar, "nivel2" Fundición, "nivel3" Ciudad condenada,
+## "nivel4" El camino de los mil ninjas, "nivel5" La fortaleza del Samurái.
 static var level_kind := "foundry"
 ## Se abre directamente el editor de controles y al terminar se vuelve al menú.
 static var edit_layout_on_start := false
@@ -116,6 +118,13 @@ static func create_campaign_level(id: String) -> LevelBase:
 	match id:
 		"nivel2": return LevelFundicion.new()
 		"nivel3": return LevelCiudad.new()
+		"nivel4": return LevelNinjas.new()
+		"nivel5": return LevelFortaleza.new()
+		"samurai":
+			# Zona de pruebas del jefe: solo la sala del trono (no desbloquea la Katana).
+			var lv := LevelFortaleza.new()
+			lv.arena_only = true
+			return lv
 	return LevelDespertar.new()
 
 

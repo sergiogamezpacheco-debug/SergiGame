@@ -247,6 +247,8 @@ static func box(size: Vector3) -> BoxMesh:
 # ------------------------------------------------------------------ daño
 
 func _shape_node(shape_idx: int) -> Node:
+	if shape_idx < 0:
+		return null
 	var owner_id := shape_find_owner(shape_idx)
 	return shape_owner_get_owner(owner_id) if owner_id >= 0 else null
 

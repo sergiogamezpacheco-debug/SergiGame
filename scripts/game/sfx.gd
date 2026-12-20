@@ -78,6 +78,14 @@ func _ready() -> void:
 	_make("ninja_parry", 0.18, 3200, 2600, 0.15, 14.0, 0.5)  # Ninja: desvía un disparo
 	_make("ninja_slash", 0.12, 1200, 3400, 0.7, 20.0, 0.55)  # Ninja: tajo
 	_make("ninja_cry", 0.4, 220, 520, 0.5, 4.0, 0.5)         # Ninja: aviso del salto y último ataque
+	_make("samurai_roar", 1.1, 70, 150, 0.7, 2.2, 0.75)      # Samurái: rugido (entrada, fases)
+	_make("samurai_slash", 0.3, 500, 2400, 0.85, 9.0, 0.7)   # Samurái: tajo pesado de la katana gigante
+	_make("samurai_vanish", 0.5, 900, 120, 0.6, 5.0, 0.55)   # Samurái: desaparece / reaparece
+	_make("samurai_fire", 1.0, 90, 260, 0.95, 2.5, 0.7)      # Samurái: llamas de la espada ardiente
+	_make("samurai_clang", 0.35, 2600, 1900, 0.2, 8.0, 0.6)  # Samurái: desvía con la katana
+	_make("samurai_tick", 0.12, 1800, 2600, 0.3, 22.0, 0.5)  # Samurái: aviso corto antes de cada corte
+	_make("samurai_crow", 0.45, 900, 600, 0.55, 6.0, 0.45)   # el cuervo grazna
+	_make("tajo_infernal", 0.5, 300, 900, 0.8, 5.0, 0.7)     # Katana: Tajo infernal (media luna de fuego)
 	_make("katana_fire", 0.3, 200, 90, 0.85, 7.0, 0.4)      # rastro de fuego
 	_make("missile", 0.4, 160, 520, 0.7, 4.0, 0.75)          # salida del misil
 	_make("big_boom", 0.9, 90, 25, 0.85, 3.2, 1.0)           # explosión del misil

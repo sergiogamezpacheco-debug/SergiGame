@@ -110,6 +110,7 @@ static func create_enemy(kind: String) -> Enemy:
 		"depredador": return DepredadorOseo.new()
 		"juggernaut": return Juggernaut.new()
 		"ninja": return NinjaInfernal.new()
+		"samurai": return SamuraiInfernal.new()
 	return null
 
 

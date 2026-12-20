@@ -85,6 +85,12 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" beasts_out.txt; then echo "Hay errores de script"; exit 1; fi
 
+      - name: Pruebas del jefe Samurái infernal y el bloqueo de la Katana
+        run: |
+          godot --headless --path . res://tests/samurai_test.tscn 2>&1 | tee samurai_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" samurai_out.txt; then echo "Hay errores de script"; exit 1; fi
+
       - name: Configurar SDK de Android y clave de depuración
         run: |
           keytool -genkeypair -v -keystore "$HOME/debug.keystore" -storepass android -alias androiddebugkey \

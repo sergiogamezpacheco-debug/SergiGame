@@ -10,7 +10,7 @@ signal encounter_cleared(index: int)
 
 ## Las pruebas del recorrido lo desactivan para recorrer el mapa sin combate.
 static var enemies_enabled := true
-const LEVEL_ORDER := ["nivel1", "nivel2", "nivel3"]
+const LEVEL_ORDER := ["nivel1", "nivel2", "nivel3", "nivel4", "nivel5"]
 
 var level: LevelBase
 var player: Player
@@ -173,7 +173,10 @@ func _finish(i: int) -> void:
 	var enc: Dictionary = level.encounters[i]
 	if enc.get("final", false):
 		level.open_gate()
-		_banner("La compuerta se abre")
+		if enc.get("boss", false) and WeaponRegistry.in_campaign() and WeaponRegistry.samurai_defeated():
+			_banner("¡Katana infernal desbloqueada, con su Tajo infernal!")
+		else:
+			_banner("La compuerta se abre")
 	elif enemies_enabled:
 		_banner("Zona despejada")
 

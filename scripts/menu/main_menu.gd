@@ -9,8 +9,11 @@ const LEVELS := [
 	{"id": "nivel1", "name": "1 · DESPERTAR", "text": "Complejo industrial infernal abandonado: calderas, turbinas, pasarelas y la gran compuerta."},
 	{"id": "nivel2", "name": "2 · FUNDICIÓN", "text": "Fábrica infernal en marcha: hornos, ríos de metal fundido, prensas y el abismo de colada."},
 	{"id": "nivel3", "name": "3 · CIUDAD CONDENADA", "text": "Ciudad futurista destruida: avenidas, interiores, tejados, autopistas rotas y la torre demoníaca."},
+	{"id": "nivel4", "name": "4 · EL CAMINO DE LOS MIL NINJAS", "text": "Templos japoneses de la montaña tomados por los ninjas: jardines, pagodas, puentes sobre el precipicio y la puerta de la fortaleza."},
+	{"id": "nivel5", "name": "5 · LA FORTALEZA DEL SAMURÁI", "text": "La fortaleza japonesa del señor de la primera capa: patio de armas, pasillos, salón ceremonial, puentes sobre la lava y la sala del trono del Samurái infernal."},
 	{"id": "foundry", "name": "ENTRENAMIENTO · CENIZA-4", "text": "Mapa de entrenamiento: muelle de aprendizaje y nave de colada con oleadas sin fin."},
 	{"id": "bestias", "name": "ZONA DE PRUEBAS · BESTIAS", "text": "Enfréntate al Loupoli, al Depredador óseo, al Juggernaut y al Ninja infernal: primero por separado y luego juntos."},
+	{"id": "samurai", "name": "ZONA DE PRUEBAS · SAMURÁI", "text": "La sala del trono del nivel 5: combate directo contra el Samurái infernal. Vencerlo aquí no desbloquea la Katana en la campaña."},
 	{"id": "test", "name": "SALA DE PRUEBAS", "text": "Sala gris sencilla para practicar los controles y el movimiento."},
 ]
 const POSE_NAMES := {"idle": "Reposo", "run": "Carrera", "jump": "Salto", "fall": "Caída", "slide": "Deslizar", "wallrun": "Pared"}
@@ -345,8 +348,12 @@ func _refresh_levels() -> void:
 			var prog: Dictionary = Settings.get_value("campaign_progress").get(lv["id"], {})
 			rec = ("Completado · mejor tiempo %s" % Campaign.format_time(float(prog.get("best_time", 0.0)))) if prog.get("done", false) else "Sin completar"
 		else:
-			var w := int(Settings.get_value("best_wave_" + lv["id"]))
-			rec = "Mejor oleada: %d" % w if w > 0 else "Sin récord todavía"
+			var bw: Variant = Settings.get_value("best_wave_" + lv["id"])
+			var w := int(bw) if bw is int or bw is float else 0
+			if lv["id"] == "samurai":
+				rec = "Vencido en la campaña" if WeaponRegistry.samurai_defeated() else "Aún sin vencer en la campaña"
+			else:
+				rec = "Mejor oleada: %d" % w if w > 0 else "Sin récord todavía"
 		best.text = rec + ("   ·   último jugado" if last else "")
 
 
@@ -556,6 +563,9 @@ func _refresh_arsenal() -> void:
 		var st := Label.new()
 		st.text = "EQUIPADA" if w.id in eq else "sin equipar"
 		st.modulate = UiTheme.AMBER if w.id in eq else UiTheme.DIM
+		if WeaponRegistry.locked(w.id):
+			st.text = "BLOQUEADA EN CAMPAÑA" + (" · equipada" if w.id in eq else "")
+			st.modulate = Color(1, 0.3, 0.25)
 		st.add_theme_font_size_override("font_size", int(u * 0.026))
 		st.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		names.add_child(st)
@@ -569,6 +579,11 @@ func _refresh_arsenal() -> void:
 	bg.show_weapon(w)
 	_detail.add_child(UiTheme.title(w.display_name.to_upper(), int(u * 0.048), w.color))
 	_detail.add_child(_dim(("Arma de fuego" if w.category == "fuego" else "Cuerpo a cuerpo") + "  ·  " + w.description))
+	if WeaponRegistry.locked(w.id):
+		var lk := _dim("BLOQUEADA: vence al Samurái infernal en el nivel 5 para usarla en la campaña, junto a su habilidad especial (Tajo infernal). En los niveles de pruebas ya puedes usarla.", 0.03)
+		lk.name = "locked_note"
+		lk.modulate = Color(1, 0.4, 0.3)
+		_detail.add_child(lk)
 	for st in w.stats():
 		var row := VBoxContainer.new()
 		row.add_theme_constant_override("separation", 0)

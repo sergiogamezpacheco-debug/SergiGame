@@ -126,6 +126,31 @@ func _draw() -> void:
 		draw_rect(Rect2(top_left, Vector2(bw, bh)), Color(0, 0, 0, 0.45))
 		draw_rect(Rect2(top_left, Vector2(bw * r, bh)), col)
 		draw_rect(Rect2(top_left, Vector2(bw, bh)), Color(1, 1, 1, 0.5), false, 1.5)
+	# Barra de vida del jefe (arriba, ancha).
+	var boss := SamuraiInfernal.current
+	if boss and is_instance_valid(boss) and boss.alive:
+		var bfont := get_theme_default_font()
+		var bw2 := minf(s.x * 0.6, u * 1.3)
+		var bh2 := maxf(8.0, u * 0.022)
+		var bx := (s.x - bw2) * 0.5
+		var by := u * 0.1
+		var br := clampf(boss.health / boss.max_health, 0.0, 1.0)
+		draw_rect(Rect2(bx, by, bw2, bh2), Color(0, 0, 0, 0.55))
+		draw_rect(Rect2(bx, by, bw2 * br, bh2), Color(0.9, 0.12, 0.06) if boss.phase == 1 else Color(1, 0.45, 0.08))
+		draw_line(Vector2(bx + bw2 * boss.phase2_at, by), Vector2(bx + bw2 * boss.phase2_at, by + bh2), Color(1, 0.85, 0.4, 0.8), 2.0)
+		draw_rect(Rect2(bx, by, bw2, bh2), Color(1, 0.8, 0.4, 0.6), false, 1.5)
+		var bfs := int(u * 0.032)
+		var bname := "SAMURÁI INFERNAL" + ("  ·  REY DE LAS LLAMAS" if boss.phase == 2 else "")
+		var bt := bfont.get_string_size(bname, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs).x
+		draw_string_outline(bfont, Vector2((s.x - bt) * 0.5, by - u * 0.012), bname, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs, 4, Color(0, 0, 0, 0.7))
+		draw_string(bfont, Vector2((s.x - bt) * 0.5, by - u * 0.012), bname, HORIZONTAL_ALIGNMENT_LEFT, -1, bfs, Color(1, 0.85, 0.6))
+		if boss.phase_flash > 0.0:
+			var pfs := int(u * 0.07)
+			var pt := "REY DE LAS LLAMAS"
+			var ptw := bfont.get_string_size(pt, HORIZONTAL_ALIGNMENT_LEFT, -1, pfs).x
+			var pa := minf(boss.phase_flash, 1.0)
+			draw_string_outline(bfont, Vector2((s.x - ptw) * 0.5, s.y * 0.42), pt, HORIZONTAL_ALIGNMENT_LEFT, -1, pfs, 6, Color(0, 0, 0, 0.7 * pa))
+			draw_string(bfont, Vector2((s.x - ptw) * 0.5, s.y * 0.42), pt, HORIZONTAL_ALIGNMENT_LEFT, -1, pfs, Color(1, 0.4, 0.1, pa))
 	# Aviso de oleada y enemigos restantes (arriba, pequeño).
 	var font := get_theme_default_font()
 	var fs := int(u * 0.04)

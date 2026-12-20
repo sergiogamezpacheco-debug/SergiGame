@@ -17,6 +17,36 @@ const ALL := {
 }
 
 const MAX_EQUIPPED := 4
+## La Katana infernal está bloqueada en la campaña hasta vencer al Samurái infernal (nivel 5).
+## En los niveles de pruebas (sala de pruebas, Fundición, zonas de bestias y del jefe) se puede
+## usar siempre, pero eso no la desbloquea en la campaña.
+const LOCKED_UNTIL_SAMURAI := ["katana"]
+
+
+static func _settings() -> Node:
+	return (Engine.get_main_loop() as SceneTree).root.get_node_or_null("/root/Settings")
+
+
+## ¿Se ha vencido ya al Samurái infernal en la campaña?
+static func samurai_defeated() -> bool:
+	var st := _settings()
+	return st != null and bool(st.get_value("samurai_defeated"))
+
+
+## Bloqueada en la campaña (todavía no se ha vencido al Samurái).
+static func locked(id: String) -> bool:
+	return id in LOCKED_UNTIL_SAMURAI and not samurai_defeated()
+
+
+## ¿Estamos en un nivel de campaña? (las reglas de bloqueo solo se aplican ahí)
+static func in_campaign() -> bool:
+	var main_script := load("res://scripts/main.gd") as GDScript
+	return main_script != null and String(main_script.get("level_kind")) in Campaign.LEVEL_ORDER
+
+
+## ¿Se puede usar aquí? Bloqueada solo en la campaña.
+static func usable_here(id: String) -> bool:
+	return not (locked(id) and in_campaign())
 
 
 static func ids() -> Array:
@@ -45,12 +75,24 @@ static func create_equipped() -> Array[Weapon]:
 	var eq: Array = settings.get_value("equipped_weapons")
 	var fav: Array = settings.get_value("favorite_weapons")
 	var out: Array[Weapon] = []
+	var taken: Array = []
 	for id in fav:
-		if id in eq and ALL.has(id):
+		if id in eq and ALL.has(id) and usable_here(id):
 			out.append(create(id))
+			taken.append(id)
 	for id in ALL.keys():
-		if id in eq and not id in fav:
+		if id in eq and not id in fav and usable_here(id):
 			out.append(create(id))
+			taken.append(id)
+	# Un arma equipada pero bloqueada aquí (la Katana antes de vencer al Samurái) se
+	# sustituye por otra del arsenal para seguir llevando las mismas armas.
+	var want := mini(eq.size(), MAX_EQUIPPED)
+	for id in ALL.keys():
+		if out.size() >= want:
+			break
+		if not id in taken and usable_here(id):
+			out.append(create(id))
+			taken.append(id)
 	if out.is_empty():
 		out.append(create(ALL.keys()[0]))
 	return out.slice(0, MAX_EQUIPPED)
