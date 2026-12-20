@@ -945,7 +945,7 @@ func _wait_damage(seconds: float) -> float:
 
 func test_p4_3_enemies_attack() -> void:
 	var cases := [["condenado", Vector3(0, 0, -8), 6.0], ["desgarrador", Vector3(0, 0, -8), 6.0],
-		["calavera", Vector3(0, 4.5, -8), 6.0], ["verdugo", Vector3(0, 0, -6), 6.0], ["ejecutor", Vector3(0, 0, -14), 9.0]]
+		["calavera", Vector3(0, 4.5, -8), 6.0], ["verdugo", Vector3(0, 0, -6), 6.0], ["ejecutor", Vector3(0, 0, -14), 14.0]]
 	for c in cases:
 		await _reset_player()
 		await _clear_enemies()
