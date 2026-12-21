@@ -110,7 +110,10 @@ func _ready() -> void:
 	camera = Camera3D.new()
 	camera.position.y = EYE_STAND
 	camera.fov = 90.0
-	camera.near = 0.05
+	# 0,08 (antes 0,05) y lejano 900: más precisión de profundidad en el móvil, para que
+	# las piezas muy juntas (rejillas sobre papel) no parpadeen a distancia.
+	camera.near = 0.08
+	camera.far = 900.0
 	add_child(camera)
 	camera.current = true
 

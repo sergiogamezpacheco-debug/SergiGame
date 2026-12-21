@@ -399,10 +399,10 @@ func shoji_wall(a: Vector3, b: Vector3, h: float, doors: Array = [], door_w := 3
 		add(Kit.bbox(Vector3(0.22, 0.6, sl), 0.0), Transform3D(basis, c + Vector3(0, h - 0.3, 0)), M["wood"], 1)
 		# celosía: travesaños y montantes
 		for y in [1.0 + (h - 1.6) * 0.33, 1.0 + (h - 1.6) * 0.66]:
-			add(Kit.bbox(Vector3(0.18, 0.06, sl), 0.0), Transform3D(basis, c + Vector3(0, y, 0)), M["wood"], 2)
+			add(Kit.bbox(Vector3(0.32, 0.06, sl), 0.0), Transform3D(basis, c + Vector3(0, y, 0)), M["wood"], 2)
 		var nm := int(sl / 0.9)
 		for k in range(1, nm):
-			add(Kit.bbox(Vector3(0.18, h - 1.6, 0.05), 0.0), Transform3D(basis, a + dir * (s0 + sl * k / nm) + Vector3(0, 1.0 + (h - 1.6) * 0.5, 0)), M["wood"], 2)
+			add(Kit.bbox(Vector3(0.32, h - 1.6, 0.05), 0.0), Transform3D(basis, a + dir * (s0 + sl * k / nm) + Vector3(0, 1.0 + (h - 1.6) * 0.5, 0)), M["wood"], 2)
 		col(Transform3D(basis, c + Vector3(0, h * 0.5, 0)), Vector3(0.3, h, sl))
 	for c in cuts:
 		var dc := a + dir * float(c)
@@ -496,7 +496,7 @@ func hall(x0: float, x1: float, z0: float, z1: float, y0: float, h: float, doors
 		var d2 := d * 0.62
 		var y2 := fy + h + 0.5 + rh * 0.55
 		add(Kit.bbox(Vector3(w2, rh * 0.7, d2), 0.02), Kit.at(Vector3(cx, y2 + rh * 0.35, cz)), M["wood"], 1)
-		add(Kit.bbox(Vector3(w2 + 0.1, rh * 0.35, d2 + 0.1), 0.0), Kit.at(Vector3(cx, y2 + rh * 0.38, cz)), M[opts.get("paper", "paper")], 1)
+		add(Kit.bbox(Vector3(w2 + 0.3, rh * 0.35, d2 + 0.3), 0.0), Kit.at(Vector3(cx, y2 + rh * 0.38, cz)), M[opts.get("paper", "paper")], 1)
 		var rh2 := minf(w2, d2) * 0.34
 		add(curved_roof(w2, d2, rh2, 1.4, 1.0), Kit.at(Vector3(cx, y2 + rh * 0.7, cz)), M[rm], 0)
 		_ridge(Vector3(cx, y2 + rh * 0.7 + rh2, cz), maxf(w2 - d2, w2 * 0.24) + 1.0, w2 >= d2)
