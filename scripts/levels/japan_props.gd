@@ -366,8 +366,8 @@ func jwall(a: Vector2, b: Vector2, y0: float, h: float, opts := {}) -> void:
 		var off3 := -l * 0.5 + (l - count * pitch) * 0.5 + k * pitch
 		add(Kit.bbox(Vector3(t + 0.14, h - 1.1, 0.28), 0.02), Transform3D(basis, mid + fwd * off3 + Vector3(0, 1.1 + (h - 1.1) * 0.5, 0)), M["wood"], 1)
 	col(Transform3D(basis, mid + Vector3(0, h * 0.5, 0)), Vector3(t, h, l), wallrun)
-	if h >= 5.0 and l >= 8.0:
-		occluder(mid + Vector3(0, h * 0.5, 0), Vector3(t * 0.8, h * 0.9, l * 0.95), yaw)
+	# Sin oclusor: estas paredes son finas y están dentro o delante de salas con papel; su
+	# oclusor ocultaba en el móvil las paredes de papel de detrás (se veía el cielo).
 
 
 ## Pared de paneles de papel (shōji) entre dos puntos, con celosía y huecos de puerta.
