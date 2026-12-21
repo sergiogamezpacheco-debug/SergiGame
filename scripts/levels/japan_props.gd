@@ -16,6 +16,10 @@ const JFIRE := Color(1.0, 0.22, 0.06)
 
 
 func japan_palette() -> void:
+	# Mapas muy abiertos con vistas largas (puentes, patios): los detalles se dibujan hasta
+	# más lejos para que no desaparezcan a la vista al alejarse.
+	range_medium = 170.0
+	range_small = 85.0
 	default_palette()
 	M["wood"] = Mats.surface(4, Color(0.12, 0.075, 0.055), Color(0.06, 0.035, 0.025), Vector2(1, 1), 0.35, 0.55, 0.0, 0.75)
 	M["wood_light"] = Mats.surface(0, Color(0.26, 0.17, 0.11), Color(0.12, 0.07, 0.04), Vector2(0.3, 3.0), 0.2, 0.5, 0.0, 0.8)
@@ -492,8 +496,8 @@ func hall(x0: float, x1: float, z0: float, z1: float, y0: float, h: float, doors
 		add(curved_roof(w2, d2, rh2, 1.4, 1.0), Kit.at(Vector3(cx, y2 + rh * 0.7, cz)), M[rm], 0)
 		_ridge(Vector3(cx, y2 + rh * 0.7 + rh2, cz), maxf(w2 - d2, w2 * 0.24) + 1.0, w2 >= d2)
 	glow_light(Vector3(cx, fy + h * 0.6, cz), Color(1.0, 0.25, 0.08), maxf(w, d) * 0.6, 1.3)
-	if w * d > 300.0:
-		occluder(Vector3(cx, fy + h * 0.5, cz), Vector3(w * 0.6, h * 0.8, d * 0.6))
+	# Sin oclusor: las salas se recorren por dentro, y una caja oclusora en su interior
+	# escondía las paredes y todo lo de fuera al entrar.
 
 
 ## ¿Cae este poste (a `off` del centro del lado) dentro del hueco de una puerta?

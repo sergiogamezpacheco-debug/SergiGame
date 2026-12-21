@@ -78,6 +78,15 @@ func _ready() -> void:
 	cam.current = true
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/screens"))
 	var shots: Array = SHOTS.get(id, [])
+	# CAM="x,y,z>tx,ty,tz;..." sustituye las vistas por otras (para revisar un sitio concreto)
+	var cams := OS.get_environment("CAM")
+	if cams != "":
+		shots = []
+		for v in cams.split(";"):
+			var pr := v.split(">")
+			var a := pr[0].split_floats(",")
+			var b := pr[1].split_floats(",")
+			shots.append([Vector3(a[0], a[1], a[2]), Vector3(b[0], b[1], b[2])])
 	for i in shots.size():
 		if only != "" and str(i) != only:
 			continue

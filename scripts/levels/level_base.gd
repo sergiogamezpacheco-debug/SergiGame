@@ -15,6 +15,9 @@ extends Node3D
 const CHUNK := 32.0
 const RANGE_MEDIUM := 85.0
 const RANGE_SMALL := 45.0
+## Distancia a la que dejan de dibujarse los detalles medianos y pequeños (cada nivel la ajusta).
+var range_medium := RANGE_MEDIUM
+var range_small := RANGE_SMALL
 ## Capa de los suelos bajo la lava: el jugador la pisa, los enemigos no (y el mapa de
 ## navegación no la incluye, así que no caminan hacia la lava).
 const HAZARD_LAYER := 16
@@ -145,7 +148,7 @@ func _flush() -> void:
 		mi.material_override = mat
 		var tier: int = b["tier"]
 		if tier >= 1:
-			mi.visibility_range_end = RANGE_MEDIUM if tier == 1 else RANGE_SMALL
+			mi.visibility_range_end = range_medium if tier == 1 else range_small
 			mi.visibility_range_end_margin = 5.0
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
