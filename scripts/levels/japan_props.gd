@@ -300,7 +300,12 @@ func stone_steps(base: Vector3, rise: float, w := 6.0, yaw := 0.0, mat_key := "s
 		var c := base + fwd * (run * steps * 0.5) + b.x * s * (w * 0.5 + 0.35)
 		var l := run * steps
 		add(Kit.wedge(0.7, rise + 0.5, l), Transform3D(b, Vector3(c.x, base.y, c.z) + fwd * 0.0), M["stone_dark"], 1)
-	col_ramp(base + fwd * (run * steps * 0.5), w, rise, run * steps, yaw)
+	# La rampa de colisión llega arriba 0,8 m antes del último peldaño y sigue plana: así
+	# no queda un escalón donde empieza el suelo de arriba (bloqueaba al subir en diagonal).
+	var top_flat := minf(0.8, run * steps * 0.3)
+	var rl := run * steps - top_flat
+	col_ramp(base + fwd * (rl * 0.5), w, rise, rl, yaw)
+	col(Transform3D(b, base + fwd * (rl + top_flat * 0.5) + Vector3(0, rise - 0.2, 0)), Vector3(w, 0.4, top_flat))
 
 
 ## Escalera de madera (para torres y balcones).

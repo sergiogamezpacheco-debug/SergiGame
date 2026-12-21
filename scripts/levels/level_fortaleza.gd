@@ -309,6 +309,10 @@ func _gameplay() -> void:
 		{"name": "islote norte por los puentes estrechos", "start": Vector3(68, b, -6), "yaw": PI / 4.0, "points": [
 			{"p": Vector3(72, 0, -10)}, {"p": Vector3(79, 0, -22)}, {"p": Vector3(87, 0, -22)}, {"p": Vector3(94, 0, -13)},
 			{"p": Vector3(100, 0, -6)}], "min_y": T3 - 0.5},
+		{"name": "escalinata de la terraza subiendo en diagonal", "start": Vector3(-60, 0.1, 5), "yaw": -PI / 2.0, "points": [
+			{"p": Vector3(-36, 0, 2.5)}], "min_y": T2 - 0.5},
+		{"name": "escalinata de los puentes subiendo en diagonal", "start": Vector3(49.5, T2 + 0.1, -5), "yaw": -PI / 2.0, "points": [
+			{"p": Vector3(70, 0, -2.5)}], "min_y": T3 - 0.5},
 		{"name": "camino de ronda de la muralla norte", "start": Vector3(-91, g, -41.9), "yaw": -PI / 2.0, "points": [
 			{"p": Vector3(-84, 0, -41.9)}, {"p": Vector3(-76.2, 0, -41.9)}, {"p": Vector3(-74.5, 0, -45.5)}, {"p": Vector3(-60, 0, -45.5)}],
 			"min_y": 7.5},

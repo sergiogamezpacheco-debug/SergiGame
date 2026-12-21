@@ -254,6 +254,8 @@ func _gameplay() -> void:
 		{"name": "islote del precipicio por los puentes colgantes", "start": Vector3(44, T, -24), "yaw": -PI / 2.0, "points": [
 			{"p": Vector3(50, 0, -24)}, {"p": Vector3(65, 0, -24)}, {"p": Vector3(73, 0, -23)}, {"p": Vector3(81, 0, -24)},
 			{"p": Vector3(96, 0, -24)}, {"p": Vector3(104, 0, -20)}], "min_y": TOP - 0.5},
+		{"name": "gran escalinata subiendo en diagonal", "start": Vector3(-70, 0.1, -6.5), "yaw": -PI / 2.0, "points": [
+			{"p": Vector3(-40, 0, -3)}], "min_y": TOP - 0.5},
 		{"name": "torre de vigilancia del templo", "start": Vector3(38, T, -14), "yaw": 0.0, "points": [
 			{"p": Vector3(38, 0, -18)}, {"p": Vector3(38, 0, -25)}, {"p": Vector3(38, 0, -28)}], "min_y": TOP + 4.5},
 	]
