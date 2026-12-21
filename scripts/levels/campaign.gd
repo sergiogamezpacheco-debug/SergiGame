@@ -65,6 +65,10 @@ func _banner(text: String) -> void:
 		hud.combat.show_banner(text)
 
 
+const WAVE_MAX := 40.0
+var _wave_time := 0.0
+
+
 func _physics_process(delta: float) -> void:
 	if finished or level == null:
 		return
@@ -89,10 +93,23 @@ func _physics_process(delta: float) -> void:
 	else:
 		var enc: Dictionary = level.encounters[active]
 		var waves: Array = enc["waves"]
+		# Un enemigo que cae al vacío muere (si no, el combate se quedaba esperándolo).
+		for e in arena.alive_enemies.duplicate():
+			if is_instance_valid(e) and e.alive and e.global_position.y < level.kill_y:
+				e.apply_damage(99999.0, e.global_position, -1)
 		var alive := arena.alive_enemies.size()
-		if _wave + 1 < waves.size() and alive <= int(enc.get("overlap", 1)):
+		_wave_time += delta
+		# La siguiente oleada llega al quedar pocos enemigos o, como mucho, a los WAVE_MAX s
+		# (por si alguno se queda atascado donde no lo encuentras).
+		if _wave + 1 < waves.size() and (alive <= int(enc.get("overlap", 1)) or _wave_time > WAVE_MAX):
 			_wave += 1
+			_wave_time = 0.0
 			_spawn_wave(waves[_wave])
+		elif _wave + 1 >= waves.size() and alive > 0 and alive <= 2 and _wave_time > 90.0 and not enc.get("boss", false):
+			# los últimos llevan mucho sin caer: se dan por atascados y el combate termina
+			for e in arena.alive_enemies.duplicate():
+				if is_instance_valid(e) and e.alive:
+					e.apply_damage(99999.0, e.global_position, -1)
 		elif _wave + 1 >= waves.size() and alive == 0:
 			_finish(active)
 	_hazards(delta, p)
@@ -149,6 +166,7 @@ func _hazards(delta: float, p: Vector3) -> void:
 func _start(i: int) -> void:
 	active = i
 	_wave = 0
+	_wave_time = 0.0
 	encounter_started.emit(i)
 	if not enemies_enabled:
 		_finish(i)
