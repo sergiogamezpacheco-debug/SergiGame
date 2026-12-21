@@ -104,12 +104,36 @@ func _test_level(id: String) -> void:
 		await test_wallruns(id)
 	if want.call("lava"):
 		await test_lava(id)
+	if want.call("move"):
+		await test_movers(id)
 	if want.call("enc"):
 		await test_encounters(id)
 	if want.call("restart"):
 		await test_restart(id)
 	main.queue_free()
 	await _frames(5)
+
+
+## Plataformas móviles: subido encima, el jugador se mueve con ellas y no se cae.
+func test_movers(id: String) -> void:
+	if not (level is LevelAztec) or (level as LevelAztec).movers.is_empty():
+		return
+	for i in (level as LevelAztec).movers.size():
+		var m: AnimatableBody3D = (level as LevelAztec).movers[i]
+		player.global_position = m.global_position + Vector3(0, 0.6, 0)
+		player.velocity = Vector3.ZERO
+		await _frames(10)
+		var p0 := player.global_position
+		var m0 := m.global_position
+		await _frames(90)
+		var moved := Vector2(player.global_position.x - p0.x, player.global_position.z - p0.z).length()
+		var plat := Vector2(m.global_position.x - m0.x, m.global_position.z - m0.z).length()
+		var on := absf(player.global_position.y - (m.global_position.y + 0.3)) < 0.4
+		check(on and plat > 1.0 and absf(moved - plat) < 1.0, id + ": la plataforma móvil %d lleva al jugador" % (i + 1),
+			"plataforma %.1f m, jugador %.1f m, altura %.2f" % [plat, moved, player.global_position.y])
+	player.global_position = level.player_start
+	player.velocity = Vector3.ZERO
+	await _frames(10)
 
 
 func test_spawn(id: String) -> void:

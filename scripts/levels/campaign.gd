@@ -10,7 +10,7 @@ signal encounter_cleared(index: int)
 
 ## Las pruebas del recorrido lo desactivan para recorrer el mapa sin combate.
 static var enemies_enabled := true
-const LEVEL_ORDER := ["nivel1", "nivel2", "nivel3", "nivel4", "nivel5"]
+const LEVEL_ORDER := ["nivel1", "nivel2", "nivel3", "nivel4", "nivel5", "nivel6", "nivel7", "nivel8"]
 
 var level: LevelBase
 var player: Player
