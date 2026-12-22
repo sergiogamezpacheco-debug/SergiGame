@@ -1,6 +1,6 @@
 # Japón 2 y México 3 (v0.19.0)
 
-Solo escenarios: sin enemigos, jefes ni combate. La puerta final se abre al acercarse
+Solo escenarios (desde la v0.21.0, México 3 tiene al Guardián Serpentino como jefe final; ver guardian-serpentino.md). La puerta final se abre al acercarse
 (encuentro con una oleada vacía) y el nivel se completa al cruzarla.
 
 ## Orden de la campaña

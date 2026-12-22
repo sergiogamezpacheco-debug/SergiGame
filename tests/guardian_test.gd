@@ -36,6 +36,8 @@ func _run() -> void:
 	if only == "" or "brazales" in only:
 		await test_brazales()
 	GuardianSerpentino.default_skip_intro = false
+	if only == "" or "campaña" in only:
+		await test_campaign()
 	if only == "" or "estructuras" in only:
 		await test_structures()
 	if only == "" or "arena" in only:
@@ -504,3 +506,43 @@ func test_structures() -> void:
 		await get_tree().physics_frame
 	player.invulnerable = true
 	check(boss.attacks_started - before >= 6 and not boss.hits_by.is_empty(), "Caverna: subido a un pilar también te alcanza", "%d ataques, %s" % [boss.attacks_started - before, str(boss.hits_by)])
+
+
+# ------------------------------------------------------------------ en la campaña (México 3)
+
+func test_campaign() -> void:
+	var M = load("res://scripts/main.gd")
+	var st = get_node("/root/Settings")
+	main.queue_free()
+	await _frames(5)
+	st.values["guardian_defeated"] = false
+	M.level_kind = "mexico3"
+	main = load("res://main.tscn").instantiate()
+	get_tree().root.add_child(main)
+	await _frames(20)
+	player = main.player
+	player.invulnerable = true
+	var lv: LevelBase = main.level
+	check(WeaponRegistry.locked("brazales"), "México 3: los Brazales empiezan bloqueados")
+	await _sec(1.0)
+	check(GuardianSerpentino.current == null, "México 3: el Guardián no aparece hasta llegar a la caverna")
+	player.global_position = Vector3(97, -19.8, 0)
+	player.velocity = Vector3.ZERO
+	await _sec(1.5)
+	var boss := GuardianSerpentino.current
+	check(boss != null and main.arena.alive_enemies.size() == 1, "México 3: al entrar en la caverna aparece un solo jefe", "%d enemigos" % main.arena.alive_enemies.size())
+	if boss == null:
+		return
+	check(not lv.gate_open, "México 3: la puerta está cerrada durante el combate")
+	await _sec(boss.intro_time + 0.5)
+	for i in 60 * 20:
+		await get_tree().physics_frame
+		if not boss.alive:
+			break
+		if i % 60 == 0:
+			boss.apply_area_damage(9999.0, boss.global_position)
+	check(not boss.alive, "México 3: se le puede vencer")
+	await _sec(5.0)
+	check(lv.gate_open, "México 3: al vencerlo se abre la puerta")
+	check(st.get_value("guardian_defeated") and not WeaponRegistry.locked("brazales"), "México 3: al vencerlo se desbloquean los Brazales Serpiente")
+	st.values["guardian_defeated"] = false   # no ensucia las pruebas siguientes

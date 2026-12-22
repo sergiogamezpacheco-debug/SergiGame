@@ -76,17 +76,16 @@ func _arena_only() -> void:
 
 func _bake_navigation() -> void:
 	super()
-	if arena_only:
-		# rodea el altar y las escaleras, y no se mete bajo la galería norte (la roza con la cabeza)
-		GuardianSerpentino.bake_nav(self, nav_areas[0], [[Vector3(122, D3, 0), 6.0]], [
-			aabb(84, 142, D3 - 0.5, D3 + 5.5, -36, -24),
-			aabb(137.2, 141.8, D3 - 0.5, D3 + 5.5, -30, -19.5), aabb(103, 113.2, D3 - 0.5, D3 + 5.5, 14, 18)])
+	# Solo la caverna del corazón. Rodea el altar y las escaleras, y no se mete bajo la galería
+	# norte (la roza con la cabeza).
+	GuardianSerpentino.bake_nav(self, aabb(84, 167, -22, -3, -36, 36), [[Vector3(122, D3, 0), 6.0]], [
+		aabb(84, 142, D3 - 0.5, D3 + 5.5, -36, -24),
+		aabb(137.2, 141.8, D3 - 0.5, D3 + 5.5, -30, -19.5), aabb(103, 113.2, D3 - 0.5, D3 + 5.5, 14, 18)])
 
 
 func _exit_tree() -> void:
 	super()
-	if arena_only:
-		GuardianSerpentino.free_nav()
+	GuardianSerpentino.free_nav()
 
 
 # ------------------------------------------------------------------ fondo, suelo y límites
@@ -501,9 +500,10 @@ func _gameplay() -> void:
 		{"area": aabb(34, 44, -15, -8, -4, 4), "pos": Vector3(40, d, 0), "yaw": -PI / 2.0},
 		{"area": aabb(85, 91, -21, -8, -35, 35), "pos": Vector3(88, e, 0), "yaw": -PI / 2.0},
 	]
-	# Sin enemigos ni jefe: una entrada vacía que abre la puerta final al acercarse.
+	# Solo el jefe final: al vencerlo se abre la puerta y se desbloquean los Brazales Serpiente.
 	encounters = [
-		{"name": "La puerta de la serpiente", "trigger": aabb(132, 147, -21, -6, -14, 14), "final": true, "waves": [[]]},
+		{"name": "EL GUARDIÁN SERPENTINO", "trigger": aabb(94, 149, -21, -4, -36, 36), "overlap": 0, "final": true, "boss": true,
+			"waves": [[["guardian", Vector3(138, D3 + 0.1, 0)]]]},
 	]
 	exit_area = aabb(154, 166, -21, -8, -8, 8)
 	nav_areas = [aabb(-158, 167, -22, 28, -62, 62)]
