@@ -91,6 +91,12 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" samurai_out.txt; then echo "Hay errores de script"; exit 1; fi
 
+      - name: Pruebas del jefe Guardián Serpentino y los Brazales Serpiente
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/guardian_test.tscn 2>&1 | tee guardian_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" guardian_out.txt; then echo "Hay errores de script"; exit 1; fi
+
       - name: Configurar SDK de Android y clave de depuración
         run: |
           keytool -genkeypair -v -keystore "$HOME/debug.keystore" -storepass android -alias androiddebugkey \

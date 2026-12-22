@@ -1,5 +1,5 @@
 class_name WeaponRegistry
-## Arsenal oficial del juego (8 armas). Para añadir un arma, crea su archivo (ver weapon.gd)
+## Arsenal oficial del juego (8 armas y los Brazales Serpiente, recompensa de un jefe). Para añadir un arma, crea su archivo (ver weapon.gd)
 ## y añádela aquí con un identificador corto (se usa para guardar el equipamiento).
 ##
 ## En partida solo aparecen en la rueda las armas EQUIPADAS en "Personaje y arsenal",
@@ -14,13 +14,15 @@ const ALL := {
 	"matadora": preload("res://scripts/weapons/matadora.gd"),
 	"infierno": preload("res://scripts/weapons/infierno_liquido.gd"),
 	"hojas": preload("res://scripts/weapons/hojas_gemelas.gd"),
+	"brazales": preload("res://scripts/weapons/brazales_serpiente.gd"),
 }
 
 const MAX_EQUIPPED := 4
-## La Katana infernal está bloqueada en la campaña hasta vencer al Samurái infernal (nivel 5).
+## Armas bloqueadas en la campaña hasta vencer a un jefe: la Katana infernal (Samurái infernal,
+## Japón 3) y los Brazales Serpiente (Guardián Serpentino, México 3). Valor: ajuste guardado.
 ## En los niveles de pruebas (sala de pruebas, Fundición, zonas de bestias y del jefe) se puede
-## usar siempre, pero eso no la desbloquea en la campaña.
-const LOCKED_UNTIL_SAMURAI := ["katana"]
+## usar siempre, pero eso no las desbloquea en la campaña.
+const LOCKED_BY := {"katana": "samurai_defeated", "brazales": "guardian_defeated"}
 
 
 static func _settings() -> Node:
@@ -33,9 +35,18 @@ static func samurai_defeated() -> bool:
 	return st != null and bool(st.get_value("samurai_defeated"))
 
 
-## Bloqueada en la campaña (todavía no se ha vencido al Samurái).
+## ¿Se ha vencido ya al Guardián Serpentino en la campaña?
+static func guardian_defeated() -> bool:
+	var st := _settings()
+	return st != null and bool(st.get_value("guardian_defeated"))
+
+
+## Bloqueada en la campaña (todavía no se ha vencido a su jefe).
 static func locked(id: String) -> bool:
-	return id in LOCKED_UNTIL_SAMURAI and not samurai_defeated()
+	if not LOCKED_BY.has(id):
+		return false
+	var st := _settings()
+	return st == null or not bool(st.get_value(LOCKED_BY[id]))
 
 
 ## ¿Estamos en un nivel de campaña? (las reglas de bloqueo solo se aplican ahí)

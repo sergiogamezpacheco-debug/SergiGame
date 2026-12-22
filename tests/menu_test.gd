@@ -213,7 +213,7 @@ func test_arsenal() -> void:
 	menu._set_cat("cuerpo")
 	await _frames(2)
 	var melee := menu._list_box.find_children("weapon_*", "Button", true, false).size()
-	check(melee == n_melee and n_melee == 2, "M-18: CUERPO A CUERPO lista las 2 armas cuerpo a cuerpo", "listadas %d" % melee)
+	check(melee == n_melee and n_melee == 3, "M-18: CUERPO A CUERPO lista las 3 armas cuerpo a cuerpo", "listadas %d" % melee)
 	# Límite de 4 armas equipadas (de fuego o cuerpo a cuerpo).
 	var keep: Array = (settings.get_value("equipped_weapons") as Array).duplicate()
 	settings.set_value("equipped_weapons", ["voltaico", "misiles", "minigun", "matadora"])

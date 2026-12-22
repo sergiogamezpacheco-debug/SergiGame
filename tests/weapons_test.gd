@@ -147,7 +147,7 @@ func _hp_lost(e: Enemy, before: float) -> float:
 
 func test_registry() -> void:
 	var ids := WeaponRegistry.ids()
-	check(ids == ["voltaico", "katana", "misiles", "minigun", "cola", "matadora", "infierno", "hojas"], "Registro: exactamente las 8 armas oficiales", str(ids))
+	check(ids == ["voltaico", "katana", "misiles", "minigun", "cola", "matadora", "infierno", "hojas", "brazales"], "Registro: las 8 armas oficiales y los Brazales Serpiente", str(ids))
 	var bad := []
 	var boxy := []
 	var melee := 0
@@ -174,7 +174,7 @@ func test_registry() -> void:
 		root.queue_free()
 	check(bad.is_empty(), "Cada arma tiene modelo propio (8+ piezas), silueta, ficha, descripción y sonido", str(bad))
 	check(boxy.is_empty(), "Modelos no cuadrados: menos de la mitad de las piezas son cajas", str(boxy))
-	check(melee == 2, "2 armas cuerpo a cuerpo (katana y hojas gemelas)", str(melee))
+	check(melee == 3, "3 armas cuerpo a cuerpo (katana, hojas gemelas y brazales)", str(melee))
 	var s = get_node("/root/Settings")
 	s.values["equipped_weapons"] = ["voltaico", "katana", "misiles", "minigun", "cola", "matadora"]
 	s.values["favorite_weapons"] = []

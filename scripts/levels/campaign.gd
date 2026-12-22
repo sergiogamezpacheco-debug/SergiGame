@@ -191,7 +191,13 @@ func _finish(i: int) -> void:
 	var enc: Dictionary = level.encounters[i]
 	if enc.get("final", false):
 		level.open_gate()
-		if enc.get("boss", false) and WeaponRegistry.in_campaign() and WeaponRegistry.samurai_defeated():
+		var kinds: Array = []
+		for w: Array in enc["waves"]:
+			for s: Array in w:
+				kinds.append(s[0])
+		if "guardian" in kinds:
+			_banner("¡Brazales Serpiente desbloqueados!" if WeaponRegistry.in_campaign() else "Guardián vencido: en la campaña ganarías los Brazales Serpiente")
+		elif enc.get("boss", false) and WeaponRegistry.in_campaign() and WeaponRegistry.samurai_defeated():
 			_banner("¡Katana infernal desbloqueada, con su Tajo infernal!")
 		else:
 			_banner("La compuerta se abre")

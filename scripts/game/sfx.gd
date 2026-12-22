@@ -85,6 +85,17 @@ func _ready() -> void:
 	_make("samurai_clang", 0.35, 2600, 1900, 0.2, 8.0, 0.6)  # Samurái: desvía con la katana
 	_make("samurai_tick", 0.12, 1800, 2600, 0.3, 22.0, 0.5)  # Samurái: aviso corto antes de cada corte
 	_make("samurai_crow", 0.45, 900, 600, 0.55, 6.0, 0.45)   # el cuervo grazna
+	_make("guard_roar", 1.2, 110, 60, 0.75, 1.9, 0.85)       # Guardián: rugido (entrada, fases, embestida)
+	_make("guard_hiss", 0.55, 3800, 2600, 0.97, 3.0, 0.45)   # Guardián: siseo antes de atacar
+	_make("guard_swipe", 0.35, 260, 700, 0.85, 8.0, 0.75)    # Guardián: zarpazo
+	_make("guard_gurgle", 0.6, 90, 210, 0.6, 2.4, 0.6)       # Guardián: carga el veneno
+	_make("guard_spit", 0.16, 520, 180, 0.7, 16.0, 0.5)      # Guardián: escupe una bola
+	_make("guard_splash", 0.35, 300, 90, 0.95, 9.0, 0.6)     # Guardián: la bola revienta
+	_make("guard_tail", 0.5, 180, 520, 0.9, 4.0, 0.75)       # Guardián: barrido de cola
+	_make("guard_dash", 0.6, 80, 240, 0.8, 3.5, 0.85)        # Guardián: embestida
+	_make("guard_bite", 0.25, 900, 260, 0.75, 9.0, 0.7)      # Guardián: el brazo sale disparado
+	_make("brazal", 0.09, 1300, 600, 0.75, 26.0, 0.45)       # Brazales Serpiente: mordisco
+	_make("brazal_life", 0.14, 700, 1300, 0.1, 14.0, 0.25)   # Brazales Serpiente: vida robada
 	_make("tajo_infernal", 0.5, 300, 900, 0.8, 5.0, 0.7)     # Katana: Tajo infernal (media luna de fuego)
 	_make("katana_fire", 0.3, 200, 90, 0.85, 7.0, 0.4)      # rastro de fuego
 	_make("missile", 0.4, 160, 520, 0.7, 4.0, 0.75)          # salida del misil

@@ -46,6 +46,12 @@ func _ready() -> void:
 			(en as SamuraiInfernal).state = SamuraiInfernal.State.STALK
 			for i in 10:
 				en._animate(0.05)
+		if kind == "guardian":
+			h = 2.6
+			dist = 12.5
+			(en as GuardianSerpentino).state = GuardianSerpentino.State.STALK
+			for i in 30:
+				(en as GuardianSerpentino)._pose(0.3)
 		var views := [Vector3(0.0, 0.25, -1.0), Vector3(-1.0, 0.2, -0.15), Vector3(0.75, 0.45, -0.65)]
 		for i in views.size():
 			var v: Vector3 = views[i].normalized()
@@ -58,6 +64,8 @@ func _ready() -> void:
 			await _ninja_poses(en as NinjaInfernal, cam)
 		if en is SamuraiInfernal:
 			await _samurai_poses(en as SamuraiInfernal, cam)
+		if en is GuardianSerpentino:
+			await _guardian_poses(en as GuardianSerpentino, cam)
 		en.queue_free()
 		await get_tree().process_frame
 	get_tree().quit()
@@ -103,3 +111,29 @@ func _samurai_poses(en: SamuraiInfernal, cam: Camera3D) -> void:
 		for f in 12:
 			await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://build/screens/samurai_pose_%s.png" % p[1])
+
+
+## Poses del Guardián Serpentino (una por ataque y la Furia) para revisar sus animaciones.
+func _guardian_poses(en: GuardianSerpentino, cam: Camera3D) -> void:
+	var S := GuardianSerpentino.State
+	var poses := [[S.ZARPAZO_WIND, "zarpazo"], [S.LLUVIA_WIND, "lluvia"], [S.COLA, "cola"], [S.EMB_WIND, "embestida"], [S.MORD_OUT, "mordedura"], [S.STUNNED, "aturdido"], [S.PHASE, "furia"]]
+	var v := Vector3(0.75, 0.3, -0.7).normalized()
+	cam.global_position = Vector3(0, 2.6, 0) + v * 14.0
+	cam.look_at(Vector3(0, 2.0, 0), Vector3.UP)
+	for p: Array in poses:
+		en.state = p[0]
+		en._spin = 1.9 if p[0] == S.COLA else 0.0
+		en._dir = Vector3.FORWARD
+		en._bite = Vector3(-0.9, 1.8, -7.0)
+		if p[1] == "furia":
+			en.phase = 3
+			en.timer = 0.0
+			en._roar_phase()
+			en.state = S.PHASE
+			en._physics_process(0.0)
+		for i in 40:
+			en.anim_time += 0.03
+			en._pose(0.3)
+		for f in 4:
+			await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://build/screens/guardian_pose_%s.png" % p[1])

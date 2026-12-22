@@ -40,6 +40,7 @@ const STEP_HEIGHT := 0.45     # escalones y bordillos que se suben sin frenar
 
 const STAMINA_MAX := 100.0
 const HEALTH_MAX := 100.0
+const BONUS_HEALTH_MAX := 50.0   # tope de la vida adicional (Brazales Serpiente)
 const SPAWN_POINT := Vector3(0, 1, 6)  # sala de pruebas; cada nivel puede cambiarlo
 const STAMINA_MIN_START := 10.0   # PROVISIONAL: mínimo para empezar a deslizar o correr por la pared
 
@@ -56,6 +57,8 @@ var jump_buffer := 0.0
 
 var stamina := STAMINA_MAX
 var health := HEALTH_MAX
+## Vida adicional robada con los Brazales Serpiente: se gasta antes que la normal y no se regenera.
+var bonus_health := 0.0
 var _since_damage := 100.0
 var deaths := 0
 var _shake := 0.0
@@ -475,7 +478,9 @@ func take_damage(amount: float, from_position: Vector3) -> void:
 		amount = damage_filter.call(amount, from_position)
 		if amount <= 0.0:
 			return
-	health = maxf(health - amount, 0.0)
+	var absorbed := minf(bonus_health, amount)
+	bonus_health -= absorbed
+	health = maxf(health - (amount - absorbed), 0.0)
 	_since_damage = 0.0
 	add_shake(0.25)
 	Sfx.play("hurt")
@@ -484,6 +489,15 @@ func take_damage(amount: float, from_position: Vector3) -> void:
 		deaths += 1
 		died.emit()
 		respawn()
+
+
+## Suma vida adicional hasta el tope. Devuelve cuánta ha entrado.
+func add_bonus_health(amount: float) -> float:
+	if health <= 0.0:
+		return 0.0
+	var got := clampf(BONUS_HEALTH_MAX - bonus_health, 0.0, amount)
+	bonus_health += got
+	return got
 
 
 func _update_health(delta: float) -> void:
@@ -718,6 +732,7 @@ var spawn_yaw := 0.0
 func respawn() -> void:
 	global_position = spawn_point
 	health = HEALTH_MAX
+	bonus_health = 0.0
 	if weapons:
 		weapons.refill_all()
 	_since_damage = 100.0

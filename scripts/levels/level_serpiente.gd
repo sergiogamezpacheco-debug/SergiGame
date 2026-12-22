@@ -19,6 +19,9 @@ const D1 := -7.0
 const D2 := -14.0
 const D3 := -20.0
 
+## Zona de pruebas del jefe: solo la caverna final, cerrada (la pone main.gd).
+var arena_only := false
+
 
 func build() -> void:
 	level_id = "mexico3"
@@ -31,6 +34,9 @@ func build() -> void:
 	serpent_palette()
 	setup_environment(Color(0.02, 0.07, 0.07), Color(0.62, 0.5, 0.2), Color(0.03, 0.05, 0.03),
 		Color(0.55, 0.64, 0.58), 0.72, Color(0.13, 0.17, 0.1), 0.0055, Color(1.0, 0.88, 0.62), 0.95, Vector3(-42, -118, 0))
+	if arena_only:
+		_arena_only()
+		return
 	_backdrop()
 	_ground()
 	_zone_selva()
@@ -44,6 +50,28 @@ func build() -> void:
 	_zone_patio_trasero()
 	_limits()
 	_gameplay()
+
+
+# ------------------------------------------------------------------ zona de pruebas del jefe
+
+func _arena_only() -> void:
+	level_id = "guardian_arena"
+	title = "ZONA DE PRUEBAS · GUARDIÁN SERPENTINO"
+	subtitle = "El corazón del Templo de la Serpiente"
+	player_start = Vector3(92, D3 + 0.1, 0)
+	mountains(Vector3(117, 0, 0), 200.0, 12, 31, -10.0)
+	# el techo de la caverna, con el hueco del cenote
+	ground(80, 110, -40, 40, 0.0, 1.8, "plaza")
+	ground(110, 124, -40, -7, 0.0, 1.8, "plaza")
+	ground(110, 124, 7, 40, 0.0, 1.8, "plaza")
+	ground(124, 170, -40, 40, 0.0, 1.8, "plaza")
+	_zone_corazon()
+	encounters = [
+		{"name": "EL GUARDIÁN SERPENTINO", "trigger": aabb(84, 149, -21, -4, -36, 36), "overlap": 0, "final": true, "boss": true,
+			"waves": [[["guardian", Vector3(138, D3 + 0.1, 0)]]]},
+	]
+	exit_area = aabb(154, 166, -21, -8, -8, 8)
+	nav_areas = [aabb(84, 167, -22, -3, -36, 36)]
 
 
 # ------------------------------------------------------------------ fondo, suelo y límites
@@ -334,8 +362,9 @@ func _zone_camaras() -> void:
 # ------------------------------------------------------------------ F · el corazón del templo (y -20)
 
 func _zone_corazon() -> void:
+	var west := [[0.0, 8.0, 11.0], [30.0, 7.0, 11.0], [-32.0, 5.0, 5.0, D2 - D3]]
 	chamber(84, 150, -36, 36, D3, 18.0, {
-		"w": [[0.0, 8.0, 11.0], [30.0, 7.0, 11.0], [-32.0, 5.0, 5.0, D2 - D3]],
+		"w": [] if arena_only else west,
 		"e": [[0.0, 12.4, 10.2]]}, {"wall": "rock", "band": "", "roof": ""})
 	# paredes de caverna y friso ceremonial
 	for s: float in [-1.0, 1.0]:
