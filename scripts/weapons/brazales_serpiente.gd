@@ -96,7 +96,7 @@ func tick(ctrl: WeaponController, delta: float, held: bool, cur: bool) -> void:
 			var at := en.global_position + Vector3(0, 1.0, 0)
 			var res := en.apply_area_damage(poison_dps * 0.5, at)
 			poison_dealt += float(res.get("dealt", 0.0))
-			ctrl._report(en, res)
+			ctrl._report(en, res, at, "veneno")
 			if Fx.instance:
 				Fx.instance.spark(at + Vector3(randf_range(-0.4, 0.4), randf_range(0.0, 0.8), randf_range(-0.4, 0.4)), Color(0.5, 1.0, 0.1), 1.1)
 		if float(st[0]) <= 0.0:

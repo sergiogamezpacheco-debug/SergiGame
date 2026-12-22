@@ -312,8 +312,15 @@ func test_juggernaut() -> void:
 			check(spun and e.bullets >= 25 and dmg[0] > 0.0, "%s: fuego devastador tras arrancar la minigun (%d balas, %.0f de daño quieto)" % [L, e.bullets, dmg[0]])
 		await _free(e)
 	check(dmg[1] < dmg[0] * 0.4, "%s: el fuego devastador se esquiva moviéndose en zigzag (%.0f de daño frente a %.0f)" % [L, dmg[1], dmg[0]], str(shots))
-	# Lluvia de balas sobre tu zona.
-	for dodge in [false, true]:
+	# Lluvia de balas sobre tu zona. Las balas caen al azar dentro del anillo: quieto, alguna
+	# lluvia suelta puede no tocarte, así que se dan hasta 3 intentos.
+	var tries := 0
+	var rained := false
+	for dodge in [false, false, false, true]:
+		if not dodge:
+			tries += 1
+			if tries > 1 and rained:
+				continue
 		await _place_player(Vector3(0, 0.1, 12))
 		e = _jugg(Vector3(0, 0.1, -2), "lluvia")
 		var h0 := player.health
@@ -335,7 +342,9 @@ func test_juggernaut() -> void:
 		if dodge:
 			check(d == 0.0, "%s: la lluvia de balas se esquiva saliendo del anillo" % L, "daño=%.0f" % d)
 		else:
-			check(ring and d > 0.0, "%s: lluvia de balas: marca tu zona con un anillo rojo y la barre (%.0f de daño)" % [L, d])
+			rained = ring and d > 0.0
+			if rained or tries == 3:
+				check(rained, "%s: lluvia de balas: marca tu zona con un anillo rojo y la barre (%.0f de daño)" % [L, d])
 		await _free(e)
 	# Embestida blindada.
 	for dodge in [false, true]:

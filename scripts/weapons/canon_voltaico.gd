@@ -101,7 +101,9 @@ func fire(ctrl: WeaponController) -> void:
 	_ensure_beam(ctrl)
 	_layout_beam()
 	if Fx.instance:
-		Fx.instance.burst(end, color, 8, 8.0)
+		Fx.instance.burst(end, color, 4, 8.0)
+	if first and Gore.instance:
+		Gore.instance.world_hit(end, -dir, "voltaico")   # sale por detrás y golpea la pared
 	_was_ready = false
 
 
@@ -133,7 +135,7 @@ func _chain_from(ctrl: WeaponController, start: Enemy, dmg: float) -> void:
 		if best == null:
 			break
 		var at := best.global_position + Vector3(0, 0.9, 0)
-		ctrl._report(best, best.apply_area_damage(dmg, at))
+		ctrl._report(best, best.apply_area_damage(dmg, at), at, "voltaico", from)
 		chain_hits.append(best)
 		chain_damage.append(dmg)
 		_chain_pts.append([from, at])

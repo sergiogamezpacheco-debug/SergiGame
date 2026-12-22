@@ -168,6 +168,7 @@ func restart_level() -> void:
 	_combat_gen += 1
 	arena.stop()
 	projectiles.clear()
+	Gore.instance.clear()
 	if campaign:
 		campaign.reset()
 	player.respawn()

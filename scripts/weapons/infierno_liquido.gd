@@ -84,7 +84,7 @@ func fire(ctrl: WeaponController) -> void:
 		if not space.intersect_ray(q).is_empty():
 			continue
 		var mult := armored_mult if (en.armor_multiplier < 1.0 or en.heavy) else 1.0
-		ctrl._report(en, en.apply_area_damage(initial_damage * mult, c))
+		ctrl._report(en, en.apply_area_damage(initial_damage * mult, c), c - to.normalized() * en.radius, "infierno")
 		if en.alive:
 			en.immobilize(stun_time)
 			_ignite(en)
@@ -158,7 +158,7 @@ func tick(ctrl: WeaponController, delta: float, _held: bool, _cur: bool) -> void
 		if b[2] >= 0.25:
 			b[2] -= 0.25
 			var mult := armored_mult if (en.armor_multiplier < 1.0 or en.heavy) else 1.0
-			ctrl._report(en, en.apply_area_damage(burn_dps * 0.25 * mult, en.global_position + Vector3(0, 1, 0)))
+			ctrl._report(en, en.apply_area_damage(burn_dps * 0.25 * mult, en.global_position + Vector3(0, 1, 0)), en.global_position + Vector3(0, 1, 0), "quemadura")
 			if Fx.instance:
 				Fx.instance.spark(en.global_position + Vector3(randf_range(-0.4, 0.4), randf_range(0.3, 1.6), randf_range(-0.4, 0.4)), Color(1.0, 0.45, 0.08), 1.2)
 	burning = burning.filter(func(b): return b[1] > 0.0 and is_instance_valid(b[0]))
