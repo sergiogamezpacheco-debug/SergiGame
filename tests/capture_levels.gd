@@ -58,7 +58,7 @@ const SHOTS := {
 		[Vector3(-36, 14.0, -20), Vector3(20, 16, 0)],
 		[Vector3(108, 14.0, 20), Vector3(150, 18, -4)],
 	],
-	"nivel8": [
+	"nivel3": [
 		[Vector3(-160, 9.8, 0), Vector3(-120, 4, 0)],
 		[Vector3(-110, 4.0, 8), Vector3(-60, 2, -10)],
 		[Vector3(-38, 3.0, -28), Vector3(20, 0, 8)],
@@ -66,18 +66,6 @@ const SHOTS := {
 	],
 	"samurai": [
 		[Vector3(128, 13.6, 4), Vector3(171.5, 15, 0)],
-	],
-	"nivel3": [
-		[Vector3(-145, 9.8, 0), Vector3(-90, 4, 0)],
-		[Vector3(-96, 1.7, -10), Vector3(-30, 8, 2)],
-		[Vector3(-60, 1.7, 8), Vector3(-20, 10, -30)],
-		[Vector3(-30, 6.7, 24), Vector3(-44, 6, 36)],
-		[Vector3(-40, 16.7, 28), Vector3(30, 10, 30)],
-		[Vector3(46, 1.7, -8), Vector3(110, 8, 0)],
-		[Vector3(70, 10.7, 30), Vector3(120, 4, -20)],
-		[Vector3(128, 1.7, 30), Vector3(80, 12, -20)],
-		[Vector3(142, 1.7, -14), Vector3(180, 18, 4)],
-		[Vector3(196, 1.7, -24), Vector3(150, 8, 10)],
 	],
 }
 

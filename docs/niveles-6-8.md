@@ -1,4 +1,10 @@
-# Niveles 6, 7 y 8 · Zona azteca (v0.18.0)
+# Niveles 6, 7 y 3 · Zona azteca (v0.18.0, v0.18.1)
+
+> v0.18.1: a petición de Sergio se quitó el nivel 3 Ciudad condenada (su código queda en el
+> historial de git) y la Fábrica de guerra pasó a ser el **nivel 3** (id "nivel3"), con la
+> primera aparición del Ninja infernal, solo, en la fundición. La campaña tiene 7 niveles.
+> Además, los enemigos ya no salen del mapa: Enemy.bounds (los límites de la navegación del
+> nivel) los devuelve dentro, y los techos de las naves tienen colisión.
 
 El infierno ha llegado a la superficie. Los niveles 1-5 se quedan como estaban (decisión de
 Sergio); los niveles 6-8 abren la zona azteca y preparan la llegada del segundo jefe, el
@@ -19,7 +25,7 @@ Sergio); los niveles 6-8 abren la zona azteca y preparan la llegada del segundo 
 - **E. Los puentes de obsidiana:** dos puentes sobre la sima apoyados en torres que suben desde el fondo; el norte es la ruta alternativa.
 - **F. El santuario:** gran pirámide, pozas de lava, trampa de púas y la puerta de serpientes.
 
-## Nivel 8 · La fábrica de guerra (`scripts/levels/level_fabrica.gd`)
+## Nivel 3 (antes 8) · La fábrica de guerra (`scripts/levels/level_fabrica.gd`)
 - **A. El descenso:** galería azteca invadida por tuberías.
 - **B. La línea de ensamblaje:** cadenas con cuerpos de Condenados a medio montar (el ejército de máquinas), prensas, grúa y cintas.
 - **C. La fundición:** suelo de lava con una pasarela fija y, como atajo, islotes unidos por **4 plataformas móviles**.

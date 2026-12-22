@@ -48,6 +48,9 @@ static var doorways: Array = []
 static var nav_map := RID()
 ## Zonas de lava del nivel actual (AABB): no baja a ellas por su cuenta.
 static var hazard_boxes: Array = []
+## Límites del mapa jugable (AABB). Nadie sale de ellos: ni los voladores por encima de los
+## muros ni las bestias con sus saltos. Tamaño cero = sin límite (salas de pruebas).
+static var bounds := AABB()
 var _path := PackedVector3Array()
 var _path_i := 0
 var _path_goal := Vector3.INF
@@ -607,6 +610,7 @@ func _physics_process(delta: float) -> void:
 	var wanted := Vector2(velocity.x, velocity.z).length()
 	var before := global_position
 	move_and_slide()
+	_keep_in_bounds()
 	_h_vel = Vector2(velocity.x, velocity.z)
 	_track_stuck(delta, wanted, before)
 	# Reacción visual al impacto: destello y pequeña sacudida (sin aturdir).
@@ -622,6 +626,25 @@ func _physics_process(delta: float) -> void:
 	visual.position = _jolt + bob
 	if global_position.y < -30.0:
 		die()
+
+
+## Devuelve al enemigo dentro de los límites del mapa si se ha salido (y anula la velocidad
+## hacia fuera).
+func _keep_in_bounds() -> void:
+	if bounds.size == Vector3.ZERO:
+		return
+	var p := global_position
+	var lo := bounds.position + Vector3(1.5, 0, 1.5)
+	var hi := bounds.end - Vector3(1.5, 1.5, 1.5)
+	var q := Vector3(clampf(p.x, lo.x, hi.x), minf(p.y, hi.y), clampf(p.z, lo.z, hi.z))
+	if q != p:
+		if q.x != p.x:
+			velocity.x = 0.0
+		if q.z != p.z:
+			velocity.z = 0.0
+		if q.y != p.y:
+			velocity.y = minf(velocity.y, 0.0)
+		global_position = q
 
 
 ## Aceleración máxima en m/s²: cambios de dirección fluidos y previsibles.

@@ -16,6 +16,7 @@ func _ready() -> void:
 	print("[juego] entrando en partida, nivel: ", level_kind)
 	# Nivel: la Fundición Ceniza-4 (Fase 6). Las pruebas automáticas usan la sala de pruebas.
 	Enemy.nav_map = RID()
+	Enemy.bounds = AABB()
 	Enemy.hazard_boxes = []
 	Arena.wave_list = Arena.WAVES
 	if level_kind == "test" or level_kind == "bestias":
@@ -101,9 +102,9 @@ static var auto_start_combat := true
 ## "foundry" (mapa de la Fase 6), "test" (sala de pruebas, la usan las pruebas automáticas),
 ## "bestias" (sala de pruebas con oleadas de Loupoli, Depredador óseo y Juggernaut),
 ## "samurai" (zona de pruebas del jefe: la sala del trono del nivel 5)
-## o un nivel de campaña: "nivel1" Despertar, "nivel2" Fundición, "nivel3" Ciudad condenada,
+## o un nivel de campaña: "nivel1" Despertar, "nivel2" Fundición, "nivel3" La fábrica de guerra,
 ## "nivel4" El camino de los mil ninjas, "nivel5" La fortaleza del Samurái, "nivel6" La jungla
-## maldita, "nivel7" La ciudadela de obsidiana, "nivel8" La fábrica de guerra.
+## maldita, "nivel7" La ciudadela de obsidiana.
 static var level_kind := "foundry"
 ## Se abre directamente el editor de controles y al terminar se vuelve al menú.
 static var edit_layout_on_start := false
@@ -118,12 +119,11 @@ static func is_campaign() -> bool:
 static func create_campaign_level(id: String) -> LevelBase:
 	match id:
 		"nivel2": return LevelFundicion.new()
-		"nivel3": return LevelCiudad.new()
+		"nivel3": return LevelFabrica.new()
 		"nivel4": return LevelNinjas.new()
 		"nivel5": return LevelFortaleza.new()
 		"nivel6": return LevelJungla.new()
 		"nivel7": return LevelCiudadela.new()
-		"nivel8": return LevelFabrica.new()
 		"samurai":
 			# Zona de pruebas del jefe: solo la sala del trono (no desbloquea la Katana).
 			var lv := LevelFortaleza.new()

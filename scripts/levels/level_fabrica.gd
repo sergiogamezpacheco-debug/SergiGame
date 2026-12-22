@@ -1,6 +1,6 @@
 class_name LevelFabrica
 extends LevelAztec
-## NIVEL 8 · LA FÁBRICA DE GUERRA. Bajo las ruinas aztecas, los invasores han convertido un
+## NIVEL 3 · LA FÁBRICA DE GUERRA. Bajo las ruinas aztecas, los invasores han convertido un
 ## complejo subterráneo en una fábrica militar infernal. De oeste a este:
 ##   A. El descenso: galería azteca tallada que baja a la fábrica, invadida de tuberías.
 ##   B. La línea de ensamblaje: cadenas con cuerpos de Condenados a medio montar (el ejército
@@ -15,8 +15,8 @@ const H_B := 22.0
 
 
 func build() -> void:
-	level_id = "nivel8"
-	title = "NIVEL 8 · LA FÁBRICA DE GUERRA"
+	level_id = "nivel3"
+	title = "NIVEL 3 · LA FÁBRICA DE GUERRA"
 	subtitle = "Bajo las ruinas, los demonios fabrican un ejército de máquinas"
 	player_start = Vector3(-165, 8.1, 0)
 	player_yaw = -PI / 2.0
@@ -220,6 +220,8 @@ func _gameplay() -> void:
 				["ejecutor", Vector3(30, 0.1, -33)]],
 			[["desgarrador", Vector3(20, 0.1, -28)], ["desgarrador", Vector3(30, 0.1, -30)], ["verdugo", Vector3(34, 0.1, -26)],
 				["calavera", Vector3(0, 8.0, -4)]],
+			# primera aparición del Ninja infernal: solo, para conocer sus habilidades
+			[["ninja", Vector3(20, 0.1, -28)]],
 		]},
 		{"name": "Los hornos", "trigger": aabb(40, 52, -2, 10, -36, -14), "overlap": 1, "waves": [
 			[["condenado", Vector3(66, 0.1, 2)], ["condenado", Vector3(80, 0.1, -4)], ["condenado", Vector3(94, 0.1, 6)],

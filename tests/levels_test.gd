@@ -106,6 +106,8 @@ func _test_level(id: String) -> void:
 		await test_lava(id)
 	if want.call("move"):
 		await test_movers(id)
+	if want.call("bounds"):
+		await test_bounds(id)
 	if want.call("enc"):
 		await test_encounters(id)
 	if want.call("restart"):
@@ -134,6 +136,23 @@ func test_movers(id: String) -> void:
 	player.global_position = level.player_start
 	player.velocity = Vector3.ZERO
 	await _frames(10)
+
+
+## Nadie se va del mapa: un volador y una bestia puestos fuera vuelven dentro de los límites.
+func test_bounds(id: String) -> void:
+	var b: AABB = Enemy.bounds
+	check(b.size != Vector3.ZERO, id + ": el nivel marca los límites del mapa para los enemigos")
+	for kind in ["calavera", "loupoli"]:
+		var e: Enemy = Arena.create_enemy(kind)
+		main.level.add_child(e)
+		e.player = player
+		e.global_position = b.end + Vector3(25, 20, 25)
+		await _frames(6)
+		var p := e.global_position
+		var inside := p.x <= b.end.x and p.z <= b.end.z and p.x >= b.position.x and p.z >= b.position.z and p.y <= b.end.y
+		check(inside, id + ": %s no sale de los límites del mapa" % kind, "en %s" % p)
+		e.queue_free()
+	await _frames(2)
 
 
 func test_spawn(id: String) -> void:

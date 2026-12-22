@@ -714,8 +714,8 @@ func _test_ninja_damage(L: String) -> void:
 ## Solo en el nivel 3 (combate controlado, solo); nunca en los niveles 1 y 2.
 func _test_ninja_campaign(L: String) -> void:
 	var count := func(path: String) -> int: return FileAccess.get_file_as_string(path).count("[\"ninja\"")
-	var n3: int = count.call("res://scripts/levels/level_ciudad.gd")
+	var n3: int = count.call("res://scripts/levels/level_fabrica.gd")
 	var n1: int = count.call("res://scripts/levels/level_despertar.gd")
 	var n2: int = count.call("res://scripts/levels/level_fundicion.gd")
-	var solo := FileAccess.get_file_as_string("res://scripts/levels/level_ciudad.gd").contains("[[\"ninja\", Vector3(24, 0.1, 0)]]")
+	var solo := FileAccess.get_file_as_string("res://scripts/levels/level_fabrica.gd").contains("[[\"ninja\", Vector3(20, 0.1, -28)]]")
 	check(n3 >= 1 and solo and n1 == 0 and n2 == 0, "%s: aparece en el nivel 3 (primero solo) y no en los niveles 1 y 2" % L, "n1=%d n2=%d n3=%d" % [n1, n2, n3])

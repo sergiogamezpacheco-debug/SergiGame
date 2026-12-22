@@ -8,12 +8,11 @@ const GAME_SCENE := "res://main.tscn"
 const LEVELS := [
 	{"id": "nivel1", "name": "1 · DESPERTAR", "text": "Complejo industrial infernal abandonado: calderas, turbinas, pasarelas y la gran compuerta."},
 	{"id": "nivel2", "name": "2 · FUNDICIÓN", "text": "Fábrica infernal en marcha: hornos, ríos de metal fundido, prensas y el abismo de colada."},
-	{"id": "nivel3", "name": "3 · CIUDAD CONDENADA", "text": "Ciudad futurista destruida: avenidas, interiores, tejados, autopistas rotas y la torre demoníaca."},
+	{"id": "nivel3", "name": "3 · LA FÁBRICA DE GUERRA", "text": "La fábrica subterránea de los demonios: cadenas de montaje, fundición con plataformas móviles, hornos y un secreto en construcción."},
 	{"id": "nivel4", "name": "4 · EL CAMINO DE LOS MIL NINJAS", "text": "Templos japoneses de la montaña tomados por los ninjas: jardines, pagodas, puentes sobre el precipicio y la puerta de la fortaleza."},
 	{"id": "nivel5", "name": "5 · LA FORTALEZA DEL SAMURÁI", "text": "La fortaleza japonesa del señor de la primera capa: patio de armas, pasillos, salón ceremonial, puentes sobre la lava y la sala del trono del Samurái infernal."},
 	{"id": "nivel6", "name": "6 · LA JUNGLA MALDITA", "text": "El infierno ha llegado a la superficie: jungla de árboles gigantes, ruinas aztecas cubiertas de raíces, cuevas, el barranco y la gran pirámide."},
 	{"id": "nivel7", "name": "7 · LA CIUDADELA DE OBSIDIANA", "text": "Fortaleza azteca de piedra volcánica: foso de lava, patio de torres, la gran escalinata, trampas de púas y los puentes sobre la sima."},
-	{"id": "nivel8", "name": "8 · LA FÁBRICA DE GUERRA", "text": "La fábrica subterránea de los demonios: cadenas de montaje, fundición con plataformas móviles, hornos y un secreto en construcción."},
 	{"id": "foundry", "name": "ENTRENAMIENTO · CENIZA-4", "text": "Mapa de entrenamiento: muelle de aprendizaje y nave de colada con oleadas sin fin."},
 	{"id": "bestias", "name": "ZONA DE PRUEBAS · BESTIAS", "text": "Enfréntate al Loupoli, al Depredador óseo, al Juggernaut y al Ninja infernal: primero por separado y luego juntos."},
 	{"id": "samurai", "name": "ZONA DE PRUEBAS · SAMURÁI", "text": "La sala del trono del nivel 5: combate directo contra el Samurái infernal. Vencerlo aquí no desbloquea la Katana en la campaña."},

@@ -179,6 +179,8 @@ func door_frame(c: Vector2, dir: Vector2, w: float, h: float, y0 := 0.0, t := 0.
 func roof(x0: float, x1: float, z0: float, z1: float, y: float, trusses_along_z := true, holes := 0.2, seed := 0) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
+	# Techo con colisión (también en los huecos): los voladores no salen por arriba.
+	col_box(Vector3((x0 + x1) * 0.5, y + 0.4, (z0 + z1) * 0.5), Vector3(absf(x1 - x0), 0.6, absf(z1 - z0)))
 	var span_len := absf(z1 - z0) if trusses_along_z else absf(x1 - x0)
 	var run := absf(x1 - x0) if trusses_along_z else absf(z1 - z0)
 	var n := maxi(1, int(run / 8.0))
