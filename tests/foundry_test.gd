@@ -66,6 +66,7 @@ func _run() -> void:
 	await test_ledge_needs_double_jump()
 	await test_trench_escape()
 	await test_arms_react()
+	await test_robot()
 	await test_enemies_not_stuck()
 	await test_performance()
 
@@ -224,6 +225,21 @@ func test_trench_escape() -> void:
 	await _frames(50)
 	player.move_input = Vector2.ZERO
 	check(player.global_position.y > -0.2, "F: si caes a la zanja de 1,5 m puedes salir saltando")
+
+
+func test_robot() -> void:
+	check(player.arms.robot, "Robot: en el mapa de entrenamiento se juega con los brazos del robot")
+	var r: RobotModel = main.level.robot
+	r.showcase = false
+	for p in ["idle", "run", "slide"]:
+		r.set_pose(p)
+		await _frames(60)
+		var low := INF
+		for f in ["foot_l", "foot_r"]:
+			var o := r.skeleton.get_bone_global_pose(r._bones[f]).origin
+			low = minf(low, r.to_local(r.skeleton.global_transform * o).y)
+		check(absf(low - 0.095) < 0.06, "Robot: un pie toca el suelo en la pose %s (tobillo a %.2f m)" % [p, low])
+	r.showcase = true
 
 
 func test_arms_react() -> void:

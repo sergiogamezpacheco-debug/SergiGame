@@ -47,7 +47,7 @@ scripts/weapons/                  Un archivo por arma + registry.gd (lista de ar
 scripts/enemies/                  Un archivo por enemigo + proyectiles enemigos
 scripts/game/arena.gd             Oleadas de enemigos
 scripts/game/foundry_level.gd     Mapa Fundición Ceniza-4 (Fase 6)
-scripts/art/                      Materiales, modelo de Esquirla y brazos en primera persona
+scripts/art/                      Materiales, modelos de Esquirla y del robot, y brazos en primera persona
 scripts/game/sfx.gd, fx.gd        Sonidos procedurales y efectos de impacto (con reserva de objetos)
 scripts/ui/combat_overlay.gd      Vida, aviso de daño, calor del arma, oleadas
 scripts/game/tutorial.gd          Tutorial interactivo
@@ -83,3 +83,4 @@ Se ejecutan también en GitHub Actions antes de compilar el APK.
 - [Fase 7: movimiento ultrarrápido](docs/fase7-movimiento.md)
 - [Enemigos del infierno tecnológico](docs/enemigos-infierno.md)
 - [Menú principal, personaje y personalización](docs/fase9-menu.md)
+- [Personaje robot (niveles de pruebas)](docs/personaje-robot.md)
