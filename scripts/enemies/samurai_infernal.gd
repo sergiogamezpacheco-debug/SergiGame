@@ -59,6 +59,7 @@ var dim_damage := [26.0, 30.0]
 # 2 Danza de las cuatro muertes
 var danza_move := 0.22
 var danza_offset := 3.6
+var danza_clear := 1.6      # distancia a la que te rodea al cambiar de lado
 var danza_wind := 0.42
 var danza_reach := 4.0
 var danza_damage := [14.0, 17.0]
@@ -147,6 +148,8 @@ var _queue: Array[String] = []
 var _dash_hit := false
 var _mil_t := 0.0
 var _danza_base := 0.0
+var _danza_speed := 0.0
+var _danza_path: Array[Vector3] = []   # puntos que le quedan por recorrer en el paso actual
 var _attackers: Array = []            # réplicas: [{node, real, t, stage, dir, from, hit}]
 var _waves: Array = []                # olas de fuego: [{node, pos, dir, w, d, hit}]
 var _rings: Array = []                # ondas por el suelo: [{node, c, r, max, hit}]
@@ -505,13 +508,12 @@ func _ai(delta: float) -> void:
 				_after_attack("dimensional", 0.7 if phase == 1 else 0.45)
 		State.DANZA_MOVE:
 			burst_move = true
-			velocity.x = _dir.x
-			velocity.z = _dir.z
+			_danza_move(delta)
 			face(dir, delta * 12.0)
 			timer -= delta
 			if Fx.instance:
 				Fx.instance.spark(global_position + Vector3(0, 1.4, 0), Color(1, 0.15, 0.05), 1.2)
-			if timer <= 0.0 or is_on_wall():
+			if timer <= 0.0 or _hit_wall():
 				_stop()
 				state = State.DANZA_SLAM if _sub == 3 else State.DANZA_WIND
 				timer = _w(slam_wind if _sub == 3 else danza_wind)
@@ -857,16 +859,70 @@ func _danza_step() -> void:
 	var a := _danza_base + _sub * PI * 0.5 + randf_range(-0.35, 0.35)
 	var to := player.global_position + Vector3(sin(a), 0, cos(a)) * danza_offset
 	to.y = global_position.y
-	var d := to - global_position
-	# No atraviesa paredes: si hay una en medio, se queda donde está.
-	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.0, 0), to + Vector3(0, 1.0, 0), WeaponController.LAYER_WORLD)
-	if not get_world_3d().direct_space_state.intersect_ray(q).is_empty():
-		d = Vector3.ZERO
-	var spd := minf(d.length() / danza_move, 30.0)
-	_dir = d.normalized() * spd if d.length() > 0.1 else Vector3.ZERO
+	_danza_path = _danza_route(to)
+	var length := 0.0
+	var prev := global_position
+	for p in _danza_path:
+		length += prev.distance_to(p)
+		prev = p
+	_danza_speed = minf(length / danza_move, 30.0)
 	state = State.DANZA_MOVE
-	timer = danza_move
+	timer = maxf(danza_move, length / 30.0)
 	Sfx.play("ninja_dash", 0.6, -2.0)
+
+
+## Camino hasta "to": directo, o rodeando al jugador si está en medio (antes chocaba con él y
+## se quedaba pegado). Si hay paredes por todos lados, vacío: se queda donde está.
+func _danza_route(to: Vector3) -> Array[Vector3]:
+	var from := global_position
+	var d := to - from
+	var direct: Array[Vector3] = [to]
+	var none: Array[Vector3] = []
+	if d.length() < 0.1:
+		return none
+	var rel := player.global_position - from
+	rel.y = 0.0
+	var t := clampf(rel.dot(d) / d.length_squared(), 0.0, 1.0)
+	if t <= 0.0 or (rel - d * t).length() >= danza_clear:
+		return direct if _danza_free(from, to) else none
+	var side := Vector3(-d.z, 0, d.x).normalized()
+	if side.dot(rel) > 0.0:
+		side = -side   # primero por el lado más corto
+	for k: float in [1.0, -1.0]:
+		var mid := from + rel + side * k * (danza_clear + 0.3)
+		if _danza_free(from, mid) and _danza_free(mid, to):
+			var around: Array[Vector3] = [mid, to]
+			return around
+	return none
+
+
+func _danza_free(from: Vector3, to: Vector3) -> bool:
+	var up := Vector3(0, 1.0, 0)
+	var q := PhysicsRayQueryParameters3D.create(from + up, to + up, WeaponController.LAYER_WORLD)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+func _danza_move(delta: float) -> void:
+	var step := Vector3.ZERO
+	while not _danza_path.is_empty():
+		step = _danza_path[0] - global_position
+		step.y = 0.0
+		if step.length() > _danza_speed * delta * 0.5:
+			break
+		_danza_path.pop_front()
+		step = Vector3.ZERO
+	var v := step.normalized() * minf(_danza_speed, step.length() / delta)
+	velocity.x = v.x
+	velocity.z = v.z
+
+
+## Tocar al jugador también cuenta en is_on_wall(); aquí solo importan las paredes.
+func _hit_wall() -> bool:
+	for i in get_slide_collision_count():
+		var c := get_slide_collision(i)
+		if c.get_collider() != player and absf(c.get_normal().y) < 0.5:
+			return true
+	return false
 
 
 func _slam() -> void:

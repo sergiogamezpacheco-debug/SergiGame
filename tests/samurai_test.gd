@@ -143,6 +143,15 @@ func _h(r: Dictionary, k: String) -> int:
 	return int((r["hits"] as Dictionary).get(k, 0))
 
 
+## Lados distintos desde los que ataca: ángulos (grados) separados al menos 40 entre sí.
+func _sides(angles: Array) -> int:
+	var kept := []
+	for a in angles:
+		if kept.all(func(b): return absf(wrapf(float(a) - float(b), -180.0, 180.0)) >= 40.0):
+			kept.append(a)
+	return kept.size()
+
+
 func test_abilities() -> void:
 	var L := "Samurái infernal"
 	# 1 Corte dimensional
@@ -170,11 +179,35 @@ func test_abilities() -> void:
 	r = await _attack("danza", 5.0)
 	e = r["e"]
 	var pos: Array = r["positions"]
-	var quads := {}
-	for a in pos:
-		quads[int(floor(fposmod(float(a) + 45.0, 360.0) / 90.0))] = true
-	check(pos.size() == 4 and quads.size() >= 3 and _h(r, "danza") >= 2 and _h(r, "onda") == 1,
-		"%s · danza: 4 cortes desde %d lados distintos y onda por el suelo al final (te alcanzan %d cortes y la onda)" % [L, quads.size(), _h(r, "danza")], str(pos) + str(r["hits"]))
+	var sides := _sides(pos)
+	check(pos.size() == 4 and sides >= 3 and _h(r, "danza") >= 2 and _h(r, "onda") == 1,
+		"%s · danza: 4 cortes desde %d lados distintos y onda por el suelo al final (te alcanzan %d cortes y la onda)" % [L, sides, _h(r, "danza")], str(pos) + str(r["hits"]))
+	await _free(e)
+	# Si te tiene en medio, te rodea: nunca se queda pegado a ti repitiendo el mismo lado.
+	var worst := 4
+	var closest := 99.0
+	await _place_player(Vector3(0, 0.1, 12), true)
+	e = _boss(Vector3(0, 0.1, 7))
+	e.force_attack = "ninguno"
+	await get_tree().physics_frame
+	for n in 12:
+		var angles := []
+		e.global_position = Vector3(0, 0.1, 7)
+		e._danza_base = deg_to_rad(-30.0 + n * 5.0)   # el lado contrario a donde está
+		for k in 4:
+			e._sub = k
+			e._danza_step()
+			for f in 40:
+				await get_tree().physics_frame
+				var off := e.global_position - player.global_position
+				off.y = 0.0
+				closest = minf(closest, off.length())
+				if e.state != S.DANZA_MOVE:
+					break
+			var at := e.global_position - player.global_position
+			angles.append(rad_to_deg(atan2(at.x, at.z)))
+		worst = mini(worst, _sides(angles))
+	check(worst >= 3 and closest > 1.0, "%s · danza: te rodea sin chocar contigo (mínimo %d lados en 12 danzas, a %.1f m)" % [L, worst, closest])
 	await _free(e)
 	r = await _attack("danza", 5.0, "saltar", S.DANZA_SLAM)
 	e = r["e"]
