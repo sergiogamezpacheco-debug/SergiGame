@@ -74,6 +74,21 @@ func _arena_only() -> void:
 	nav_areas = [aabb(84, 167, -22, -3, -36, 36)]
 
 
+func _bake_navigation() -> void:
+	super()
+	if arena_only:
+		# rodea el altar y las escaleras, y no se mete bajo la galería norte (la roza con la cabeza)
+		GuardianSerpentino.bake_nav(self, nav_areas[0], [[Vector3(122, D3, 0), 6.0]], [
+			aabb(84, 142, D3 - 0.5, D3 + 5.5, -36, -24),
+			aabb(137.2, 141.8, D3 - 0.5, D3 + 5.5, -30, -19.5), aabb(103, 113.2, D3 - 0.5, D3 + 5.5, 14, 18)])
+
+
+func _exit_tree() -> void:
+	super()
+	if arena_only:
+		GuardianSerpentino.free_nav()
+
+
 # ------------------------------------------------------------------ fondo, suelo y límites
 
 func _backdrop() -> void:

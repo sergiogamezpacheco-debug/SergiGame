@@ -36,6 +36,8 @@ func _run() -> void:
 	if only == "" or "brazales" in only:
 		await test_brazales()
 	GuardianSerpentino.default_skip_intro = false
+	if only == "" or "estructuras" in only:
+		await test_structures()
 	if only == "" or "arena" in only:
 		await test_arena()
 	settings.reset_all()
@@ -396,3 +398,109 @@ func test_arena() -> void:
 	await _sec(1.0)
 	check(not boss.alive and lv.gate_open and not bool(st.get_value("guardian_defeated")), "Zona de pruebas: al vencerlo se abre la puerta y no desbloquea nada en la campaña")
 	M.level_kind = "test"
+
+
+# ------------------------------------------------------------------ rodear las estructuras
+
+## Lo suelta junto a cada estructura de la caverna con el jugador al otro lado o subido encima,
+## sin atacar, y mide los segundos que pasa queriendo andar sin avanzar.
+func test_structures() -> void:
+	var M = load("res://scripts/main.gd")
+	main.queue_free()
+	await _frames(5)
+	M.level_kind = "guardian"
+	main = load("res://main.tscn").instantiate()
+	get_tree().root.add_child(main)
+	await _frames(20)
+	player = main.player
+	player.invulnerable = true
+	for i in 120:
+		await get_tree().physics_frame
+		if GuardianSerpentino.current:
+			break
+	var boss := GuardianSerpentino.current
+	boss.skip_intro = true
+	boss.force_attack = "ninguno"
+	await _sec(boss.intro_time + 0.3)
+	var lo := -19.8
+	var hi := -13.8
+	var things := {
+		"pilar norte": Vector3(100, lo, -16), "pilar sur": Vector3(100, lo, 16), "altar": Vector3(122, lo, 0),
+		"escalera norte": Vector3(139.5, lo, -23), "escalera sur": Vector3(109, lo, 16),
+		"brasero 1": Vector3(106, lo, -14), "brasero 2": Vector3(132, lo, -14), "brasero 3": Vector3(132, lo, 14),
+		"columnas": Vector3(109, lo, -29.9), "serpiente norte": Vector3(146, lo, -14), "serpiente sur": Vector3(146, lo, 14),
+	}
+	var cases := []
+	for id: String in things:
+		var c: Vector3 = things[id]
+		for k in 8:
+			var a := TAU * k / 8.0
+			var off := Vector3(cos(a), 0, sin(a)) * 8.5
+			var from := c + off
+			var to := c - off
+			from = Vector3(clampf(from.x, 87, 144), lo, clampf(from.z, -27, 33))
+			to = Vector3(clampf(to.x, 87, 146), lo, clampf(to.z, -33, 33))
+			# a sitios donde cada uno cabe de verdad
+			from = NavigationServer3D.map_get_closest_point(GuardianSerpentino.own_map, from)
+			to = NavigationServer3D.map_get_closest_point(Enemy.nav_map, to)
+			var route := NavigationServer3D.map_get_path(GuardianSerpentino.own_map, Vector3(90, lo, 0), from, true)
+			if route.is_empty() or route[-1].distance_to(from) > 1.0:
+				continue   # dentro de la piedra: ahí no puede estar
+			cases.append([id, from + Vector3(0, 0.1, 0), to + Vector3(0, 0.1, 0)])
+	for top: Array in [["sobre el pilar norte", Vector3(100, hi, -16)], ["sobre el pilar sur", Vector3(100, hi, 16)], ["en la galería", Vector3(118, hi, -33)], ["sobre el puente", Vector3(100, hi, 0)]]:
+		for from: Vector3 in [Vector3(90, lo, 0), Vector3(116, lo, 8), Vector3(136, lo, 4), Vector3(116, lo, -14)]:
+			cases.append([top[0], from, top[1]])
+	var stuck := {}
+	var total := 0.0
+	for c: Array in cases:
+		boss.global_position = c[1]
+		boss.velocity = Vector3.ZERO
+		boss.stuck_time = 0.0
+		boss._path_timer = 0.0
+		boss.state = S.STALK
+		var t := 0.0
+		var mark := boss.global_position
+		for i in 60 * 7:
+			player.global_position = c[2]
+			player.velocity = Vector3.ZERO
+			await get_tree().physics_frame
+			if i % 30 == 29:
+				if i > 60 and boss.wants_to_walk and boss.global_position.distance_to(mark) < 0.5:
+					t += 0.5
+				mark = boss.global_position
+		if t >= 1.0:
+			stuck[c[0]] = maxf(stuck.get(c[0], 0.0), t)
+			total += t
+			if OS.get_environment("DEBUG") != "":
+				print("ATASCO %s desde %s a %s: %.1f s en %s" % [c[0], c[1], c[2], t, boss.global_position])
+	check(stuck.is_empty(), "Caverna: rodea todas las estructuras sin atascarse (%d recorridos)" % cases.size(), "%.0f s en total: %s" % [total, str(stuck)])
+
+	# Ahora atacando de verdad: las embestidas lo meten en cualquier rincón y tiene que salir.
+	boss.force_attack = ""
+	boss.relocations = 0
+	var before := boss.attacks_started
+	var held := 0.0
+	var worst := 0.0
+	var mark := boss.global_position
+	for i in 60 * 120:
+		var c: Array = cases[(i / 240) * 7 % cases.size()]
+		player.global_position = c[2]
+		player.velocity = Vector3.ZERO
+		await get_tree().physics_frame
+		if i % 30 == 29:
+			held = held + 0.5 if boss.state == S.STALK and boss.wants_to_walk and boss.global_position.distance_to(mark) < 0.5 else 0.0
+			worst = maxf(worst, held)
+			mark = boss.global_position
+	check(worst < 2.0 and boss.relocations == 0, "Caverna: tampoco se atasca peleando 2 minutos (%d ataques, máximo %.1f s parado)" % [boss.attacks_started - before, worst], "recolocado %d veces" % boss.relocations)
+
+	# En lo alto de un pilar no puede subir, pero no estás a salvo.
+	boss.hits_by.clear()
+	before = boss.attacks_started
+	player.invulnerable = false
+	for i in 60 * 25:
+		player.global_position = Vector3(100, hi, 16)
+		player.velocity = Vector3.ZERO
+		player.health = Player.HEALTH_MAX
+		await get_tree().physics_frame
+	player.invulnerable = true
+	check(boss.attacks_started - before >= 6 and not boss.hits_by.is_empty(), "Caverna: subido a un pilar también te alcanza", "%d ataques, %s" % [boss.attacks_started - before, str(boss.hits_by)])

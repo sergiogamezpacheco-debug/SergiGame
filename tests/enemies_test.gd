@@ -447,27 +447,39 @@ func test_ejecutor() -> void:
 	var L := "Ejecutor"
 	await _test_detection("ejecutor", L, Vector3(0, 0.1, -10), Vector3(0, 0.1, 8), 4.0)
 	# Busca posición a distancia y apunta con un láser visible antes de disparar.
-	await _place_player(Vector3(0, 0.1, 5))
-	var e := _spawn("ejecutor", Vector3(4, 0.1, 0)) as Ejecutor
-	e.aware = true
-	e.last_seen_pos = player.global_position
+	# Elige el sitio al azar. Si no puede llegar a él (1 de cada 16 veces), va a buscarte y dispara
+	# desde donde te ve: es a propósito, pero no es lo que se prueba aquí, así que se repite.
+	var e: Ejecutor
 	var aim_at := -1.0
 	var laser_seen := false
 	var aim_dist := 0.0
 	var lock_seen := false
 	var h0 := player.health
-	# Elige posición al azar: suele disparar en 3-9 s, pero si pierde la vista vuelve a empezar.
-	for i in 1200:
-		await get_tree().physics_frame
-		if e.state == Ejecutor.State.AIM and aim_at < 0.0:
-			aim_at = i / 60.0
-			aim_dist = e.distance_to_player()
-		if e._laser.visible:
-			laser_seen = true
-		if e.state == Ejecutor.State.LOCK:
-			lock_seen = true
-		if e.shots > 0:
+	for attempt in 5:
+		await _place_player(Vector3(0, 0.1, 5))
+		e = _spawn("ejecutor", Vector3(4, 0.1, 0)) as Ejecutor
+		e.aware = true
+		e.last_seen_pos = player.global_position
+		aim_at = -1.0
+		laser_seen = false
+		lock_seen = false
+		h0 = player.health
+		var hunting := false
+		for i in 1200:
+			await get_tree().physics_frame
+			if e.state == Ejecutor.State.AIM and aim_at < 0.0:
+				aim_at = i / 60.0
+				aim_dist = e.distance_to_player()
+			hunting = hunting or e._hunt_left > 0.0
+			if e._laser.visible:
+				laser_seen = true
+			if e.state == Ejecutor.State.LOCK:
+				lock_seen = true
+			if e.shots > 0 or hunting:
+				break
+		if not hunting or attempt == 4:
 			break
+		await _free(e)
 	await _sec(0.3)
 	check(aim_at > 0.0 and aim_dist > 13.0, "%s: busca una posición a distancia antes de apuntar (%.1f m)" % [L, aim_dist], "apunta a los %.1f s" % aim_at)
 	check(laser_seen and lock_seen, "%s: apunta con un láser rojo visible y lo fija antes de disparar" % L)

@@ -33,6 +33,15 @@ Bloqueados en la campaña hasta vencer al Guardián (ajuste `guardian_defeated`)
 En `level_serpiente.gd`, en el encuentro "La puerta de la serpiente": `"overlap": 0`, `"boss": true` y
 `"waves": [[["guardian", Vector3(138, D3 + 0.1, 0)]]]`. La recompensa ya funciona sola.
 
+Además, en `_bake_navigation()` del mismo archivo hay que quitar la condición `arena_only` (o pasar solo la
+zona de la caverna), para que tenga su mapa de caminos también en la campaña, y liberarlo en `_exit_tree()`.
+
+## Rutas
+
+Mide 4,8 m: el mapa de caminos de los demás enemigos lo mandaba por huecos donde no cabe. Tiene uno propio
+(`GuardianSerpentino.bake_nav`) que rodea el altar, los canales de veneno y las escaleras, y no se mete bajo
+la galería norte. No sube a los pilares: si estás arriba, ataca con lluvia y mordedura.
+
 ## Pruebas
 
 `godot --headless --fixed-fps 60 --path . res://tests/guardian_test.tscn` (variable `ONLY` para una parte).
