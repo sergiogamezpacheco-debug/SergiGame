@@ -95,7 +95,6 @@ var wallrun_count := 0
 var camera: Camera3D
 var weapons: WeaponController
 var arms: FirstPersonArms
-var robot_arms := false           # personaje robot (niveles de pruebas); se fija antes de añadir el jugador
 var _shape: CollisionShape3D
 var _capsule: CapsuleShape3D
 var _want_stand := false
@@ -127,7 +126,6 @@ func _ready() -> void:
 	add_child(weapons)
 	weapons.setup(camera, self)
 	arms = FirstPersonArms.new()
-	arms.robot = robot_arms
 	camera.add_child(arms)
 	arms.setup(self)
 	floor_snap_length = 0.3
