@@ -481,6 +481,18 @@ func test_infierno() -> void:
 	check(w.has_ammo(), "Infierno: presión recuperada a los ~5 s", "%.2f" % w.energy)
 	for e in [a, b, c, armored, out]:
 		_free(e)
+	# Reiniciar el nivel borra a los enemigos sin matarlos: el arma tiene que seguir funcionando.
+	var d := _dummy("condenado", Vector3(0, 0, -2))
+	w._ignite(d)
+	_free(d)
+	await _frames(3)
+	check(w.burning.is_empty(), "Infierno: borrar a un enemigo en llamas (reiniciar) no rompe el arma", "%d" % w.burning.size())
+	var cola := await _equip("cola") as BurstCola
+	d = _dummy("condenado", Vector3(0, 0, -2))
+	cola.add_pressure(ctrl, d, 100.0)
+	_free(d)
+	await _frames(3)
+	check(cola._inflating.is_empty(), "Burst Cola: borrar a un enemigo hinchado (reiniciar) no rompe el arma", "%d" % cola._inflating.size())
 
 
 func test_hojas() -> void:

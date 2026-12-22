@@ -116,11 +116,11 @@ func tick(ctrl: WeaponController, delta: float, _held: bool, _cur: bool) -> void
 			Fx.instance.spark(en.global_position + Vector3(randf_range(-0.4, 0.4), randf_range(0.4, 1.6), randf_range(-0.4, 0.4)), Color(0.7, 1.0, 0.4), 0.5)
 	# Inflado final y reventón.
 	for item in _inflating.duplicate():
+		if not is_instance_valid(item[0]):
+			_inflating.erase(item)   # borrado sin morir (reiniciar el nivel)
+			continue
 		var en: Enemy = item[0]
 		item[1] += delta
-		if not is_instance_valid(en):
-			_inflating.erase(item)
-			continue
 		var k := clampf(item[1] / inflate_time, 0.0, 1.0)
 		if is_instance_valid(en.visual):
 			en.visual.scale = (item[2] as Vector3) * (1.25 + 0.35 * k * k)
