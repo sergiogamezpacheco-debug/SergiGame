@@ -112,6 +112,15 @@ var combos := 0
 var poison_ticks := 0
 
 var _presented := false
+## Mapa de caminos a su medida. El de los demás enemigos está hecho para cuerpos de 0,8 m de
+## radio: a él lo mandaba por huecos donde no cabe. Lo crea el nivel con bake_nav().
+static var own_map := RID()
+static var _own_region := RID()
+const NAV_RADIUS := 1.6
+const NAV_HEIGHT := 4.8
+var _goal_point := Vector3.INF
+var _reach := true                  # el camino llega hasta el jugador (si no, no puede subir)
+var wants_to_walk := false          # este fotograma quiere avanzar (para las pruebas)
 var _prev_attack := ""
 var _chain := 0                        # ataques que le quedan en la cadena
 var _rec_mult := 1.0
@@ -748,18 +757,104 @@ func _roar(pitch: float, shake: float) -> void:
 func _stalk(delta: float, dir: Vector3, dist: float, dy: float, tr: float) -> void:
 	var sees := can_see_player()
 	var go := Vector3.ZERO
-	if not sees:
-		go = hunt_dir(delta)
-	elif dist > 5.0:
+	if not sees or dist > 5.0:
+		# En su arena siempre sabe dónde estás: así no duda entre el último sitio donde te vio
+		# y el actual.
 		go = nav_dir(flat_dir_to_player(), delta)
-	face(dir if sees else go, delta * tr)
+		if own_map.is_valid() and _path_i >= _path.size():
+			# Ya está en el punto más cercano a ti al que puede llegar: no empuja la pared.
+			go = Vector3.ZERO
+	face(dir if sees or go == Vector3.ZERO else go, delta * tr)
+	wants_to_walk = go != Vector3.ZERO
 	velocity.x = go.x * float(_ph(walk_speed))
 	velocity.z = go.z * float(_ph(walk_speed))
 	# Atascado contra algo: en vez de empujar, ataca desde donde está.
 	if stuck_time > 0.8 and sees:
 		cooldown = minf(cooldown, 0.0)
-	if cooldown <= 0.0 and (sees or dist < 9.0):
+	if cooldown <= 0.0 and (sees or dist < 9.0 or not _reach):
 		_pick(dist, dy)
+
+
+## Calcula su mapa de caminos con las colisiones del nivel.
+## "blocks" = [centro, radio] de lo que tiene que rodear aunque tenga escalones (altares).
+## "shut" = zonas donde no entra (techo demasiado bajo para él).
+static func bake_nav(level: Node, area: AABB, blocks: Array = [], shut: Array[AABB] = []) -> void:
+	free_nav()
+	var nm := NavigationMesh.new()
+	nm.cell_size = 0.4
+	nm.cell_height = 0.2
+	nm.agent_radius = NAV_RADIUS
+	nm.agent_height = NAV_HEIGHT
+	nm.agent_max_climb = 0.4
+	nm.agent_max_slope = 42.0
+	nm.region_min_size = 4.0
+	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nm.geometry_collision_mask = 1
+	nm.filter_baking_aabb = area
+	var src := NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(nm, src, level)
+	for b: Array in blocks:
+		var ring := PackedVector3Array()
+		for k in 8:
+			ring.append((b[0] as Vector3) + Vector3(cos(TAU * k / 8.0), 0, sin(TAU * k / 8.0)) * float(b[1]))
+		src.add_projected_obstruction(ring, (b[0] as Vector3).y - 0.5, 4.0, false)
+	# Los canales de veneno no los pisa (Enemy lo frena en el borde): que los rodee.
+	for hz: AABB in Enemy.hazard_boxes + shut:
+		var box := hz.grow(2.0)   # el freno del borde actúa hasta 1,8 m antes
+		src.add_projected_obstruction(PackedVector3Array([box.position, box.position + Vector3(box.size.x, 0, 0),
+			box.position + Vector3(box.size.x, 0, box.size.z), box.position + Vector3(0, 0, box.size.z)]), box.position.y - 0.5, box.size.y + 1.0, true)
+	NavigationServer3D.bake_from_source_geometry_data(nm, src)
+	own_map = NavigationServer3D.map_create()
+	NavigationServer3D.map_set_cell_size(own_map, 0.4)
+	NavigationServer3D.map_set_cell_height(own_map, 0.2)
+	NavigationServer3D.map_set_active(own_map, true)
+	_own_region = NavigationServer3D.region_create()
+	NavigationServer3D.region_set_map(_own_region, own_map)
+	NavigationServer3D.region_set_navigation_mesh(_own_region, nm)
+
+
+static func free_nav() -> void:
+	if _own_region.is_valid():
+		NavigationServer3D.free_rid(_own_region)
+	if own_map.is_valid():
+		NavigationServer3D.free_rid(own_map)
+	_own_region = RID()
+	own_map = RID()
+
+
+## Como en Enemy, pero por su mapa.
+func _nav_point(goal: Vector3) -> Vector3:
+	if not own_map.is_valid():
+		return super(goal)
+	_path_timer -= get_physics_process_delta_time()
+	if _path_timer <= 0.0 or goal.distance_to(_path_goal) > 2.5:
+		_path_timer = 0.35 + randf() * 0.2
+		_path_goal = goal
+		var from := NavigationServer3D.map_get_closest_point(own_map, global_position)
+		var to := NavigationServer3D.map_get_closest_point(own_map, goal)
+		# Si hay dos sitios casi igual de cerca, se queda con el que ya había elegido.
+		if _goal_point != Vector3.INF and _goal_point.distance_to(goal) < to.distance_to(goal) + 1.0:
+			to = _goal_point
+		_goal_point = to
+		_path = NavigationServer3D.map_get_path(own_map, from, to, true)
+		# Pegado a una pared (fuera del mapa): primero se separa de ella.
+		var off := Vector2(from.x - global_position.x, from.z - global_position.z).length()
+		_path_i = 0 if off > 0.3 else 1
+		_reach = not _path.is_empty() and _path[-1].distance_to(goal) < 4.0
+	while _path_i < _path.size():
+		var wp := _path[_path_i]
+		if Vector2(wp.x - global_position.x, wp.z - global_position.z).length() > (0.3 if _path_i == 0 else 0.7):
+			return wp
+		_path_i += 1
+	return Vector3.INF
+
+
+## Su mapa ya rodea las paredes con sitio de sobra: el rodeo de Enemy (al rozar una, probar un
+## lado al azar) lo sacaba del camino bueno. Queda solo como salida si aun así no avanza.
+func nav_dir(want: Vector3, delta: float) -> Vector3:
+	if own_map.is_valid() and stuck_time < 0.6 and _detour_time <= 0.0:
+		return want
+	return super(want, delta)
 
 
 # ------------------------------------------------------------------ elección de ataque
