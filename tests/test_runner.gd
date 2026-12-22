@@ -970,10 +970,13 @@ func test_p4_3b_dodge() -> void:
 		if b.state == Verdugo.State.WINDUP:
 			break
 	var h0 := player.health
-	player.move_input = Vector2(1, 0)
+	# Con el joystick táctil: la entrada de teclado anula move_input si se pone a mano.
+	var c := stick_center()
+	touch(0, c, true)
+	drag(0, c + Vector2(200, 0), Vector2(200, 0))
 	await _sec(3.5)
-	player.move_input = Vector2.ZERO
-	check(b.bullets >= 15 and h0 - player.health <= 20.0, "P4-3: correr de lado esquiva la minigun del Blindado (%d balas, %.0f de daño)" % [b.bullets, h0 - player.health])
+	touch(0, c + Vector2(200, 0), false)
+	check(player.global_position.x > 10.0 and b.bullets >= 15 and h0 - player.health <= 20.0, "P4-3: correr de lado esquiva la minigun del Blindado (%d balas, %.0f de daño)" % [b.bullets, h0 - player.health], "x=%.0f" % player.global_position.x)
 	await _clear_enemies()
 
 

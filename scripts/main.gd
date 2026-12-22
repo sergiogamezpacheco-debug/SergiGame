@@ -43,8 +43,6 @@ func _ready() -> void:
 	add_child(projectiles)
 
 	player = Player.new()
-	# En los niveles de entrenamiento y pruebas se juega con el robot; en la campaña, con Esquirla.
-	player.robot_arms = not is_campaign()
 	if level is FoundryLevel:
 		player.spawn_point = FoundryLevel.PLAYER_START
 		player.spawn_yaw = FoundryLevel.PLAYER_YAW

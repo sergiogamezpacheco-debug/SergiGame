@@ -236,7 +236,7 @@ func _build_dock() -> void:
 	robot.rotation.y = PI * 0.15
 	robot.showcase = true
 	add_child(robot)
-	_sign(Vector3(-42, 3.4, 13.7), "ROBOT", "Personaje jugable")
+	_sign(Vector3(-42, 3.4, 13.7), "ROBOT", "Unidad de demolición")
 	# 2 · Saltos: zanja (hecha en el suelo) y repisa que pide doble salto.
 	_solid([-26, -20.5, 0, 2.6, 2, 16], Art.metal(Color(0.3, 0.31, 0.35), 2.0, 0.4, 0.0, 1.0, 2.3))
 	# 3 · Deslizar: persianas a medio bajar (hueco de 1,2 m).

@@ -40,7 +40,7 @@ var _hips_y := 0.0      # descenso actual de la cadera
 var _lean := Quaternion.IDENTITY
 
 
-## Material compartido por el modelo completo y los brazos en primera persona.
+## Material del robot (compartido si hay varios).
 static func material() -> StandardMaterial3D:
 	if _material == null:
 		_material = StandardMaterial3D.new()

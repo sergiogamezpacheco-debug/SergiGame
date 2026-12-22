@@ -11,11 +11,6 @@ const RIGHT_REST := Vector3(0.2, -0.22, -0.42)
 const LEFT_REST := Vector3(-0.25, -0.27, -0.4)
 const LEFT_SUPPORT := Vector3(-0.05, -0.23, -0.64)  # mano en el cañón (armas a dos manos)
 const SWAP_TIME := 0.14
-const ROBOT_RIGHT := "res://assets/models/robot/robot_brazo_der.res"
-const ROBOT_LEFT := "res://assets/models/robot/robot_brazo_izq.res"
-
-## Brazos del robot en lugar de los de Esquirla (niveles de pruebas). Se fija antes de setup().
-var robot := false
 
 var player: Player
 var right: Node3D        # mano derecha (empuñadura) + antebrazo
@@ -76,14 +71,6 @@ func setup(p: Player) -> void:
 func _arm(side: float, heat_mat: Material) -> Node3D:
 	var root := Node3D.new()
 	add_child(root)
-	if robot:
-		var mi := MeshInstance3D.new()
-		mi.mesh = load(ROBOT_RIGHT if side > 0.0 else ROBOT_LEFT)
-		mi.material_override = RobotModel.material()
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(mi)
-		Art.box(root, Vector3(0.03, 0.012, 0.12), Vector3(side * 0.045, 0.0, 0.25), heat_mat, Vector3(0.2, side * -0.2, 0))
-		return root
 	var skin := Art.plate(Color(0.15, 0.16, 0.19), 0.45, 0.5)
 	var armor := Art.plate(Color(0.25, 0.27, 0.31), 0.55, 0.45)
 	var dark := Art.plate(Color(0.07, 0.075, 0.09), 0.3, 0.7)

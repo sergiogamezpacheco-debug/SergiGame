@@ -1,13 +1,12 @@
-# Personaje robot (v0.23.0)
+# Personaje robot (v0.23.1)
 
 El robot de Sergio (`assets/models/robot/robot.fbx`, esqueleto de Mixamo) sustituye a Esquirla en
-los niveles de entrenamiento y de pruebas. La campaña y el menú siguen con Esquirla.
+el pedestal del mapa de entrenamiento Ceniza-4. La campaña y el menú siguen con Esquirla.
 
 - **Modelo completo:** `scripts/art/robot_model.gd`. Está en el pedestal de Ceniza-4. El FBX no trae
   animaciones, así que las seis poses se hacen por código girando los huesos.
-- **Brazos en primera persona:** `robot_brazo_der.res` y `robot_brazo_izq.res`, recortados del FBX con
-  los dedos cerrados por `tools/gen_robot_arms.gd`. Son mallas fijas de 8.199 triángulos cada una.
-- **Dónde se decide:** `player.robot_arms` en `scripts/main.gd`.
+- **Brazos en primera persona:** los low poly de siempre. Los del robot (v0.23.0) se quitaron porque
+  Sergio vio que no pegaban con el estilo del juego.
 
 ## Colores
 

@@ -228,7 +228,6 @@ func test_trench_escape() -> void:
 
 
 func test_robot() -> void:
-	check(player.arms.robot, "Robot: en el mapa de entrenamiento se juega con los brazos del robot")
 	var r: RobotModel = main.level.robot
 	r.showcase = false
 	for p in ["idle", "run", "slide"]:

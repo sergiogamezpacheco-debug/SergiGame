@@ -83,4 +83,4 @@ Se ejecutan también en GitHub Actions antes de compilar el APK.
 - [Fase 7: movimiento ultrarrápido](docs/fase7-movimiento.md)
 - [Enemigos del infierno tecnológico](docs/enemigos-infierno.md)
 - [Menú principal, personaje y personalización](docs/fase9-menu.md)
-- [Personaje robot (niveles de pruebas)](docs/personaje-robot.md)
+- [Personaje robot](docs/personaje-robot.md)
