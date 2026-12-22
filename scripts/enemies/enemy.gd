@@ -157,6 +157,70 @@ func add_pivot(pos: Vector3, parent: Node3D = null) -> Node3D:
 	return n
 
 
+# ------------------------------------------------------------------ cuerpo por partes
+
+## Partes separables del cuerpo (nombre -> pivote en su articulación): "torso", "head",
+## "arm_l", "forearm_l", "leg_l", "shin_l", "weapon"... Cada una es una pieza cerrada que
+## arrastra a las que cuelgan de ella, lista para el futuro sistema de desmembramiento.
+var parts: Dictionary = {}
+var _pieces: Dictionary = {}      # pivote -> {material: [[malla, transformación], ...]}
+static var _baked: Dictionary = {}
+
+
+func add_part(name: String, pos: Vector3, parent: Node3D = null) -> Node3D:
+	var n := add_pivot(pos, parent)
+	n.name = name
+	parts[name] = n
+	return n
+
+
+## Parte alargada (brazo) que va de un punto a otro, en coordenadas de `parent`. Su eje -Y
+## apunta al segundo punto.
+func add_limb(name: String, from: Vector3, to: Vector3, parent: Node3D) -> Node3D:
+	var n := add_part(name, from, parent)
+	n.basis = limb_basis(to - from)
+	return n
+
+
+## Antebrazo: sigue al brazo `upper` desde el codo hasta la mano (puntos en el espacio del brazo entero).
+func add_forelimb(name: String, elbow: Vector3, hand: Vector3, upper: Node3D) -> Node3D:
+	var n := add_part(name, upper.transform.affine_inverse() * elbow, upper)
+	n.basis = upper.basis.inverse() * limb_basis(hand - elbow)
+	return n
+
+
+static func limb_basis(dir: Vector3) -> Basis:
+	var y := -dir.normalized()
+	var x := y.cross(Vector3.BACK).normalized() if absf(y.z) < 0.95 else Vector3.RIGHT
+	return Basis(x, y, x.cross(y).normalized())
+
+
+## Anota una pieza (solo mallas de LowPoly) de una parte. bake_pieces() las une.
+func piece(part: Node3D, mesh: Mesh, pos: Vector3, mat: StandardMaterial3D, rot := Vector3.ZERO) -> void:
+	if not _pieces.has(part):
+		_pieces[part] = {}
+	if not _pieces[part].has(mat):
+		_pieces[part][mat] = []
+	_pieces[part][mat].append([mesh, Transform3D(Basis.from_euler(rot), pos)])
+
+
+## Une las piezas de cada parte que comparten material en una sola malla (menos llamadas de
+## dibujo en el móvil). Se calcula una vez por tipo de enemigo y luego se reutiliza.
+func bake_pieces(kind: String) -> void:
+	var i := 0
+	for part: Node3D in _pieces:
+		for mat: StandardMaterial3D in _pieces[part]:
+			var key := "%s%d" % [kind, i]
+			i += 1
+			if not _baked.has(key):
+				var st := SurfaceTool.new()
+				for p: Array in _pieces[part][mat]:
+					st.append_from(p[0], 0, p[1])
+				_baked[key] = st.commit()
+			add_mesh(_baked[key], Vector3.ZERO, mat, part)
+	_pieces.clear()
+
+
 # ------------------------------------------------------------------ avisos de ataque
 
 static var _warn_mat: StandardMaterial3D

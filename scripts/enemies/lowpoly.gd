@@ -59,8 +59,8 @@ static func loft(rings: Array, bevel := 0.06, jitter := 0.0, seed := 1) -> Array
 		var hi: Array[Vector3] = pts[i + 1]
 		for k in n:
 			var k2 := (k + 1) % n
-			_tri(st, lo[k], hi[k], hi[k2])
-			_tri(st, lo[k], hi[k2], lo[k2])
+			_tri(st, lo[k], hi[k2], hi[k])
+			_tri(st, lo[k], lo[k2], hi[k2])
 	# Tapas.
 	var bot: Array[Vector3] = pts[0]
 	var top: Array[Vector3] = pts[pts.size() - 1]
@@ -77,6 +77,11 @@ static func loft(rings: Array, bevel := 0.06, jitter := 0.0, seed := 1) -> Array
 static func block(size: Vector3, bevel := 0.06, top := 1.0, jitter := 0.0, seed := 1) -> ArrayMesh:
 	var h := size.y * 0.5
 	return loft([[-h, size.x * 0.5, size.z * 0.5], [h, size.x * 0.5 * top, size.z * 0.5 * top]], bevel, jitter, seed)
+
+
+## Tubo de ocho lados tumbado: empieza en el origen y avanza `length` hacia +Y.
+static func tube(r: float, length: float) -> ArrayMesh:
+	return loft([[0.0, r, r], [length, r, r]], r * 0.58)
 
 
 ## Púa, cuerno o garra: n lados, base de radio r, larga `length` hacia +Y, curvada hacia -Z.
@@ -103,11 +108,11 @@ static func spike(r: float, length: float, sides := 4, bend := 0.0, segs := 3) -
 		var hi: Array[Vector3] = rings[i + 1]
 		for k in sides:
 			var k2 := (k + 1) % sides
-			_tri(st, lo[k], hi[k], hi[k2])
-			_tri(st, lo[k], hi[k2], lo[k2])
+			_tri(st, lo[k], hi[k2], hi[k])
+			_tri(st, lo[k], lo[k2], hi[k2])
 	var last: Array[Vector3] = rings[rings.size() - 1]
 	for k in sides:
-		_tri(st, last[k], tip, last[(k + 1) % sides])
+		_tri(st, last[k], last[(k + 1) % sides], tip)
 	var base: Array[Vector3] = rings[0]
 	for k in range(1, sides - 1):
 		_tri(st, base[0], base[k + 1], base[k])
