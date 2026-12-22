@@ -16,7 +16,7 @@ const UP := 12.0
 
 func build() -> void:
 	level_id = "nivel7"
-	title = "NIVEL 7 · LA CIUDADELA DE OBSIDIANA"
+	title = "MÉXICO 2 · LA CIUDADELA DE OBSIDIANA"
 	subtitle = "La fortaleza volcánica de los invasores"
 	player_start = Vector3(-160, 0.1, 0)
 	player_yaw = -PI / 2.0

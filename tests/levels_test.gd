@@ -319,6 +319,8 @@ func test_encounters(id: String) -> void:
 	check(map.is_valid(), id + ": hay mapa de navegación para los enemigos")
 	for i in level.encounters.size():
 		var enc: Dictionary = level.encounters[i]
+		if (enc["waves"] as Array).all(func(w: Array) -> bool: return w.is_empty()):
+			continue   # mapa sin enemigos todavía
 		main.arena._clear()
 		campaign.reset()
 		var area: AABB = enc["trigger"]

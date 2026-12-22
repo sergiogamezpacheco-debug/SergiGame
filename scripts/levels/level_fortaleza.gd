@@ -1,6 +1,6 @@
 class_name LevelFortaleza
 extends LevelJapan
-## NIVEL 5 · LA FORTALEZA DEL SAMURÁI. La fortaleza del señor de la primera capa. De oeste a este:
+## JAPÓN 3 · EL TEMPLO DEL SAMURÁI (id nivel5). La fortaleza del señor de la primera capa. De oeste a este:
 ##   A. Camino de los estandartes y foso de lava con el puente de la puerta principal.
 ##   B. Patio de armas: murallas con camino de ronda (ninjas arriba), cuerpos de guardia,
 ##      estatuas de samuráis demoníacos y una gran escalinata a la terraza interior.
@@ -19,7 +19,7 @@ var arena_only := false
 
 func build() -> void:
 	level_id = "nivel5"
-	title = "NIVEL 5 · LA FORTALEZA DEL SAMURÁI"
+	title = "JAPÓN 3 · EL TEMPLO DEL SAMURÁI"
 	subtitle = "El señor de la primera capa espera en su sala del trono"
 	player_start = Vector3(-152, 0.1, 0)
 	player_yaw = -PI / 2.0

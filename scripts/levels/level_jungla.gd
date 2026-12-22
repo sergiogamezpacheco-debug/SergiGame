@@ -13,7 +13,7 @@ extends LevelAztec
 
 func build() -> void:
 	level_id = "nivel6"
-	title = "NIVEL 6 · LA JUNGLA MALDITA"
+	title = "MÉXICO 1 · LA JUNGLA MALDITA"
 	subtitle = "El infierno ha llegado a la superficie: ruinas aztecas en la jungla"
 	player_start = Vector3(-150, 0.1, 0)
 	player_yaw = -PI / 2.0
