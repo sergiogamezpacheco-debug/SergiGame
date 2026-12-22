@@ -1,5 +1,5 @@
 extends Node
-## Pruebas de los cinco enemigos del infierno tecnológico (Prompt 8), en la sala de pruebas.
+## Pruebas de los cinco enemigos (Soldado, Cazador, Blindado, Francotirador y Dron), en la sala de pruebas.
 ## Ejecutar:  godot --headless --path . res://tests/enemies_test.tscn
 ##
 ## Cada enemigo se prueba por separado: detección (y que no ve a través de paredes),
@@ -54,6 +54,7 @@ func _run() -> void:
 	await test_verdugo()
 	await test_ejecutor()
 	await test_balance()
+	await test_group()
 
 	print("\n==== RESULTADOS ENEMIGOS ====")
 	for r in results:
@@ -196,23 +197,35 @@ func _test_damage_and_death(kind: String, label: String, e_pos: Vector3, body_of
 	return null
 
 
-# ------------------------------------------------------------------ Condenado mecánico
+# ------------------------------------------------------------------ Soldado humanoide
 
 func test_condenado() -> void:
-	var L := "Condenado"
+	var L := "Soldado"
 	await _test_detection("condenado", L, Vector3(0, 0.1, -6), Vector3(0, 0.1, 8))
-	# Ataca y hace daño a un jugador quieto.
+	# Ráfagas de 5, con 1,5 s entre ráfagas, disparando mientras se desplaza.
 	await _place_player(Vector3(0, 0.1, 8))
+	player.invulnerable = true
 	var e := _spawn("condenado", Vector3(0, 0.1, -4)) as Condenado
-	var h0 := player.health
 	var hits0 := EnemyProjectiles.instance.hits_on_player
-	await _sec(3.0)
-	var bursts := e.attacks_started
+	var last_left := 0
+	var shot_times: Array[float] = []
+	var moving_shots := 0
+	for i in 420:
+		await get_tree().physics_frame
+		if e.shots_left < last_left:
+			shot_times.append(i / 60.0)
+			if Vector2(e.velocity.x, e.velocity.z).length() > 1.0:
+				moving_shots += 1
+		last_left = e.shots_left
+	var pause := 0.0
+	if shot_times.size() > 5:
+		pause = shot_times[5] - shot_times[4]
 	var hits := EnemyProjectiles.instance.hits_on_player - hits0
-	check(player.health < h0 and hits >= 2, "%s: dispara ráfagas que hacen daño (%d impactos, vida %.0f)" % [L, hits, player.health], "ráfagas=%d" % bursts)
-	# Distancia: se queda entre 8 y 16 m.
+	check(shot_times.size() >= 10 and shot_times[4] - shot_times[0] < 0.6 and absf(pause - 1.5) < 0.1, "%s: ráfagas de 5 con %.2f s de pausa" % [L, pause], str(shot_times))
+	check(moving_shots >= shot_times.size() * 0.6, "%s: dispara mientras se desplaza (%d de %d)" % [L, moving_shots, shot_times.size()])
+	check(hits >= 4, "%s: acierta a un jugador quieto (%d impactos)" % [L, hits])
 	var d := e.global_position.distance_to(player.global_position)
-	check(d > 7.0 and d < 17.0, "%s: se coloca a media distancia (%.1f m)" % [L, d])
+	check(d > 6.0 and d < 16.0, "%s: se coloca a media distancia (%.1f m)" % [L, d])
 	await _free(e)
 	# Esquivable: corriendo de lado no le alcanza la ráfaga.
 	await _place_player(Vector3(-25, 0.1, 10))
@@ -220,153 +233,142 @@ func test_condenado() -> void:
 	e.cooldown = 0.0
 	player.move_input = Vector2(1, 0)
 	hits0 = EnemyProjectiles.instance.hits_on_player
-	var started := 0
-	for i in 150:
-		await get_tree().physics_frame
-		started = e.attacks_started
+	await _frames(150)
 	player.move_input = Vector2.ZERO
 	hits = EnemyProjectiles.instance.hits_on_player - hits0
-	check(started >= 1 and hits <= 1, "%s: corriendo de lado se esquiva la ráfaga (%d impactos de %d disparos)" % [L, hits, started * Condenado.SHOTS])
+	check(e.attacks_started >= 1 and hits <= 1, "%s: corriendo de lado se esquiva la ráfaga (%d impactos)" % [L, hits])
 	await _free(e)
 	await _test_damage_and_death("condenado", L, Vector3(0, 0.1, 0), Vector3(0, 1.0, 0), Vector3(0, 1.72, 0))
 
 
-# ------------------------------------------------------------------ Desgarrador
+# ------------------------------------------------------------------ Cazador infernal
 
-func _desg_attack(kind: String, dodge: String) -> Array:
+## Un salto contra el jugador. dodge: "" quieto, "correr" siempre igual, "girar" cambia al saltar, "deslizar".
+func _hunter_leap(dodge: String) -> Dictionary:
 	await _place_player(Vector3(0, 0.1, 10))
 	var e := _spawn("desgarrador", Vector3(0, 0.1, 1)) as Desgarrador
-	e.force_attack = kind
 	e.cooldown = 0.0
 	var h0 := player.health
-	var dodged := false
-	var attack_state := Desgarrador.State.CHARGE if kind == "embestida" else Desgarrador.State.POUNCE
-	for i in 150:
+	var windup := 0
+	var leapt := false
+	var dir := Vector3.ZERO
+	var straight := true
+	var stun := 0
+	if dodge == "correr" or dodge == "girar":
+		player.move_input = Vector2(0.5, 0)
+	for i in 300:
 		await get_tree().physics_frame
-		if not dodged and e.state == attack_state:
-			dodged = true
-			if dodge == "saltar":
-				player.request_jump()
-			elif dodge == "deslizar":
-				player.move_input = Vector2(0, 1)
-				await _frames(1)
-				player.start_slide()
-		if e.misses + e.hits > 0 and e.state != attack_state:
+		if e.state == Desgarrador.State.POUNCE_WINDUP:
+			windup += 1
+		elif e.state == Desgarrador.State.POUNCE:
+			if not leapt:
+				leapt = true
+				dir = e.attack_dir
+				if dodge == "girar":
+					player.move_input = Vector2(-1, 0)
+				elif dodge == "deslizar":
+					player.move_input = Vector2(0, 1)
+					await _frames(1)
+					player.start_slide()
+			straight = straight and e.attack_dir.is_equal_approx(dir)
+		elif e.state == Desgarrador.State.STUNNED:
+			stun += 1
+		elif leapt:
 			break
 	player.move_input = Vector2.ZERO
 	player.stop_slide()
-	var res := [e.hits, e.misses, h0 - player.health, e.last_attack]
+	var res := {"hits": e.hits, "misses": e.misses, "dmg": h0 - player.health, "windup": windup / 60.0, "stun": stun / 60.0, "straight": straight}
 	await _free(e)
 	return res
 
 
 func test_desgarrador() -> void:
-	var L := "Desgarrador"
+	var L := "Cazador"
 	await _test_detection("desgarrador", L, Vector3(0, 0.1, -8), Vector3(0, 0.1, 8))
-	# Persecución: alcanza a un jugador lejano y lo sigue aunque se mueva.
+	# Persecución desde lejos.
 	await _place_player(Vector3(-20, 0.1, 25), true)
 	var e := _spawn("desgarrador", Vector3(20, 0.1, -25)) as Desgarrador
 	e.aware = true
 	e.last_seen_pos = player.global_position
 	var t_reach := -1.0
-	for i in 600:
+	for i in 900:
 		await get_tree().physics_frame
-		if i == 120:
-			player.move_input = Vector2(0.45, 0)  # andando de lado (~7 m/s)
 		if e.distance_to_player() < 3.0:
 			t_reach = i / 60.0
 			break
-	player.move_input = Vector2.ZERO
-	var spd := Desgarrador.SPEED
-	check(t_reach > 0.0, "%s: persigue y alcanza al jugador desde 64 m (%.1f s, corre a %.0f m/s; tú a 20)" % [L, t_reach, spd])
+	check(t_reach > 0.0, "%s: persigue y alcanza al jugador desde 64 m (%.1f s)" % [L, t_reach])
 	await _free(e)
-	# Ataques: alcanzan si te quedas quieto; se esquivan con salto o deslizamiento.
-	var r := await _desg_attack("embestida", "")
-	check(r[0] >= 1 and r[2] > 0.0, "%s: la embestida golpea si te quedas quieto (%.0f de daño)" % [L, r[2]], str(r))
-	r = await _desg_attack("embestida", "saltar")
-	check(r[0] == 0 and r[1] >= 1 and r[2] == 0.0, "%s: la embestida se esquiva saltando y él queda aturdido" % L, str(r))
-	r = await _desg_attack("salto", "")
-	check(r[0] >= 1 and r[2] > 0.0, "%s: el salto golpea si te quedas de pie (%.0f de daño)" % [L, r[2]], str(r))
-	r = await _desg_attack("salto", "deslizar")
-	check(r[0] == 0 and r[1] >= 1 and r[2] == 0.0, "%s: el salto se esquiva deslizándose por debajo" % L, str(r))
-	# Zarpazo cuerpo a cuerpo.
-	await _place_player(Vector3(0, 0.1, 10))
-	e = _spawn("desgarrador", Vector3(0, 0.1, 8.5)) as Desgarrador
-	e.cooldown = 0.0
-	var h0 := player.health
-	await _sec(1.0)
-	check(e.last_attack == "zarpazo" and player.health < h0, "%s: pegado a ti da zarpazos (%.0f de daño)" % [L, h0 - player.health], e.last_attack)
-	await _free(e)
+	var r := await _hunter_leap("")
+	check(r["hits"] == 1 and is_equal_approx(r["dmg"], 20.0) and absf(r["windup"] - 0.7) < 0.05, "%s: se agacha %.2f s y el salto quita %.0f" % [L, r["windup"], r["dmg"]], str(r))
+	r = await _hunter_leap("correr")
+	check(r["hits"] == 1 and r["straight"], "%s: salta a la posición prevista: alcanza a quien sigue recto" % L, str(r))
+	r = await _hunter_leap("girar")
+	check(r["hits"] == 0 and r["straight"] and absf(r["stun"] - 1.2) < 0.05, "%s: cambiando de dirección falla y queda vulnerable %.2f s" % [L, r["stun"]], str(r))
+	r = await _hunter_leap("deslizar")
+	check(r["hits"] == 0 and r["dmg"] == 0.0, "%s: el salto se esquiva deslizándose por debajo" % L, str(r))
 	await _test_damage_and_death("desgarrador", L, Vector3(0, 0.1, 0), Vector3(0, 0.6, -0.4), Vector3(0, 1.15, 0.15))
 
 
-# ------------------------------------------------------------------ Calavera voladora
+# ------------------------------------------------------------------ Dron de apoyo
 
 func test_calavera() -> void:
-	var L := "Calavera"
+	var L := "Dron"
 	await _test_detection("calavera", L, Vector3(0, 4, -8), Vector3(0, 0.1, 8))
-	# Vuelo: rodea al jugador, mantiene la distancia y cambia de altura.
+	# Vuelo: flota, mantiene la distancia y no pasa de 4 m/s.
 	await _place_player(Vector3(0, 0.1, 5), true)
 	var e := _spawn("calavera", Vector3(0, 5, -8)) as Calavera
 	e.cooldown = 99.0
 	e.aware = true
 	var y_min := 99.0
-	var y_max := -99.0
 	var d_min := 99.0
 	var d_max := 0.0
-	var a0 := 0.0
-	var turned := 0.0
-	var prev_a := 0.0
+	var v_max := 0.0
 	for i in 600:
 		await get_tree().physics_frame
 		var rel := e.global_position - player.global_position
-		var a := atan2(rel.x, rel.z)
-		if i == 120:
-			prev_a = a
-		if i > 120:
-			turned += absf(wrapf(a - prev_a, -PI, PI))
-			prev_a = a
-			y_min = minf(y_min, e.global_position.y)
-			y_max = maxf(y_max, e.global_position.y)
-			var d := Vector2(rel.x, rel.z).length()
-			d_min = minf(d_min, d)
-			d_max = maxf(d_max, d)
-	check(turned > deg_to_rad(90.0), "%s: vuela en círculos alrededor del jugador (%.0f° en 8 s)" % [L, rad_to_deg(turned)])
-	check(d_min > 7.0 and d_max < 18.0, "%s: mantiene la distancia (entre %.1f y %.1f m)" % [L, d_min, d_max])
-	check(y_max - y_min > 1.5, "%s: cambia de altura (%.1f a %.1f m)" % [L, y_min, y_max])
+		y_min = minf(y_min, rel.y)
+		d_min = minf(d_min, Vector2(rel.x, rel.z).length())
+		d_max = maxf(d_max, Vector2(rel.x, rel.z).length())
+		v_max = maxf(v_max, e.velocity.length())
+	check(y_min > 1.5 and d_min > 7.0 and d_max < 18.0 and v_max < 4.2, "%s: flota a distancia (%.1f a %.1f m, máx. %.1f m/s)" % [L, d_min, d_max, v_max], "y=%.1f" % y_min)
 	await _free(e)
-	# Bola de fuego: alcanza a un jugador quieto.
+	# Ráfaga de 3 proyectiles de 5.
 	await _place_player(Vector3(0, 0.1, 5))
-	e = _spawn("calavera", Vector3(0, 5, -7)) as Calavera
+	e = _spawn("calavera", Vector3(0, 4, -7)) as Calavera
 	e.cooldown = 0.3
 	var h0 := player.health
-	await _sec(2.5)
-	check(e.fireballs >= 1 and player.health < h0, "%s: lanza bolas de fuego que hacen daño (%.0f de daño)" % [L, h0 - player.health], "bolas=%d" % e.fireballs)
-	await _free(e)
-	# Esquivable: al ver el aviso (mandíbula abierta), apartarse corriendo.
-	await _place_player(Vector3(-20, 0.1, 5))
-	e = _spawn("calavera", Vector3(-20, 5, -8)) as Calavera
-	e.cooldown = 0.3
-	h0 = player.health
-	var moved := false
-	for i in 200:
+	for i in 240:
 		await get_tree().physics_frame
-		if not moved and e.state == Calavera.State.CHARGE:
-			moved = true
-			player.move_input = Vector2(1, 0)
-		if moved and i > 150:
+		if e.shots == 3:
 			break
-	player.move_input = Vector2.ZERO
-	await _sec(0.5)
-	check(e.fireballs >= 1 and player.health == h0, "%s: la bola de fuego se esquiva apartándose al ver el aviso" % L, "bolas=%d vida=%.0f" % [e.fireballs, player.health])
+	await _sec(0.8)
+	var dmg := h0 - player.health
+	check(e.shots == 3 and dmg >= 5.0 and dmg <= 15.0, "%s: ráfaga de 3 proyectiles (%.0f de daño)" % [L, dmg], "disparos=%d" % e.shots)
 	await _free(e)
+	# Apoyo: uno solo, el más importante, +20 %, y se corta al morir el Dron.
+	await _place_player(Vector3(0, 0.1, 14), true)
+	var s := _spawn("condenado", Vector3(-3, 0.1, -4))
+	var v := _spawn("verdugo", Vector3(3, 0.1, -4))
+	var far := _spawn("ejecutor", Vector3(30, 0.1, -30))
+	e = _spawn("calavera", Vector3(0, 4, -5)) as Calavera
+	var e2 := _spawn("calavera", Vector3(2, 4, -7)) as Calavera
+	await _sec(1.0)
+	check(e.ally != null and e2.ally != null and e.ally != e2.ally and is_equal_approx(v.boost, 1.2) and is_equal_approx(s.boost, 1.2) and far.boost == 1.0,
+		"%s: cada uno potencia a un solo aliado a menos de 12 m (+20 %%), sin repetir" % L, "%s %s %.1f" % [e.ally, e2.ally, far.boost])
+	check(e._beam.visible and e._ring.visible, "%s: el enlace se ve (rayo y anillo)" % L)
+	e2.die()
+	e.die()
+	await _frames(2)
+	check(v.boost == 1.0 and s.boost == 1.0, "%s: al destruirlo, el aliado pierde la mejora" % L)
+	for x in [s, v, far]:
+		await _free(x)
 	await _test_damage_and_death("calavera", L, Vector3(0, 1.4, 0), Vector3(0, 0.35, 0), Vector3(0, -0.22, -0.38))
 
 
-# ------------------------------------------------------------------ Verdugo blindado
+# ------------------------------------------------------------------ Blindado pesado
 
 func test_verdugo() -> void:
-	var L := "Verdugo"
+	var L := "Blindado"
 	await _test_detection("verdugo", L, Vector3(0, 0.1, -8), Vector3(0, 0.1, 8))
 	# Blindaje: el cuerpo recibe menos daño; el núcleo del pecho, mucho más.
 	await _place_player(Vector3(0, 0.1, 10), true)
@@ -378,134 +380,102 @@ func test_verdugo() -> void:
 	var core := _shoot_at(e.global_transform * Vector3(0, 1.85, -0.55), 10.0)
 	check(body.get("armored", false) and absf(float(body.get("dealt", 0.0)) - 3.5) < 0.01, "%s: el blindaje reduce el daño (10 al cuerpo = %.1f)" % [L, body.get("dealt", 0.0)], str(body))
 	check(core.get("crit", false) and float(core.get("dealt", 0.0)) >= 25.0, "%s: el núcleo del pecho es su punto débil (10 = %.1f)" % [L, core.get("dealt", 0.0)], str(core))
-	check(e.max_health >= 400.0, "%s: mucha vida (%.0f; el Condenado tiene 55)" % [L, e.max_health])
 	await _free(e)
-	# Lento.
+	# Avanza despacio.
 	await _place_player(Vector3(0, 0.1, 25), true)
-	e = _spawn("verdugo", Vector3(0, 0.1, -20)) as Verdugo
-	e.burst_cooldown = 99.0
+	e = _spawn("verdugo", Vector3(0, 0.1, -14)) as Verdugo
+	e.cooldown = 99.0
 	e.aware = true
 	e.last_seen_pos = player.global_position
 	var p0 := e.global_position
 	await _sec(2.0)
 	var v := e.global_position.distance_to(p0) / 2.0
-	check(v > 1.5 and v < 3.5, "%s: se mueve despacio (%.1f m/s)" % [L, v])
+	check(v > 1.5 and v < 2.2, "%s: avanza despacio (%.1f m/s)" % [L, v])
 	await _free(e)
-	# Ráfaga pesada: alcanza a un jugador quieto; corriendo de lado se esquiva.
-	await _place_player(Vector3(0, 0.1, 10))
+	# Minigun: preparación, 3 s a 8 disparos por segundo casi sin moverse y 2 s de recuperación.
+	await _place_player(Vector3(0, 0.1, 10), true)
 	e = _spawn("verdugo", Vector3(0, 0.1, -6)) as Verdugo
-	e.slam_cooldown = 99.0
-	e.burst_cooldown = 0.2
-	var h0 := player.health
-	await _sec(3.0)
-	check(e.shells >= 3 and player.health < h0, "%s: la ráfaga pesada hace daño (%d proyectiles, %.0f de daño)" % [L, e.shells, h0 - player.health])
-	await _free(e)
-	await _place_player(Vector3(-25, 0.1, 10))
-	e = _spawn("verdugo", Vector3(-25, 0.1, -8)) as Verdugo
-	e.slam_cooldown = 99.0
-	e.burst_cooldown = 0.2
-	h0 = player.health
-	var moving := false
-	for i in 200:
+	e.cooldown = 0.2
+	var hits0 := EnemyProjectiles.instance.hits_on_player
+	var t := {Verdugo.State.WINDUP: 0, Verdugo.State.BURST: 0, Verdugo.State.RECOVER: 0}
+	var vmax := 0.0
+	for i in 600:
 		await get_tree().physics_frame
-		if not moving and e.state == Verdugo.State.BURST_WINDUP:
+		if t.has(e.state):
+			t[e.state] += 1
+		if e.state == Verdugo.State.BURST and t[Verdugo.State.BURST] > 20:
+			vmax = maxf(vmax, Vector2(e.velocity.x, e.velocity.z).length())
+		if t[Verdugo.State.RECOVER] > 0 and e.state != Verdugo.State.RECOVER:
+			break
+	var hits := EnemyProjectiles.instance.hits_on_player - hits0
+	check(absf(e.bullets - 24) <= 1 and absf(t[Verdugo.State.BURST] / 60.0 - 3.0) < 0.1 and absf(t[Verdugo.State.RECOVER] / 60.0 - 2.0) < 0.1 and vmax < 0.6,
+		"%s: minigun de %d balas en %.1f s y %.1f s de recuperación" % [L, e.bullets, t[Verdugo.State.BURST] / 60.0, t[Verdugo.State.RECOVER] / 60.0], "v=%.2f" % vmax)
+	check(t[Verdugo.State.WINDUP] >= 50 and hits >= 10, "%s: avisa antes y acierta a un jugador quieto (%d impactos)" % [L, hits])
+	await _free(e)
+	await _place_player(Vector3(-36, 0.1, 20))
+	e = _spawn("verdugo", Vector3(-4, 0.1, 4)) as Verdugo
+	e.cooldown = 0.2
+	var h0 := player.health
+	var moving := false
+	for i in 300:
+		await get_tree().physics_frame
+		if not moving and e.state == Verdugo.State.WINDUP:
 			moving = true
 			player.move_input = Vector2(1, 0)
+		if e.state == Verdugo.State.RECOVER:
+			break
 	player.move_input = Vector2.ZERO
-	await _sec(0.5)
-	check(e.shells >= 3 and h0 - player.health <= Verdugo.SHELL_DAMAGE * 0.6 + 0.1, "%s: la ráfaga se esquiva corriendo (%.0f de daño de %d proyectiles)" % [L, h0 - player.health, e.shells])
+	check(e.bullets >= 20 and h0 - player.health <= 20.0, "%s: corriendo de lado se esquiva (%.0f de daño de %d balas)" % [L, h0 - player.health, e.bullets])
 	await _free(e)
-	# Golpe de área: con el anillo de aviso; alcanza en el suelo y se esquiva saltando.
-	for dodge in [false, true]:
-		await _place_player(Vector3(0, 0.1, 5))
-		e = _spawn("verdugo", Vector3(0, 0.1, 0)) as Verdugo
-		e.burst_cooldown = 99.0
-		e.slam_cooldown = 0.0
-		h0 = player.health
-		var ring_seen := false
-		var jumped := false
-		for i in 150:
-			await get_tree().physics_frame
-			if e._warn_ring.visible:
-				ring_seen = true
-			if dodge and not jumped and e.state == Verdugo.State.SLAM_WINDUP and e.timer < 0.12:
-				jumped = true
-				player.request_jump()
-			if e.slams > 0 and e.wave_radius < 0.0:
-				break
-		if dodge:
-			check(e.slams == 1 and player.health == h0, "%s: el golpe de área se esquiva saltando" % L, "golpes=%d vida=%.0f" % [e.slams, player.health])
-		else:
-			check(ring_seen and e.slams == 1 and player.health < h0, "%s: golpe de área con anillo rojo de aviso (%.0f de daño en el suelo)" % [L, h0 - player.health], "anillo=%s golpes=%d" % [ring_seen, e.slams])
-		await _free(e)
 	await _test_damage_and_death("verdugo", L, Vector3(0, 0.1, 0), Vector3(0.55, 0.9, 0), Vector3(0, 1.85, -0.55))
 
 
-# ------------------------------------------------------------------ Ejecutor infernal
+# ------------------------------------------------------------------ Francotirador infernal
 
 func test_ejecutor() -> void:
-	var L := "Ejecutor"
+	var L := "Francotirador"
 	await _test_detection("ejecutor", L, Vector3(0, 0.1, -10), Vector3(0, 0.1, 8), 4.0)
-	# Busca posición a distancia y apunta con un láser visible antes de disparar.
-	# Elige el sitio al azar. Si no puede llegar a él (1 de cada 16 veces), va a buscarte y dispara
-	# desde donde te ve: es a propósito, pero no es lo que se prueba aquí, así que se repite.
-	var e: Ejecutor
-	var aim_at := -1.0
-	var laser_seen := false
-	var aim_dist := 0.0
-	var lock_seen := false
+	# Línea roja 1,2 s, disparo de 35 y 2,5 s de recarga.
+	await _place_player(Vector3(0, 0.1, 15))
+	var e := _spawn("ejecutor", Vector3(0, 0.1, -17)) as Ejecutor
 	var h0 := player.health
-	for attempt in 5:
-		await _place_player(Vector3(0, 0.1, 5))
-		e = _spawn("ejecutor", Vector3(4, 0.1, 0)) as Ejecutor
-		e.aware = true
-		e.last_seen_pos = player.global_position
-		aim_at = -1.0
-		laser_seen = false
-		lock_seen = false
-		h0 = player.health
-		var hunting := false
-		for i in 1200:
-			await get_tree().physics_frame
-			if e.state == Ejecutor.State.AIM and aim_at < 0.0:
-				aim_at = i / 60.0
-				aim_dist = e.distance_to_player()
-			hunting = hunting or e._hunt_left > 0.0
-			if e._laser.visible:
-				laser_seen = true
-			if e.state == Ejecutor.State.LOCK:
-				lock_seen = true
-			if e.shots > 0 or hunting:
-				break
-		if not hunting or attempt == 4:
-			break
-		await _free(e)
-	await _sec(0.3)
-	check(aim_at > 0.0 and aim_dist > 13.0, "%s: busca una posición a distancia antes de apuntar (%.1f m)" % [L, aim_dist], "apunta a los %.1f s" % aim_at)
-	check(laser_seen and lock_seen, "%s: apunta con un láser rojo visible y lo fija antes de disparar" % L)
-	check(e.shots == 1 and player.health <= h0 - Ejecutor.SHOT_DAMAGE + 0.1, "%s: el disparo es muy potente (%.0f de daño)" % [L, h0 - player.health])
-	# Cambia de posición después de disparar.
-	var p_shot := e.global_position
-	var moved := 0.0
-	for i in 240:
+	var h_min := h0
+	var laser := 0
+	var lock_seen := false
+	var reload := 0
+	var vmax := 0.0
+	for i in 600:
 		await get_tree().physics_frame
-		moved = maxf(moved, e.global_position.distance_to(p_shot))
-	check(e.relocations_done >= 1 and moved > 4.0, "%s: cambia de posición tras disparar (se mueve %.1f m)" % [L, moved])
+		vmax = maxf(vmax, Vector2(e.velocity.x, e.velocity.z).length())
+		h_min = minf(h_min, player.health)
+		if e.shots == 0 and e.state != Ejecutor.State.MOVE:
+			laser += 1
+		lock_seen = lock_seen or e.state == Ejecutor.State.LOCK
+		if e.shots == 1:
+			if e.state != Ejecutor.State.MOVE:
+				break
+			reload += 1
+	check(lock_seen and absf(laser / 60.0 - 1.2) < 0.06 and absf(reload / 60.0 - 2.5) < 0.06, "%s: línea roja %.2f s y recarga de %.2f s" % [L, laser / 60.0, reload / 60.0])
+	check(e.shots == 1 and is_equal_approx(h0 - h_min, 35.0), "%s: el disparo quita %.0f a 32 m" % [L, h0 - h_min])
+	check(vmax > 1.0 and vmax < 1.6, "%s: cambia de sitio despacio (%.1f m/s)" % [L, vmax])
 	await _free(e)
-	# Esquivable: corriendo, el láser se queda atrás y falla; quieto, acierta (comprobado arriba).
+	# Si te acercas, retrocede.
+	await _place_player(Vector3(0, 0.1, 10), true)
+	e = _spawn("ejecutor", Vector3(0, 0.1, 3)) as Ejecutor
+	e.reload = 99.0
+	var d0 := e.distance_to_player()
+	await _sec(2.0)
+	check(e.distance_to_player() > d0 + 2.0, "%s: retrocede si te acercas (de %.1f a %.1f m)" % [L, d0, e.distance_to_player()])
+	await _free(e)
+	# Esquivable corriendo.
 	await _place_player(Vector3(-32, 0.1, 32))
 	e = _spawn("ejecutor", Vector3(-8, 0.1, 14)) as Ejecutor
 	e.aware = true
-	e.spot = e.global_position
 	h0 = player.health
-	var running := false
 	for i in 400:
 		await get_tree().physics_frame
-		if not running and e.state == Ejecutor.State.AIM:
-			running = true
-			player.move_input = Vector2(1, 0)  # corre hacia +x, cruzando por delante del Ejecutor
-			player.yaw = 0.0
-			player.add_look(0, 0)
+		if e.state == Ejecutor.State.AIM:
+			player.move_input = Vector2(1, 0)
 		if e.shots > 0:
 			break
 	await _sec(0.3)
@@ -513,6 +483,48 @@ func test_ejecutor() -> void:
 	check(e.shots == 1 and player.health == h0, "%s: corriendo, el láser se queda atrás y el disparo falla" % L, "disparos=%d vida=%.0f" % [e.shots, player.health])
 	await _free(e)
 	await _test_damage_and_death("ejecutor", L, Vector3(0, 0.1, 0), Vector3(0, 1.2, 0), Vector3(0, 1.95, 0))
+
+
+# ------------------------------------------------------------------ combate en grupo
+
+func test_group() -> void:
+	# Estadísticas pedidas por Sergio.
+	var want := {"condenado": [100.0, 4.0], "desgarrador": [40.0, 8.0], "verdugo": [500.0, 2.0], "ejecutor": [100.0, 1.5], "calavera": [40.0, 4.0]}
+	await _place_player(Vector3(0, 0.1, 14), true)
+	var group: Array[Enemy] = []
+	var bad: Array[String] = []
+	var i := 0
+	for k: String in ["condenado", "condenado", "desgarrador", "desgarrador", "verdugo", "ejecutor", "calavera"]:
+		# Salen todos casi del mismo punto: tienen que separarse solos.
+		var e := _spawn(k, Vector3(-0.3 + 0.1 * i, 0.1 if k != "calavera" else 4.0, -12))
+		if not is_equal_approx(e.health, want[k][0]) or not is_equal_approx(e.get_script().get_script_constant_map()["SPEED"], want[k][1]):
+			bad.append(k)
+		group.append(e)
+		i += 1
+	check(bad.is_empty(), "Grupo: vida y velocidad de los cinco como se pidió", str(bad))
+	var boosted := 0
+	var too_many := 0
+	for t in 60 * 12:
+		await get_tree().physics_frame
+		var n := 0
+		for e in group:
+			if e.boost > 1.0:
+				n += 1
+		boosted = maxi(boosted, n)
+		too_many += 1 if n > 1 else 0
+	var overlaps := 0
+	var idle: Array[String] = []
+	for a in group.size():
+		if group[a].attacks_started == 0:
+			idle.append(group[a].enemy_name)
+		for b in range(a + 1, group.size()):
+			if group[a].global_position.distance_to(group[b].global_position) < 0.6:
+				overlaps += 1
+	check(idle.is_empty(), "Grupo: los siete atacan durante el combate", str(idle))
+	check(overlaps == 0, "Grupo: no se amontonan en el mismo sitio", "%d solapados" % overlaps)
+	check(boosted == 1 and too_many == 0, "Grupo: el Dron potencia a uno solo a la vez")
+	for e in group:
+		await _free(e)
 
 
 # ------------------------------------------------------------------ equilibrio (velocidad y movimiento)
@@ -551,7 +563,7 @@ func test_balance() -> void:
 			# El jugador se mueve de lado a lado para forzar cambios de dirección.
 			player.global_position.x = sin(i * 0.05) * 6.0
 			var v := Vector2(e.velocity.x, e.velocity.z)
-			var attacking: bool = e.burst_last or (e is Desgarrador and (e as Desgarrador).state in [Desgarrador.State.CHARGE, Desgarrador.State.POUNCE, Desgarrador.State.STUNNED])
+			var attacking: bool = e.burst_last or (e is Desgarrador and (e as Desgarrador).state in [Desgarrador.State.POUNCE, Desgarrador.State.STUNNED])
 			# Solo cuenta lo que decide el enemigo (no los choques, que paran en seco).
 			# (Rodeando una pared giran más rápido a propósito, para no atascarse.)
 			var free_move := (e.get_slide_collision_count() == 0 or (e.get_slide_collision_count() == 1 and e.is_on_floor() and not e.is_on_wall())) \

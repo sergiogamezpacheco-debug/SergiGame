@@ -1,46 +1,38 @@
 class_name Verdugo
 extends Enemy
-## VERDUGO BLINDADO. Enemigo resistente.
+## BLINDADO PESADO. Tanque.
 ## Máquina de guerra gigante (2,8 m) con blindaje negro muy grueso, cuernos y carne demoníaca
-## en las juntas, dos cañones pesados en los hombros y un núcleo de energía infernal en el pecho.
+## en las juntas, dos cañones en los hombros y un núcleo de energía infernal en el pecho.
 ##  - BLINDAJE: los disparos al cuerpo hacen solo un 35 % del daño (chispa gris y sonido metálico).
 ##  - NÚCLEO DEL PECHO: punto débil, daño x2,5. Hay que darle de frente, desde arriba o en la pared.
-## Se mueve despacio. Ataques:
-##  - RÁFAGA PESADA: los cañones de los hombros se ponen al rojo 0,8 s (aviso) y dispara 5
-##    proyectiles pesados que explotan al chocar. Se esquivan moviéndose.
-##  - GOLPE DE ÁREA: si estás cerca, levanta los brazos 1 s mientras un anillo rojo marca el
-##    alcance en el suelo; al golpear, una onda recorre el suelo. Se esquiva SALTANDO o saliendo del anillo.
+## Avanza despacio hasta 9-18 m. Ataque, la MINIGUN de los hombros: los cañones se ponen al rojo
+## 0,9 s (aviso) y disparan 8 balas por segundo durante 3 s, casi sin moverse. La puntería te
+## sigue más despacio de lo que corres: moviéndote de lado se queda atrás. Luego se enfría 2 s.
 
-enum State { WALK, BURST_WINDUP, BURST, SLAM_WINDUP, SLAM_RECOVER }
+enum State { WALK, WINDUP, BURST, RECOVER }
 
-const SPEED := 2.8
-const TURN := 1.4
-const BURST_WINDUP := 0.8
-const SHOTS := 5
-const SHOT_GAP := 0.28
-const SHELL_SPEED := 20.0
-const SHELL_DAMAGE := 8.0
-const SLAM_RANGE := 8.0
-const SLAM_WINDUP := 1.0
-const SLAM_RECOVER := 0.9
-const WAVE_SPEED := 13.0
-const WAVE_DAMAGE := 28.0
-const BURST_COOLDOWN := 3.0
-const SLAM_COOLDOWN := 4.5
+const SPEED := 2.0
+const TURN := 1.6
+const NEAR := 9.0
+const FAR := 18.0
+const RANGE := 38.0
+const WINDUP := 0.9
+const BURST_TIME := 3.0
+const FIRE_RATE := 8.0
+const BURST_MOVE := 0.2           # parte de su velocidad que conserva disparando
+const RECOVER_TIME := 2.0
+const TRACK_SPEED := 6.0          # m/s a los que la puntería persigue al jugador
+const BULLET_SPEED := 34.0
+const BULLET_DAMAGE := 5.0
+const SPREAD := 0.03
 
 var state := State.WALK
 var timer := 0.0
-var burst_cooldown := 1.5
-var slam_cooldown := 2.0
-var shots_left := 0
-var wave_radius := -1.0
-var wave_hit := false
-var shells := 0
-var slams := 0
-var _wave_origin := Vector3.ZERO
+var cooldown := 1.0
+var aim_point := Vector3.ZERO
+var bullets := 0
+var _shot_timer := 0.0
 
-var _wave_mesh: MeshInstance3D
-var _warn_ring: MeshInstance3D
 var _cannon_mat: StandardMaterial3D
 var _core_mat: StandardMaterial3D
 var _leg_l: Node3D
@@ -49,6 +41,7 @@ var _arm_l: Node3D
 var _arm_r: Node3D
 var _torso: Node3D
 var _muzzles: Array[Node3D] = []
+var _barrels: Array[Node3D] = []
 var _next_muzzle := 0
 
 
@@ -56,8 +49,9 @@ func _build() -> void:
 	heavy = true  # demasiado pesado para empujarlo o interrumpirlo
 	accel = 12.0  # arranca y frena despacio
 	biological = false
-	enemy_name = "Verdugo blindado"
-	max_health = 450.0
+	enemy_name = "Blindado pesado"
+	max_health = 500.0
+	boost_priority = 4
 	color = Color(1, 0.2, 0.05)
 	radius = 1.1
 	armor_multiplier = 0.35
@@ -105,9 +99,10 @@ func _build() -> void:
 		add_mesh(box(Vector3(0.45, 0.35, 0.6)), Vector3(sx * 0.65, 1.55, 0.1), armor, _torso)
 		var b := add_mesh(cylinder(0.12, 0.14, 0.8), Vector3(sx * 0.65, 1.6, -0.45), plate, _torso)
 		b.rotation.x = PI / 2.0
+		_barrels.append(b)
 		add_mesh(cylinder(0.1, 0.1, 0.05), Vector3(sx * 0.65, 1.6, -0.86), _cannon_mat, _torso).rotation.x = PI / 2.0
 		_muzzles.append(add_pivot(Vector3(sx * 0.65, 1.6, -0.95), _torso))
-	# Brazos enormes (los levanta para el golpe de área).
+	# Brazos enormes.
 	_arm_l = add_pivot(Vector3(-1.0, 1.25, 0.05), _torso)
 	_arm_r = add_pivot(Vector3(1.0, 1.25, 0.05), _torso)
 	for arm in [_arm_l, _arm_r]:
@@ -115,160 +110,104 @@ func _build() -> void:
 		add_mesh(box(Vector3(0.5, 0.55, 0.55)), Vector3(0, -1.0, -0.05), plate, arm)
 		add_mesh(prism(Vector3(0.4, 0.25, 0.4)), Vector3(0, -1.38, -0.05), horn, arm).rotation.x = PI
 
-	# Onda del golpe y anillo de aviso.
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.92
-	tm.outer_radius = 1.0
-	tm.rings = 32
-	tm.ring_segments = 4
-	var wmat := StandardMaterial3D.new()
-	wmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	wmat.albedo_color = Color(1, 0.3, 0.05)
-	tm.material = wmat
-	_wave_mesh = MeshInstance3D.new()
-	_wave_mesh.mesh = tm
-	_wave_mesh.top_level = true
-	_wave_mesh.visible = false
-	add_child(_wave_mesh)
-	_warn_ring = make_ground_warning(SLAM_RANGE + 1.0)
-
 
 func _ai(delta: float) -> void:
-	burst_cooldown -= delta
-	slam_cooldown -= delta
-	_update_wave(delta)
+	cooldown -= delta
 	var sees := can_see_player()
 	var to_p := player.global_position - global_position
 	var flat := Vector3(to_p.x, 0, to_p.z)
 	var dist := flat.length()
 	var dir := flat.normalized() if dist > 0.05 else -global_transform.basis.z
+	# Avanza hasta su distancia de combate, la mantiene y, si te pegas a él, retrocede.
+	var go := Vector3.ZERO
+	if not sees or dist > FAR:
+		go = hunt_dir(delta)
+	elif dist < NEAR:
+		go = open_dir(-dir, delta)
+	go = spread_out(go, delta)
+	var pace := 1.0
 	match state:
 		State.WALK:
-			var go := hunt_dir(delta)
 			face(dir if sees else go, TURN * delta)
-			velocity.x = go.x * SPEED
-			velocity.z = go.z * SPEED
-			_arm_l.rotation.x = lerpf(_arm_l.rotation.x, 0.0, delta * 4.0)
-			_arm_r.rotation.x = lerpf(_arm_r.rotation.x, 0.0, delta * 4.0)
 			set_glow(_cannon_mat, Color(1, 0.3, 0.05) * 0.3)
-			if sees and slam_cooldown <= 0.0 and dist < SLAM_RANGE and absf(to_p.y) < 2.0:
-				state = State.SLAM_WINDUP
-				timer = SLAM_WINDUP
+			if sees and cooldown <= 0.0 and dist < RANGE:
+				state = State.WINDUP
+				timer = WINDUP
 				attacks_started += 1
-				Sfx.play("slam_warn", 1.0, -1.0)
-				_warn_ring.visible = true
-			elif sees and burst_cooldown <= 0.0 and dist < 35.0:
-				state = State.BURST_WINDUP
-				timer = BURST_WINDUP
-				attacks_started += 1
+				aim_point = player_target()
 				Sfx.play("warn", 0.6, -3.0)
-		State.BURST_WINDUP:
+				Sfx.play("minigun_spin", 0.9, -3.0)
+		State.WINDUP:
+			pace = BURST_MOVE
 			face(dir, TURN * 1.5 * delta)
-			velocity.x = 0
-			velocity.z = 0
+			_track(delta)
 			timer -= delta
-			var k := 1.0 - timer / BURST_WINDUP
+			var k := 1.0 - timer / WINDUP
 			set_glow(_cannon_mat, Color(1, 0.3, 0.05) * (0.5 + 5.0 * k))  # aviso: cañones al rojo
+			_torso.rotation.y = sin(anim_time * 60.0) * 0.015 * k  # vibra al coger vueltas
 			if timer <= 0.0:
 				state = State.BURST
-				shots_left = SHOTS
-				timer = 0.0
+				timer = BURST_TIME
+				_shot_timer = 0.0
 		State.BURST:
-			face(dir, TURN * delta)
-			velocity.x = 0
-			velocity.z = 0
+			pace = BURST_MOVE
+			var to_aim := aim_point - global_position
+			face(Vector3(to_aim.x, 0, to_aim.z), TURN * 1.5 * delta)
+			_track(delta)
 			timer -= delta
-			if timer <= 0.0:
+			_shot_timer -= delta * boost
+			if _shot_timer <= 0.0 and timer > 0.001:
 				_shoot()
-				shots_left -= 1
-				timer = SHOT_GAP
-				if shots_left <= 0:
-					state = State.WALK
-					burst_cooldown = BURST_COOLDOWN
-		State.SLAM_WINDUP:
-			velocity.x = 0
-			velocity.z = 0
-			timer -= delta
-			var k := 1.0 - timer / SLAM_WINDUP
-			_arm_l.rotation.x = lerpf(0.0, 2.6, k)
-			_arm_r.rotation.x = lerpf(0.0, 2.6, k)
-			_warn_ring.global_position = global_position + Vector3(0, 0.06, 0)
-			_warn_ring.scale = Vector3(1, 0.05, 1) * (0.6 + 0.4 * k)
-			_warn_ring.scale.y = 0.05
-			if timer <= 0.0:
-				_slam()
-				state = State.SLAM_RECOVER
-				timer = SLAM_RECOVER
-		State.SLAM_RECOVER:
-			velocity.x = 0
-			velocity.z = 0
-			_arm_l.rotation.x = lerpf(_arm_l.rotation.x, -0.3, delta * 10.0)
-			_arm_r.rotation.x = lerpf(_arm_r.rotation.x, -0.3, delta * 10.0)
-			timer -= delta
+				_shot_timer += 1.0 / FIRE_RATE
+			if timer <= 0.0 or time_since_seen > 1.2:
+				state = State.RECOVER
+				timer = RECOVER_TIME
+		State.RECOVER:
+			# Los cañones se enfrían y se encorva: el momento de atacarle.
+			pace = 0.5
+			face(dir if sees else go, TURN * 0.5 * delta)
+			timer -= delta * boost
+			set_glow(_cannon_mat, Color(1, 0.3, 0.05) * (0.3 + 2.0 * maxf(timer, 0.0) / RECOVER_TIME))
 			if timer <= 0.0:
 				state = State.WALK
-				slam_cooldown = SLAM_COOLDOWN
-				burst_cooldown = maxf(burst_cooldown, 1.0)
+				cooldown = 0.0
+	velocity.x = go.x * SPEED * pace
+	velocity.z = go.z * SPEED * pace
 	_animate(delta)
 
 
+## La puntería persigue al jugador con retraso (algo menos si un Dron lo potencia).
+func _track(delta: float) -> void:
+	aim_point = aim_point.move_toward(aim_target(), TRACK_SPEED * boost * delta)
+
+
 func _shoot() -> void:
-	shells += 1
-	Sfx.play("heavy_shot", randf_range(0.9, 1.05), -2.0)
-	player.add_shake(0.05)
+	bullets += 1
+	Sfx.play("minigun", randf_range(0.8, 0.95), -7.0)
+	var i := _next_muzzle
+	_next_muzzle = (_next_muzzle + 1) % _muzzles.size()
+	_barrels[i].position.z = -0.33  # retroceso del cañón que dispara
 	if EnemyProjectiles.instance == null:
 		return
-	var m := _muzzles[_next_muzzle]
-	_next_muzzle = (_next_muzzle + 1) % _muzzles.size()
-	var from := m.global_position
-	var dir := (player_target() - from).normalized()
-	EnemyProjectiles.instance.spawn(from, dir * SHELL_SPEED, SHELL_DAMAGE, "shell")
+	var from := _muzzles[i].global_position
+	var s := SPREAD / boost
+	var dir := (aim_point - from).normalized() + Vector3(randf_range(-s, s), randf_range(-s, s), randf_range(-s, s))
+	EnemyProjectiles.instance.spawn(from, dir.normalized() * BULLET_SPEED, BULLET_DAMAGE, "minigun")
 
 
-func _slam() -> void:
-	slams += 1
-	_warn_ring.visible = false
-	Sfx.play("explosion", 0.5)
-	player.add_shake(0.3)
-	wave_radius = 0.8
-	wave_hit = false
-	_wave_origin = global_position + Vector3(0, 0.15, 0)
-	_wave_mesh.visible = true
-	if Fx.instance:
-		Fx.instance.burst(global_position + Vector3(0, 0.3, -1.0), Color(1, 0.4, 0.1), 10, 6.0)
-
-
-func _update_wave(delta: float) -> void:
-	if wave_radius < 0.0:
-		return
-	wave_radius += WAVE_SPEED * delta
-	_wave_mesh.global_position = _wave_origin
-	_wave_mesh.scale = Vector3(wave_radius, 1.5, wave_radius)
-	var to_p := player.global_position - _wave_origin
-	var flat := Vector2(to_p.x, to_p.z).length()
-	var on_ground := player.is_on_floor() and absf(player.global_position.y - global_position.y) < 0.8
-	if not wave_hit and on_ground and absf(flat - wave_radius) < 1.0:
-		wave_hit = true
-		player.take_damage(WAVE_DAMAGE, _wave_origin)
-	if wave_radius >= SLAM_RANGE + 1.0:
-		wave_radius = -1.0
-		_wave_mesh.visible = false
-
-
-func _animate(_delta: float) -> void:
+func _animate(delta: float) -> void:
 	var spd := Vector2(velocity.x, velocity.z).length()
 	var k := clampf(spd / SPEED, 0.0, 1.0)
-	var ph := anim_time * 4.5
+	var ph := anim_time * 3.6
 	_leg_l.rotation.x = sin(ph) * 0.35 * k
 	_leg_r.rotation.x = -sin(ph) * 0.35 * k
+	_arm_l.rotation.x = -sin(ph) * 0.15 * k
+	_arm_r.rotation.x = sin(ph) * 0.15 * k
 	_torso.rotation.z = sin(ph) * 0.05 * k
+	_torso.rotation.x = lerpf(_torso.rotation.x, -0.14 if state == State.RECOVER else 0.0, delta * 4.0)
 	bob.y = absf(sin(ph)) * 0.08 * k
-
-
-func _on_death() -> void:
-	_warn_ring.visible = false
-	_wave_mesh.visible = false
-	wave_radius = -1.0
+	for b in _barrels:
+		b.position.z = move_toward(b.position.z, -0.45, delta * 1.5)
 
 
 func _death_anim(k: float) -> void:

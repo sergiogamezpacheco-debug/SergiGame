@@ -1,5 +1,8 @@
 # Enemigos del infierno tecnológico
 
+> Desde la v0.24.0 los comportamientos y estadísticas de los cinco son los de
+> [cinco-enemigos.md](cinco-enemigos.md). Los modelos son los mismos; lo que sigue es historial.
+
 Son los primeros cinco enemigos oficiales. Sustituyen a los cuatro provisionales (Centinela, Acechador,
 Chispa y Bastión), como decidiste. Se han añadido sobre el proyecto actual sin tocar el mapa, las armas,
 los controles, el HUD ni el movimiento. Todos los valores son provisionales.

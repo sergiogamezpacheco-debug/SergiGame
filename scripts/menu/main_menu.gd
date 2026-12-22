@@ -19,7 +19,7 @@ const LEVELS := [
 	{"id": "bestias", "name": "ZONA DE PRUEBAS · BESTIAS", "text": "Enfréntate al Loupoli, al Depredador óseo, al Juggernaut y al Ninja infernal: primero por separado y luego juntos."},
 	{"id": "samurai", "name": "ZONA DE PRUEBAS · SAMURÁI", "text": "La sala del trono de Japón 3: combate directo contra el Samurái infernal. Vencerlo aquí no desbloquea la Katana en la campaña."},
 	{"id": "guardian", "name": "ZONA DE PRUEBAS · GUARDIÁN SERPENTINO", "text": "La caverna del Templo de la Serpiente: combate directo contra el Guardián Serpentino. Aquí ya puedes usar los Brazales Serpiente si los equipas."},
-	{"id": "test", "name": "SALA DE PRUEBAS", "text": "Sala gris sencilla para practicar los controles y el movimiento."},
+	{"id": "test", "name": "SALA DE PRUEBAS", "text": "Sala sencilla para practicar. Los cinco enemigos aparecen primero de uno en uno y luego juntos."},
 ]
 const POSE_NAMES := {"idle": "Reposo", "run": "Carrera", "jump": "Salto", "fall": "Caída", "slide": "Deslizar", "wallrun": "Pared"}
 

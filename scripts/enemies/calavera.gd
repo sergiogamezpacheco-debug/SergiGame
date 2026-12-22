@@ -1,47 +1,58 @@
 class_name Calavera
 extends Enemy
-## CALAVERA VOLADORA. Combate aéreo.
+## DRON DE APOYO INFERNAL. Apoyo aéreo.
 ## Cráneo demoníaco con cuernos de metal, ojos rojos y propulsores infernales. Dentro de la
 ## mandíbula brilla un núcleo de energía: es su punto débil (daño x2,5).
-## Vuela en círculos a tu alrededor (10-15 m), cambia de altura cada pocos segundos y, si una
-## pared le tapa la vista, sube y se acerca. Para disparar abre la mandíbula y el núcleo se
-## enciende 0,6 s (aviso); luego lanza una bola de fuego lenta que explota al chocar.
-## Se esquiva apartándose: la bola va hacia donde estabas.
+##  - APOYO: potencia a UN aliado a menos de 12 m (rayo y anillo dorados): ataca un 20 % más
+##    rápido y con un 20 % más de precisión. Prefiere al Blindado, luego al Francotirador, al
+##    Soldado y al Cazador. Se corta al matar al Dron, al golpearlo o al separarlos.
+##  - RÁFAGA: abre la mandíbula, el núcleo se enciende 0,6 s (aviso) y dispara 3 proyectiles.
+## Flota rodeándote a 9-15 m, sin alejarse mucho de sus aliados.
 
-enum State { FLY, CHARGE, RECOVER }
+enum State { FLY, CHARGE, BURST }
 
-const SPEED := 6.5
-const ORBIT_MIN := 10.0
+const SPEED := 4.0
+const ORBIT_MIN := 9.0
 const ORBIT_MAX := 15.0
-const HEIGHT_MIN := 3.0
-const HEIGHT_MAX := 7.0
+const HEIGHT_MIN := 2.8
+const HEIGHT_MAX := 5.5
 const CHARGE_TIME := 0.6
-const RECOVER_TIME := 0.4
-const COOLDOWN_MIN := 2.0
-const COOLDOWN_MAX := 3.0
-const FIREBALL_SPEED := 15.0
-const FIREBALL_DAMAGE := 14.0
+const SHOTS := 3
+const SHOT_GAP := 0.14
+const COOLDOWN_MIN := 1.8
+const COOLDOWN_MAX := 2.4
+const PROJ_SPEED := 24.0
+const PROJ_DAMAGE := 5.0
+const SPREAD := 0.02
+const BOOST := 1.2
+const BOOST_RANGE := 12.0
 
 var state := State.FLY
 var timer := 0.0
 var cooldown := 1.2
 var orbit_dir := 1.0
-var height := 5.0
+var height := 4.0
+var ally: Enemy = null          # a quien está potenciando
+var shots_left := 0
+var shots := 0
 var _height_timer := 0.0
 var _blind := 0.0
-var fireballs := 0
+var _support_timer := 0.0
+var _friend: Enemy = null       # aliado más cercano, para acompañarlo
 
 var _jaw: Node3D
 var _core_mat: StandardMaterial3D
 var _flame_mat: StandardMaterial3D
 var _flames: Array[Node3D] = []
+var _beam: MeshInstance3D
+var _ring: MeshInstance3D
 
 
 func _build() -> void:
-	accel = 10.0  # vuelo fluido: gira en curva, sin quiebros
+	accel = 8.0  # vuelo fluido: gira en curva, sin quiebros
 	biological = false
-	enemy_name = "Calavera voladora"
-	max_health = 90.0
+	enemy_name = "Dron de apoyo infernal"
+	max_health = 40.0
 	color = Color(1, 0.35, 0.05)
 	radius = 0.55
 	uses_gravity = false
@@ -85,24 +96,26 @@ func _build() -> void:
 		var f := add_pivot(p + Vector3(0, -0.2, 0))
 		add_mesh(cylinder(0.08, 0.0, 0.3), Vector3.ZERO, _flame_mat, f).rotation.x = PI
 		_flames.append(f)
-
-
-func vulnerable_multiplier() -> float:
-	return 1.0
+	# Enlace de apoyo: rayo dorado hasta el aliado y anillo a sus pies.
+	_beam = make_laser(Color(1, 0.75, 0.15))
+	_ring = make_laser(Color(1, 0.75, 0.15))
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.88
+	tm.outer_radius = 1.0
+	tm.rings = 24
+	tm.ring_segments = 4
+	_ring.mesh = tm
 
 
 func _ai(delta: float) -> void:
 	cooldown -= delta
 	_height_timer -= delta
 	if _height_timer <= 0.0:
-		# Cambio de altura claro: al menos 2 m respecto a la anterior.
-		var h := randf_range(HEIGHT_MIN, HEIGHT_MAX)
-		if absf(h - height) < 2.0:
-			h = HEIGHT_MIN + randf() * 0.8 if height > (HEIGHT_MIN + HEIGHT_MAX) * 0.5 else HEIGHT_MAX - randf() * 0.8
-		height = h
-		_height_timer = randf_range(2.0, 3.5)
-		if randf() < 0.15:
-			orbit_dir = -orbit_dir
+		# Cambio de altura claro, arriba o abajo.
+		var mid := (HEIGHT_MIN + HEIGHT_MAX) * 0.5
+		height = randf_range(HEIGHT_MIN, HEIGHT_MIN + 0.6) if height > mid else randf_range(HEIGHT_MAX - 0.6, HEIGHT_MAX)
+		_height_timer = randf_range(3.0, 4.5)
+	_update_support(delta)
 	var sees := can_see_player()
 	_blind = 0.0 if sees else _blind + delta
 	var to_p := player_target() - global_position
@@ -111,26 +124,7 @@ func _ai(delta: float) -> void:
 	var fwd := flat.normalized() if dist > 0.1 else Vector3.FORWARD
 	face(fwd, delta * 6.0)
 	rotation.x = lerpf(rotation.x, -atan2(to_p.y, maxf(dist, 0.1)) * 0.6, delta * 5.0)
-
-	# Vuelo: rodea al jugador manteniendo la distancia y cambia de altura.
-	var want := fwd.cross(Vector3.UP) * orbit_dir
-	if not aware:
-		want = Vector3.ZERO
-	elif _blind > 1.2:
-		want = go_to_dir(last_seen_pos if time_since_seen < 6.0 else player.global_position, delta)
-	elif dist > ORBIT_MAX:
-		want += fwd * 1.2
-	elif dist < ORBIT_MIN:
-		want -= fwd * 1.2
-	if is_on_wall():
-		want += get_wall_normal()
-		orbit_dir = -orbit_dir if randf() < 0.02 else orbit_dir
-	var vel := want.normalized() * SPEED if want.length() > 0.01 else Vector3.ZERO
-	var climb := height + (4.0 if _blind > 1.0 or stuck_time > 0.5 else 0.0)
-	vel.y = clampf((player.global_position.y + climb - global_position.y) * 1.2, -3.5, 3.5)
-	vel = _keep_inside(vel)
-	var slow := 0.35 if state == State.CHARGE else 1.0
-	velocity = Vector3(vel.x * slow, vel.y, vel.z * slow)
+	_fly(delta, fwd, dist)
 
 	match state:
 		State.FLY:
@@ -148,14 +142,18 @@ func _ai(delta: float) -> void:
 			_jaw.rotation.x = lerpf(0.0, 0.6, k)
 			set_glow(_core_mat, Color(1, 0.4, 0.05) * (1.5 + k * 5.0))
 			if timer <= 0.0:
-				_fire()
-				state = State.RECOVER
-				timer = RECOVER_TIME
-		State.RECOVER:
+				state = State.BURST
+				shots_left = SHOTS
+				timer = 0.0
+		State.BURST:
 			timer -= delta
 			if timer <= 0.0:
-				state = State.FLY
-				cooldown = randf_range(COOLDOWN_MIN, COOLDOWN_MAX)
+				_fire()
+				shots_left -= 1
+				timer += SHOT_GAP
+				if shots_left <= 0:
+					state = State.FLY
+					cooldown = randf_range(COOLDOWN_MIN, COOLDOWN_MAX)
 	# Llamas de los propulsores (parpadean).
 	var fl := 0.8 + 0.4 * sin(anim_time * 40.0)
 	for f in _flames:
@@ -163,14 +161,105 @@ func _ai(delta: float) -> void:
 	bob.y = sin(anim_time * 3.0) * 0.12
 
 
+## Vuelo: rodea al jugador manteniendo la distancia y acompaña a sus aliados.
+func _fly(delta: float, fwd: Vector3, dist: float) -> void:
+	var want := fwd.cross(Vector3.UP) * orbit_dir
+	if not aware:
+		want = Vector3.ZERO
+	elif _blind > 1.2:
+		want = go_to_dir(last_seen_pos if time_since_seen < 6.0 else player.global_position, delta)
+	elif dist > ORBIT_MAX:
+		want += fwd * 1.2
+	elif dist < ORBIT_MIN:
+		want -= fwd * 1.2
+	elif is_instance_valid(_friend) and _friend.alive:
+		var to_f := _friend.global_position - global_position
+		to_f.y = 0.0
+		if to_f.length() > BOOST_RANGE * 0.6:
+			want = want * 0.4 + to_f.normalized()
+	if is_on_wall():
+		want += get_wall_normal()
+		if _turn_timer <= 0.0:
+			orbit_dir = -orbit_dir
+			_turn_timer = 2.0
+	_turn_timer -= delta
+	want = spread_out(want.normalized() if want.length() > 0.01 else Vector3.ZERO, delta)
+	var vel := want * SPEED
+	var climb := height + (4.0 if _blind > 1.0 or stuck_time > 0.5 else 0.0)
+	vel.y = clampf((player.global_position.y + climb - global_position.y) * 1.2, -2.5, 2.5)
+	vel = _keep_inside(vel)
+	var slow := 1.0 if state == State.FLY else 0.4
+	# La subida también es gradual y entre las dos no pasa de su velocidad.
+	_climb = move_toward(_climb, vel.y, 4.0 * delta)
+	var h := Vector2(vel.x, vel.z).limit_length(sqrt(SPEED * SPEED - _climb * _climb)) * slow
+	velocity = Vector3(h.x, _climb, h.y)
+
+
+var _turn_timer := 0.0
+var _climb := 0.0
+
+
+## Mantiene un único enlace. Busca aliado cada 0,4 s; el enlace se dibuja en cada paso.
+func _update_support(delta: float) -> void:
+	if not is_instance_valid(ally):
+		ally = null
+	_support_timer -= delta
+	if _support_timer <= 0.0:
+		_support_timer = 0.4
+		if ally and not _can_support(ally):
+			_release()
+		_friend = ally
+		if ally == null:
+			var best := -INF
+			var near := INF
+			for n in get_tree().get_nodes_in_group("enemies"):
+				var e := n as Enemy
+				if e == null or e == self or e.boost_priority <= 0:
+					continue
+				var d := global_position.distance_to(e.global_position)
+				if d < near:
+					near = d
+					_friend = e
+				if e.booster == null and float(e.boost_priority) - d * 0.05 > best and _can_support(e):
+					best = float(e.boost_priority) - d * 0.05
+					ally = e
+			if ally:
+				ally.set_boost(self, BOOST)
+				_friend = ally
+				Sfx.play("mech_alert", 1.6, -8.0)
+	if ally and ally.alive:
+		set_laser(_beam, global_position + Vector3(0, -0.2, 0), ally.eye_position(), 0.045 + 0.02 * sin(anim_time * 12.0))
+		_ring.visible = true
+		_ring.global_position = ally.global_position + Vector3(0, 0.08, 0)
+		var r := ally.radius + 0.45
+		_ring.scale = Vector3(r, 0.3, r)
+	else:
+		_release()
+
+
+func _can_support(e: Enemy) -> bool:
+	if not is_instance_valid(e) or not e.alive or global_position.distance_to(e.global_position) > BOOST_RANGE:
+		return false
+	var q := PhysicsRayQueryParameters3D.create(global_position, e.eye_position(), WeaponController.LAYER_WORLD)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+
+func _release() -> void:
+	if is_instance_valid(ally) and ally.booster == self:
+		ally.set_boost(null, 1.0)
+	ally = null
+	_beam.visible = false
+	_ring.visible = false
+
+
 func _fire() -> void:
-	fireballs += 1
-	Sfx.play("fireball", randf_range(0.9, 1.1), -2.0)
+	shots += 1
+	Sfx.play("mech_shot", randf_range(1.2, 1.35), -4.0)
 	if EnemyProjectiles.instance == null:
 		return
 	var from := global_transform * Vector3(0, -0.22, -0.7)
-	var dir := (player_target() - from).normalized()
-	EnemyProjectiles.instance.spawn(from, dir * FIREBALL_SPEED, FIREBALL_DAMAGE, "fireball")
+	var dir := (aim_target() - from).normalized() + Vector3(randf_range(-SPREAD, SPREAD), randf_range(-SPREAD, SPREAD), randf_range(-SPREAD, SPREAD))
+	EnemyProjectiles.instance.spawn(from, dir.normalized() * PROJ_SPEED, PROJ_DAMAGE, "bullet")
 
 
 ## Se mantiene dentro del mapa (caja de los puntos de aparición, con margen) y por encima del suelo.
@@ -202,9 +291,20 @@ func _death_anim(k: float) -> void:
 		m.emission = (_glow[m] as Color) * (1.0 - k)
 
 
-## Puño: cancela la bola de fuego que estaba cargando.
+func _on_death() -> void:
+	_release()
+
+
+func _exit_tree() -> void:
+	if _beam:
+		_release()
+
+
+## Golpe cuerpo a cuerpo: cancela la ráfaga y corta el enlace un par de segundos.
 func _on_interrupt() -> bool:
-	var was := state == State.CHARGE
+	var was := state != State.FLY
 	state = State.FLY
 	timer = 0.0
+	_release()
+	_support_timer = 2.0
 	return was

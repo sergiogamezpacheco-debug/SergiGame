@@ -209,7 +209,9 @@ func test_phases() -> void:
 	check(g3.g > g2.g * 2.0, "%s · Furia: las grietas verdes se encienden (%.1f → %.1f)" % [L, g2.g, g3.g])
 	check(e.walk_speed[2] <= e.walk_speed[0] * 1.35 and e.windup_scale[2] >= 0.75, "%s · Furia: ni la velocidad ni los avisos cambian demasiado" % L)
 	await _free(e)
-	# Ritmo por fase: ataques por minuto, cadenas y variedad.
+	# Ritmo por fase: ataques, cadenas y variedad. Las pausas son al azar: con 40 s las fases 2 y 3
+	# empataban a veces por suerte, así que se miden 120 s.
+	var secs := 120
 	var rate := []
 	for ph: int in [1, 2, 3]:
 		await _place_player(Vector3(0, 0.1, 12), true)
@@ -218,7 +220,7 @@ func test_phases() -> void:
 		var seq := []
 		var n := 0
 		var free_t := 0
-		for i in 60 * 40:
+		for i in 60 * secs:
 			await get_tree().physics_frame
 			if e.attacks_started > n:
 				n = e.attacks_started
@@ -232,9 +234,9 @@ func test_phases() -> void:
 			kinds[seq[i]] = true
 			if i > 0 and seq[i] == seq[i - 1]:
 				rep += 1
-		check(rep == 0 and kinds.size() >= 3, "%s · fase %d: %d ataques en 40 s, %d tipos y ninguno repetido seguido" % [L, ph, n, kinds.size()], str(seq))
+		check(rep == 0 and kinds.size() >= 3, "%s · fase %d: %d ataques en %d s, %d tipos y ninguno repetido seguido" % [L, ph, n, secs, kinds.size()], str(seq))
 		check((e.combos > 0) == (ph > 1), "%s · fase %d: %s" % [L, ph, "encadena ataques" if ph > 1 else "ataques de uno en uno"], str(e.combos))
-		check(free_t / 2400.0 > 0.25, "%s · fase %d: deja huecos para contraatacar (%.0f %% del tiempo)" % [L, ph, free_t / 24.0])
+		check(free_t / (60.0 * secs) > 0.25, "%s · fase %d: deja huecos para contraatacar (%.0f %% del tiempo)" % [L, ph, 100.0 * free_t / (60.0 * secs)])
 		await _free(e)
 	check(rate[1] > rate[0] and rate[2] > rate[1], "%s: cada fase ataca más a menudo" % L, str(rate))
 

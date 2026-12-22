@@ -17,6 +17,17 @@ const WAVES := [
 	{"verdugo": 1, "condenado": 2, "ejecutor": 1, "desgarrador": 2},
 	{"verdugo": 1, "calavera": 2, "ejecutor": 2, "condenado": 3, "desgarrador": 2},
 ]
+## Sala de pruebas: los cinco de uno en uno, luego por parejas y al final juntos.
+const TRIAL_WAVES := [
+	{"condenado": 1},
+	{"desgarrador": 1},
+	{"verdugo": 1},
+	{"ejecutor": 1},
+	{"calavera": 1},
+	{"verdugo": 1, "calavera": 1},
+	{"ejecutor": 1, "desgarrador": 2},
+	{"condenado": 2, "desgarrador": 2, "verdugo": 1, "ejecutor": 1, "calavera": 1},
+]
 const SPAWN_POINTS := [
 	Vector3(-30, 0.5, -30), Vector3(30, 0.5, -30), Vector3(0, 0.5, -36), Vector3(-34, 0.5, 0),
 	Vector3(34, 0.5, -8), Vector3(30, 0.5, 30), Vector3(-30, 0.5, 30), Vector3(14, 0.5, -36),

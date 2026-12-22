@@ -1,22 +1,22 @@
 class_name Condenado
 extends Enemy
-## CONDENADO MECÁNICO. Enemigo básico, aparece en grupos.
+## SOLDADO HUMANOIDE. Enemigo de asalto.
 ## Soldado mecánico poseído: armadura negra oxidada, ojos rojos, costillas demoníacas al
 ## aire y un cañón en el brazo derecho.
-## Se acerca hasta una distancia media (9-16 m) y se mueve de lado. Al verte, el cañón se
-## pone al rojo 0,45 s (aviso) y dispara una ráfaga de 4 proyectiles; luego recarga.
-## Poca vida. Punto débil: la cabeza.
+## Se acerca hasta 7-14 m y se mueve de lado sin parar, también mientras dispara. El cañón se
+## pone al rojo 0,55 s (aviso) y suelta una ráfaga de 5 proyectiles; entre ráfagas pasan 1,5 s.
+## Punto débil: la cabeza.
 
 enum State { MOVE, AIM, BURST, RELOAD }
 
-const SPEED := 5.5
-const NEAR := 8.0
-const FAR := 16.0
+const SPEED := 4.0
+const NEAR := 7.0
+const FAR := 14.0
 const AIM_TIME := 0.55
-const SHOTS := 4
+const SHOTS := 5
 const SHOT_GAP := 0.11
-const RELOAD_MIN := 1.6
-const RELOAD_MAX := 2.2
+const BURST_PAUSE := 1.5          # del último disparo al primero de la ráfaga siguiente (aviso incluido)
+const FIRE_MOVE := 0.7            # parte de su velocidad que conserva mientras dispara
 const PROJ_SPEED := 30.0
 const PROJ_DAMAGE := 5.0
 const SPREAD := 0.025
@@ -41,8 +41,9 @@ var _muzzle: Node3D
 func _build() -> void:
 	accel = 30.0
 	biological = false
-	enemy_name = "Condenado mecánico"
-	max_health = 55.0
+	enemy_name = "Soldado humanoide"
+	max_health = 100.0
+	boost_priority = 2
 	color = Color(0.9, 0.2, 0.1)
 	radius = 0.5
 	death_sound = "mech_death"
@@ -95,9 +96,9 @@ func _build() -> void:
 func _ai(delta: float) -> void:
 	cooldown -= delta
 	strafe_timer -= delta
-	if strafe_timer <= 0.0:
+	if strafe_timer <= 0.0 or (is_on_wall() and strafe_timer < 2.0):
 		strafe = -strafe
-		strafe_timer = randf_range(2.5, 4.0)  # cambia de lado pocas veces: se le puede leer
+		strafe_timer = randf_range(3.0, 4.5)  # cambia de lado pocas veces: se le puede leer
 	var sees := can_see_player()
 	if sees and not _alerted:
 		_alerted = true
@@ -114,13 +115,14 @@ func _ai(delta: float) -> void:
 		if dist > FAR:
 			move = chase_dir(delta)
 		elif dist < NEAR:
-			move = (-fwd + side * 0.5).normalized()
+			move = open_dir((-fwd + side * 0.6).normalized(), delta)
 		else:
-			move = side
+			move = open_dir(side, delta)
 	else:
 		move = hunt_dir(delta)
 		face(move, delta * 6.0)
-	var slow := 0.35 if state == State.AIM or state == State.BURST else 1.0
+	move = spread_out(move, delta)
+	var slow := FIRE_MOVE if state == State.AIM or state == State.BURST else 1.0
 	velocity.x = move.x * SPEED * slow
 	velocity.z = move.z * SPEED * slow
 
@@ -144,19 +146,19 @@ func _ai(delta: float) -> void:
 				timer = 0.0
 		State.BURST:
 			_arm_gun.rotation.x = _aim_pitch()
-			timer -= delta
+			timer -= delta * boost
 			if timer <= 0.0:
 				_shoot()
 				shots_left -= 1
-				timer = SHOT_GAP
+				timer += SHOT_GAP
 				if shots_left <= 0:
 					state = State.RELOAD
-					timer = randf_range(RELOAD_MIN, RELOAD_MAX)
+					timer = BURST_PAUSE - AIM_TIME
 		State.RELOAD:
 			# Baja el cañón y recarga (ventana para atacarle).
 			set_glow(_muzzle_mat, Color(1, 0.35, 0.05) * 0.2)
 			_arm_gun.rotation.x = lerpf(_arm_gun.rotation.x, -0.7, delta * 6.0)
-			timer -= delta
+			timer -= delta * boost
 			if timer <= 0.0:
 				state = State.MOVE
 				cooldown = 0.0
@@ -164,7 +166,7 @@ func _ai(delta: float) -> void:
 
 
 func _aim_pitch() -> float:
-	var d := player_target() - _arm_gun.global_position
+	var d := aim_target() - _arm_gun.global_position
 	return atan2(d.y, Vector2(d.x, d.z).length())
 
 
@@ -172,8 +174,9 @@ func _shoot() -> void:
 	if EnemyProjectiles.instance == null:
 		return
 	var from := _muzzle.global_position
-	var dir := (player_target() - from).normalized()
-	dir = (dir + Vector3(randf_range(-SPREAD, SPREAD), randf_range(-SPREAD, SPREAD), randf_range(-SPREAD, SPREAD))).normalized()
+	var dir := (aim_target() - from).normalized()
+	var s := SPREAD / boost
+	dir = (dir + Vector3(randf_range(-s, s), randf_range(-s, s), randf_range(-s, s))).normalized()
 	EnemyProjectiles.instance.spawn(from, dir * PROJ_SPEED, PROJ_DAMAGE, "bullet")
 	Sfx.play("mech_shot", randf_range(0.9, 1.1), -5.0)
 	_arm_gun.position.z = 0.08  # retroceso del brazo
