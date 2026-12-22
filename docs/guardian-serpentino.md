@@ -1,7 +1,7 @@
-# Guardián Serpentino y Brazales Serpiente (v0.20.0)
+# Guardián Serpentino y Brazales Serpiente (v0.20.0, en campaña desde la v0.21.0)
 
-Jefe de la región de México. **Está solo en su zona de pruebas** (JUGAR → "Zona de pruebas ·
-Guardián Serpentino"): falta el visto bueno de Sergio para ponerlo en México 3.
+Jefe final de México 3, en la caverna del corazón del templo (v0.21.0, con el visto bueno de Sergio).
+También está en su zona de pruebas (JUGAR → "Zona de pruebas · Guardián Serpentino").
 
 ## Jefe — `scripts/enemies/guardian_serpentino.gd`
 
@@ -27,14 +27,6 @@ Todos los valores ajustables están al principio del archivo; donde hay tres, so
 17 de daño, 8 mordiscos por segundo. El 10 % del daño hecho pasa a vida adicional
 (`Player.bonus_health`, tope 50). Envenenan: 14 por segundo durante 3 s; el veneno no roba vida.
 Bloqueados en la campaña hasta vencer al Guardián (ajuste `guardian_defeated`); libres en pruebas.
-
-## Para ponerlo en la campaña
-
-En `level_serpiente.gd`, en el encuentro "La puerta de la serpiente": `"overlap": 0`, `"boss": true` y
-`"waves": [[["guardian", Vector3(138, D3 + 0.1, 0)]]]`. La recompensa ya funciona sola.
-
-Además, en `_bake_navigation()` del mismo archivo hay que quitar la condición `arena_only` (o pasar solo la
-zona de la caverna), para que tenga su mapa de caminos también en la campaña, y liberarlo en `_exit_tree()`.
 
 ## Rutas
 
