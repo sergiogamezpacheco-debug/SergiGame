@@ -149,9 +149,10 @@ func _start_blast(ctrl: WeaponController) -> void:
 func tick(ctrl: WeaponController, delta: float, _held: bool, _cur: bool) -> void:
 	# Quemadura: daño por segundo a cada enemigo en llamas.
 	for b in burning:
-		var en: Enemy = b[0]
 		b[1] -= delta
-		if not is_instance_valid(en) or not en.alive:
+		# Se comprueba antes de asignar: al reiniciar el nivel el enemigo puede estar ya borrado.
+		var en: Enemy = b[0] if is_instance_valid(b[0]) else null
+		if en == null or not en.alive:
 			b[1] = 0.0
 			continue
 		b[2] += delta
