@@ -88,7 +88,7 @@ func fire(ctrl: WeaponController) -> void:
 	for e in hits:
 		var en := e as Enemy
 		if is_instance_valid(en) and en.alive:
-			ctrl._report(en, en.apply_area_damage(trail_burn, en.global_position + Vector3(0, 1, 0)))
+			ctrl._report(en, en.apply_area_damage(trail_burn, en.global_position + Vector3(0, 1, 0)), en.global_position + Vector3(0, 1, 0), "quemadura")
 	if p:
 		var f := ctrl.aim_dir()
 		var flat := Vector3(f.x, 0, f.z).normalized()
@@ -214,7 +214,7 @@ func _tick_tajos(ctrl: WeaponController, delta: float) -> void:
 			if along >= prev - 1.0 - en.radius and along <= d + en.radius and side <= tajo_width * 0.5 + en.radius and absf(dy) < tajo_height + en.radius:
 				hit.append(en)
 				tajo_hits += 1
-				ctrl._report(en, en.apply_area_damage(tajo_damage, at))
+				ctrl._report(en, en.apply_area_damage(tajo_damage, at), en.global_position + Vector3(0, 0.9, 0), "katana", from)
 				if Fx.instance:
 					Fx.instance.burst(en.global_position + Vector3(0, en.radius, 0), Color(1.0, 0.4, 0.1), 8, 6.0)
 		var q := PhysicsRayQueryParameters3D.create(at, at + dir * (tajo_speed * delta + 0.4), WeaponController.LAYER_WORLD)

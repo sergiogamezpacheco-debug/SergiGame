@@ -22,6 +22,10 @@ var death_sound := "mech_death"
 var uses_gravity := true
 var player: Player
 var alive := true
+## De carne (sangra) o mecánico (chispas, metal y aceite). Ver scripts/game/gore.gd.
+var biological := true
+## De carne pero con coraza o piezas de metal: sangra y además suelta alguna chispa.
+var plated := false
 
 var weak_shape: CollisionShape3D
 var shield_shape: CollisionShape3D
@@ -270,12 +274,11 @@ func apply_damage(amount: float, point: Vector3, shape_idx: int) -> Dictionary:
 	var armored := not crit and armor_multiplier < 1.0
 	var dmg := amount * (crit_multiplier if crit else armor_multiplier) * vulnerable_multiplier()
 	if Fx.instance:
+		# El impacto normal (sangre o metal) lo pone Gore; aquí solo los avisos de crítico y blindaje.
 		if crit:
-			Fx.instance.spark(point, Color(1, 1, 1), 1.8)
+			Fx.instance.spark(point, Color(1, 1, 1), 1.2)
 		elif armored:
 			Fx.instance.spark(point, Color(0.7, 0.7, 0.75), 0.7)  # chispa gris: rebota en el blindaje
-		else:
-			Fx.instance.spark(point, Color(1, 0.9, 0.4), 1.0)
 	Sfx.play("crit" if crit else ("armor" if armored else "hit"))
 	var res := _take(dmg, point, crit)
 	res["armored"] = armored

@@ -97,13 +97,9 @@ func tick(ctrl: WeaponController, delta: float, _held: bool, _cur: bool) -> void
 	if pool.ready():
 		pool.step(ctrl, delta, func(_i: int, hit: Dictionary) -> bool:
 			var col: Object = hit["collider"]
-			ctrl.damage_hit(hit, damage)
+			ctrl.damage_hit(hit, damage, "cola")
 			if col is Enemy:
 				add_pressure(ctrl, col as Enemy, 1.0)
-				if Fx.instance:
-					Fx.instance.spark(hit["position"], Color(1.0, 0.6, 0.1), 0.9)
-			elif Fx.instance:
-				Fx.instance.spark(hit["position"], Color(1.0, 0.5, 0.05), 0.6)
 			return true)
 	# La presión baja despacio si dejas de darle.
 	for e in pressure.keys():
@@ -170,10 +166,12 @@ func _pop(ctrl: WeaponController, e: Enemy, base: Vector3) -> void:
 		e.visual.scale = base
 	_base_scale.erase(e)
 	if e.alive:
-		ctrl._report(e, e.apply_area_damage(pop_self_damage, at))
+		ctrl._report(e, e.apply_area_damage(pop_self_damage, at), at, "reventon")
 		if e.alive:
 			e.knockback(Vector3.UP * pop_push * 0.4, 0.4)
 	Sfx.play("cola_pop")
+	if Gore.instance:
+		Gore.instance.explosion(at, "reventon")
 	if Fx.instance:
 		Fx.instance.burst(at, Color(1.0, 0.95, 0.85), 14, 8.0)    # espuma
 		Fx.instance.burst(at, Color(1.0, 0.5, 0.05), 10, 10.0)    # líquido naranja
@@ -187,7 +185,7 @@ func _pop(ctrl: WeaponController, e: Enemy, base: Vector3) -> void:
 		if dist > pop_radius + en.radius:
 			continue
 		var k := 1.0 - clampf(dist / pop_radius, 0.0, 1.0) * 0.5
-		ctrl._report(en, en.apply_area_damage(pop_damage * k, at))
+		ctrl._report(en, en.apply_area_damage(pop_damage * k, at), at + off.limit_length(maxf(dist - en.radius, 0.1)), "reventon", at)
 		var flat := Vector3(off.x, 0, off.z).normalized() if Vector2(off.x, off.z).length() > 0.1 else Vector3.FORWARD
 		# Los pequeños salen volando; los pesados solo se tambalean (knockback ya lo limita).
 		var light := en.max_health <= 120.0

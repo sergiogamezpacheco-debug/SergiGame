@@ -40,6 +40,7 @@ var _muzzle: Node3D
 
 func _build() -> void:
 	accel = 30.0
+	biological = false
 	enemy_name = "Condenado mecánico"
 	max_health = 55.0
 	color = Color(0.9, 0.2, 0.1)

@@ -183,6 +183,7 @@ var _fire_mat: StandardMaterial3D
 
 
 func _build() -> void:
+	plated = true
 	enemy_name = "Samurái infernal"
 	max_health = health_value
 	color = Color(1, 0.12, 0.06)

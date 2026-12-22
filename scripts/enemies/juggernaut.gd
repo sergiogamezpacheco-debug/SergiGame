@@ -96,6 +96,7 @@ var _wave_mesh: MeshInstance3D
 
 func _build() -> void:
 	heavy = true
+	plated = true
 	enemy_name = "Juggernaut del infierno"
 	max_health = health_value
 	armor_multiplier = armor_value

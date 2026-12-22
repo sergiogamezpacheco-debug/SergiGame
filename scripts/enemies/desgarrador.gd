@@ -52,6 +52,7 @@ var _claw: Node3D
 
 func _build() -> void:
 	accel = 60.0  # ágil, pero sin quiebros instantáneos
+	plated = true
 	enemy_name = "Desgarrador"
 	max_health = 45.0
 	color = Color(1, 0.15, 0.05)

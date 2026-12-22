@@ -111,7 +111,7 @@ func tick(ctrl: WeaponController, delta: float, _held: bool, _cur: bool) -> void
 	pool.step(ctrl, delta, func(_i: int, hit: Dictionary) -> bool:
 		var col: Object = hit["collider"]
 		if col is Enemy:
-			ctrl.damage_hit(hit, direct_bonus)
+			ctrl.damage_hit(hit, direct_bonus, "misiles")
 		explode(ctrl, hit["position"] + hit.get("normal", Vector3.ZERO) * 0.3)
 		return true)
 
@@ -151,7 +151,7 @@ func _steer(ctrl: WeaponController, i: int, delta: float) -> void:
 
 func explode(ctrl: WeaponController, at: Vector3) -> void:
 	explosions += 1
-	ctrl.area_damage(at, radius, damage)
+	ctrl.area_damage(at, radius, damage, "misiles")
 	# Derribo: lanza a los enemigos hacia fuera y los deja aturdidos (los pesados solo se tambalean).
 	for e in ctrl.get_tree().get_nodes_in_group("enemies"):
 		var en := e as Enemy
@@ -165,6 +165,8 @@ func explode(ctrl: WeaponController, at: Vector3) -> void:
 			en.knockback(flat * knock * k + Vector3.UP * knock * 0.5 * k, knock_stun)
 	Sfx.play("big_boom")
 	Sfx.play("explosion", 0.7)
+	if Gore.instance:
+		Gore.instance.explosion(at, "misiles")
 	if Fx.instance:
 		Fx.instance.burst(at, Color(1.0, 0.45, 0.05), 18, 13.0)
 		Fx.instance.burst(at, Color(1.0, 0.9, 0.5), 8, 6.0)

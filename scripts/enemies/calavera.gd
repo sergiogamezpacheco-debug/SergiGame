@@ -39,6 +39,7 @@ var _flames: Array[Node3D] = []
 
 func _build() -> void:
 	accel = 10.0  # vuelo fluido: gira en curva, sin quiebros
+	biological = false
 	enemy_name = "Calavera voladora"
 	max_health = 90.0
 	color = Color(1, 0.35, 0.05)

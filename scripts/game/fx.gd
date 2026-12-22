@@ -20,6 +20,7 @@ var _mats: Dictionary = {}
 
 func _ready() -> void:
 	instance = self
+	add_child(Gore.new())
 	var sm := SphereMesh.new()
 	sm.radius = 0.09
 	sm.height = 0.18

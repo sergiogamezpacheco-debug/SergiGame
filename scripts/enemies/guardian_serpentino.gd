@@ -301,6 +301,7 @@ func _make_limb(n: int) -> Dictionary:
 
 
 func _build() -> void:
+	plated = true
 	enemy_name = "Guardián Serpentino"
 	max_health = health_value
 	color = Color(0.5, 0.9, 0.1)

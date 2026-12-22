@@ -196,38 +196,44 @@ func hitscan(dir: Vector3, length: float) -> Dictionary:
 	return hit
 
 
-## Aplica daño a lo que haya golpeado el rayo (enemigo, diana o pared).
-func damage_hit(hit: Dictionary, amount: float) -> void:
+## Aplica daño a lo que haya golpeado el rayo (enemigo, diana o pared). fx = perfil de impacto
+## (Gore.PROFILES); vacío = el del arma actual.
+func damage_hit(hit: Dictionary, amount: float, fx := "") -> void:
 	if not hit.has("collider"):
 		return
 	var col: Object = hit["collider"]
 	var pos: Vector3 = hit["position"]
 	if col is Enemy:
 		var res: Dictionary = (col as Enemy).apply_damage(amount, pos, int(hit.get("shape", 0)))
-		_report(col, res)
+		_report(col, res, pos, fx if fx != "" else weapon().id)
 		return
 	if col and col.has_method("on_hit"):
 		if col.on_hit():
 			target_hit.emit(col)
-	if Fx.instance:
-		Fx.instance.spark(pos)
+	if Gore.instance:
+		Gore.instance.world_hit(pos, hit.get("normal", Vector3.UP), fx if fx != "" else weapon().id)
 
 
 ## Daño en área (explosiones). Ignora escudos.
-func area_damage(center: Vector3, radius: float, amount: float) -> void:
+func area_damage(center: Vector3, radius: float, amount: float, fx := "") -> void:
 	for e in get_tree().get_nodes_in_group("enemies"):
 		var en := e as Enemy
 		var d := en.global_position.distance_to(center)
 		if d <= radius + en.radius:
 			var res := en.apply_area_damage(amount * (1.0 - 0.5 * clampf(d / radius, 0.0, 1.0)), center)
-			_report(en, res)
+			var c := en.global_position + Vector3(0, 0.9, 0)
+			_report(en, res, c + (center - c).limit_length(en.radius), fx if fx != "" else weapon().id, center)
 	for t in get_tree().get_nodes_in_group("targets"):
 		if (t as Node3D).global_position.distance_to(center) <= radius and t.on_hit():
 			target_hit.emit(t)
 
 
-func _report(col: Object, res: Dictionary) -> void:
+## at/fx: dónde y con qué perfil se dibuja el impacto (sin `at`, no se dibuja). from = de dónde
+## viene el golpe (por defecto, de la cámara).
+func _report(col: Object, res: Dictionary, at := Vector3.INF, fx := "", from := Vector3.INF) -> void:
 	if res.get("dealt", 0.0) > 0.0:
+		if at != Vector3.INF and Gore.instance and col is Enemy:
+			Gore.instance.hit(col, at, camera.global_position if from == Vector3.INF else from, fx, res)
 		damage_dealt += res["dealt"]
 		enemy_hit.emit(col, res["dealt"], res.get("crit", false))
 		target_hit.emit(col)
@@ -239,7 +245,7 @@ func _report(col: Object, res: Dictionary) -> void:
 ## arco de `arc_deg` grados alrededor de la mira (sin atravesar paredes). push empuja al
 ## enemigo hacia atrás (m/s) y stagger lo aturde ese tiempo (interrumpe ataques si puede).
 ## Devuelve los enemigos golpeados.
-func melee_sweep(reach: float, arc_deg: float, damage: float, push := 0.0, stagger := 0.0) -> Array:
+func melee_sweep(reach: float, arc_deg: float, damage: float, push := 0.0, stagger := 0.0, fx := "") -> Array:
 	var out := []
 	var eye := camera.global_position
 	var fwd := aim_dir()
@@ -259,9 +265,7 @@ func melee_sweep(reach: float, arc_deg: float, damage: float, push := 0.0, stagg
 		if not space.intersect_ray(q).is_empty():
 			continue
 		var hit_at := eye + to.normalized() * maxf(to.length() - en.radius, 0.3)
-		_report(en, en.apply_area_damage(damage, hit_at))
-		if Fx.instance:
-			Fx.instance.spark(hit_at, Color(1, 0.3, 0.15), 1.4)
+		_report(en, en.apply_area_damage(damage, hit_at), hit_at, fx if fx != "" else weapon().id)
 		if push > 0.0 or stagger > 0.0:
 			var flat := Vector3(to.x, 0, to.z).normalized()
 			en.knockback(flat * push + Vector3.UP * push * 0.25, stagger)

@@ -69,6 +69,7 @@ var _ring: MeshInstance3D
 
 
 func _build() -> void:
+	biological = false
 	enemy_name = "Loupoli"
 	max_health = health_value
 	accel = accel_value

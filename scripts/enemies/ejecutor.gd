@@ -45,6 +45,7 @@ var _rifle: Node3D
 
 func _build() -> void:
 	accel = 35.0
+	biological = false
 	enemy_name = "Ejecutor infernal"
 	max_health = 50.0
 	color = Color(1, 0.05, 0.1)

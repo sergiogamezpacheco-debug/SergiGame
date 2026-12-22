@@ -101,7 +101,7 @@ func _apply_mode() -> void:
 func fire(ctrl: WeaponController) -> void:
 	_ctrl = ctrl
 	if mode == Mode.SAW:
-		var hits := ctrl.melee_sweep(saw_reach, saw_arc, saw_damage, 0.0, 0.0)
+		var hits := ctrl.melee_sweep(saw_reach, saw_arc, saw_damage, 0.0, 0.0, "sierra")
 		saw_hits += hits.size()
 		return
 	# 8 proyectiles en dos filas de 4, todos paralelos a la mira (sin dispersión).

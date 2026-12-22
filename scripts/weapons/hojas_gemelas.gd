@@ -221,13 +221,11 @@ func _damage_along(ctrl: WeaponController, i: int, a: Vector3, b: Vector3, retur
 		var closest := a + ab * t
 		if closest.distance_to(c) <= en.radius + 0.5:
 			(_spk_hit[i] as Array).append(en)
-			ctrl._report(en, en.apply_area_damage(spike_damage, closest))
+			ctrl._report(en, en.apply_area_damage(spike_damage, closest), closest, "hojas", a)
 			if returning:
 				return_hits += 1
 			else:
 				spike_hits += 1
-			if Fx.instance:
-				Fx.instance.spark(closest, Color(1.0, 0.55, 0.15), 1.3)
 			Sfx.play("hit", 1.2, -4.0)
 
 
