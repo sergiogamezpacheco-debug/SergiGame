@@ -77,6 +77,15 @@ func _draw() -> void:
 		draw_rect(Rect2(0, s.y - w, s.x, w), c)
 		draw_rect(Rect2(0, 0, w, s.y), c)
 		draw_rect(Rect2(s.x - w, 0, w, s.y), c)
+	# Borde verde mientras dura el veneno del Guardián.
+	var gs := GuardianSerpentino.current
+	if gs and is_instance_valid(gs) and gs.poison_left > 0.0:
+		var pc := Color(0.4, 0.9, 0.05, 0.22 * minf(gs.poison_left, 1.0))
+		var pw := u * 0.035
+		draw_rect(Rect2(0, 0, s.x, pw), pc)
+		draw_rect(Rect2(0, s.y - pw, s.x, pw), pc)
+		draw_rect(Rect2(0, 0, pw, s.y), pc)
+		draw_rect(Rect2(s.x - pw, 0, pw, s.y), pc)
 	# Flechas de dirección del daño alrededor de la mira.
 	var center := s * 0.5
 	for d in _hurt_dirs:
@@ -126,6 +135,7 @@ func _draw() -> void:
 		draw_rect(Rect2(top_left, Vector2(bw, bh)), Color(0, 0, 0, 0.45))
 		draw_rect(Rect2(top_left, Vector2(bw * r, bh)), col)
 		draw_rect(Rect2(top_left, Vector2(bw, bh)), Color(1, 1, 1, 0.5), false, 1.5)
+		_draw_bonus_health(top_left, bw, bh, s, u)
 	# Barra de vida del jefe (arriba, ancha).
 	var boss := SamuraiInfernal.current
 	if boss and is_instance_valid(boss) and boss.alive:
@@ -151,6 +161,7 @@ func _draw() -> void:
 			var pa := minf(boss.phase_flash, 1.0)
 			draw_string_outline(bfont, Vector2((s.x - ptw) * 0.5, s.y * 0.42), pt, HORIZONTAL_ALIGNMENT_LEFT, -1, pfs, 6, Color(0, 0, 0, 0.7 * pa))
 			draw_string(bfont, Vector2((s.x - ptw) * 0.5, s.y * 0.42), pt, HORIZONTAL_ALIGNMENT_LEFT, -1, pfs, Color(1, 0.4, 0.1, pa))
+	_draw_guardian(s, u)
 	# Aviso de oleada y enemigos restantes (arriba, pequeño).
 	var font := get_theme_default_font()
 	var fs := int(u * 0.04)
@@ -162,3 +173,45 @@ func _draw() -> void:
 		var fs2 := int(u * 0.03)
 		var tw2 := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2).x
 		draw_string(font, Vector2((s.x - tw2) * 0.5, u * 0.05), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, Color(1, 1, 1, 0.8))
+
+
+## Vida adicional (Brazales Serpiente): barra verde a continuación de la normal. Si no cabe a la
+## derecha, va justo encima. Solo aparece cuando hay vida robada o llevas los brazales en la mano.
+func _draw_bonus_health(at: Vector2, bw: float, bh: float, s: Vector2, u: float) -> void:
+	if player.bonus_health <= 0.0 and not player.weapons.weapon() is BrazalesSerpiente:
+		return
+	var w := bw * Player.BONUS_HEALTH_MAX / Player.HEALTH_MAX
+	var p := at + Vector2(bw + u * 0.008, 0)
+	if p.x + w > s.x - u * 0.01:
+		p = at - Vector2(0, bh + u * 0.008)
+	var k := clampf(player.bonus_health / Player.BONUS_HEALTH_MAX, 0.0, 1.0)
+	draw_rect(Rect2(p, Vector2(w, bh)), Color(0.02, 0.1, 0.0, 0.6))
+	draw_rect(Rect2(p, Vector2(w * k, bh)), Color(0.35, 0.9, 0.0))
+	draw_rect(Rect2(p, Vector2(w, bh)), Color(0.7, 1.0, 0.3, 0.8), false, 1.5)
+
+
+## Barra del Guardián Serpentino, con las marcas de sus tres fases.
+func _draw_guardian(s: Vector2, u: float) -> void:
+	var boss := GuardianSerpentino.current
+	if boss == null or not is_instance_valid(boss) or not boss.alive:
+		return
+	var font := get_theme_default_font()
+	var w := minf(s.x * 0.6, u * 1.3)
+	var h := maxf(8.0, u * 0.022)
+	var at := Vector2((s.x - w) * 0.5, u * 0.1)
+	var fill: Color = [Color(0.35, 0.7, 0.1), Color(0.75, 0.75, 0.08), Color(0.45, 1.0, 0.1)][boss.phase - 1]
+	draw_rect(Rect2(at, Vector2(w, h)), Color(0, 0, 0, 0.55))
+	draw_rect(Rect2(at, Vector2(w * clampf(boss.health / boss.max_health, 0.0, 1.0), h)), fill)
+	for m: float in boss.phase_at:
+		draw_line(at + Vector2(w * m, 0), at + Vector2(w * m, h), Color(1, 0.9, 0.5, 0.85), 2.0)
+	draw_rect(Rect2(at, Vector2(w, h)), Color(0.9, 0.8, 0.4, 0.6), false, 1.5)
+	var title := "GUARDIÁN SERPENTINO" + ("  ·  FURIA VENENOSA" if boss.phase == 3 else "")
+	_centered(font, title, at.y - u * 0.012, int(u * 0.032), Color(0.9, 1.0, 0.6), 4, s)
+	if boss.phase_flash > 0.0:
+		_centered(font, "FURIA VENENOSA", s.y * 0.42, int(u * 0.07), Color(0.5, 1.0, 0.1, minf(boss.phase_flash, 1.0)), 6, s)
+
+
+func _centered(font: Font, text: String, y: float, size: int, c: Color, outline: int, s: Vector2) -> void:
+	var x := (s.x - font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x) * 0.5
+	draw_string_outline(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, outline, Color(0, 0, 0, 0.7 * c.a))
+	draw_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, c)
