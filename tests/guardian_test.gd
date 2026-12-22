@@ -363,7 +363,14 @@ func test_arena() -> void:
 			spent = 0
 		var d := to.normalized()
 		player.yaw = atan2(-d.x, -d.z)
-		player.move_input = Vector2(0, 1) if (i / 240) % 3 != 2 else Vector2.ZERO
+		player.move_input = Vector2(0, 1)
+		# La mitad del tiempo se acerca a pelear: el zarpazo y la cola solo salen de cerca.
+		if (i / 240) % 2 == 1:
+			var near := boss.global_position - player.global_position
+			near.y = 0.0
+			player.yaw = atan2(-near.x, -near.z)
+			if near.length() < 5.0:
+				player.move_input = Vector2.ZERO
 		# Tiempo seguido queriendo andar sin moverse del sitio.
 		if boss.state == S.STALK and boss._no_progress > 0.0 and boss.global_position.distance_to(last) < 0.02:
 			held += 1.0 / 60.0
