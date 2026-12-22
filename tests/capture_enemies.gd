@@ -78,24 +78,21 @@ func _run() -> void:
 		await _shot(c[3])
 		e.queue_free()
 		await get_tree().physics_frame
-	# En acción: el Ejecutor apuntando con el láser y el Verdugo con el anillo de aviso.
-	var ej := main.arena.spawn("ejecutor", Vector3(-8, 0.1, -20)) as Ejecutor
-	ej.global_position = Vector3(-8, 0.1, -20)
-	ej.spot = ej.global_position
-	var vd := main.arena.spawn("verdugo", Vector3(4, 0.1, -6)) as Verdugo
-	vd.global_position = Vector3(4, 0.1, -6)
-	vd.burst_cooldown = 99.0
-	vd.slam_cooldown = 0.0
-	for i in 120:
+	# En acción: los cinco juntos, con el láser del Francotirador y el enlace del Dron.
+	for r in [["ejecutor", Vector3(-8, 0.1, -20)], ["verdugo", Vector3(3, 0.1, -12)], ["condenado", Vector3(-4, 0.1, -9)], ["desgarrador", Vector3(7, 0.1, -9)], ["calavera", Vector3(1, 3.5, -10)]]:
+		main.arena.spawn(r[0], r[1]).global_position = r[1]
+	var ej := main.arena.alive_enemies[-5] as Ejecutor
+	for i in 300:
 		await get_tree().physics_frame
 		player.global_position = Vector3(0, 0.1, 0)
 		player.velocity = Vector3.ZERO
-		if ej.state == Ejecutor.State.AIM and ej.timer < 0.9 and vd.state == Verdugo.State.SLAM_WINDUP:
+		if i > 60 and ej.state == Ejecutor.State.AIM and ej.timer < 0.4:
 			break
-	player.yaw = deg_to_rad(10)
-	player.pitch = deg_to_rad(-4)
+	player.yaw = 0.0
+	player.pitch = deg_to_rad(4)
 	player.add_look(0, 0)
-	ej.set_physics_process(false)
-	vd.set_physics_process(false)
-	await _shot("e8_06_avisos_laser_y_anillo")
+	for e in main.arena.alive_enemies:
+		if is_instance_valid(e):
+			e.set_physics_process(false)
+	await _shot("e8_06_combate")
 	get_tree().quit()

@@ -1,17 +1,17 @@
 class_name EnemyProjectiles
 extends Node3D
 ## Proyectiles enemigos con una reserva fija (no se crean ni destruyen nodos en combate).
-## Brillan y, salvo el del Ejecutor, son más lentos que las balas del jugador para que se
+## Brillan y, salvo el del Francotirador, son más lentos que las balas del jugador para que se
 ## puedan ver y esquivar. Colisión por rayo entre la posición anterior y la nueva, así no
 ## atraviesan paredes aunque vayan rápido.
 ##
 ## Tipos:
-##   bullet   ráfaga del Condenado: pequeña, naranja
-##   fireball bola de fuego de la Calavera: grande, con una pequeña explosión
-##   shell    proyectil pesado del Verdugo: grande, explota en área
-##   sniper   disparo del Ejecutor: muy rápido y alargado, mucho daño
+##   bullet   ráfagas del Soldado y del Dron: pequeña, naranja
+##   fireball bola de fuego: grande, con una pequeña explosión
+##   shell    proyectil pesado: grande, explota en área
+##   sniper   disparo del Francotirador: muy rápido y alargado, mucho daño
 ##   spine    púa ósea del Depredador óseo: blanca y alargada
-##   minigun  bala de la minigun del Juggernaut: pequeña, roja y rápida
+##   minigun  bala de la minigun del Juggernaut y del Blindado: pequeña, roja y rápida
 ##   shuriken estrella del Ninja infernal: gira y corrige un poco su rumbo hacia el jugador
 ##            durante un instante (no persigue: girando se esquiva)
 

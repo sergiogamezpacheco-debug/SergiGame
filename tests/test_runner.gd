@@ -958,26 +958,22 @@ func test_p4_3_enemies_attack() -> void:
 
 
 func test_p4_3b_dodge() -> void:
-	# Saltar la onda del golpe de área del Verdugo evita el daño (con el botón táctil de salto).
+	# Correr de lado desde el aviso evita casi toda la ráfaga de la minigun del Blindado.
 	await _reset_player()
 	await _clear_enemies()
-	var b := _arena().spawn("verdugo", Vector3(0, 0, 1)) as Verdugo
-	b.global_position = Vector3(0, 0, 1)
-	b.burst_cooldown = 99.0
-	b.slam_cooldown = 0.5
-	var t := 0.0
-	# Salta cuando la onda está a unos 2,5 m, como haría un jugador al verla venir.
-	while t < 6.0:
+	player.global_position = Vector3(-36, 0.1, 20)
+	var b := _arena().spawn("verdugo", Vector3(-4, 0, 4)) as Verdugo
+	b.global_position = Vector3(-4, 0, 4)
+	b.cooldown = 0.2
+	for i in 300:
 		await get_tree().physics_frame
-		t += 1.0 / 60.0
-		if b.wave_radius >= 0.0:
-			var flat := Vector2(player.global_position.x - b.global_position.x, player.global_position.z - b.global_position.z).length()
-			if flat - b.wave_radius < 2.5:
-				break
-	touch(2, jump_center(), true)
-	touch(2, jump_center(), false)
-	var dmg := await _wait_damage(1.2)
-	check(b.attacks_started > 0 and b.slams > 0 and dmg == 0.0, "P4-3: saltar esquiva la onda del Verdugo")
+		if b.state == Verdugo.State.WINDUP:
+			break
+	var h0 := player.health
+	player.move_input = Vector2(1, 0)
+	await _sec(3.5)
+	player.move_input = Vector2.ZERO
+	check(b.bullets >= 15 and h0 - player.health <= 20.0, "P4-3: correr de lado esquiva la minigun del Blindado (%d balas, %.0f de daño)" % [b.bullets, h0 - player.health])
 	await _clear_enemies()
 
 
@@ -1235,6 +1231,7 @@ func test_p5_bot_fight() -> void:
 	var a := _arena()
 	var kills0 := a.kills
 	var deaths0 := player.deaths
+	Arena.wave_list = Arena.WAVES  # oleadas de varios enemigos (la sala empieza de uno en uno)
 	a.start(1)
 	var screen := get_tree().root.get_visible_rect().size
 	var k := float(get_tree().root.get_node("/root/Settings").get_value("look_sensitivity")) * PI / screen.y

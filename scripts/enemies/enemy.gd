@@ -175,7 +175,7 @@ static func _warn_material() -> StandardMaterial3D:
 
 ## Láser de puntería (Ejecutor): una barra fina sin sombreado, fuera de la jerarquía.
 func make_laser(c := Color(1, 0.05, 0.05)) -> MeshInstance3D:
-	if _laser_mat == null:
+	if _laser_mat == null or _laser_mat.albedo_color != c:
 		_laser_mat = StandardMaterial3D.new()
 		_laser_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_laser_mat.albedo_color = c
@@ -556,6 +556,74 @@ func _pushes_into_wall(dir: Vector3) -> bool:
 	return false
 
 
+## Para moverse de lado o retroceder sin quedarse empujando una pared: la dirección pedida o,
+## si está tapada, la más parecida que esté libre. Se decide cada 0,3 s, sin temblores.
+func open_dir(want: Vector3, delta: float) -> Vector3:
+	if want.length() < 0.01:
+		return Vector3.ZERO
+	_open_timer -= delta
+	if _open_timer <= 0.0:
+		_open_timer = 0.3
+		_open_angle = INF
+		for a: float in [0.0, 0.8, -0.8, 1.6, -1.6]:
+			if not _wall_ahead(want.rotated(Vector3.UP, a)):
+				_open_angle = a
+				break
+	return Vector3.ZERO if _open_angle == INF else want.rotated(Vector3.UP, _open_angle)
+
+
+var _open_timer := 0.0
+var _open_angle := 0.0
+
+
+## En grupo: se aparta un poco de los compañeros que tiene encima. Entre enemigos no chocan
+## (se atascarían en los pasillos), así que esto evita que se amontonen en el mismo sitio.
+func spread_out(move: Vector3, delta: float) -> Vector3:
+	_sep_timer -= delta
+	if _sep_timer <= 0.0:
+		_sep_timer = 0.2
+		_sep = Vector3.ZERO
+		for n in get_tree().get_nodes_in_group("enemies"):
+			var e := n as Enemy
+			if e == null or e == self or absf(e.global_position.y - global_position.y) > 1.5:
+				continue
+			var d := global_position - e.global_position
+			d.y = 0.0
+			var room := radius + e.radius + 0.8
+			var l := d.length()
+			if l >= room:
+				continue
+			var away := d / l if l > 0.05 else Vector3.RIGHT.rotated(Vector3.UP, float(get_instance_id() % 63) * 0.1)
+			_sep += away * (1.0 - l / room)
+	if _sep == Vector3.ZERO or _detour_time > 0.0:
+		return move
+	return (move + _sep).limit_length(maxf(move.length(), 0.5))
+
+
+var _sep := Vector3.ZERO
+var _sep_timer := 0.0
+
+
+# ------------------------------------------------------------------ mejora del Dron de apoyo
+
+## Multiplica la velocidad de ataque (recargas y cadencia) y la precisión. Los avisos de
+## ataque duran siempre lo mismo, para que se sigan pudiendo esquivar.
+var boost := 1.0
+var booster: Enemy = null
+## Prioridad para el Dron (0 = no se puede potenciar).
+var boost_priority := 0
+
+
+func set_boost(by: Enemy, amount: float) -> void:
+	booster = by
+	boost = amount if by else 1.0
+
+
+## Donde apunta: al pecho del jugador si lo ve; si no, a donde lo vio por última vez.
+func aim_target() -> Vector3:
+	return player_target() if can_see_player() else last_seen_pos + Vector3(0, 1.0, 0)
+
+
 func face(dir: Vector3, max_turn: float) -> void:
 	if dir.length() < 0.01:
 		return
@@ -743,7 +811,7 @@ func _track_stuck(delta: float, wanted: float, before: Vector3) -> void:
 	if _home == Vector3.INF and is_on_floor():
 		_home = global_position
 	var moved := Vector2(global_position.x - before.x, global_position.z - before.z).length() / maxf(delta, 0.001)
-	if wanted > 2.0 and moved < wanted * 0.25:
+	if wanted > 1.0 and moved < wanted * 0.25:
 		stuck_time += delta
 		_no_progress += delta
 	else:

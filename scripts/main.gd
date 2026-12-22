@@ -23,6 +23,7 @@ func _ready() -> void:
 		level = TestLevel.new()
 		Arena.spawn_list = Arena.SPAWN_POINTS
 		Enemy.doorways = []
+		Arena.wave_list = Arena.TRIAL_WAVES
 		if level_kind == "bestias":
 			Arena.wave_list = Arena.BEAST_WAVES
 	elif is_campaign() or level_kind in ["samurai", "guardian"]:

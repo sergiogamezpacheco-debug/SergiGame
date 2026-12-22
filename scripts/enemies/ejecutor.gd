@@ -1,38 +1,35 @@
 class_name Ejecutor
 extends Enemy
-## EJECUTOR INFERNAL. Amenaza a distancia.
+## FRANCOTIRADOR INFERNAL. Presión a larga distancia.
 ## Humanoide demoníaco mecánico, delgado y oscuro, con un único ojo rojo y un rifle de
 ## precisión integrado en el brazo.
-##  1. Busca una posición desde la que te vea (a 16-28 m) y va hacia ella.
-##  2. Apunta con un LÁSER ROJO visible (1,3 s). El láser te sigue, pero más despacio de lo que
-##     corres: moviéndote rápido se queda atrás.
-##  3. FIJA el tiro: el láser deja de seguirte y parpadea 0,35 s (último aviso).
+##  1. Si no te ve, camina despacio hacia un sitio cercano con buena vista.
+##  2. Apunta con una LÍNEA ROJA (0,85 s). Te sigue, pero más despacio de lo que corres.
+##  3. FIJA el tiro: la línea deja de seguirte y parpadea 0,35 s (último aviso).
 ##  4. Dispara un proyectil muy rápido y potente hacia donde apuntaba. Si te has apartado, falla.
-##  5. Cambia de posición y vuelve a empezar.
-## Vida media-baja. Punto débil: la cabeza (el ojo).
+##  5. Recarga 2,5 s mientras cambia de posición. Si te acercas a menos de 12 m, retrocede.
+## Punto débil: la cabeza (el ojo).
 
-enum State { REPOSITION, AIM, LOCK, RECOVER }
+enum State { MOVE, AIM, LOCK }
 
-const SPEED := 7.0
-const DIST_MIN := 16.0
-const DIST_MAX := 28.0
-const AIM_TIME := 1.3
+const SPEED := 1.5
+const NEAR := 12.0              # más cerca que esto, retrocede
+const AIM_TIME := 0.85          # con LOCK_TIME suman 1,2 s de preparación
 const LOCK_TIME := 0.35
-const RECOVER_TIME := 0.5
+const RELOAD_TIME := 2.5
 const TRACK_SPEED := 9.0        # m/s a los que el láser persigue al jugador
 const SHOT_SPEED := 90.0
 const SHOT_DAMAGE := 35.0
-const REPOSITION_MAX := 4.0
+const SPOT_MIN := 2.5           # cambia a sitios cercanos: anda despacio
+const SPOT_MAX := 9.0
 
-var state := State.REPOSITION
+var state := State.MOVE
 var timer := 0.0
+var reload := 0.8
 var aim_point := Vector3.ZERO
 var spot := Vector3.INF
 var shots := 0
-var relocations_done := 0
-var _repo_time := 0.0
-var _hunt_left := 0.0          # sin sitio alcanzable: va hacia el jugador hasta verlo
-var _last_spot := Vector3.INF
+var _spot_timer := 0.0
 
 var _laser: MeshInstance3D
 var _eye_mat: StandardMaterial3D
@@ -46,14 +43,15 @@ var _rifle: Node3D
 func _build() -> void:
 	accel = 35.0
 	biological = false
-	enemy_name = "Ejecutor infernal"
-	max_health = 50.0
+	enemy_name = "Francotirador infernal"
+	max_health = 100.0
+	boost_priority = 3
 	color = Color(1, 0.05, 0.1)
 	radius = 0.45
 	crit_multiplier = 2.5
 	death_sound = "mech_death"
 	death_time = 0.9
-	sight_range = 60.0
+	sight_range = 70.0
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.32
 	cap.height = 1.75
@@ -98,75 +96,84 @@ func _build() -> void:
 func _ai(delta: float) -> void:
 	var sees := can_see_player()
 	var target := player_target()
+	_rifle.position.z = move_toward(_rifle.position.z, 0.0, delta * 0.6)
 	match state:
-		State.REPOSITION:
-			_laser.visible = false
+		State.MOVE:
+			reload -= delta * boost
 			set_glow(_eye_mat, Color(1, 0.03, 0.05) * 3.0)
-			_repo_time += delta
-			_hunt_left = maxf(_hunt_left - delta, 0.0)
-			if spot == Vector3.INF and aware and _hunt_left <= 0.0:
-				spot = _find_spot()
-			var go := Vector3.ZERO
-			if spot != Vector3.INF:
-				go = go_to_dir(spot, delta)
-			else:
-				go = hunt_dir(delta)
-			face(go, delta * 8.0)
-			velocity.x = go.x * SPEED
-			velocity.z = go.z * SPEED
-			var arrived := spot != Vector3.INF and Vector2(global_position.x - spot.x, global_position.z - spot.z).length() < 1.2
-			# Si no llega al sitio elegido (pilar, esquina) y no te ve, busca otro.
-			# Si ya falló una vez, deja de elegir sitios y va a buscarte hasta tenerte a la vista.
-			if aware and spot != Vector3.INF and not sees and _repo_time > REPOSITION_MAX:
-				spot = Vector3.INF
-				_hunt_left = REPOSITION_MAX
-				_repo_time = 0.0
-			if sees and (arrived or _repo_time > REPOSITION_MAX or spot == Vector3.INF):
+			_walk(sees, delta)
+			if sees and reload <= 0.0:
 				state = State.AIM
 				timer = AIM_TIME
 				attacks_started += 1
 				# El láser aparece a un lado del jugador y se desliza hacia él.
-				var side := (target - global_position).cross(Vector3.UP).normalized()
-				aim_point = target + side * (2.5 if randf() < 0.5 else -2.5)
+				var side := (target - global_position).cross(Vector3.UP).normalized() * 2.5 / boost
+				aim_point = target + (side if randf() < 0.5 else -side)
 				Sfx.play("sniper_charge", 1.0, -6.0)
 		State.AIM:
-			burst_move = true  # se planta en seco para apuntar
-			velocity.x = 0
-			velocity.z = 0
+			_stand()
 			_face_point(target, delta)
 			# El láser sigue al jugador, pero más despacio de lo que corre.
-			aim_point = aim_point.move_toward(target, TRACK_SPEED * delta)
+			aim_point = aim_point.move_toward(target, TRACK_SPEED * boost * delta)
 			_draw_laser(0.03)
 			set_glow(_eye_mat, Color(1, 0.03, 0.05) * (3.0 + 2.0 * (1.0 - timer / AIM_TIME)))
 			timer -= delta
 			if not sees and timer < AIM_TIME - 0.3:
-				_relocate()
+				_back_to_move(0.4)
 			elif timer <= 0.0:
 				state = State.LOCK
 				timer = LOCK_TIME
 				Sfx.play("sniper_charge", 1.6, -2.0)
 		State.LOCK:
 			# Último aviso: el láser se queda fijo y parpadea.
-			burst_move = true  # se planta en seco para apuntar
-			velocity.x = 0
-			velocity.z = 0
+			_stand()
 			_draw_laser(0.06 if fmod(anim_time, 0.1) < 0.05 else 0.02)
 			set_glow(_eye_mat, Color(1, 0.2, 0.2) * 8.0)
 			timer -= delta
 			if timer <= 0.0:
 				_fire()
-				state = State.RECOVER
-				timer = RECOVER_TIME
-		State.RECOVER:
-			_laser.visible = false
-			burst_move = true  # se planta en seco para apuntar
-			velocity.x = 0
-			velocity.z = 0
-			_rifle.position.z = move_toward(_rifle.position.z, 0.0, delta * 0.6)
-			timer -= delta
-			if timer <= 0.0:
-				_relocate()
+				_back_to_move(RELOAD_TIME)
 	_animate(delta)
+
+
+## Mira desde la cabeza: así ve por encima de barandillas y coberturas bajas, igual que
+## comprueba _find_spot al elegir sitio.
+func eye_position() -> Vector3:
+	return global_position + Vector3(0, 1.9, 0)
+
+
+## Se planta en seco para apuntar.
+func _stand() -> void:
+	burst_move = true
+	velocity.x = 0
+	velocity.z = 0
+
+
+## Movimiento lento: retrocede si estás cerca; si no, va a un sitio con buena vista.
+func _walk(sees: bool, delta: float) -> void:
+	_spot_timer -= delta
+	var away := global_position - player.global_position
+	away.y = 0.0
+	var go := Vector3.ZERO
+	if sees and away.length() < NEAR:
+		spot = Vector3.INF
+		go = open_dir(away.normalized(), delta)
+	elif aware:
+		if spot == Vector3.INF and _spot_timer <= 0.0:
+			_spot_timer = 2.0
+			spot = _find_spot()
+		if spot != Vector3.INF:
+			go = go_to_dir(spot, delta)
+			var left := Vector2(global_position.x - spot.x, global_position.z - spot.z).length()
+			if left < 0.6 or _spot_timer < -6.0:
+				spot = Vector3.INF
+				_spot_timer = 2.0
+		elif not sees:
+			go = hunt_dir(delta)
+	go = spread_out(go, delta)
+	face(-away if sees else go, delta * 5.0)
+	velocity.x = go.x * SPEED
+	velocity.z = go.z * SPEED
 
 
 func _face_point(p: Vector3, delta: float) -> void:
@@ -201,42 +208,38 @@ func _fire() -> void:
 	EnemyProjectiles.instance.spawn(from, (aim_point - from).normalized() * SHOT_SPEED, SHOT_DAMAGE, "sniper")
 
 
-func _relocate() -> void:
+func _back_to_move(wait: float) -> void:
 	_laser.visible = false
-	state = State.REPOSITION
-	_last_spot = global_position
+	state = State.MOVE
+	reload = wait
 	spot = Vector3.INF
-	_repo_time = 0.0
-	relocations_done += 1
+	_spot_timer = 0.0
 
 
-## Busca un sitio a 16-28 m del jugador, con suelo y con vista hacia él, distinto del actual.
+## Busca un sitio cercano con suelo, a su altura, con vista hacia el jugador y lejos de él.
 ## Solo se calcula al cambiar de posición (unos pocos rayos), no en cada fotograma.
 func _find_spot() -> Vector3:
 	var space := get_world_3d().direct_space_state
-	var centre := last_seen_pos if aware else player.global_position
 	var best := Vector3.INF
-	var best_cost := INF
-	for i in 12:
+	var best_score := -INF
+	for i in 10:
 		var ang := randf() * TAU
-		var r := randf_range(DIST_MIN, DIST_MAX)
-		var p := centre + Vector3(cos(ang) * r, 0, sin(ang) * r)
-		var down := PhysicsRayQueryParameters3D.create(p + Vector3(0, 8, 0), p + Vector3(0, -8, 0), WeaponController.LAYER_WORLD)
-		var g := space.intersect_ray(down)
+		var r := randf_range(SPOT_MIN, SPOT_MAX)
+		var p := global_position + Vector3(cos(ang) * r, 0, sin(ang) * r)
+		var g := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 2, 0), p + Vector3(0, -2, 0), WeaponController.LAYER_WORLD))
 		if g.is_empty() or (g["normal"] as Vector3).y < 0.7:
 			continue
 		var ground: Vector3 = g["position"]
 		if absf(ground.y - global_position.y) > 0.8:
 			continue  # no sabe trepar: solo sitios a su altura (no plataformas)
-		var eye := ground + Vector3(0, 1.9, 0)
-		var los := PhysicsRayQueryParameters3D.create(eye, player_target(), WeaponController.LAYER_WORLD)
-		if not space.intersect_ray(los).is_empty():
+		var far := ground.distance_to(player.global_position)
+		if far < NEAR + 2.0:
 			continue
-		var cost := global_position.distance_to(ground)
-		if _last_spot != Vector3.INF and ground.distance_to(_last_spot) < 6.0:
-			cost += 30.0  # cambia de sitio de verdad
-		if cost < best_cost:
-			best_cost = cost
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(ground + Vector3(0, 1.9, 0), player_target(), WeaponController.LAYER_WORLD)).is_empty():
+			continue
+		var score := minf(far, 35.0) - r * 0.5
+		if score > best_score:
+			best_score = score
 			best = ground
 	return best
 
@@ -244,23 +247,21 @@ func _find_spot() -> Vector3:
 func _animate(_delta: float) -> void:
 	var spd := Vector2(velocity.x, velocity.z).length()
 	var k := clampf(spd / SPEED, 0.0, 1.0)
-	var ph := anim_time * 9.0
-	_leg_l.rotation.x = sin(ph) * 0.6 * k
-	_leg_r.rotation.x = -sin(ph) * 0.6 * k
-	if state == State.REPOSITION:
-		_rifle.rotation.x = lerpf(_rifle.rotation.x, -0.5 * k, 0.1)  # rifle bajado al correr
-	bob.y = absf(sin(ph)) * 0.04 * k
+	var ph := anim_time * 4.5
+	_leg_l.rotation.x = sin(ph) * 0.4 * k
+	_leg_r.rotation.x = -sin(ph) * 0.4 * k
+	if state == State.MOVE:
+		_rifle.rotation.x = lerpf(_rifle.rotation.x, -0.5, 0.06)  # rifle bajado mientras recarga
+	bob.y = absf(sin(ph)) * 0.03 * k
 
 
 func _on_death() -> void:
 	_laser.visible = false
 
 
-## Puño: corta el apuntado con láser y el disparo.
+## Golpe cuerpo a cuerpo: corta el apuntado con láser y el disparo.
 func _on_interrupt() -> bool:
-	var was := state == State.AIM or state == State.LOCK
-	_laser.visible = false
+	var was := state != State.MOVE
 	if was:
-		state = State.RECOVER
-		timer = RECOVER_TIME
+		_back_to_move(RELOAD_TIME * 0.5)
 	return was
