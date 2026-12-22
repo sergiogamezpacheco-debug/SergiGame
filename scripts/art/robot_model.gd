@@ -60,7 +60,7 @@ func _ready() -> void:
 	add_child(body)
 	skeleton = body.find_child("Skeleton3D", true, false)
 	(body.find_child("Robot", true, false) as MeshInstance3D).material_override = material()
-	# Las pegatinas necesitan su dibujo en la textura original; sin ella serían placas lisas.
+	# Las pegatinas no tienen dibujo: serían placas lisas.
 	(body.find_child("Stickers", true, false) as MeshInstance3D).visible = false
 	_hips = _bone("Hips")
 	for key: String in LIMBS:
