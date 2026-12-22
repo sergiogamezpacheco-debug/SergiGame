@@ -19,7 +19,7 @@ const TOP := 8.0
 
 func build() -> void:
 	level_id = "nivel4"
-	title = "NIVEL 4 · EL CAMINO DE LOS MIL NINJAS"
+	title = "JAPÓN 1 · EL CAMINO DE LOS MIL NINJAS"
 	subtitle = "Templos de la montaña tomados por los seguidores del Samurái"
 	player_start = Vector3(-152, 0.1, 0)
 	player_yaw = -PI / 2.0

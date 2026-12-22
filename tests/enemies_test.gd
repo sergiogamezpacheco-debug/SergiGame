@@ -456,7 +456,8 @@ func test_ejecutor() -> void:
 	var aim_dist := 0.0
 	var lock_seen := false
 	var h0 := player.health
-	for i in 600:
+	# Elige posición al azar: suele disparar en 3-9 s, pero si pierde la vista vuelve a empezar.
+	for i in 1200:
 		await get_tree().physics_frame
 		if e.state == Ejecutor.State.AIM and aim_at < 0.0:
 			aim_at = i / 60.0
