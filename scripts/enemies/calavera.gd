@@ -73,26 +73,29 @@ func _build() -> void:
 	var eye := glow_mat(Color(1, 0.05, 0.02), 3.0)
 	# Cráneo, cuencas con ojos rojos y placas de metal atornilladas.
 	add_mesh(sphere(0.48), Vector3(0, 0.12, 0), bone)
-	add_mesh(box(Vector3(0.5, 0.14, 0.4)), Vector3(0, 0.5, 0.05), metal)
+	var plate := add_part("plate", Vector3(0, 0.5, 0.05))
+	add_mesh(box(Vector3(0.5, 0.14, 0.4)), Vector3.ZERO, metal, plate)
 	add_mesh(sphere(0.1), Vector3(-0.17, 0.12, -0.42), eye)
 	add_mesh(sphere(0.1), Vector3(0.17, 0.12, -0.42), eye)
 	add_mesh(prism(Vector3(0.12, 0.12, 0.05)), Vector3(0, -0.02, -0.46), metal).rotation.x = PI
 	# Núcleo de energía dentro de la boca (punto débil).
 	add_mesh(sphere(0.18), Vector3(0, -0.22, -0.36), _core_mat)
 	# Mandíbula (se abre para disparar).
-	_jaw = add_pivot(Vector3(0, -0.2, 0.15))
+	_jaw = add_part("jaw", Vector3(0, -0.2, 0.15))
 	add_mesh(box(Vector3(0.48, 0.12, 0.56)), Vector3(0, -0.1, -0.3), bone, _jaw)
 	for x in [-0.15, -0.05, 0.05, 0.15]:
 		add_mesh(box(Vector3(0.05, 0.07, 0.05)), Vector3(x, -0.01, -0.55), bone, _jaw)
 	# Cuernos de metal.
 	for sx in [-1.0, 1.0]:
-		var h := add_mesh(cylinder(0.02, 0.08, 0.55), Vector3(sx * 0.38, 0.45, 0.05), metal)
+		var horn := add_part("horn_l" if sx < 0.0 else "horn_r", Vector3(sx * 0.3, 0.32, 0.0))
+		var h := add_mesh(cylinder(0.02, 0.08, 0.55), Vector3(sx * 0.38, 0.45, 0.05) - horn.position, metal, horn)
 		h.rotation = Vector3(0.3, 0, -sx * 0.7)
-		var tip := add_mesh(cylinder(0.0, 0.03, 0.25), Vector3(sx * 0.58, 0.72, 0.15), metal)
+		var tip := add_mesh(cylinder(0.0, 0.03, 0.25), Vector3(sx * 0.58, 0.72, 0.15) - horn.position, metal, horn)
 		tip.rotation = Vector3(0.6, 0, -sx * 0.2)
 	# Propulsores con llamas.
 	for p in [Vector3(-0.32, -0.15, 0.32), Vector3(0.32, -0.15, 0.32), Vector3(0, -0.35, 0.25)]:
-		add_mesh(cylinder(0.09, 0.12, 0.22), p, metal)
+		var thr := add_part("thruster_%d" % _flames.size(), p)
+		add_mesh(cylinder(0.09, 0.12, 0.22), Vector3.ZERO, metal, thr)
 		var f := add_pivot(p + Vector3(0, -0.2, 0))
 		add_mesh(cylinder(0.08, 0.0, 0.3), Vector3.ZERO, _flame_mat, f).rotation.x = PI
 		_flames.append(f)
@@ -105,6 +108,64 @@ func _build() -> void:
 	tm.rings = 24
 	tm.ring_segments = 4
 	_ring.mesh = tm
+	_declare_cuts()
+
+
+const GROUND_TILT := 0.55
+var grounded := false            # sin propulsores suficientes: está en el suelo
+
+
+func _declare_cuts() -> void:
+	body_zone = {"node": visual, "a": Vector3(0, 0.12, 0), "b": Vector3(0, 0.1, 0), "r": 0.42}
+	add_cut("plate", parts["plate"], Vector3(-0.15, 0, 0), Vector3(0.15, 0, 0), 0.16, 0.4)
+	# La mandíbula es su sistema de ataque; el núcleo se queda a la vista.
+	add_cut("jaw", parts["jaw"], Vector3(0, -0.1, -0.1), Vector3(0, -0.1, -0.5), 0.17, 0.5,
+		{"stump": Transform3D(Basis(Vector3.RIGHT, PI), Vector3(0, -0.06, 0)), "stump_r": 0.09})
+	for s: String in ["l", "r"]:
+		var sx := -1.0 if s == "l" else 1.0
+		add_cut("horn_" + s, parts["horn_" + s], Vector3(sx * 0.03, 0.05, 0.02), Vector3(sx * 0.28, 0.4, 0.15), 0.12, 0.35,
+			{"stump": Transform3D(Basis(Vector3.BACK, -sx * 0.7), Vector3(sx * -0.02, -0.02, 0.0)), "stump_r": 0.065, "mass": 2.0})
+	for i in 3:
+		add_cut("thruster_%d" % i, parts["thruster_%d" % i], Vector3(0, 0.05, 0), Vector3(0, -0.15, 0), 0.15, 0.42,
+			{"stump": Transform3D(Basis(Vector3.RIGHT, PI), Vector3(0, 0.03, 0)), "stump_r": 0.08, "mass": 2.0})
+
+
+func thrusters() -> int:
+	return int(has_limb("thruster_0")) + int(has_limb("thruster_1")) + int(has_limb("thruster_2"))
+
+
+func can_shoot() -> bool:
+	return has_limb("jaw")
+
+
+## Los cuernos son las antenas del enlace: con uno le basta.
+func can_boost() -> bool:
+	return has_limb("horn_l") or has_limb("horn_r")
+
+
+## Con dos propulsores vuela escorado y más lento; con uno o ninguno cae al suelo.
+func _on_limb_lost(_id: String) -> void:
+	for i in 3:
+		_flames[i].visible = has_limb("thruster_%d" % i) and thrusters() > 1
+	if not can_shoot():
+		state = State.FLY
+		set_glow(_core_mat, Color(1, 0.3, 0.05) * 0.6)
+	if not can_boost():
+		_release()
+	if thrusters() < 2 and not grounded:
+		grounded = true
+		uses_gravity = true
+		mobility = 0.0
+		Sfx.play("mech_death", 1.5, -6.0)
+
+
+## Hacia dónde se escora al perder un propulsor.
+func _lean() -> float:
+	if grounded:
+		return GROUND_TILT if has_limb("thruster_1") else -GROUND_TILT
+	if thrusters() == 3:
+		return 0.0
+	return 0.3 if not has_limb("thruster_0") else (-0.3 if not has_limb("thruster_1") else 0.12)
 
 
 func _ai(delta: float) -> void:
@@ -124,13 +185,19 @@ func _ai(delta: float) -> void:
 	var fwd := flat.normalized() if dist > 0.1 else Vector3.FORWARD
 	face(fwd, delta * 6.0)
 	rotation.x = lerpf(rotation.x, -atan2(to_p.y, maxf(dist, 0.1)) * 0.6, delta * 5.0)
-	_fly(delta, fwd, dist)
+	if grounded:
+		# Sin empuje: cae y se queda donde esté.
+		velocity.x = 0.0
+		velocity.z = 0.0
+	else:
+		_fly(delta, fwd, dist)
+	visual.rotation.z = lerpf(visual.rotation.z, _lean() + (sin(anim_time * 11.0) * 0.05 if thrusters() < 3 else 0.0), minf(delta * 6.0, 1.0))
 
 	match state:
 		State.FLY:
 			_jaw.rotation.x = lerpf(_jaw.rotation.x, 0.0, delta * 8.0)
-			set_glow(_core_mat, Color(1, 0.3, 0.05) * 1.5)
-			if cooldown <= 0.0 and sees and dist < 30.0:
+			set_glow(_core_mat, Color(1, 0.3, 0.05) * (1.5 if can_shoot() else 0.6))
+			if can_shoot() and cooldown <= 0.0 and sees and dist < 30.0:
 				state = State.CHARGE
 				timer = CHARGE_TIME
 				attacks_started += 1
@@ -158,7 +225,7 @@ func _ai(delta: float) -> void:
 	var fl := 0.8 + 0.4 * sin(anim_time * 40.0)
 	for f in _flames:
 		f.scale = Vector3(1, fl, 1)
-	bob.y = sin(anim_time * 3.0) * 0.12
+	bob.y = sin(anim_time * 3.0) * 0.12 if not grounded else 0.0
 
 
 ## Vuelo: rodea al jugador manteniendo la distancia y acompaña a sus aliados.
@@ -188,7 +255,7 @@ func _fly(delta: float, fwd: Vector3, dist: float) -> void:
 	var climb := height + (4.0 if _blind > 1.0 or stuck_time > 0.5 else 0.0)
 	vel.y = clampf((player.global_position.y + climb - global_position.y) * 1.2, -2.5, 2.5)
 	vel = _keep_inside(vel)
-	var slow := 1.0 if state == State.FLY else 0.4
+	var slow := (1.0 if state == State.FLY else 0.4) * (1.0 if thrusters() == 3 else 0.6)
 	# La subida también es gradual y entre las dos no pasa de su velocidad.
 	_climb = move_toward(_climb, vel.y, 4.0 * delta)
 	var h := Vector2(vel.x, vel.z).limit_length(sqrt(SPEED * SPEED - _climb * _climb)) * slow
@@ -204,6 +271,9 @@ func _update_support(delta: float) -> void:
 	if not is_instance_valid(ally):
 		ally = null
 	_support_timer -= delta
+	if not can_boost():
+		_friend = null
+		return
 	if _support_timer <= 0.0:
 		_support_timer = 0.4
 		if ally and not _can_support(ally):

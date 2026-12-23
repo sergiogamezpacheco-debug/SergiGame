@@ -176,6 +176,41 @@ func _build() -> void:
 		_barrels.append(b)
 		_muzzles.append(add_pivot(Vector3(sx * 0.12, 0, -0.95), gun))
 	bake_pieces("blindado")
+	_declare_cuts()
+
+
+func _declare_cuts() -> void:
+	body_zone = {"node": parts["torso"], "a": Vector3(0, 0.2, 0), "b": Vector3(0, 0.95, 0), "r": 0.52}
+	add_cut("head", parts["head"], Vector3(0, 0.05, 0), Vector3(0, 0.25, 0), 0.32, 0.12,
+		{"stump": Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 0.0)), "stump_r": 0.2, "piece_gap": -0.17, "mass": 12.0})
+	for s: String in ["l", "r"]:
+		var sx := -1.0 if s == "l" else 1.0
+		add_cut_pair(["arm_" + s, "forearm_" + s], parts["upperarm_" + s], parts["forearm_" + s], 0.45, 0.5, 0.21, [0.2, 0.13], [0.17, 0.13], [], parts["arm_" + s])
+		add_cut_pair(["leg_" + s, "shin_" + s], parts["leg_" + s], parts["shin_" + s], 0.5, 0.55, 0.27, [0.2, 0.12], [0.26, 0.22])
+		# Placas sueltas del blindaje: caen antes que los brazos.
+		add_cut("shield_" + s, parts["shield_" + s], Vector3(sx * 0.04, -0.35, 0), Vector3(sx * 0.04, 0.2, 0), 0.2, 0.07, {"parent": "arm_" + s, "mass": 15.0})
+		for id: String in ["arm_", "forearm_", "leg_", "shin_"]:
+			limbs[id + s]["mass"] = 20.0
+	add_cut("hip_plate", parts["hip_plate"], Vector3(-0.05, -0.4, 0), Vector3(-0.05, 0, 0), 0.2, 0.07, {"mass": 12.0})
+	# Minigun del hombro: entera, o un cañón.
+	add_cut("weapon", parts["weapon"], Vector3(0, -0.05, -0.35), Vector3(0, -0.05, 0.4), 0.3, 0.2,
+		{"stump": Transform3D(Basis.IDENTITY, Vector3(-0.05, -0.2, 0.05)), "stump_r": 0.13, "piece_gap": 0.03, "mass": 25.0})
+	for i in 2:
+		add_cut("barrel_%d" % i, _barrels[i], Vector3(0, 0, -0.1), Vector3(0, 0, -0.4), 0.1, 0.11,
+			{"stump": Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3(0, 0, -0.08)), "stump_r": 0.07, "parent": "weapon", "mass": 8.0})
+
+
+func armed() -> bool:
+	return has_limb("barrel_0") or has_limb("barrel_1")
+
+
+## Sin la minigun (o sin sus dos cañones) no dispara. Sin el brazo que la sujeta dispara abriéndose
+## mucho más. Con un solo cañón, a la mitad de cadencia.
+func _on_limb_lost(_id: String) -> void:
+	_update_legs(0.8)
+	if not armed() and state != State.WALK:
+		state = State.WALK
+		_torso.rotation.y = 0.0
 
 
 func _ai(delta: float) -> void:
@@ -197,7 +232,7 @@ func _ai(delta: float) -> void:
 		State.WALK:
 			face(dir if sees else go, TURN * delta)
 			set_glow(_cannon_mat, Color(1, 0.3, 0.05) * 0.3)
-			if sees and cooldown <= 0.0 and dist < RANGE:
+			if armed() and sees and cooldown <= 0.0 and dist < RANGE:
 				state = State.WINDUP
 				timer = WINDUP
 				attacks_started += 1
@@ -225,7 +260,7 @@ func _ai(delta: float) -> void:
 			_shot_timer -= delta * boost
 			if _shot_timer <= 0.0 and timer > 0.001:
 				_shoot()
-				_shot_timer += 1.0 / FIRE_RATE
+				_shot_timer += 1.0 / FIRE_RATE * (1.0 if has_limb("barrel_0") and has_limb("barrel_1") else 2.0)
 			if timer <= 0.0 or time_since_seen > 1.2:
 				state = State.RECOVER
 				timer = RECOVER_TIME
@@ -252,12 +287,14 @@ func _shoot() -> void:
 	bullets += 1
 	Sfx.play("minigun", randf_range(0.8, 0.95), -7.0)
 	var i := _next_muzzle
-	_next_muzzle = (_next_muzzle + 1) % _muzzles.size()
+	if not has_limb("barrel_%d" % i):
+		i = 1 - i
+	_next_muzzle = 1 - i
 	_barrels[i].position.z = -0.33  # retroceso del cañón que dispara
 	if EnemyProjectiles.instance == null:
 		return
 	var from := _muzzles[i].global_position
-	var s := SPREAD / boost
+	var s := SPREAD / boost * (1.0 if has_arm("r") else 2.8)
 	var dir := (aim_point - from).normalized() + Vector3(randf_range(-s, s), randf_range(-s, s), randf_range(-s, s))
 	EnemyProjectiles.instance.spawn(from, dir.normalized() * BULLET_SPEED, BULLET_DAMAGE, "minigun")
 
@@ -284,11 +321,12 @@ func _animate(delta: float) -> void:
 	gun.rotation.x = lerpf(gun.rotation.x, pitch, minf(delta * 8.0, 1.0))
 	for b in _barrels:
 		b.position.z = move_toward(b.position.z, -0.45, delta * 1.5)
+	_pose_legs(3.2)
 
 
 func _death_anim(k: float) -> void:
 	# Cae de rodillas y luego de frente.
-	visual.position.y = -k * 0.9
+	visual.position.y = -minf(k * 0.9 + _drop, 1.0)
 	visual.rotation.x = -maxf(k - 0.4, 0.0) * 1.6
 	for m: StandardMaterial3D in _mats:
 		m.emission = (_glow[m] as Color) * (1.0 - k) + Color(1, 0.4, 0.1) * sin(k * PI) * 0.6

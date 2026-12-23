@@ -84,3 +84,4 @@ Se ejecutan también en GitHub Actions antes de compilar el APK.
 - [Enemigos del infierno tecnológico](docs/enemigos-infierno.md)
 - [Menú principal, personaje y personalización](docs/fase9-menu.md)
 - [Personaje robot](docs/personaje-robot.md)
+- [Desmembramientos](docs/desmembramientos.md)

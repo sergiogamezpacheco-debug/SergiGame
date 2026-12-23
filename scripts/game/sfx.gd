@@ -69,6 +69,9 @@ func _ready() -> void:
 	_make("minigun", 0.06, 520, 220, 0.7, 45.0, 0.45)        # cada disparo de la minigun
 	_make("jugg_roar", 1.1, 95, 55, 0.45, 1.8, 0.95)         # Juggernaut: rugido del último asalto
 	_make("stomp", 0.5, 70, 35, 0.6, 5.0, 1.0)               # pisotón
+	_make("sever_flesh", 0.24, 340, 70, 0.85, 13.0, 0.8)     # desmembramiento: carne
+	_make("sever_metal", 0.28, 1500, 240, 0.6, 11.0, 0.65)   # desmembramiento: metal
+	_make("limb_thud", 0.1, 170, 70, 0.6, 26.0, 0.45)        # una pieza cae al suelo
 	_make("creature_death", 0.45, 260, 70, 0.6, 6.5, 0.7)
 	# Arsenal oficial
 	_make("rail_chain", 0.18, 3200, 900, 0.5, 14.0, 0.5)     # salto del rayo a otro enemigo

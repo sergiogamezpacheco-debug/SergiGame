@@ -233,7 +233,10 @@ func area_damage(center: Vector3, radius: float, amount: float, fx := "") -> voi
 func _report(col: Object, res: Dictionary, at := Vector3.INF, fx := "", from := Vector3.INF) -> void:
 	if res.get("dealt", 0.0) > 0.0:
 		if at != Vector3.INF and Gore.instance and col is Enemy:
-			Gore.instance.hit(col, at, camera.global_position if from == Vector3.INF else from, fx, res)
+			var source := camera.global_position if from == Vector3.INF else from
+			Gore.instance.hit(col, at, source, fx, res)
+			if Dismember.instance:
+				Dismember.instance.hit(col, at, source, aim_dir() if from == Vector3.INF else (at - from).normalized(), fx, res)
 		damage_dealt += res["dealt"]
 		enemy_hit.emit(col, res["dealt"], res.get("crit", false))
 		target_hit.emit(col)

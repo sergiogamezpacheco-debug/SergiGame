@@ -149,6 +149,36 @@ func _build() -> void:
 		piece(fo, LP.block(Vector3(0.085, 0.13, 0.09), 0.025), Vector3(0, -l2 + 0.02, 0), dark)
 	bake_pieces("francotirador")
 	_laser = make_laser()
+	_declare_cuts()
+
+
+func _declare_cuts() -> void:
+	body_zone = {"node": parts["torso"], "a": Vector3(0, 0.1, 0), "b": Vector3(0, 0.68, 0), "r": 0.2}
+	add_cut("head", parts["head"], Vector3(0, -0.08, 0), Vector3(0, 0.15, 0), 0.17, 0.3,
+		{"stump": Transform3D(Basis.IDENTITY, Vector3(0, -0.17, 0)), "stump_r": 0.075})
+	# El rifle se va con el brazo derecho (el del gatillo).
+	add_cut_pair(["arm_r", "forearm_r"], parts["arm_r"], parts["forearm_r"], 0.29, 0.27, 0.12, [0.11, 0.06], [0.35, 0.28], [parts["weapon"]])
+	add_cut_pair(["arm_l", "forearm_l"], parts["arm_l"], parts["forearm_l"], 0.39, 0.53, 0.12, [0.12, 0.08], [0.35, 0.28])
+	for s: String in ["l", "r"]:
+		add_cut_pair(["leg_" + s, "shin_" + s], parts["leg_" + s], parts["shin_" + s], 0.46, 0.47, 0.13, [0.14, 0.09], [0.45, 0.36])
+
+
+func armed() -> bool:
+	return has_arm("r")
+
+
+## Sin el brazo derecho se queda sin rifle y solo se aleja. Sin el izquierdo dispara a una mano:
+## tarda más en apuntar y el láser le tiembla.
+func _on_limb_lost(_id: String) -> void:
+	_update_legs(0.84)
+	if not armed():
+		_back_to_move(RELOAD_TIME)
+		if has_limb("arm_l"):
+			parts["arm_l"].basis = limb_basis(Vector3(-0.12, -1.0, 0.05))  # ya no sujeta el rifle
+
+
+func aim_time() -> float:
+	return AIM_TIME if has_arm("l") else AIM_TIME * 1.6
 
 
 func _ai(delta: float) -> void:
@@ -160,9 +190,9 @@ func _ai(delta: float) -> void:
 			reload -= delta * boost
 			set_glow(_eye_mat, Color(1, 0.03, 0.05) * 3.0)
 			_walk(sees, delta)
-			if sees and reload <= 0.0:
+			if armed() and sees and reload <= 0.0:
 				state = State.AIM
-				timer = AIM_TIME
+				timer = aim_time()
 				attacks_started += 1
 				# El láser aparece a un lado del jugador y se desliza hacia él.
 				var side := (target - global_position).cross(Vector3.UP).normalized() * 2.5 / boost
@@ -173,10 +203,12 @@ func _ai(delta: float) -> void:
 			_face_point(target, delta)
 			# El láser sigue al jugador, pero más despacio de lo que corre.
 			aim_point = aim_point.move_toward(target, TRACK_SPEED * boost * delta)
+			if not has_arm("l"):
+				aim_point += Vector3(sin(anim_time * 9.0), cos(anim_time * 7.0), sin(anim_time * 8.0)) * 2.0 * delta
 			_draw_laser(0.03)
-			set_glow(_eye_mat, Color(1, 0.03, 0.05) * (3.0 + 2.0 * (1.0 - timer / AIM_TIME)))
+			set_glow(_eye_mat, Color(1, 0.03, 0.05) * (3.0 + 2.0 * (1.0 - timer / aim_time())))
 			timer -= delta
-			if not sees and timer < AIM_TIME - 0.3:
+			if not sees and timer < aim_time() - 0.3:
 				_back_to_move(0.4)
 			elif timer <= 0.0:
 				state = State.LOCK
@@ -197,7 +229,7 @@ func _ai(delta: float) -> void:
 ## Mira desde la cabeza: así ve por encima de barandillas y coberturas bajas, igual que
 ## comprueba _find_spot al elegir sitio.
 func eye_position() -> Vector3:
-	return global_position + Vector3(0, 1.9, 0)
+	return global_position + Vector3(0, 1.9 - _drop_goal, 0)
 
 
 ## Se planta en seco para apuntar.
@@ -209,6 +241,10 @@ func _stand() -> void:
 
 ## Movimiento lento: retrocede si estás cerca; si no, va a un sitio con buena vista.
 func _walk(sees: bool, delta: float) -> void:
+	if mobility <= 0.0:
+		# Sin piernas: gira en el sitio hacia el jugador.
+		face(player.global_position - global_position if sees else Vector3.ZERO, delta * 2.5)
+		return
 	_spot_timer -= delta
 	var away := global_position - player.global_position
 	away.y = 0.0
@@ -331,8 +367,9 @@ func _animate(_delta: float) -> void:
 	_coat[0].rotation.x = sin(ph) * 0.12 * k
 	_coat[1].rotation.x = -sin(ph) * 0.12 * k
 	if state == State.MOVE:
-		_rifle.rotation.x = lerpf(_rifle.rotation.x, -0.5, 0.06)  # rifle bajado mientras recarga
+		_rifle.rotation.x = lerpf(_rifle.rotation.x, -0.5 if armed() else 0.0, 0.06)  # rifle bajado mientras recarga
 	bob.y = absf(sin(ph)) * 0.03 * k
+	_pose_legs(5.0)
 
 
 func _on_death() -> void:
