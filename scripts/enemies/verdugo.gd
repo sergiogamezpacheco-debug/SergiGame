@@ -275,6 +275,13 @@ func _animate(delta: float) -> void:
 	_torso.rotation.z = sin(ph) * 0.05 * k
 	_torso.rotation.x = lerpf(_torso.rotation.x, -0.14 if state == State.RECOVER else 0.0, delta * 4.0)
 	bob.y = absf(sin(ph)) * 0.08 * k
+	# El arma del hombro sube o baja hacia donde va a disparar; al enfriarse vuelve a la horizontal.
+	var gun: Node3D = parts["weapon"]
+	var pitch := 0.0
+	if state == State.WINDUP or state == State.BURST:
+		var a := aim_point - gun.global_position
+		pitch = clampf(atan2(a.y, Vector2(a.x, a.z).length()), -0.9, 0.9)
+	gun.rotation.x = lerpf(gun.rotation.x, pitch, minf(delta * 8.0, 1.0))
 	for b in _barrels:
 		b.position.z = move_toward(b.position.z, -0.45, delta * 1.5)
 

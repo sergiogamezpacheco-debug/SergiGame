@@ -38,6 +38,10 @@ facetadas (enemigos, armas y decorados); y el Soldado miraba desde 0,5 m de altu
 También: el Francotirador, sin verte, elegía sitios a su espalda y podía ir y venir por una pasarela; y cualquier
 enemigo de suelo podía quedarse oscilando entre un obstáculo y una pared (visto en la galería del nivel 1).
 
+v0.25.1: el arma del hombro del Blindado se inclina hacia donde dispara (antes las balas salían
+en ángulo de un arma siempre horizontal), y el salto del Cazador ya no se queda corto a distancia máxima
+ante quien sigue recto a paso medio.
+
 La SALA DE PRUEBAS los saca de uno en uno, luego por parejas y al final juntos (`Arena.TRIAL_WAVES`).
 Pruebas: `tests/enemies_test.tscn`. Los valores están en las constantes del principio de cada archivo.
 Sin medir en un móvil.
