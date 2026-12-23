@@ -1,11 +1,12 @@
 class_name Verdugo
 extends Enemy
 ## BLINDADO PESADO. Tanque.
-## Máquina de guerra gigante (2,8 m) con blindaje negro muy grueso, cuernos y carne demoníaca
-## en las juntas, dos cañones en los hombros y un núcleo de energía infernal en el pecho.
+## Gigante de 2,9 m con traje antiexplosivos caqui, exoesqueleto, casco verde de visera
+## estrecha, placas y escudos grises, una minigun de dos bocas al hombro derecho y un núcleo de
+## energía infernal en el pecho.
 ##  - BLINDAJE: los disparos al cuerpo hacen solo un 35 % del daño (chispa gris y sonido metálico).
 ##  - NÚCLEO DEL PECHO: punto débil, daño x2,5. Hay que darle de frente, desde arriba o en la pared.
-## Avanza despacio hasta 9-18 m. Ataque, la MINIGUN de los hombros: los cañones se ponen al rojo
+## Avanza despacio hasta 9-18 m. Ataque, la MINIGUN del hombro: los cañones se ponen al rojo
 ## 0,9 s (aviso) y disparan 8 balas por segundo durante 3 s, casi sin moverse. La puntería te
 ## sigue más despacio de lo que corres: moviéndote de lado se queda atrás. Luego se enfría 2 s.
 
@@ -65,50 +66,116 @@ func _build() -> void:
 	core.radius = 0.3
 	weak_shape = add_shape(core, Vector3(0, 1.85, -0.55))
 
-	var armor := make_mat(Color(0.08, 0.075, 0.075), 0.03, 0.8, 0.45)
-	var plate := make_mat(Color(0.17, 0.15, 0.14), 0.03, 0.7, 0.55)
-	var flesh := make_mat(Color(0.4, 0.04, 0.03), 0.4)
-	var horn := make_mat(Color(0.3, 0.27, 0.22), 0.03, 0.2, 0.7)
+	var suit := make_mat(Color(0.42, 0.37, 0.27), 0.04, 0.0, 0.95)
+	var armor := make_mat(Color(0.24, 0.24, 0.25), 0.03, 0.25, 0.75)
+	var dark := make_mat(Color(0.075, 0.08, 0.1), 0.03, 0.4, 0.6)
+	var olive := make_mat(Color(0.27, 0.36, 0.24), 0.05, 0.3, 0.6)
+	var red := make_mat(Color(0.75, 0.1, 0.08), 0.3, 0.1, 0.6)
 	_core_mat = glow_mat(Color(1, 0.18, 0.03), 2.5)
 	_cannon_mat = glow_mat(Color(1, 0.3, 0.05), 0.3)
 	var eye := glow_mat(Color(1, 0.05, 0.02), 3.0)
+	var LP := LowPoly
+	var along := Vector3(-PI / 2.0, 0, 0)  # tubos hacia delante
 
-	_leg_l = add_pivot(Vector3(-0.45, 1.1, 0.1))
-	_leg_r = add_pivot(Vector3(0.45, 1.1, 0.1))
-	for leg in [_leg_l, _leg_r]:
-		add_mesh(box(Vector3(0.5, 0.6, 0.55)), Vector3(0, -0.28, 0), armor, leg)
-		add_mesh(box(Vector3(0.22, 0.2, 0.22)), Vector3(0, -0.62, 0), flesh, leg)
-		add_mesh(box(Vector3(0.46, 0.45, 0.5)), Vector3(0, -0.85, -0.02), plate, leg)
-		add_mesh(box(Vector3(0.55, 0.12, 0.75)), Vector3(0, -1.06, -0.1), armor, leg)
-	_torso = add_pivot(Vector3(0, 1.15, 0))
-	add_mesh(box(Vector3(1.0, 0.4, 0.7)), Vector3(0, 0.2, 0.05), flesh, _torso)   # cintura de carne
-	add_mesh(box(Vector3(1.7, 1.1, 1.05)), Vector3(0, 0.9, 0.05), armor, _torso)
-	add_mesh(box(Vector3(1.2, 0.5, 0.12)), Vector3(0, 1.0, -0.5), plate, _torso)
-	# Núcleo infernal en el pecho, enmarcado por placas.
-	add_mesh(sphere(0.28), Vector3(0, 0.7, -0.52), _core_mat, _torso)
-	add_mesh(box(Vector3(0.1, 0.6, 0.12)), Vector3(-0.36, 0.7, -0.52), plate, _torso)
-	add_mesh(box(Vector3(0.1, 0.6, 0.12)), Vector3(0.36, 0.7, -0.52), plate, _torso)
-	# Cabeza pequeña hundida entre los hombros, con ojos y cuernos.
-	add_mesh(box(Vector3(0.45, 0.35, 0.45)), Vector3(0, 1.6, -0.15), plate, _torso)
-	add_mesh(box(Vector3(0.3, 0.05, 0.03)), Vector3(0, 1.62, -0.38), eye, _torso)
-	for sx in [-1.0, 1.0]:
-		var h := add_mesh(cylinder(0.02, 0.1, 0.6), Vector3(sx * 0.32, 1.9, -0.1), horn, _torso)
-		h.rotation = Vector3(-0.3, 0, -sx * 0.5)
-	# Cañones pesados en los hombros.
-	for sx in [-1.0, 1.0]:
-		add_mesh(box(Vector3(0.45, 0.35, 0.6)), Vector3(sx * 0.65, 1.55, 0.1), armor, _torso)
-		var b := add_mesh(cylinder(0.12, 0.14, 0.8), Vector3(sx * 0.65, 1.6, -0.45), plate, _torso)
-		b.rotation.x = PI / 2.0
+	# Piernas: pantalón, espinillera con correas, bota y barra del exoesqueleto.
+	for sx: float in [-1.0, 1.0]:
+		var id := "l" if sx < 0.0 else "r"
+		var leg := add_part("leg_" + id, Vector3(sx * 0.4, 1.1, 0.05))
+		piece(leg, LP.loft([[-0.52, 0.19, 0.21], [-0.2, 0.25, 0.27], [0.08, 0.27, 0.29]], 0.08, 0.015, 2), Vector3.ZERO, suit)
+		piece(leg, LP.block(Vector3(0.56, 0.08, 0.6), 0.1), Vector3(0, -0.28, 0), dark)
+		piece(leg, LP.block(Vector3(0.08, 0.5, 0.12), 0.03), Vector3(sx * 0.29, -0.24, 0.04), dark)
+		var shin := add_part("shin_" + id, Vector3(0, -0.5, 0), leg)
+		piece(shin, LP.loft([[-0.42, 0.16, 0.18], [0.04, 0.2, 0.22]], 0.07, 0.012, 3), Vector3.ZERO, suit)
+		piece(shin, LP.loft([[-0.4, 0.17, 0.05], [-0.32, 0.21, 0.06], [0.08, 0.23, 0.07], [0.17, 0.17, 0.05]], 0.04), Vector3(0, 0, -0.23), armor)
+		for y: float in [-0.26, -0.14, -0.02]:
+			piece(shin, LP.block(Vector3(0.36, 0.05, 0.04), 0.012), Vector3(0, y, -0.305), dark)
+		piece(shin, LP.block(Vector3(0.07, 0.46, 0.1), 0.025), Vector3(sx * 0.24, -0.2, 0.06), dark)
+		piece(shin, LP.loft([[-0.6, 0.21, 0.35, 0.0, -0.08], [-0.5, 0.21, 0.32, 0.0, -0.07], [-0.36, 0.18, 0.21]], 0.07), Vector3.ZERO, dark)
+	_leg_l = parts["leg_l"]
+	_leg_r = parts["leg_r"]
+	# Torso: traje, chaleco grueso y placa frontal con correas.
+	_torso = add_part("torso", Vector3(0, 1.15, 0))
+	piece(_torso, LP.loft([[-0.08, 0.47, 0.33], [0.32, 0.52, 0.37]], 0.12, 0.015, 4), Vector3.ZERO, suit)
+	piece(_torso, LP.loft([[0.24, 0.55, 0.4], [0.72, 0.68, 0.46], [1.1, 0.64, 0.42], [1.28, 0.42, 0.33]], 0.14), Vector3.ZERO, armor)
+	piece(_torso, LP.loft([[-0.62, 0.28, 0.04], [-0.5, 0.35, 0.05], [0.2, 0.37, 0.06]], 0.035), Vector3(0, 0, -0.42), armor, Vector3(0.1, 0, 0))
+	for y: float in [-0.44, -0.29, -0.14, 0.01]:
+		piece(_torso, LP.block(Vector3(0.62, 0.06, 0.04), 0.012), Vector3(0, y, -0.485 + y * 0.1), dark, Vector3(0.1, 0, 0))
+	for x: float in [-0.2, 0.0, 0.2]:
+		piece(_torso, LP.block(Vector3(0.05, 0.6, 0.05), 0.012), Vector3(x, -0.21, -0.505), dark, Vector3(0.1, 0, 0))
+	# Núcleo infernal en el pecho (punto débil) con su marco.
+	piece(_torso, LP.tube(0.25, 0.12), Vector3(0, 0.7, -0.44), _core_mat, along)
+	for a in 4:
+		var ang := PI / 4.0 + a * PI / 2.0
+		piece(_torso, LP.block(Vector3(0.4, 0.1, 0.14), 0.03, 0.85), Vector3(cos(ang) * 0.29, 0.7 + sin(ang) * 0.29, -0.5), dark, Vector3(0, 0, ang + PI / 2.0))
+	for sx: float in [-1.0, 1.0]:
+		piece(_torso, LP.block(Vector3(0.2, 0.34, 0.1), 0.03, 0.9), Vector3(sx * 0.5, 0.62, -0.44), dark, Vector3(0, sx * -0.35, 0))
+	# Gola alta que protege el cuello.
+	piece(_torso, LP.loft([[1.08, 0.4, 0.36], [1.24, 0.42, 0.4], [1.4, 0.37, 0.35]], 0.12), Vector3(0, 0, -0.04), armor)
+	for x: float in [-0.18, 0.0, 0.18]:
+		piece(_torso, LP.block(Vector3(0.13, 0.1, 0.04), 0.015), Vector3(x, 1.24, -0.45), dark)
+	# Mochila del exoesqueleto y brazos mecánicos hasta los hombros.
+	piece(_torso, LP.block(Vector3(0.8, 0.85, 0.26), 0.07, 0.85), Vector3(0, 0.8, 0.52), armor)
+	for sx: float in [-1.0, 1.0]:
+		piece(_torso, LP.block(Vector3(0.12, 0.6, 0.12), 0.035), Vector3(sx * 0.6, 1.0, 0.42), dark, Vector3(0, 0, sx * -0.7))
+		piece(_torso, LP.block(Vector3(0.1, 0.75, 0.1), 0.03), Vector3(sx * 0.52, 0.2, 0.34), dark, Vector3(0, 0, sx * 0.15))
+	# Cadera: botes a la derecha; placa con cartuchos rojos a la izquierda.
+	for z: float in [-0.12, 0.12]:
+		piece(_torso, LP.tube(0.1, 0.3), Vector3(0.66, -0.2, z), armor)
+		piece(_torso, LP.tube(0.06, 0.06), Vector3(0.66, 0.1, z), dark)
+	var hip := add_part("hip_plate", Vector3(-0.64, 0.1, 0), _torso)
+	hip.rotation.z = -0.22
+	piece(hip, LP.loft([[-0.55, 0.04, 0.18], [-0.42, 0.05, 0.28], [0.0, 0.05, 0.25], [0.1, 0.04, 0.16]], 0.03), Vector3.ZERO, armor)
+	for z: float in [-0.15, 0.0, 0.15]:
+		piece(hip, LP.tube(0.055, 0.3), Vector3(-0.09, -0.4, z), olive)
+		piece(hip, LP.tube(0.05, 0.07), Vector3(-0.09, -0.1, z), red)
+	piece(hip, LP.block(Vector3(0.14, 0.05, 0.46), 0.02), Vector3(-0.09, -0.26, 0), dark)
+	# Cabeza: casco verde con visera estrecha encendida.
+	var head := add_part("head", Vector3(0, 1.34, -0.04), _torso)
+	piece(head, LP.loft([[-0.12, 0.24, 0.26], [0.1, 0.29, 0.32], [0.29, 0.26, 0.29], [0.41, 0.13, 0.15]], 0.11), Vector3.ZERO, olive)
+	piece(head, LP.block(Vector3(0.48, 0.3, 0.09), 0.05, 0.9), Vector3(0, 0.08, -0.31), olive)
+	piece(head, LP.block(Vector3(0.4, 0.085, 0.03), 0.02), Vector3(0, 0.13, -0.35), dark)
+	piece(head, LP.block(Vector3(0.32, 0.035, 0.03), 0.01), Vector3(0, 0.13, -0.36), eye)
+	piece(head, LP.block(Vector3(0.54, 0.04, 0.6), 0.1), Vector3(0, 0.25, -0.01), dark)
+	piece(head, LP.block(Vector3(0.09, 0.07, 0.09), 0.02, 0.6), Vector3(0, 0.44, 0), olive)
+	# Brazos con escudos. El derecho sujeta el arma; el izquierdo se cubre el costado.
+	for a: Array in [["l", -1.0, Vector3(-0.78, 1.02, 0.0), Vector3(-0.98, 0.52, -0.08), Vector3(-0.74, 0.28, -0.5)],
+			["r", 1.0, Vector3(0.78, 1.02, 0.0), Vector3(0.96, 0.6, -0.2), Vector3(0.68, 1.02, -0.52)]]:
+		var sx: float = a[1]
+		var arm := add_part("arm_" + a[0], a[2], _torso)
+		var up := add_limb("upperarm_" + a[0], Vector3.ZERO, a[3] - a[2], arm)
+		var l1 := (a[3] as Vector3).distance_to(a[2])
+		piece(up, LP.loft([[-l1 - 0.05, 0.16, 0.17], [-l1 * 0.4, 0.2, 0.22], [0.12, 0.19, 0.21]], 0.07, 0.015, 5), Vector3.ZERO, suit)
+		var fo := add_forelimb("forearm_" + a[0], a[3] - a[2], a[4] - a[2], up)
+		var l2 := (a[4] as Vector3).distance_to(a[3])
+		piece(fo, LP.loft([[-l2 + 0.08, 0.14, 0.15], [-l2 * 0.4, 0.18, 0.19], [0.05, 0.16, 0.17]], 0.06, 0.015, 6), Vector3.ZERO, suit)
+		piece(fo, LP.block(Vector3(0.2, 0.22, 0.2), 0.05), Vector3(0, -l2, 0), dark)
+		piece(fo, LP.block(Vector3(0.34, 0.09, 0.36), 0.08), Vector3(0, -l2 * 0.55, 0), dark)
+		var shield := add_part("shield_" + a[0], Vector3(sx * 0.27, -0.12, 0.02), arm)
+		shield.rotation.z = sx * 0.2
+		piece(shield, LP.loft([[-0.52, 0.045, 0.2], [-0.32, 0.06, 0.32], [0.18, 0.06, 0.34], [0.36, 0.045, 0.22]], 0.045), Vector3.ZERO, armor)
+		for y: float in [-0.25, -0.05, 0.15]:
+			piece(shield, LP.block(Vector3(0.05, 0.06, 0.52), 0.015), Vector3(sx * 0.065, y, 0), dark)
+		for z: float in [-0.14, 0.14]:
+			piece(shield, LP.block(Vector3(0.05, 0.56, 0.05), 0.015), Vector3(sx * 0.075, -0.05, z), dark)
+	_arm_l = parts["arm_l"]
+	_arm_r = parts["arm_r"]
+	# Minigun al hombro: carcasa, visor con dos luces rojas y dos cañones que retroceden.
+	var gun := add_part("weapon", Vector3(0.62, 1.55, 0), _torso)
+	piece(gun, LP.block(Vector3(0.44, 0.36, 0.95), 0.07), Vector3(0, 0, 0.05), olive)
+	piece(gun, LP.block(Vector3(0.5, 0.43, 0.2), 0.07), Vector3(0, 0, -0.42), dark)
+	piece(gun, LP.block(Vector3(0.3, 0.06, 0.6), 0.02), Vector3(0, 0.2, 0.05), dark)
+	piece(gun, LP.block(Vector3(0.12, 0.42, 0.14), 0.03), Vector3(0.04, -0.38, -0.46), olive)
+	piece(gun, LP.block(Vector3(0.08, 0.2, 0.3), 0.02), Vector3(0.25, 0.02, 0.1), armor)
+	for y: float in [-0.15, 0.15]:
+		piece(gun, LP.block(Vector3(0.05, 0.05, 0.03), 0.012), Vector3(0, y, -0.53), eye)
+	for sx: float in [-1.0, 1.0]:
+		var b := add_pivot(Vector3(sx * 0.12, 0, -0.45), gun)
+		piece(b, LP.tube(0.095, 0.42), Vector3.ZERO, armor, along)
+		piece(b, LP.tube(0.11, 0.07), Vector3(0, 0, -0.35), dark, along)
+		piece(b, LP.tube(0.075, 0.02), Vector3(0, 0, -0.41), _cannon_mat, along)
 		_barrels.append(b)
-		add_mesh(cylinder(0.1, 0.1, 0.05), Vector3(sx * 0.65, 1.6, -0.86), _cannon_mat, _torso).rotation.x = PI / 2.0
-		_muzzles.append(add_pivot(Vector3(sx * 0.65, 1.6, -0.95), _torso))
-	# Brazos enormes.
-	_arm_l = add_pivot(Vector3(-1.0, 1.25, 0.05), _torso)
-	_arm_r = add_pivot(Vector3(1.0, 1.25, 0.05), _torso)
-	for arm in [_arm_l, _arm_r]:
-		add_mesh(box(Vector3(0.4, 0.8, 0.45)), Vector3(0, -0.4, 0), armor, arm)
-		add_mesh(box(Vector3(0.5, 0.55, 0.55)), Vector3(0, -1.0, -0.05), plate, arm)
-		add_mesh(prism(Vector3(0.4, 0.25, 0.4)), Vector3(0, -1.38, -0.05), horn, arm).rotation.x = PI
+		_muzzles.append(add_pivot(Vector3(sx * 0.12, 0, -0.95), gun))
+	bake_pieces("blindado")
 
 
 func _ai(delta: float) -> void:
@@ -201,8 +268,10 @@ func _animate(delta: float) -> void:
 	var ph := anim_time * 3.6
 	_leg_l.rotation.x = sin(ph) * 0.35 * k
 	_leg_r.rotation.x = -sin(ph) * 0.35 * k
-	_arm_l.rotation.x = -sin(ph) * 0.15 * k
-	_arm_r.rotation.x = sin(ph) * 0.15 * k
+	parts["shin_l"].rotation.x = minf(sin(ph), 0.0) * 0.35 * k  # dobla la rodilla que va atrás
+	parts["shin_r"].rotation.x = minf(-sin(ph), 0.0) * 0.35 * k
+	_arm_l.rotation.x = -sin(ph) * 0.12 * k
+	_arm_r.rotation.x = sin(ph) * 0.02 * k  # sujeta el arma: casi no se mueve
 	_torso.rotation.z = sin(ph) * 0.05 * k
 	_torso.rotation.x = lerpf(_torso.rotation.x, -0.14 if state == State.RECOVER else 0.0, delta * 4.0)
 	bob.y = absf(sin(ph)) * 0.08 * k

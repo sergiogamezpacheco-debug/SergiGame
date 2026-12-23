@@ -55,6 +55,7 @@ func _run() -> void:
 	await test_ejecutor()
 	await test_balance()
 	await test_group()
+	await test_parts()
 
 	print("\n==== RESULTADOS ENEMIGOS ====")
 	for r in results:
@@ -486,6 +487,32 @@ func test_ejecutor() -> void:
 
 
 # ------------------------------------------------------------------ combate en grupo
+
+## Los tres modelos por piezas: partes completas, cerradas y orientadas hacia fuera, y dentro de su tamaño.
+func test_parts() -> void:
+	await _place_player(Vector3(0, 0.1, 14), true)
+	for k: String in ["condenado", "verdugo", "ejecutor"]:
+		var e := _spawn(k, Vector3(0, 0.1, -8))
+		e.set_physics_process(false)
+		var missing: Array[String] = []
+		for p in ["torso", "head", "arm_l", "arm_r", "forearm_l", "forearm_r", "leg_l", "leg_r", "shin_l", "shin_r", "weapon"]:
+			if not e.parts.has(p) or (e.parts[p] as Node3D).find_children("*", "MeshInstance3D", true, false).is_empty():
+				missing.append(p)
+		check(missing.is_empty(), "Piezas: %s tiene todas las partes separables" % e.enemy_name, str(missing))
+		var inside_out := 0
+		var meshes := 0
+		for mi: MeshInstance3D in e.visual.find_children("*", "MeshInstance3D", true, false):
+			meshes += 1
+			# Volumen con signo: negativo en Godot (caras en sentido horario) si miran hacia fuera.
+			var f := mi.mesh.get_faces()
+			var vol := 0.0
+			for i in range(0, f.size(), 3):
+				vol += f[i].dot(f[i + 1].cross(f[i + 2]))
+			if vol >= 0.0:
+				inside_out += 1
+		check(inside_out == 0 and meshes <= 45, "Piezas: %s se dibuja con %d mallas, ninguna del revés" % [e.enemy_name, meshes], str(inside_out))
+		await _free(e)
+
 
 func test_group() -> void:
 	# Estadísticas pedidas por Sergio.

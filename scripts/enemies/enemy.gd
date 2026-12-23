@@ -157,6 +157,70 @@ func add_pivot(pos: Vector3, parent: Node3D = null) -> Node3D:
 	return n
 
 
+# ------------------------------------------------------------------ cuerpo por partes
+
+## Partes separables del cuerpo (nombre -> pivote en su articulación): "torso", "head",
+## "arm_l", "forearm_l", "leg_l", "shin_l", "weapon"... Cada una es una pieza cerrada que
+## arrastra a las que cuelgan de ella, lista para el futuro sistema de desmembramiento.
+var parts: Dictionary = {}
+var _pieces: Dictionary = {}      # pivote -> {material: [[malla, transformación], ...]}
+static var _baked: Dictionary = {}
+
+
+func add_part(name: String, pos: Vector3, parent: Node3D = null) -> Node3D:
+	var n := add_pivot(pos, parent)
+	n.name = name
+	parts[name] = n
+	return n
+
+
+## Parte alargada (brazo) que va de un punto a otro, en coordenadas de `parent`. Su eje -Y
+## apunta al segundo punto.
+func add_limb(name: String, from: Vector3, to: Vector3, parent: Node3D) -> Node3D:
+	var n := add_part(name, from, parent)
+	n.basis = limb_basis(to - from)
+	return n
+
+
+## Antebrazo: sigue al brazo `upper` desde el codo hasta la mano (puntos en el espacio del brazo entero).
+func add_forelimb(name: String, elbow: Vector3, hand: Vector3, upper: Node3D) -> Node3D:
+	var n := add_part(name, upper.transform.affine_inverse() * elbow, upper)
+	n.basis = upper.basis.inverse() * limb_basis(hand - elbow)
+	return n
+
+
+static func limb_basis(dir: Vector3) -> Basis:
+	var y := -dir.normalized()
+	var x := y.cross(Vector3.BACK).normalized() if absf(y.z) < 0.95 else Vector3.RIGHT
+	return Basis(x, y, x.cross(y).normalized())
+
+
+## Anota una pieza (solo mallas de LowPoly) de una parte. bake_pieces() las une.
+func piece(part: Node3D, mesh: Mesh, pos: Vector3, mat: StandardMaterial3D, rot := Vector3.ZERO) -> void:
+	if not _pieces.has(part):
+		_pieces[part] = {}
+	if not _pieces[part].has(mat):
+		_pieces[part][mat] = []
+	_pieces[part][mat].append([mesh, Transform3D(Basis.from_euler(rot), pos)])
+
+
+## Une las piezas de cada parte que comparten material en una sola malla (menos llamadas de
+## dibujo en el móvil). Se calcula una vez por tipo de enemigo y luego se reutiliza.
+func bake_pieces(kind: String) -> void:
+	var i := 0
+	for part: Node3D in _pieces:
+		for mat: StandardMaterial3D in _pieces[part]:
+			var key := "%s%d" % [kind, i]
+			i += 1
+			if not _baked.has(key):
+				var st := SurfaceTool.new()
+				for p: Array in _pieces[part][mat]:
+					st.append_from(p[0], 0, p[1])
+				_baked[key] = st.commit()
+			add_mesh(_baked[key], Vector3.ZERO, mat, part)
+	_pieces.clear()
+
+
 # ------------------------------------------------------------------ avisos de ataque
 
 static var _warn_mat: StandardMaterial3D
@@ -496,6 +560,9 @@ func hunt_dir(delta: float) -> Vector3:
 func nav_dir(want: Vector3, delta: float) -> Vector3:
 	if want == Vector3.ZERO:
 		return want
+	if _direct_time > 0.0:
+		_direct_time -= delta
+		return want
 	if is_on_wall():
 		var n := get_wall_normal()
 		n.y = 0.0
@@ -804,6 +871,10 @@ func _guard_ledge() -> void:
 ## Detecta si lleva rato sin avanzar. Último recurso: si sigue atascado 5 s y el jugador
 ## no lo ve (o 10 s aunque lo vea), reaparece en un punto de aparición (sin que se note).
 var _no_progress := 0.0
+var _loop_from := Vector3.INF
+var _loop_time := 0.0
+var _loop_detour := 0.0
+var _direct_time := 0.0
 var _home := Vector3.INF
 
 
@@ -817,6 +888,20 @@ func _track_stuck(delta: float, wanted: float, before: Vector3) -> void:
 	else:
 		stuck_time = maxf(stuck_time - delta * 2.0, 0.0)
 		_no_progress = maxf(_no_progress - delta, 0.0)
+	# Yendo y viniendo: se mueve en cada paso, pero rodeando un obstáculo no sale del sitio (p. ej.
+	# entre un contenedor y la pared). Deja de rodear un segundo y va recto por el camino.
+	_loop_time += delta
+	if wanted > 1.0 and _detour_time > 0.0:
+		_loop_detour += delta
+	if _loop_time >= 1.5:
+		if _loop_detour > 1.0 and global_position.distance_to(_loop_from) < 1.2:
+			_direct_time = 1.0
+			_detour_time = 0.0
+			_side = 0.0
+			_no_progress += 3.0
+		_loop_from = global_position
+		_loop_time = 0.0
+		_loop_detour = 0.0
 	if (_no_progress > 5.0 and not can_see_player()) or _no_progress > 10.0:
 		_no_progress = 0.0
 		relocations += 1
