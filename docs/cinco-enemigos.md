@@ -35,6 +35,8 @@ en sí no está hecho: faltan los muñones y decidir qué pasa al perder cada pa
 
 Errores corregidos: `LowPoly` generaba los costados del revés, y se veía el interior de todas las piezas
 facetadas (enemigos, armas y decorados); y el Soldado miraba desde 0,5 m de altura, así que una caja baja lo cegaba.
+También: el Francotirador, sin verte, elegía sitios a su espalda y podía ir y venir por una pasarela; y cualquier
+enemigo de suelo podía quedarse oscilando entre un obstáculo y una pared (visto en la galería del nivel 1).
 
 La SALA DE PRUEBAS los saca de uno en uno, luego por parejas y al final juntos (`Arena.TRIAL_WAVES`).
 Pruebas: `tests/enemies_test.tscn`. Los valores están en las constantes del principio de cada archivo.

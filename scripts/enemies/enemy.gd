@@ -560,6 +560,9 @@ func hunt_dir(delta: float) -> Vector3:
 func nav_dir(want: Vector3, delta: float) -> Vector3:
 	if want == Vector3.ZERO:
 		return want
+	if _direct_time > 0.0:
+		_direct_time -= delta
+		return want
 	if is_on_wall():
 		var n := get_wall_normal()
 		n.y = 0.0
@@ -868,6 +871,10 @@ func _guard_ledge() -> void:
 ## Detecta si lleva rato sin avanzar. Último recurso: si sigue atascado 5 s y el jugador
 ## no lo ve (o 10 s aunque lo vea), reaparece en un punto de aparición (sin que se note).
 var _no_progress := 0.0
+var _loop_from := Vector3.INF
+var _loop_time := 0.0
+var _loop_detour := 0.0
+var _direct_time := 0.0
 var _home := Vector3.INF
 
 
@@ -881,6 +888,20 @@ func _track_stuck(delta: float, wanted: float, before: Vector3) -> void:
 	else:
 		stuck_time = maxf(stuck_time - delta * 2.0, 0.0)
 		_no_progress = maxf(_no_progress - delta, 0.0)
+	# Yendo y viniendo: se mueve en cada paso, pero rodeando un obstáculo no sale del sitio (p. ej.
+	# entre un contenedor y la pared). Deja de rodear un segundo y va recto por el camino.
+	_loop_time += delta
+	if wanted > 1.0 and _detour_time > 0.0:
+		_loop_detour += delta
+	if _loop_time >= 1.5:
+		if _loop_detour > 1.0 and global_position.distance_to(_loop_from) < 1.2:
+			_direct_time = 1.0
+			_detour_time = 0.0
+			_side = 0.0
+			_no_progress += 3.0
+		_loop_from = global_position
+		_loop_time = 0.0
+		_loop_detour = 0.0
 	if (_no_progress > 5.0 and not can_see_player()) or _no_progress > 10.0:
 		_no_progress = 0.0
 		relocations += 1

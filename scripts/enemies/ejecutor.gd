@@ -278,18 +278,26 @@ func _back_to_move(wait: float) -> void:
 ## Solo se calcula al cambiar de posición (unos pocos rayos), no en cada fotograma.
 func _find_spot() -> Vector3:
 	var space := get_world_3d().direct_space_state
+	# Si no ve al jugador, solo sitios que le acerquen a él por el camino: si no, iría y vendría.
+	var ahead := Vector3.ZERO if can_see_player() else flat_dir_to_player()
 	var best := Vector3.INF
 	var best_score := -INF
-	for i in 10:
+	for i in 16:
 		var ang := randf() * TAU
 		var r := randf_range(SPOT_MIN, SPOT_MAX)
-		var p := global_position + Vector3(cos(ang) * r, 0, sin(ang) * r)
+		var way := Vector3(cos(ang), 0, sin(ang))
+		if ahead != Vector3.ZERO and way.dot(ahead) < 0.3:
+			continue
+		var p := global_position + way * r
 		var g := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 2, 0), p + Vector3(0, -2, 0), WeaponController.LAYER_WORLD))
 		if g.is_empty() or (g["normal"] as Vector3).y < 0.7:
 			continue
 		var ground: Vector3 = g["position"]
 		if absf(ground.y - global_position.y) > 0.8:
 			continue  # no sabe trepar: solo sitios a su altura (no plataformas)
+		# Solo sitios a los que llega andando recto y sin rozar nada; si no, se quedaría empujando.
+		if not _clear_walk(ground):
+			continue
 		var far := ground.distance_to(player.global_position)
 		if far < NEAR + 2.0:
 			continue
@@ -300,6 +308,16 @@ func _find_spot() -> Vector3:
 			best_score = score
 			best = ground
 	return best
+
+
+## Camino recto libre hasta un punto cercano, comprobado a los dos lados del cuerpo.
+func _clear_walk(to: Vector3) -> bool:
+	var side := (to - global_position).cross(Vector3.UP).normalized() * 0.4
+	for o: Vector3 in [side, -side]:
+		var h := o + Vector3(0, 0.4, 0)
+		if not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + h, to + h, WeaponController.LAYER_WORLD)).is_empty():
+			return false
+	return true
 
 
 func _animate(_delta: float) -> void:
