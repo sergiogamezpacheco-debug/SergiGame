@@ -19,7 +19,8 @@ const PLAYER_PREFS := ["look_sensitivity", "invert_y", "look_mode", "floating_mo
 	"aim_sensitivity", "controls_scale", "quality", "shadows", "effects_level",
 	"master_volume", "music_volume", "sfx_volume", "show_speed", "show_damage_dirs", "show_wave_info",
 	"vibration", "language", "equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test",
-	"best_wave_bestias", "last_level", "character_skin", "campaign_progress", "samurai_defeated", "guardian_defeated"]
+	"best_wave_bestias", "last_level", "character_skin", "campaign_progress", "samurai_defeated", "guardian_defeated",
+	"progression"]
 
 ## Presets de calidad gráfica: Baja, Media, Alta.
 const QUALITY_PRESETS := [
@@ -100,6 +101,7 @@ const DEFAULTS := {
 	"samurai_defeated": false,    # vencido en la campaña: desbloquea la Katana infernal y su Tajo infernal
 	"guardian_defeated": false,   # vencido en la campaña: desbloquea los Brazales Serpiente
 	"campaign_progress": {},      # niveles de campaña: {"nivel1": {"done": true, "best_time": 123.4}, ...}
+	"progression": {},            # Maná, mejoras, habilidades, secretos...: lo gestiona Progression
 	"character_skin": "estandar",  # solo existe la apariencia estándar
 }
 
@@ -129,6 +131,11 @@ func _mark_dirty() -> void:
 	if not _dirty:
 		_dirty = true
 		_flush.call_deferred()
+
+
+## Pide guardar al final del fotograma sin avisar de cambios de configuración (lo usa Progression).
+func request_save() -> void:
+	_mark_dirty()
 
 
 func _flush() -> void:
@@ -224,7 +231,7 @@ func reset_all() -> void:
 ## Restablece solo la configuración: conserva equipamiento, progreso y tutorial.
 func reset_config() -> void:
 	var keep := {}
-	for k in ["equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test", "best_wave_bestias", "last_level", "tutorial_done", "character_skin", "campaign_progress", "samurai_defeated", "guardian_defeated"]:
+	for k in ["equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test", "best_wave_bestias", "last_level", "tutorial_done", "character_skin", "campaign_progress", "samurai_defeated", "guardian_defeated", "progression"]:
 		keep[k] = values.get(k)
 	reset_all()
 	for k in keep.keys():
@@ -257,10 +264,23 @@ func set_control(id: String, key: String, value) -> void:
 	changed.emit()
 
 
+## Abre el guardado. Si falta o está dañado, usa el temporal (un cierre justo entre los dos cambios
+## de nombre de save_settings) o la copia anterior. null si no hay ninguno válido.
+func _open_save() -> ConfigFile:
+	for path in [SAVE_PATH, SAVE_PATH + ".tmp", SAVE_PATH + ".bak"]:
+		if not FileAccess.file_exists(path):
+			continue
+		var cfg := ConfigFile.new()
+		if cfg.load(path) == OK and cfg.has_section_key("meta", "version"):
+			return cfg
+		push_warning("Guardado dañado: " + path)
+	return null
+
+
 func load_settings() -> void:
 	reset_all()
-	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) != OK:
+	var cfg := _open_save()
+	if cfg == null:
 		return
 	var same_version: bool = int(cfg.get_value("meta", "version", 1)) == SETTINGS_VERSION
 	for key in DEFAULTS.keys():
@@ -302,4 +322,11 @@ func save_settings() -> void:
 	for id in layout.keys():
 		for key in layout[id].keys():
 			cfg.set_value("layout_" + id, key, layout[id][key])
-	cfg.save(SAVE_PATH)
+	# Se escribe aparte y se cambia el nombre al final: un cierre a mitad no estropea lo guardado.
+	var tmp := SAVE_PATH + ".tmp"
+	if cfg.save(tmp) != OK:
+		push_warning("No se ha podido guardar")
+		return
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.rename_absolute(SAVE_PATH, SAVE_PATH + ".bak")
+	DirAccess.rename_absolute(tmp, SAVE_PATH)
