@@ -21,6 +21,7 @@ var _mats: Dictionary = {}
 func _ready() -> void:
 	instance = self
 	add_child(Gore.new())
+	add_child(Wounds.new())
 	add_child(Dismember.new())
 	var sm := SphereMesh.new()
 	sm.radius = 0.09

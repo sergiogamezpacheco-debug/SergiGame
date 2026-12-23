@@ -357,7 +357,9 @@ func sever(e: Enemy, limb: String, dir: Vector3, force: float) -> void:
 	if float(d["stump_r"]) > 0.0:
 		e.add_mesh(LimbCutter.stump(e.biological, d["stump_r"]), Vector3.ZERO, LimbCutter.cut_material(), mark)
 	stats["severed"] += 1
-	_launch(e, mesh, xf, dir, force, float(d["mass"]))
+	var piece := _launch(e, mesh, xf, dir, force, float(d["mass"]))
+	if Wounds.instance:
+		Wounds.instance.sever(e, d, piece, mark.global_transform)
 	_burst(e, mark, dir, float(d["stump_r"]))
 	if float(d["stump_r"]) > 0.0:
 		if _wounds.size() >= MAX_WOUNDS:
@@ -395,7 +397,7 @@ func _burst(e: Enemy, mark: Node3D, dir: Vector3, r: float) -> void:
 
 # ------------------------------------------------------------------ piezas sueltas
 
-func _launch(e: Enemy, mesh: ArrayMesh, xf: Transform3D, dir: Vector3, force: float, mass: float) -> void:
+func _launch(e: Enemy, mesh: ArrayMesh, xf: Transform3D, dir: Vector3, force: float, mass: float) -> MeshInstance3D:
 	var cap: int = MAX_PIECES[clampi(int(Settings.get_value("effects_level")), 0, 2)]
 	var slot := -1
 	var oldest := -1.0
@@ -445,6 +447,7 @@ func _launch(e: Enemy, mesh: ArrayMesh, xf: Transform3D, dir: Vector3, force: fl
 	p["moving"] = true
 	p["prev"] = at
 	p["vel"] = v
+	return p["mesh"]
 
 
 func _ray(from: Vector3, to: Vector3) -> Dictionary:

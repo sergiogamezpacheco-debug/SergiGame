@@ -171,6 +171,7 @@ func restart_level() -> void:
 	projectiles.clear()
 	Gore.instance.clear()
 	Dismember.instance.clear()
+	Wounds.instance.clear()
 	if campaign:
 		campaign.reset()
 	player.respawn()

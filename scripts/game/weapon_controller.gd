@@ -235,8 +235,11 @@ func _report(col: Object, res: Dictionary, at := Vector3.INF, fx := "", from := 
 		if at != Vector3.INF and Gore.instance and col is Enemy:
 			var source := camera.global_position if from == Vector3.INF else from
 			Gore.instance.hit(col, at, source, fx, res)
+			var toward := aim_dir() if from == Vector3.INF else (at - from).normalized()
+			if Wounds.instance:
+				Wounds.instance.hit(col, at, source, toward, fx, res)
 			if Dismember.instance:
-				Dismember.instance.hit(col, at, source, aim_dir() if from == Vector3.INF else (at - from).normalized(), fx, res)
+				Dismember.instance.hit(col, at, source, toward, fx, res)
 		damage_dealt += res["dealt"]
 		enemy_hit.emit(col, res["dealt"], res.get("crit", false))
 		target_hit.emit(col)
