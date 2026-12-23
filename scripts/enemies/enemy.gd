@@ -90,6 +90,8 @@ func _ready() -> void:
 	health = max_health
 	if not limbs.is_empty():
 		Dismember.prepare(self)
+		if Wounds.instance:
+			Wounds.instance.prepare(self)
 	_sight_timer = randf() * 0.15
 	anim_time = randf() * 10.0
 
