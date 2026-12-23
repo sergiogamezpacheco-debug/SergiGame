@@ -2,7 +2,7 @@
 
 Todo está en `scripts/game/gore.gd` (lo crea `Fx`). El `WeaponController` lo llama cuando un arma
 hace daño de verdad: los golpes bloqueados o desviados no sangran. No cambia daño, controles,
-modelos ni animaciones, y no hay desmembramientos.
+modelos ni animaciones. Los desmembramientos van aparte: [desmembramientos.md](desmembramientos.md).
 
 ## Quién sangra
 

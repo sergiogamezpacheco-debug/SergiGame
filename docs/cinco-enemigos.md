@@ -31,7 +31,7 @@ velocidad ni zonas de impacto. El núcleo del pecho del Blindado sigue siendo su
 `torso`, `head`, `arm_l/r`, `forearm_l/r`, `leg_l/r`, `shin_l/r`, `weapon` y, según el enemigo, `upperarm_l/r`,
 `shield_l/r`, `hip_plate` o `coat_l/r`. Cada parte es una pieza cerrada y arrastra a las que cuelgan de ella.
 Las piezas de una parte con el mismo material se unen en una malla (`bake_pieces`). El desmembramiento
-en sí no está hecho: faltan los muñones y decidir qué pasa al perder cada parte.
+está en [desmembramientos.md](desmembramientos.md) (v0.26.0).
 
 Errores corregidos: `LowPoly` generaba los costados del revés, y se veía el interior de todas las piezas
 facetadas (enemigos, armas y decorados); y el Soldado miraba desde 0,5 m de altura, así que una caja baja lo cegaba.

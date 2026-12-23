@@ -135,12 +135,37 @@ func _build() -> void:
 		piece(gun, LP.block(Vector3(0.01, 0.025, 0.24), 0.003), Vector3(sx * 0.038, -0.02, -0.44), _muzzle_mat)
 	_muzzle = add_pivot(Vector3(0, -0.04, -0.8), _arm_gun)
 	bake_pieces("soldado")
+	_declare_cuts()
+
+
+func _declare_cuts() -> void:
+	body_zone = {"node": parts["torso"], "a": Vector3(0, 0.1, 0), "b": Vector3(0, 0.55, 0), "r": 0.25}
+	add_cut("head", parts["head"], Vector3(0, -0.08, 0), Vector3(0, 0.12, 0), 0.21, 0.3,
+		{"stump": Transform3D(Basis.IDENTITY, Vector3(0, -0.13, 0)), "stump_r": 0.09, "piece_gap": -0.07})
+	add_cut_pair(["arm_l", "forearm_l"], parts["arm_l"], parts["forearm_l"], 0.29, 0.34, 0.13, [0.13, 0.08], [0.35, 0.28])
+	# El fusil va en la mano derecha: si pierde ese brazo, se va con él.
+	add_cut_pair(["arm_r", "forearm_r"], parts["upperarm_r"], parts["forearm_r"], 0.28, 0.3, 0.13, [0.12, 0.07], [0.35, 0.28], [parts["weapon"]], _arm_gun)
+	for s: String in ["l", "r"]:
+		add_cut_pair(["leg_" + s, "shin_" + s], parts["leg_" + s], parts["shin_" + s], 0.42, 0.42, 0.15, [0.12, 0.09], [0.45, 0.36])
+
+
+func armed() -> bool:
+	return has_arm("r")
+
+
+## Sin el brazo del fusil no dispara; sin una pierna va a saltos; sin las dos, dispara sentado.
+func _on_limb_lost(_id: String) -> void:
+	_update_legs(0.7)
+	if not armed():
+		state = State.MOVE
+		shots_left = 0
+		set_glow(_muzzle_mat, Color.BLACK)
 
 
 ## Mira desde la cabeza: con la altura de antes (0,5 m) una caja baja lo dejaba ciego aunque
 ## su fusil pasara por encima.
 func eye_position() -> Vector3:
-	return global_position + Vector3(0, 1.6, 0)
+	return global_position + Vector3(0, 1.6 - _drop_goal, 0)
 
 
 func _ai(delta: float) -> void:
@@ -164,7 +189,7 @@ func _ai(delta: float) -> void:
 		var side := fwd.cross(Vector3.UP) * strafe
 		if dist > FAR:
 			move = chase_dir(delta)
-		elif dist < NEAR:
+		elif dist < (NEAR if armed() else FAR - 2.0):  # desarmado, se mantiene lejos
 			move = open_dir((-fwd + side * 0.6).normalized(), delta)
 		else:
 			move = open_dir(side, delta)
@@ -178,9 +203,10 @@ func _ai(delta: float) -> void:
 
 	match state:
 		State.MOVE:
-			set_glow(_muzzle_mat, Color(1, 0.35, 0.05) * 0.4)
+			if armed():
+				set_glow(_muzzle_mat, Color(1, 0.35, 0.05) * 0.4)
 			_arm_gun.rotation.x = lerpf(_arm_gun.rotation.x, 0.0, delta * 8.0)
-			if cooldown <= 0.0 and sees and dist < 32.0:
+			if armed() and cooldown <= 0.0 and sees and dist < 32.0:
 				state = State.AIM
 				timer = AIM_TIME
 				attacks_started += 1
@@ -242,6 +268,7 @@ func _animate(delta: float) -> void:
 	_arm_l.rotation.x = -swing * 0.6
 	bob.y = absf(sin(anim_time * 10.0)) * 0.04 * clampf(spd / SPEED, 0.0, 1.0)
 	_arm_gun.position.z = move_toward(_arm_gun.position.z, 0.0, delta * 0.8)
+	_pose_legs(7.0)
 
 
 ## Puño: corta la ráfaga o el apuntado y vuelve a moverse.

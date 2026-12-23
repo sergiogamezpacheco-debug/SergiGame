@@ -520,7 +520,7 @@ func _signature(p: Dictionary, at: Vector3, out: Vector3, k: float, vary: float)
 			drop(at, _cone(out, 0.7) * randf_range(2.5, 6.0), Color(1.0, 0.95, 0.85) if foamy else Color(1.0, 0.45, 0.05), randf_range(0.06, 0.12), randf_range(0.3, 0.55))
 
 
-## Golpe de gracia: más grande, pero sin trozos (todavía no hay desmembramientos).
+## Golpe de gracia: más grande. Los trozos los pone Dismember.
 func _kill(e: Enemy, p: Dictionary, into: Vector3) -> void:
 	var c := e.global_position + Vector3(0, maxf(e.radius, 0.8), 0)
 	var k := Settings.effects_factor()

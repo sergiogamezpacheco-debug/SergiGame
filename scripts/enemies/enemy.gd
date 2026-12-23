@@ -88,6 +88,8 @@ func _ready() -> void:
 	add_child(visual)
 	_build()
 	health = max_health
+	if not limbs.is_empty():
+		Dismember.prepare(self)
 	_sight_timer = randf() * 0.15
 	anim_time = randf() * 10.0
 
@@ -219,6 +221,127 @@ func bake_pieces(kind: String) -> void:
 				_baked[key] = st.commit()
 			add_mesh(_baked[key], Vector3.ZERO, mat, part)
 	_pieces.clear()
+
+
+# ------------------------------------------------------------------ desmembramiento
+
+## Partes que puede perder (ver scripts/game/dismember.gd). Las declara cada enemigo con add_cut().
+var limbs: Dictionary = {}
+var lost_limbs: Dictionary = {}
+var limb_damage: Dictionary = {}
+## Volumen del torso: un disparo que lo toca antes que a una extremidad no la daña.
+var body_zone: Dictionary = {}
+## Parte de su velocidad que conserva según las piernas que le quedan (0 = no se desplaza).
+var mobility := 1.0
+var _drop := 0.0                  # cuánto ha bajado el cuerpo al quedarse sin piernas
+var _drop_goal := 0.0
+
+
+## Declara una parte separable. De a hasta b (en el espacio de `node`) con radio r es donde se la
+## puede alcanzar; tough = daño que aguanta, en fracción de la vida máxima. Opciones:
+##   slice/cut: nodo que se corta y a qué distancia de la articulación (deja un muñón)
+##   stump/stump_r: sitio y radio del corte si no hay slice (+Y sale del cuerpo). 0 = sin muñón
+##   along: otros nodos que se van con ella   parent: parte de la que cuelga   mass: kg
+func add_cut(id: String, node: Node3D, a: Vector3, b: Vector3, r: float, tough: float, opts := {}) -> void:
+	var d := {"node": node, "a": a, "b": b, "r": r, "tough": tough, "slice": null, "cut": 0.0, "stump": Transform3D.IDENTITY,
+		"stump_r": 0.0, "piece_gap": 0.0, "along": [], "parent": "", "mass": 3.0}
+	d.merge(opts, true)
+	if d["slice"]:
+		d["stump"] = Transform3D(Basis(Vector3.RIGHT, PI), Vector3(0, -float(d["cut"]), 0))
+	limbs[id] = d
+
+
+## Extremidad de dos tramos cortada por arriba (`upper`) o por la articulación (`lower`).
+func add_cut_pair(ids: Array, upper: Node3D, lower: Node3D, l1: float, l2: float, r: float, cuts: Array, toughs: Array, along: Array = [], root: Node3D = null) -> void:
+	var node := root if root else upper
+	var xf := Transform3D.IDENTITY if root == null else upper.transform
+	add_cut(ids[0], node, xf * Vector3(0, -cuts[0], 0), xf * Vector3(0, -l1, 0), r, toughs[0], {"slice": upper, "cut": cuts[0], "stump_r": r * 0.72, "along": along})
+	add_cut(ids[1], lower, Vector3(0, -cuts[1], 0), Vector3(0, -l2, 0), r * 0.9, toughs[1], {"slice": lower, "cut": cuts[1], "stump_r": r * 0.62, "along": along, "parent": ids[0], "mass": 2.0})
+
+
+## La conserva: ni se ha soltado ella ni aquello de lo que cuelga.
+func has_limb(id: String) -> bool:
+	if not limbs.has(id) or lost_limbs.has(id):
+		return false
+	var up: String = limbs[id]["parent"]
+	return up == "" or has_limb(up)
+
+
+func hangs_from(id: String, from: String) -> bool:
+	var up: String = limbs[id]["parent"]
+	return up != "" and (up == from or hangs_from(up, from))
+
+
+func lose_limb(id: String) -> void:
+	lost_limbs[id] = true
+	if alive:
+		_on_limb_lost(id)
+
+
+## Qué deja de poder hacer. Lo implementa cada enemigo.
+func _on_limb_lost(_id: String) -> void:
+	pass
+
+
+func has_leg(side: String) -> bool:
+	return has_limb("shin_" + side)
+
+
+func has_arm(side: String) -> bool:
+	return has_limb("forearm_" + side)
+
+
+## Movilidad de los de dos piernas: con una va a saltos; sin ninguna queda sentado en el suelo.
+func _update_legs(sit_drop: float) -> void:
+	var n := int(has_leg("l")) + int(has_leg("r"))
+	mobility = [0.0, 0.35, 1.0][n]
+	if n == 0:
+		sink(sit_drop)
+
+
+## Baja el cuerpo y, con él, las zonas de impacto (el punto débil sigue donde se ve).
+func sink(d: float) -> void:
+	if d <= _drop_goal:
+		return
+	var more := d - _drop_goal
+	_drop_goal = d
+	for cs in find_children("*", "CollisionShape3D", false, false):
+		if cs == weak_shape:
+			cs.position.y -= more
+		elif cs.shape is CapsuleShape3D:
+			var h: float = maxf(cs.shape.height - more, cs.shape.radius * 2.0)
+			cs.position.y -= (cs.shape.height - h) * 0.5
+			cs.shape.height = h
+		elif cs.shape is BoxShape3D:
+			cs.shape.size.y -= more
+			cs.position.y -= more * 0.5
+
+
+## Postura de los de dos piernas heridos. Se llama al final de su _animate(): sustituye a los pasos.
+func _pose_legs(freq: float) -> void:
+	var l := has_leg("l")
+	var r := has_leg("r")
+	if l and r:
+		return
+	if not l and not r:
+		# Sentado: los muñones hacia delante y el tronco se balancea.
+		for s: String in ["l", "r"]:
+			parts["leg_" + s].rotation.x = lerpf(parts["leg_" + s].rotation.x, 1.35, 0.15)
+			parts["shin_" + s].rotation.x = 0.0
+		visual.rotation.z = lerpf(visual.rotation.z, sin(anim_time * 2.3) * 0.05, 0.1)
+		bob.y = 0.0
+		return
+	# A la pata coja: salta sobre la pierna que queda, inclinado hacia ella.
+	var keep := "l" if l else "r"
+	var gone := "r" if l else "l"
+	var k := clampf(Vector2(velocity.x, velocity.z).length(), 0.0, 1.0)
+	var hop := absf(sin(anim_time * freq))
+	parts["leg_" + keep].rotation.x = 0.12 + (hop - 0.4) * 0.45 * k
+	parts["shin_" + keep].rotation.x = -0.24 - (1.0 - hop) * 0.3 * k
+	parts["leg_" + gone].rotation.x = lerpf(parts["leg_" + gone].rotation.x, 0.3 - hop * 0.25 * k, 0.2)
+	parts["shin_" + gone].rotation.x = 0.0
+	visual.rotation.z = lerpf(visual.rotation.z, 0.11 if l else -0.11, 0.12) + sin(anim_time * 3.1) * 0.004
+	bob.y = hop * 0.13 * k - 0.02
 
 
 # ------------------------------------------------------------------ avisos de ataque
@@ -415,7 +538,7 @@ func _on_death() -> void:
 ## k va de 0 a 1. Los voladores caen por gravedad (ver _physics_process).
 func _death_anim(k: float) -> void:
 	visual.rotation.x = -k * 1.4
-	visual.position.y = -k * 0.4 * radius
+	visual.position.y = -k * 0.4 * radius - _drop
 	var dim := 1.0 - k
 	for m: StandardMaterial3D in _mats:
 		m.emission = Color(1, 0.5, 0.2) * (1.0 - k) * 0.8 + (_glow[m] as Color) * dim
@@ -730,6 +853,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		var prev := Vector2(_h_vel.x, _h_vel.y)
 		_ai(delta)
+		if mobility < 1.0:
+			velocity.x *= mobility
+			velocity.z *= mobility
 		# Aceleración limitada: sin giros ni frenazos instantáneos (salvo ataques rápidos,
 		# que ya se anuncian antes con su aviso).
 		if not burst_move:
@@ -761,7 +887,8 @@ func _physics_process(delta: float) -> void:
 			m.emission = (_glow[m] as Color) + Color(1, 1, 1) * k * 1.5
 		_glow_dirty = false
 	_jolt = _jolt.move_toward(Vector3.ZERO, delta * 1.5)
-	visual.position = _jolt + bob
+	_drop = move_toward(_drop, _drop_goal, delta * 4.0)
+	visual.position = _jolt + bob - Vector3(0, _drop, 0)
 	if global_position.y < -30.0:
 		die()
 
