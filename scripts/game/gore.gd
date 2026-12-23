@@ -15,14 +15,18 @@ extends Node3D
 ## "Efectos visuales" en Configuración cambia los topes (Bajos, Medios, Altos).
 
 const ATLAS := "res://assets/textures/impactos.png"
-const MAX_DROPS := [50, 90, 130]
-const MAX_STAINS := [14, 26, 40]
+## Cuánta sangre: multiplica gotas, manchas y salpicaduras de los enemigos de carne.
+const BLOOD_DROPS := 2.6
+const BLOOD_STAINS := 2.2
+const BLOOD_SIZE := 1.3
+const MAX_DROPS := [80, 150, 220]
+const MAX_STAINS := [24, 44, 64]
 const FLASHES := 14
 const STAGES := [0.3, 0.4, 0.52, 0.66, 0.82]
-const STAIN_LIFE := 9.0           # segundos enteras
+const STAIN_LIFE := 14.0          # segundos enteras
 const STAIN_FADE := 2.5           # segundos encogiéndose
-const RAYS_PER_FRAME := 26        # tope de rayos para colocar manchas
-const STAINS_PER_FRAME := 5
+const RAYS_PER_FRAME := 36        # tope de rayos para colocar manchas
+const STAINS_PER_FRAME := 7
 const GRAVITY := 17.0
 ## Las tarimas y losas decorativas de los niveles sobresalen hasta 8 cm de la colisión del suelo.
 const LIFT := 0.085
@@ -435,8 +439,11 @@ func _bleed(p: Dictionary, at: Vector3, into: Vector3, out: Vector3, k: float, v
 		along = _cut_axis(into)
 		flash("blood", SLASH, at, along, float(p["cut"]) * vary, 0.2)
 	if float(p["splash"]) > 0.0:
-		flash("blood", SPRAYS if randf() < 0.6 else SPLATS, at, _cone(out + along * 0.8, 0.35), float(p["splash"]) * vary, randf_range(0.13, 0.2))
-	var count := _some(float(p["drops"]) * k * vary)
+		flash("blood", SPRAYS if randf() < 0.6 else SPLATS, at, _cone(out + along * 0.8, 0.35), float(p["splash"]) * vary * BLOOD_SIZE, randf_range(0.15, 0.24))
+		if randf() < through:
+			# Sale también por detrás.
+			flash("blood", SPRAYS, at + into * 0.4, _cone(into, 0.3), float(p["splash"]) * vary * BLOOD_SIZE, randf_range(0.15, 0.24))
+	var count := _some(float(p["drops"]) * k * vary * BLOOD_DROPS)
 	for i in count:
 		var d := _cone(into * 0.8 + Vector3.UP * 0.2 if randf() < through else out, spread)
 		var pos := at
@@ -446,9 +453,9 @@ func _bleed(p: Dictionary, at: Vector3, into: Vector3, out: Vector3, k: float, v
 			pos += along * (t - 0.5) * float(p["cut"])
 			d = (d * 0.5 + along * (0.5 + t)).normalized()
 		drop(pos, d * speed * randf_range(0.5, 1.2), _blood_color(), randf_range(0.06, 0.13) * (1.0 + float(p["splash"]) * 0.3), randf_range(0.35, 0.65))
-	for i in _some(float(p["stains"]) * k * vary):
+	for i in _some(float(p["stains"]) * k * vary * BLOOD_STAINS):
 		var d := _cone(into if randf() < through else out + Vector3.DOWN * 0.6 + along, spread + 0.25)
-		fling("blood", at, d, float(p["size"]) * randf_range(0.7, 1.6))
+		fling("blood", at, d, float(p["size"]) * randf_range(0.8, 1.7) * BLOOD_SIZE)
 
 
 func _metal(p: Dictionary, at: Vector3, into: Vector3, out: Vector3, k: float, vary: float) -> void:
@@ -532,12 +539,13 @@ func _kill(e: Enemy, p: Dictionary, into: Vector3) -> void:
 		fling("scorch", c, Vector3.DOWN, 1.3 * big, 4.0)
 		return
 	if e.biological:
-		flash("blood", SPLATS, c, Vector3.UP, 1.5 * big, 0.24)
-		for i in _some(14.0 * k):
-			drop(c, _cone(Vector3.UP * 0.6 + into * 0.5, 0.9) * randf_range(3.0, 8.0), _blood_color(), randf_range(0.09, 0.19), randf_range(0.45, 0.8))
-		fling("blood", c, Vector3.DOWN, 1.5 * big, 4.0)
-		for i in _some(2.0 * k):
-			fling("blood", c, _cone(into + Vector3.DOWN * 0.3, 0.6), randf_range(0.6, 1.2), 6.0)
+		flash("blood", SPLATS, c, Vector3.UP, 2.2 * big, 0.28)
+		flash("blood", SPRAYS, c, into, 2.0 * big, 0.24)
+		for i in _some(40.0 * k):
+			drop(c, _cone(Vector3.UP * 0.6 + into * 0.5, 0.9) * randf_range(3.0, 9.0), _blood_color(), randf_range(0.1, 0.22), randf_range(0.5, 0.9))
+		fling("blood", c, Vector3.DOWN, 2.6 * big, 4.0)   # charco
+		for i in _some(5.0 * k):
+			fling("blood", c, _cone(into + Vector3.DOWN * 0.3, 0.7), randf_range(0.9, 1.8), 7.0)
 	else:
 		flash("spark", BOLTS, c, Vector3.UP, 1.4 * big, 0.14)
 		flash("volt", BOLTS, c, Vector3.RIGHT, 1.1 * big, 0.2)

@@ -377,11 +377,12 @@ func _burst(e: Enemy, mark: Node3D, dir: Vector3, r: float) -> void:
 	var k := Settings.effects_factor()
 	var big := clampf(r / 0.12, 0.7, 1.6)
 	if e.biological:
-		g.flash("blood", Gore.SPLATS, at, out, 1.1 * big, 0.2)
-		for i in roundi(12 * k):
+		g.flash("blood", Gore.SPLATS, at, out, 1.7 * big, 0.26)
+		for i in roundi(30 * k):
 			g.drop(at, g._cone(out, 0.6) * randf_range(2.5, 7.5), g._blood_color(), randf_range(0.07, 0.15), randf_range(0.4, 0.75))
-		g.fling("blood", at, dir + Vector3.DOWN * 0.4, 1.1 * big)
-		g.fling("blood", at, Vector3.DOWN, 0.9 * big)
+		g.fling("blood", at, Vector3.DOWN, 1.7 * big)
+		for i in 1 + roundi(3 * k):
+			g.fling("blood", at, g._cone(dir + Vector3.DOWN * 0.4, 0.6), randf_range(0.8, 1.5) * big, 6.0)
 	else:
 		g.flash("spark", Gore.BOLTS, at, out, 1.0 * big, 0.12)
 		g._sparks(at, out, roundi(12 * k), 9.0)
@@ -501,12 +502,12 @@ func _step(p: Dictionary, delta: float, cam: Camera3D) -> void:
 		p["bounces"] += 1
 		Sfx.play("limb_thud", randf_range(0.6, 0.75) if p["heavy"] else randf_range(0.9, 1.2), -6.0 - 4.0 * int(p["bounces"]))
 		if Gore.instance:
-			Gore.instance.fling("blood" if p["bio"] else "oil", pos, Vector3.DOWN, 0.75 / float(p["bounces"]), 1.5)
+			Gore.instance.fling("blood" if p["bio"] else "oil", pos, Vector3.DOWN, (1.2 if p["bio"] else 0.75) / float(p["bounces"]), 1.5)
 			if not p["bio"]:
 				Gore.instance._sparks(pos, Vector3.UP, 2, 4.0)
 	p["vel"] = v
 	# Rastro mientras vuela.
-	if p["bounces"] == 0 and Engine.get_physics_frames() % 3 == 0 and Gore.instance and randf() < Settings.effects_factor():
+	if p["bounces"] == 0 and (p["bio"] or Engine.get_physics_frames() % 3 == 0) and Gore.instance and randf() < Settings.effects_factor():
 		Gore.instance.drop(pos, v * 0.3, Gore.instance._blood_color() if p["bio"] else Color(0.05, 0.04, 0.05), randf_range(0.05, 0.1), 0.4)
 	if pos.y < -40.0:
 		_free_piece(p)
@@ -522,7 +523,8 @@ func _step(p: Dictionary, delta: float, cam: Camera3D) -> void:
 			_stop(p)
 		return
 	p["still"] = float(p["still"]) + delta if b.sleeping or v.length() < 0.35 else 0.0
-	if float(p["still"]) > 0.35:
+	# A los 4 s se congela aunque siga temblando apoyada en algo, mientras no esté cayendo.
+	if float(p["still"]) > 0.35 or (float(p["age"]) > 4.0 and v.length() < 2.0):
 		var g := _ray(pos, pos + Vector3.DOWN * 1.5)
 		if not g.is_empty() and not g["collider"] is AnimatableBody3D:
 			_stop(p)              # quieta en el suelo: deja de gastar física
@@ -567,15 +569,18 @@ func _step_wounds(delta: float) -> void:
 		w["next"] -= delta
 		if w["next"] > 0.0 or g == null:
 			continue
-		var fresh: bool = w["age"] < 2.0
+		var fresh: bool = w["age"] < (4.0 if w["bio"] else 2.0)
 		w["next"] = (0.07 if fresh else 0.45) * randf_range(0.7, 1.3) / Settings.effects_factor()
 		var mark: Node3D = w["mark"]
 		var at := mark.global_position
 		var out := mark.global_transform.basis.y
 		if w["bio"]:
-			g.drop(at, g._cone(out, 0.25) * (randf_range(2.0, 4.0) if fresh else 0.6), g._blood_color(), randf_range(0.05, 0.11), 0.5)
-			if randf() < 0.12:
-				g.fling("blood", at, Vector3.DOWN, randf_range(0.3, 0.6), 2.5)
+			# Chorro a pulsos, como un latido; luego un goteo que no para.
+			var beat := 0.5 + 0.5 * absf(sin(float(w["age"]) * 5.0))
+			for n in 3 if fresh else 2:
+				g.drop(at, g._cone(out + Vector3.UP * 0.25, 0.22) * (randf_range(3.0, 5.5) * beat if fresh else 0.8), g._blood_color(), randf_range(0.06, 0.13), 0.6)
+			if randf() < (0.2 if fresh else 0.35):
+				g.fling("blood", at, g._cone(out + Vector3.DOWN * 1.5, 0.5), randf_range(0.5, 1.0), 2.5)
 		else:
 			g.drop(at, g._cone(out, 0.4) * (1.6 if fresh else 0.6), Color(0.05, 0.04, 0.05), randf_range(0.05, 0.09), 0.5)
 			if randf() < 0.35:

@@ -40,7 +40,6 @@ var _muzzle: Node3D
 
 func _build() -> void:
 	accel = 30.0
-	biological = false
 	enemy_name = "Soldado humanoide"
 	max_health = 100.0
 	boost_priority = 2

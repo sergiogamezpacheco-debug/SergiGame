@@ -94,7 +94,7 @@ func _kinds() -> Dictionary:
 
 func _test_types() -> void:
 	var bio := {"ninja": true, "depredador": true, "desgarrador": true, "juggernaut": true,
-		"condenado": false, "ejecutor": false, "verdugo": false, "calavera": false, "loupoli": false}
+		"condenado": true, "ejecutor": true, "verdugo": false, "calavera": false, "loupoli": false}
 	var bad := []
 	for k: String in bio:
 		var e := _enemy(k, Vector3(0, 0, -20))
@@ -114,7 +114,7 @@ func _test_weapons() -> void:
 		"brazales": [2.4, 2, "venom", true], "cola": [6.0, 40, "foam", false], "hojas": [2.4, 2, "", true]}
 	for id: String in cases:
 		var c: Array = cases[id]
-		for kind: String in ["depredador", "condenado"]:
+		for kind: String in ["depredador", "verdugo"]:
 			player.global_position = Vector3(0, 0.05, 0)
 			player.velocity = Vector3.ZERO
 			player.yaw = 0.0
@@ -195,7 +195,7 @@ func _test_limits() -> void:
 	var kids := gore.get_child_count()
 	var es := []
 	for i in 6:
-		es.append(_enemy("depredador" if i % 2 else "condenado", Vector3(-5 + i * 2.0, 0, -8)))
+		es.append(_enemy("depredador" if i % 2 else "verdugo", Vector3(-5 + i * 2.0, 0, -8)))
 	var st := get_node("/root/Settings")
 	for lv in 3:
 		st.values["effects_level"] = lv

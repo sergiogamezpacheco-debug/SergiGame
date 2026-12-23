@@ -53,8 +53,8 @@ La arremetida usa el mismo aviso y daño que el salto. Es el único ataque adapt
 
 ## Carne y metal
 
-Sigue `Enemy.biological`: el Cazador sangra; Soldado, Blindado, Francotirador y Dron sueltan chispas, aceite y
-cables. Para que uno sangre basta cambiar esa línea en su `_build()`: el corte pasa a carne y hueso solo.
+Sigue `Enemy.biological`: Soldado, Cazador y Francotirador sangran (muñón de carne y hueso, chorro a pulsos 4 s y
+luego goteo); Blindado y Dron sueltan chispas, aceite y cables.
 
 ## Rendimiento
 
