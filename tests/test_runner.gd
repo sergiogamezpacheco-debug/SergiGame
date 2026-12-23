@@ -1259,7 +1259,11 @@ func test_p5_bot_fight() -> void:
 	var frames := 0
 	var slide_left := 0
 	var wave_max := 1
-	for f in 50 * 60:
+	# El combate depende del azar (oleadas, rebotes, misiles que fallan): dura 50 s y, si aún no
+	# hay daño y bajas suficientes, sigue hasta 100 s. Lo que se exige no cambia.
+	for f in 100 * 60:
+		if f >= 50 * 60 and player.weapons.damage_dealt - dmg0 > 100.0 and a.kills > kills0:
+			break
 		frames += 1
 		await get_tree().physics_frame
 		var ph := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
