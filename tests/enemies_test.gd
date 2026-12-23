@@ -301,8 +301,12 @@ func test_desgarrador() -> void:
 	await _free(e)
 	var r := await _hunter_leap("")
 	check(r["hits"] == 1 and is_equal_approx(r["dmg"], 20.0) and absf(r["windup"] - 0.7) < 0.05, "%s: se agacha %.2f s y el salto quita %.0f" % [L, r["windup"], r["dmg"]], str(r))
-	r = await _hunter_leap("correr")
-	check(r["hits"] == 1 and r["straight"], "%s: salta a la posición prevista: alcanza a quien sigue recto" % L, str(r))
+	# Varias veces: el salto sale a distancias distintas y a la máxima se quedaba corto.
+	var caught := 0
+	for i in 12:
+		r = await _hunter_leap("correr")
+		caught += 1 if r["hits"] == 1 and r["straight"] else 0
+	check(caught == 12, "%s: salta a la posición prevista: alcanza a quien sigue recto (%d de 12)" % [L, caught], str(r))
 	r = await _hunter_leap("girar")
 	check(r["hits"] == 0 and r["straight"] and absf(r["stun"] - 1.2) < 0.05, "%s: cambiando de dirección falla y queda vulnerable %.2f s" % [L, r["stun"]], str(r))
 	r = await _hunter_leap("deslizar")
@@ -412,6 +416,26 @@ func test_verdugo() -> void:
 	check(absf(e.bullets - 24) <= 1 and absf(t[Verdugo.State.BURST] / 60.0 - 3.0) < 0.1 and absf(t[Verdugo.State.RECOVER] / 60.0 - 2.0) < 0.1 and vmax < 0.6,
 		"%s: minigun de %d balas en %.1f s y %.1f s de recuperación" % [L, e.bullets, t[Verdugo.State.BURST] / 60.0, t[Verdugo.State.RECOVER] / 60.0], "v=%.2f" % vmax)
 	check(t[Verdugo.State.WINDUP] >= 50 and hits >= 10, "%s: avisa antes y acierta a un jugador quieto (%d impactos)" % [L, hits])
+	await _free(e)
+	# De cerca tiene que inclinar el arma: apunta a donde van las balas y luego la endereza.
+	await _place_player(Vector3(0, 0.1, 0), true)
+	e = _spawn("verdugo", Vector3(0, 0.1, -5)) as Verdugo
+	e.cooldown = 0.2
+	var gun: Node3D = e.parts["weapon"]
+	var tilt := 0.0
+	var tilt_err := 0.0
+	var burst_frames := 0
+	for i in 600:
+		await get_tree().physics_frame
+		if e.state == Verdugo.State.BURST:
+			burst_frames += 1
+			tilt = minf(tilt, gun.rotation.x)
+			var to := e.aim_point - gun.global_position
+			tilt_err = maxf(tilt_err, absf(gun.rotation.x - atan2(to.y, Vector2(to.x, to.z).length())))
+		elif burst_frames > 0 and e.timer < 0.5:
+			break
+	check(burst_frames > 100 and tilt < -0.08 and tilt_err < 0.05 and absf(gun.rotation.x) < 0.02,
+		"%s: inclina el arma hacia donde dispara y la endereza al enfriarse" % L, "giro=%.2f error=%.3f final=%.3f" % [tilt, tilt_err, gun.rotation.x])
 	await _free(e)
 	await _place_player(Vector3(-36, 0.1, 20))
 	e = _spawn("verdugo", Vector3(-4, 0.1, 4)) as Verdugo

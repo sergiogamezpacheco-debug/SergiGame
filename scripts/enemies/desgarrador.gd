@@ -20,8 +20,8 @@ const POUNCE_DAMAGE := 20.0
 const POUNCE_MIN := 5.0
 const POUNCE_MAX := 16.0
 const OVERSHOOT := 3.0          # cae un poco más allá del punto previsto
-const LEAD := 0.9               # parte del movimiento del jugador que anticipa
-const LEAD_MAX := 6.0
+const LEAD := 0.95              # parte del movimiento del jugador que anticipa
+const LEAD_MAX := 8.0          # con menos, a distancia máxima se quedaba corto ante quien sigue recto
 const STUN_TIME := 1.2
 const COOLDOWN_HIT := 1.4
 const COOLDOWN_MISS := 0.6
@@ -162,10 +162,10 @@ func _ai(delta: float) -> void:
 
 ## Fija el salto hacia la posición prevista del jugador. A partir de aquí no se corrige.
 func _leap(dist: float) -> void:
-	# Dos pasadas: cuánto tardará en llegar allí y dónde estarás entonces.
+	# Tres pasadas: cuánto tardará en llegar allí y dónde estarás entonces.
 	var run := Vector3(player.velocity.x, 0, player.velocity.z) * minf(LEAD * boost, 1.0)
 	predicted = player.global_position
-	for i in 2:
+	for i in 3:
 		var t := maxf(dist, Vector3(predicted.x - global_position.x, 0, predicted.z - global_position.z).length()) / POUNCE_SPEED
 		predicted = player.global_position + (run * t).limit_length(LEAD_MAX)
 	var d := predicted - global_position
