@@ -477,7 +477,9 @@ func test_ejecutor() -> void:
 			laser += 1
 		lock_seen = lock_seen or e.state == Ejecutor.State.LOCK
 		if e.shots == 1:
-			if e.state != Ejecutor.State.MOVE:
+			# Al cambiar de sitio puede pasar tras una diana o un pilar y, ya recargado, esperar a
+			# verte: se mide la recarga (y que no apunte antes), no esa espera.
+			if e.state != Ejecutor.State.MOVE or e.reload <= 0.0:
 				break
 			reload += 1
 	check(lock_seen and absf(laser / 60.0 - 1.2) < 0.06 and absf(reload / 60.0 - 2.5) < 0.06, "%s: línea roja %.2f s y recarga de %.2f s" % [L, laser / 60.0, reload / 60.0])
