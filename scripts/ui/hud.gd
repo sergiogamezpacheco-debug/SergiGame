@@ -26,6 +26,7 @@ var root: Control
 var menu_button: Button
 var fps_label: Label
 var speed_label: Label
+var mana_counter: ManaCounter
 var weapon_label: Label
 var reload_button: Button
 var tutorial_panel: PanelContainer
@@ -127,6 +128,7 @@ func _rescale() -> void:
 	for b in pause_buttons:
 		b.custom_minimum_size = Vector2(u * 0.8, u * 0.105)
 	menu_button.custom_minimum_size = Vector2(u * 0.12, u * 0.09)
+	mana_counter.set_unit(u)
 	reload_button.custom_minimum_size = Vector2(u * 0.2, u * 0.075)
 	tutorial_panel.custom_minimum_size.x = u * 0.95
 	tutorial_progress.custom_minimum_size.y = u * 0.02
@@ -204,6 +206,8 @@ func _build_top_bar() -> void:
 	reload_button.focus_mode = Control.FOCUS_NONE
 	reload_button.pressed.connect(func(): player.weapons.reload())
 	wrow.add_child(reload_button)
+	mana_counter = ManaCounter.new()
+	info.add_child(mana_counter)
 	speed_label = Label.new()
 	info.add_child(speed_label)
 	fps_label = Label.new()

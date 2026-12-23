@@ -6,6 +6,8 @@ extends Node3D
 signal wave_started(number: int)
 signal wave_cleared(number: int)
 signal enemies_changed(remaining: int)
+## Ha muerto un enemigo (no se emite al retirarlos por reiniciar). kind = su nombre en create_enemy.
+signal enemy_killed(enemy: Enemy, kind: String)
 
 const MAX_ACTIVE := 10
 const BREAK_TIME := 3.0
@@ -135,17 +137,18 @@ func spawn(kind: String, pos: Vector3) -> Enemy:
 	e.aware = true
 	e.last_seen_pos = player.global_position if player else pos
 	e.global_position = pos + (Vector3(0, 4, 0) if e is Calavera else Vector3.ZERO)
-	e.killed.connect(_on_killed)
+	e.killed.connect(_on_killed.bind(kind))
 	alive_enemies.append(e)
 	if Fx.instance:
 		Fx.instance.burst(e.global_position + Vector3(0, 1, 0), e.color, 6, 4.0)
 	return e
 
 
-func _on_killed(e: Enemy) -> void:
+func _on_killed(e: Enemy, kind: String) -> void:
 	alive_enemies.erase(e)
 	kills += 1
 	enemies_changed.emit(remaining())
+	enemy_killed.emit(e, kind)
 
 
 func _physics_process(delta: float) -> void:
