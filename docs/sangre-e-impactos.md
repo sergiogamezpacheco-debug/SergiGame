@@ -8,11 +8,14 @@ modelos ni animaciones. Los desmembramientos van aparte: [desmembramientos.md](d
 
 | Tipo | Enemigos | Qué sueltan |
 |---|---|---|
-| De carne | Depredador óseo, Ninja infernal | Sangre |
+| De carne | Soldado, Francotirador, Depredador óseo, Ninja infernal | Sangre |
 | De carne con coraza (`plated`) | Desgarrador, Juggernaut, Samurái infernal, Guardián Serpentino | Sangre y alguna chispa |
-| Mecánicos (`biological = false`) | Condenado mecánico, Ejecutor, Verdugo, Calavera voladora, Loupoli | Chispas, metal, aceite oscuro y destellos eléctricos |
+| Mecánicos (`biological = false`) | Blindado, Dron, Loupoli | Chispas, metal, aceite oscuro y destellos eléctricos |
 
 Se cambia con una línea en el `_build()` de cada enemigo. Un enemigo nuevo sangra por defecto.
+
+v0.27.0: Sergio pidió mucha más sangre. Se regula con `BLOOD_DROPS`, `BLOOD_STAINS` y `BLOOD_SIZE`
+(`gore.gd`) y con el chorro de los muñones (`Dismember._step_wounds`).
 
 ## Impacto de cada arma
 
@@ -34,10 +37,10 @@ Reservas fijas; nada se crea ni se destruye en combate. Topes según "Efectos vi
 
 | | Bajos | Medios | Altos |
 |---|---|---|---|
-| Gotas (de cada una de las 2 capas) | 50 | 90 | 130 |
-| Manchas | 14 | 26 | 40 |
+| Gotas (de cada una de las 2 capas) | 80 | 150 | 220 |
+| Manchas | 24 | 44 | 64 |
 
-Las manchas duran 9 s y se deshacen en 2,5 s (`STAIN_LIFE`, `STAIN_FADE`). Con la reserva llena se
+Las manchas duran 14 s y se deshacen en 2,5 s (`STAIN_LIFE`, `STAIN_FADE`). Con la reserva llena se
 recicla la más vieja, y una mancha encima de otra la agranda en lugar de sumarse. Las siluetas
 salen de `tools/gen_gore.py` (`assets/textures/impactos.png`).
 

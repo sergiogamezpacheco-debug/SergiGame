@@ -42,7 +42,6 @@ var _rifle: Node3D
 
 func _build() -> void:
 	accel = 35.0
-	biological = false
 	enemy_name = "Francotirador infernal"
 	max_health = 100.0
 	boost_priority = 3
