@@ -51,6 +51,13 @@ static func effect(id: String) -> String:
 	return def.get("text", "") + ("  " + step if step != "" else "")
 
 
+## Nivel actual y siguiente de una mejora de arma: "nivel 2 → 3 (de 5)", "nivel 5, máximo".
+static func next_level(id: String, weapon: String) -> String:
+	var now := _level(id, weapon)
+	var most := ProgressionCatalog.max_level(_def(id, weapon))
+	return "nivel %d, máximo" % now if now >= most else "nivel %d → %d (de %d)" % [now, now + 1, most]
+
+
 ## Cómo cambia un arma al comprar el siguiente nivel: "Daño: 220 → 233". Al máximo, solo cómo está.
 static func compare(w: Weapon, id: String) -> String:
 	var stat: String = ProgressionCatalog.weapon_upgrade(w.id, id)["stat"]

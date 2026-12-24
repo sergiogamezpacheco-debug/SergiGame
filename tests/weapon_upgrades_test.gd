@@ -56,6 +56,7 @@ func _run() -> void:
 	MainScript.keyboard_debug = false
 	MainScript.level_kind = "test"
 	test_config()
+	test_prices()
 	test_buying()
 	test_stats()
 	test_saving()
@@ -97,14 +98,49 @@ func test_config() -> void:
 	check(specials.size() == WeaponRegistry.ids().size() and sizes.size() >= 3, "Cada arma tiene su modificación especial y no todas tienen los mismos niveles", str(sizes.keys()))
 
 
+# ------------------------------------------------------------------ precios
+
+func test_prices() -> void:
+	var c := WeaponPriceConfig
+	check([c.BASE["damage"], c.BASE["speed"], c.BASE["reload"], c.BASE["effect"], c.BASE["visual"], c.BASE["special"]] == [100, 120, 100, 180, 80, 300], "Precios: las bases de cada categoría son las pedidas")
+	var bad := []
+	for weapon: String in ProgressionCatalog.weapon_upgrades:
+		for id: String in _defs(weapon):
+			var def: Dictionary = _defs(weapon)[id]
+			var prices: Array = def["prices"]
+			if prices.size() != int(def["levels"]) or not c.IMPACT.has(def["stat"]) or not c.WEAPONS.has(weapon):
+				bad.append(weapon + "/" + id)
+			if prices[0] < c.BASE[def["category"]] * 0.5 or prices[0] > c.BASE[def["category"]] * 2.0:
+				bad.append("%s/%s primer nivel %d" % [weapon, id, prices[0]])
+			for i in range(1, prices.size()):
+				var step: float = float(prices[i]) / prices[i - 1]
+				if step < 1.1 or step > 1.4:
+					bad.append("%s/%s sube x%.2f" % [weapon, id, step])
+	check(bad.is_empty(), "Precios: todas las mejoras tienen el suyo, cerca de su base y con subidas suaves", str(bad))
+	var weak := {"category": "damage", "stat": "damage", "mult": 0.05, "levels": 1}
+	var strong := {"category": "damage", "stat": "damage", "mult": 0.1, "levels": 1}
+	check(c.first_price("hojas", strong, 21.0) > c.first_price("hojas", weak, 21.0), "Precios: una mejora más potente cuesta más")
+	check(_defs("katana")["damage"]["prices"][0] > _defs("hojas")["damage"]["prices"][0], "Precios: la misma mejora cuesta distinto según el arma")
+	var faster := {"category": "reload", "stat": "reload_secs", "mult": -0.1}
+	check(is_equal_approx(c.potency(faster, 4.0), sqrt((1.0 / 0.9 - 1.0) / c.REFERENCE_GAIN)), "Precios: en las esperas cuenta lo que se gana en frecuencia")
+	# Una partida con los precios de antes conserva lo comprado y lo pagado.
+	_fresh(500)
+	Progression._d()["weapon_upgrades"] = {"voltaico": {"damage": 2}}
+	Progression._d()["weapon_spent"] = {"voltaico": {"damage": 160}}
+	check(Progression.weapon_upgrade_level("voltaico", "damage") == 2 and Progression.mana() == 500 and Progression.buy_weapon_upgrade("voltaico", "damage")
+		and Progression.mana() == 500 - _defs("voltaico")["damage"]["prices"][2] and Progression.spent_on_weapon("voltaico") == 160 + _defs("voltaico")["damage"]["prices"][2],
+		"Precios: lo comprado antes se conserva y el siguiente nivel usa el precio nuevo")
+
+
 # ------------------------------------------------------------------ compra
 
 func test_buying() -> void:
-	_fresh(59)
-	check(not Progression.buy_weapon_upgrade("minigun", "damage") and Progression.weapon_upgrade_state("minigun", "damage") == "no_mana" and Progression.mana() == 59 and Progression.weapon_level("minigun") == 1,
+	var first: int = _defs("minigun")["damage"]["prices"][0]
+	_fresh(first - 1)
+	check(not Progression.buy_weapon_upgrade("minigun", "damage") and Progression.weapon_upgrade_state("minigun", "damage") == "no_mana" and Progression.mana() == first - 1 and Progression.weapon_level("minigun") == 1,
 		"Sin Maná suficiente no se compra ni cambia nada")
 	Progression.add_mana(41)
-	check(Progression.buy_weapon_upgrade("minigun", "damage") and Progression.mana() == 40 and Progression.weapon_level("minigun") == 2 and Progression.spent_on_weapon("minigun") == 60,
+	check(Progression.buy_weapon_upgrade("minigun", "damage") and Progression.mana() == 40 and Progression.weapon_level("minigun") == 2 and Progression.spent_on_weapon("minigun") == first,
 		"La compra descuenta el precio exacto y sube el nivel del arma")
 	check(Progression.weapon_level("katana") == 1 and Progression.weapon_upgrade_level("katana", "damage") == 0, "Comprar en un arma no toca las demás")
 	check(not Progression.buy_weapon_upgrade("minigun", "no_existe") and not Progression.buy_weapon_upgrade("no_existe", "damage"), "Una mejora o un arma que no existen no se compran")
@@ -217,7 +253,7 @@ func test_saving() -> void:
 	Settings.save_settings()
 	Settings.values.erase("progression")
 	Settings.load_settings()
-	check(Progression.weapon_upgrade_level("katana", "damage") == 2 and Progression.weapon_upgrade_level("cola", "tank") == 1 and Progression.mana() == mana and Progression.spent_on_weapon("katana") == 160,
+	check(Progression.weapon_upgrade_level("katana", "damage") == 2 and Progression.weapon_upgrade_level("cola", "tank") == 1 and Progression.mana() == mana and Progression.spent_on_weapon("katana") == _defs("katana")["damage"]["prices"][0] + _defs("katana")["damage"]["prices"][1],
 		"Las mejoras y el Maná gastado siguen al volver a abrir el juego")
 	check((WeaponRegistry.create("katana") as KatanaInfernal).damage[0] > 42.0 and (WeaponRegistry.create("cola") as BurstCola).tank_shots == 33, "Y su efecto también")
 	Progression.buy_upgrade("health")
@@ -237,7 +273,8 @@ func _btn(root: Node, name: String) -> Button:
 
 func test_menu() -> void:
 	get_tree().root.size = Vector2i(1600, 720)
-	_fresh(160, false)
+	var prices: Array = _defs("voltaico")["damage"]["prices"]
+	_fresh(prices[0] + prices[1], false)
 	MainMenu.scene_changer = func(_p: String) -> void: pass
 	var menu: MainMenu = load("res://menu.tscn").instantiate()
 	get_tree().root.add_child(menu)
@@ -262,11 +299,15 @@ func test_menu() -> void:
 	await _frames(2)
 	var label := menu._detail.find_child("compare_damage", true, false) as Label
 	check(label.text == "Daño: 220 → 233,2", "Pantalla: compara antes y después de comprar", label.text)
+	var card := menu._detail.find_child("card_damage", true, false)
+	var texts := card.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	check(texts.has("Descarga más potente  ·  nivel 0 → 1 (de 5)") and texts.has("Tienes %d" % (prices[0] + prices[1])) and _btn(card, "buy_damage").text == "%d MANÁ" % prices[0],
+		"Pantalla: cada mejora enseña nivel actual, siguiente, precio y Maná disponible", str(texts))
 	check(_btn(menu._detail, "buy_falloff").disabled and _btn(menu._detail, "buy_falloff").text == "BLOQUEADA", "Pantalla: la mejora especial se ve bloqueada")
 	_btn(menu._detail, "buy_damage").pressed.emit()
 	await _frames(3)
 	label = menu._detail.find_child("compare_damage", true, false) as Label
-	check(Progression.mana() == 100 and label.text == "Daño: 233,2 → 246,4" and _btn(menu._detail, "view_upgrades").text.ends_with("NIVEL 2"), "Pantalla: al comprar se actualizan nivel y valores", label.text)
+	check(Progression.mana() == prices[1] and label.text == "Daño: 233,2 → 246,4" and _btn(menu._detail, "view_upgrades").text.ends_with("NIVEL 2"), "Pantalla: al comprar se actualizan nivel y valores", label.text)
 	check(menu._weapons[0].looks != null and menu._weapons[0].looks.stage == 1, "Pantalla: el arma del expositor cambia de aspecto al comprar")
 	_btn(menu._detail, "buy_damage").pressed.emit()
 	await _frames(3)
