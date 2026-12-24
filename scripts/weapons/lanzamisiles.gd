@@ -44,9 +44,13 @@ func _init() -> void:
 	uses_energy = true
 	energy_per_shot = 1.0
 	energy_regen_delay = 0.0
-	energy_regen = 1.0 / reload_secs
+	_derive()
 	shape = [Vector2(-1.0, -0.35), Vector2(0.8, -0.35), Vector2(1.0, -0.15), Vector2(1.0, 0.25), Vector2(0.2, 0.25),
 		Vector2(0.1, 0.6), Vector2(-0.25, 0.6), Vector2(-0.3, 0.25), Vector2(-1.0, 0.25)]
+
+
+func _derive() -> void:
+	energy_regen = 1.0 / reload_secs
 
 
 func has_ammo() -> bool:
@@ -243,7 +247,7 @@ func build_view_model(root: Node3D) -> void:
 
 
 func stats() -> Array:
-	return [["Daño", 1.0, "%d en área de %.0f m, derriba" % [damage, radius]],
-		["Cadencia", 0.06, "1 misil cada %.0f s" % reload_secs],
+	return [["Daño", 1.0, "%d en área de %s m, derriba" % [roundi(damage), num(radius)]],
+		["Cadencia", 0.06, "1 misil cada %s s" % num(reload_secs)],
 		["Guiado", 0.25, "corrige un poco (cono de %d°)" % steer_cone_deg],
 		["Tipo", 0.0, "Explosión: no te hiere, te empuja"]]

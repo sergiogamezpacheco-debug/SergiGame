@@ -1,8 +1,8 @@
 class_name ProgressionCatalog
 ## Qué mejoras existen y qué hacen. Solo definiciones: lo que tiene el jugador está en Progression.
 ##
-## Las del árbol general están en UpgradeConfig (ahí se explica cada campo). Las de armas llegan en la
-## fase 5 con el mismo formato. Por nivel, "add" se suma al valor de base y "mult" lo aumenta en esa
+## Las del árbol general están en UpgradeConfig (ahí se explica cada campo). Las de cada arma, en
+## WeaponUpgradeConfig, con el mismo formato. Por nivel, "add" se suma al valor de base y "mult" lo aumenta en esa
 ## proporción. Una mejora sin "stat" solo guarda su nivel (efectos especiales).
 ## Los identificadores no se cambian una vez publicados: están en las partidas guardadas.
 
@@ -15,7 +15,7 @@ static var upgrades: Dictionary = UpgradeConfig.UPGRADES.merged(AbilityConfig.te
 ## Habilidades: {habilidad: definición}. Se explican en AbilityConfig.
 static var abilities: Dictionary = AbilityConfig.abilities()
 ## Mejoras de cada arma: {arma (id de WeaponRegistry): {mejora: definición}}.
-static var weapon_upgrades := {}
+static var weapon_upgrades: Dictionary = WeaponUpgradeConfig.UPGRADES
 
 
 static func upgrade(id: String) -> Dictionary:
@@ -53,6 +53,15 @@ static func unlocker(id: String) -> String:
 
 static func weapon_upgrade(weapon: String, id: String) -> Dictionary:
 	return weapon_upgrades.get(weapon, {}).get(id, {})
+
+
+## Variables de un arma que cambian sus mejoras.
+static func weapon_stats(weapon: String) -> Array:
+	var out := []
+	for def: Dictionary in weapon_upgrades.get(weapon, {}).values():
+		if def.has("stat") and not def["stat"] in out:
+			out.append(def["stat"])
+	return out
 
 
 ## Nivel máximo: el que se indique o, si no, tantos como precios tenga.

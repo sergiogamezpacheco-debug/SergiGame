@@ -54,12 +54,20 @@ func _init() -> void:
 	description = "Combo fijo de cuatro tajos de fuego que te impulsan hacia delante. Gasta estamina, no munición. Especial: Tajo infernal, una media luna de fuego que atraviesa enemigos."
 	color = Color(1.0, 0.2, 0.08)
 	automatic = false
-	fire_rate = 1.0 / 0.2
+	_derive()
 	has_special = true
 	sound = "katana"
 	kick = 0.07
 	shape = [Vector2(-1.0, 0.05), Vector2(-0.75, -0.08), Vector2(-0.62, -0.3), Vector2(-0.55, -0.08),
 		Vector2(0.75, -0.06), Vector2(1.0, 0.06), Vector2(0.75, 0.08), Vector2(-0.55, 0.12), Vector2(-0.62, 0.3), Vector2(-0.75, 0.12)]
+
+
+func _derive() -> void:
+	fire_rate = 1.0 / swing_gap
+
+
+func look_mounts(_root: Node3D) -> Array[Node3D]:
+	return [_blade]
 
 
 func _stamina_ok(ctrl: WeaponController) -> bool:
@@ -334,8 +342,8 @@ func build_view_model(root: Node3D) -> void:
 
 
 func stats() -> Array:
-	return [["Daño", 0.75, "%d / %d / %d / %d en combo" % [damage[0], damage[1], damage[2], damage[3]]],
-		["Cadencia", 0.8, "4 tajos en ~%.1f s" % (swing_gap * 4.0)],
+	return [["Daño", 0.75, "%d / %d / %d / %d en combo" % damage.map(roundi)],
+		["Cadencia", 0.8, "4 tajos en ~%.2f s" % (swing_gap * 4.0)],
 		["Alcance", reach / 4.0, "%.1f m, arco amplio" % reach],
-		["Estamina", 0.5, "%d por golpe, sin munición" % stamina_cost],
-		["Tajo infernal", 0.8, "especial: media luna de fuego, %d de daño, atraviesa; cada %d s" % [tajo_damage, tajo_cooldown]]]
+		["Estamina", 0.5, "%s por golpe, sin munición" % num(stamina_cost)],
+		["Tajo infernal", 0.8, "especial: media luna de fuego, %d de daño, atraviesa; cada %s s" % [roundi(tajo_damage), num(tajo_cooldown)]]]

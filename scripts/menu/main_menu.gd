@@ -59,6 +59,9 @@ var _cat := "fuego"
 var _list_box: VBoxContainer
 var _detail: VBoxContainer
 var _cat_buttons := {}
+var _weapon_upgrades := false   # la columna derecha enseña las mejoras en vez de la ficha
+var _detail_scroll: ScrollContainer
+var _arsenal_queued := false
 
 
 func _ready() -> void:
@@ -76,6 +79,9 @@ func _ready() -> void:
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(ui)
 	_weapons = WeaponRegistry.create_all()
+	Progression.upgrades_changed.connect(_weapons_changed)
+	Progression.game_reset.connect(_weapons_changed)
+	Progression.mana_changed.connect(func(_t: int, _d: int) -> void: _queue_arsenal())
 	_build_home()
 	_build_levels()
 	_build_character()
@@ -516,7 +522,9 @@ func _build_arsenal() -> void:
 	var dscroll := ScrollContainer.new()
 	dscroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	dscroll.scroll_deadzone = int(u * 0.02)
 	body.add_child(dscroll)
+	_detail_scroll = dscroll
 	_detail = VBoxContainer.new()
 	_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dscroll.add_child(_detail)
@@ -534,10 +542,32 @@ func _set_cat(c: String) -> void:
 
 func select_weapon(i: int) -> void:
 	_selected = i
+	_detail_scroll.scroll_vertical = 0
 	_refresh_arsenal()
 
 
+## Cambia la columna derecha entre la ficha del arma y sus mejoras.
+func show_weapon_upgrades(on: bool) -> void:
+	_weapon_upgrades = on
+	_detail_scroll.scroll_vertical = 0
+	_refresh_arsenal()
+
+
+func _weapons_changed() -> void:
+	for w in _weapons:
+		w.apply_upgrades()
+	_queue_arsenal()
+
+
+## Una compra cambia el Maná y el nivel: se redibuja una sola vez, al final del fotograma.
+func _queue_arsenal() -> void:
+	if current == "arsenal" and not _arsenal_queued:
+		_arsenal_queued = true
+		_refresh_arsenal.call_deferred()
+
+
 func _refresh_arsenal() -> void:
+	_arsenal_queued = false
 	for k in _cat_buttons:
 		(_cat_buttons[k] as Button).set_pressed_no_signal(k == _cat)
 	if _selected >= 0 and _weapons[_selected].category != _cat:
@@ -598,6 +628,18 @@ func _refresh_arsenal() -> void:
 	var w := _weapons[_selected]
 	bg.show_weapon(w)
 	_detail.add_child(UiTheme.title(w.display_name.to_upper(), int(u * 0.048), w.color))
+	var views := HBoxContainer.new()
+	_detail.add_child(views)
+	for t in [[false, "FICHA", "view_stats"], [true, "MEJORAS · NIVEL %d" % Progression.weapon_level(w.id), "view_upgrades"]]:
+		var tb := UiTheme.button(t[1], show_weapon_upgrades.bind(t[0]), Vector2(0, u * 0.085))
+		tb.name = t[2]
+		tb.toggle_mode = true
+		tb.set_pressed_no_signal(t[0] == _weapon_upgrades)
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		views.add_child(tb)
+	if _weapon_upgrades:
+		_detail.add_child(WeaponUpgradesView.new(w, u))
+		return
 	_detail.add_child(_dim(("Arma de fuego" if w.category == "fuego" else "Cuerpo a cuerpo") + "  ·  " + w.description))
 	if WeaponRegistry.locked(w.id):
 		var how := "vence al Samurái infernal en Japón 3 para usarla en la campaña, junto a su habilidad especial (Tajo infernal)." if w.id == "katana" else "vence al Guardián Serpentino en México 3 para usarla en la campaña."

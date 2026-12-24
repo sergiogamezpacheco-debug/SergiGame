@@ -47,13 +47,24 @@ func _init() -> void:
 	description = "Dos cuchillas en los antebrazos, tajos rapidísimos. Especial: lanza sus 4 púas y vuelve a llamarlas."
 	color = Color(1.0, 0.5, 0.1)
 	automatic = false
-	fire_rate = slash_rate
+	_derive()
 	sound = "blade"
 	kick = 0.03
 	dual = true
 	has_special = true
 	shape = [Vector2(-1.0, -0.6), Vector2(-0.1, -0.15), Vector2(-0.1, -0.6), Vector2(1.0, -0.05),
 		Vector2(-0.1, 0.6), Vector2(-0.1, 0.15), Vector2(-1.0, 0.6), Vector2(-0.6, 0.0)]
+
+
+func _derive() -> void:
+	fire_rate = slash_rate
+
+
+func look_mounts(_root: Node3D) -> Array[Node3D]:
+	var out: Array[Node3D] = [_blade_r]
+	if is_instance_valid(_blade_l):
+		out.append(_blade_l)
+	return out
 
 
 func can_fire() -> bool:
@@ -307,7 +318,7 @@ func build_view_model(root: Node3D) -> void:
 
 
 func stats() -> Array:
-	return [["Daño", 0.4, "%d por tajo, alternando hojas" % damage],
-		["Cadencia", 1.0, "%.0f tajos/s" % slash_rate],
-		["Púas", 0.7, "4 × %d al ir y al volver (hasta %.0f m)" % [spike_damage, spike_range]],
-		["Recarga", 0.3, "%.0f s tras recoger las púas" % spike_cooldown]]
+	return [["Daño", 0.4, "%d por tajo, alternando hojas" % roundi(damage)],
+		["Cadencia", 1.0, "%s tajos/s" % num(slash_rate)],
+		["Púas", 0.7, "4 × %d al ir y al volver (hasta %.0f m)" % [roundi(spike_damage), spike_range]],
+		["Recarga", 0.3, "%s s tras recoger las púas" % num(spike_cooldown)]]

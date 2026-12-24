@@ -91,6 +91,12 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" abilities_out.txt; then echo "Hay errores de script"; exit 1; fi
 
+      - name: Pruebas de las mejoras de armas (fase 5)
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/weapon_upgrades_test.tscn 2>&1 | tee weapon_upgrades_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" weapon_upgrades_out.txt; then echo "Hay errores de script"; exit 1; fi
+
       - name: Pruebas de las armas de fuego y cuerpo a cuerpo
         run: |
           godot --headless --path . res://tests/weapons_test.tscn 2>&1 | tee weapons_out.txt

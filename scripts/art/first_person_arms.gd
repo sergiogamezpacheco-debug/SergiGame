@@ -62,6 +62,7 @@ func setup(p: Player) -> void:
 	_build_weapon()
 	player.weapons.fired.connect(_on_fired)
 	player.weapons.weapon_changed.connect(_on_weapon_changed)
+	Progression.upgrades_changed.connect(_on_upgrades_changed)
 	player.jumped.connect(func(_n): _jump_kick = 1.0)
 	_prev_yaw = player.yaw
 	_prev_pitch = player.pitch
@@ -100,10 +101,19 @@ func _build_weapon() -> void:
 	left_weapon_root.add_child(lmodel)
 	model.set_meta("left", lmodel)
 	w.vm = model
-	w.build_view_model(model)
+	w.build_model(model)
+
+
+## Rehace el modelo solo si las mejoras han cambiado su aspecto.
+func _on_upgrades_changed() -> void:
+	var w := player.weapons.weapon()
+	if not is_equal_approx(w.looks.progress if w.looks else 0.0, Progression.weapon_progress(w.id)):
+		_build_weapon()
 
 
 func _on_fired(_i: int) -> void:
+	if player.weapons.weapon().looks:
+		player.weapons.weapon().looks.pulse()
 	recoil = minf(recoil + player.weapons.weapon().kick * 1.6 + 0.04, 0.5)
 
 
@@ -210,3 +220,5 @@ func _process(delta: float) -> void:
 	for i in 3:
 		stamina_lights[i].material_override = _light_on if i < lit else _light_off
 	w.view_model_tick(delta, player.weapons.trigger_held)
+	if w.looks:
+		w.looks.tick(delta)
