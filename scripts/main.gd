@@ -10,6 +10,7 @@ var projectiles: EnemyProjectiles
 var arena: Arena
 ## Solo en los niveles de campaña (Despertar, Fundición, Ciudad condenada).
 var campaign: Campaign
+var mana_drops: ManaDrops
 
 
 func _ready() -> void:
@@ -83,6 +84,9 @@ func _ready() -> void:
 		add_child(campaign)
 		campaign.setup(level, player, arena, hud)
 		hud.combat.show_banner((level as LevelBase).title)
+	mana_drops = ManaDrops.new()
+	add_child(mana_drops)
+	mana_drops.setup(player, arena, level_kind, campaign)
 
 	if edit_layout_on_start:
 		# Se viene de Configuración > Editar distribución táctil: sin tutorial ni enemigos.

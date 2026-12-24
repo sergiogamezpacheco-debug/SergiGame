@@ -73,6 +73,8 @@ func _ready() -> void:
 	_make("sever_metal", 0.28, 1500, 240, 0.6, 11.0, 0.65)   # desmembramiento: metal
 	_make("limb_thud", 0.1, 170, 70, 0.6, 26.0, 0.45)        # una pieza cae al suelo
 	_make("creature_death", 0.45, 260, 70, 0.6, 6.5, 0.7)
+	_make("mana", 0.1, 1050, 1700, 0.02, 20.0, 0.3)          # partícula de Maná recogida
+	_make("mana_break", 0.35, 2600, 500, 0.6, 9.0, 0.6)      # contenedor de Maná roto
 	# Arsenal oficial
 	_make("rail_chain", 0.18, 3200, 900, 0.5, 14.0, 0.5)     # salto del rayo a otro enemigo
 	_make("katana", 0.16, 900, 2600, 0.7, 16.0, 0.55)       # tajo de la katana
