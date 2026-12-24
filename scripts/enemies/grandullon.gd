@@ -84,6 +84,7 @@ var cooldown := 1.0
 var skip_intro := false
 var force_attack := ""                # las pruebas eligen el ataque ("ninguno" = no ataca)
 var last_attack := ""
+var prev_attack := ""
 var phase_flash := 0.0
 var shield_hp := 0.0
 var shield_ready := 0.0               # segundos hasta poder encenderlo otra vez
@@ -568,7 +569,11 @@ func _decide(dist: float, dy: float, dir: Vector3) -> void:
 		opts.append_array(["rafaga", "barrido", "barrido", "misiles"])
 	elif dist < raf_range:
 		opts.append_array(["rafaga", "misiles", "misiles"])
+	# No repite el último ataque; el penúltimo, solo si no hay otra cosa.
 	opts = opts.filter(func(o: String) -> bool: return o != last_attack)
+	var fresh := opts.filter(func(o: String) -> bool: return o != prev_attack)
+	if not fresh.is_empty():
+		opts = fresh
 	if opts.is_empty():
 		cooldown = 0.3
 		return
@@ -576,12 +581,13 @@ func _decide(dist: float, dy: float, dir: Vector3) -> void:
 	if phase > 1 and randf() < (0.6 if phase == 2 else 0.8):
 		# Combinaciones: los misiles te mueven y la minigun te corta la salida, o al revés.
 		combos += 1
-		_queue.assign({"misiles": ["barrido"] if dist < bar_reach - 3.0 and dy < 2.5 else ["rafaga"],
+		_queue.assign({"misiles": ["barrido"] if dist < bar_reach - 3.0 and dy < 2.5 and last_attack != "barrido" else ["rafaga"],
 			"rafaga": ["misiles"], "barrido": ["misiles"], "pisoton": ["barrido"]}[pick])
 	_begin(pick)
 
 
 func _begin(kind: String) -> void:
+	prev_attack = last_attack
 	last_attack = kind
 	attacks_started += 1
 	used[kind] = int(used.get(kind, 0)) + 1
