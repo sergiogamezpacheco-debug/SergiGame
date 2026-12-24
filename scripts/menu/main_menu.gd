@@ -19,6 +19,7 @@ const LEVELS := [
 	{"id": "bestias", "name": "ZONA DE PRUEBAS · BESTIAS", "text": "Enfréntate al Loupoli, al Depredador óseo, al Juggernaut y al Ninja infernal: primero por separado y luego juntos."},
 	{"id": "samurai", "name": "ZONA DE PRUEBAS · SAMURÁI", "text": "La sala del trono de Japón 3: combate directo contra el Samurái infernal. Vencerlo aquí no desbloquea la Katana en la campaña."},
 	{"id": "guardian", "name": "ZONA DE PRUEBAS · GUARDIÁN SERPENTINO", "text": "La caverna del Templo de la Serpiente: combate directo contra el Guardián Serpentino. Aquí ya puedes usar los Brazales Serpiente si los equipas."},
+	{"id": "grandullon", "name": "ZONA DE PRUEBAS · GRANDULLÓN", "text": "La nave de montaje de la fábrica de guerra: combate directo contra el Grandullón. Aquí no da recompensas."},
 	{"id": "test", "name": "SALA DE PRUEBAS", "text": "Sala sencilla para practicar. Los cinco enemigos aparecen primero de uno en uno y luego juntos."},
 ]
 const POSE_NAMES := {"idle": "Reposo", "run": "Carrera", "jump": "Salto", "fall": "Caída", "slide": "Deslizar", "wallrun": "Pared"}
@@ -377,6 +378,8 @@ func _refresh_levels() -> void:
 				rec = "Vencido en la campaña" if WeaponRegistry.samurai_defeated() else "Aún sin vencer en la campaña"
 			elif lv["id"] == "guardian":
 				rec = "Vencido en la campaña" if WeaponRegistry.guardian_defeated() else "En pruebas: todavía no está en la campaña"
+			elif lv["id"] == "grandullon":
+				rec = "En pruebas: todavía no está en la campaña"
 			else:
 				rec = "Mejor oleada: %d" % w if w > 0 else "Sin récord todavía"
 		best.text = rec + ("   ·   último jugado" if last else "")

@@ -36,13 +36,17 @@ func _ready() -> void:
 		["espalda", "calma", false, 0, Vector3(-0.5, 0.35, 1)], ["apuntar", "apuntar", false, 0, side],
 		["misiles", "misiles", false, 2, left], ["escudo", "escudo", true, 0, left], ["escudo_frente", "escudo", true, 0, front],
 		["pisoton", "pisoton", false, 0, front], ["recalentada", "recalentada", false, 5, side], ["rugido", "rugido", false, 0, front],
-		["rodillas", "rodillas", false, 5, left]]:
+		["rodillas", "rodillas", false, 5, left], ["danado", "barrido", false, 0, left]]:
 		m.pose = s[1]
 		m.set_shield(s[2])
 		m.stomp = 1.0 if s[1] == "pisoton" else 0.0
 		m.reload()
 		for i in int(s[3]):
 			m.launch()
+		if s[0] == "danado":
+			for i in 3:
+				m.break_plate(i, Vector3(0, -100, 0))
+			m._update_loose(3.0)
 		m.set_heat(1.0 if s[1] == "recalentada" else 0.0)
 		m.update(0.0, true)
 		en._physics_process(0.0)

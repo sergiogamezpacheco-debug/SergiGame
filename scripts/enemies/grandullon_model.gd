@@ -36,6 +36,7 @@ const BELT_LINKS := 16
 const POSES := {
 	"calma": {"hr": Vector3(0.84, 0.0, -0.3), "hl": Vector3(-0.92, -0.02, -0.12), "gun": Vector2(-0.3, 0.1), "lean": 0.1, "sink": 0.03, "rack": 0.0},
 	"apuntar": {"hr": Vector3(0.74, 0.2, -0.5), "hl": Vector3(-0.86, 0.02, -0.25), "gun": Vector2(0.0, 0.0), "lean": 0.12, "sink": 0.1, "rack": 0.0},
+	"barrido": {"hr": Vector3(0.72, 0.02, -0.55), "hl": Vector3(-0.95, 0.12, -0.05), "gun": Vector2(0.0, 0.0), "lean": 0.2, "sink": 0.2, "rack": 0.0},
 	"misiles": {"hr": Vector3(0.88, 0.0, -0.22), "hl": Vector3(-0.92, 0.1, -0.2), "gun": Vector2(-0.45, -0.1), "lean": 0.24, "sink": 0.16, "rack": 1.0},
 	"escudo": {"hr": Vector3(0.84, 0.06, -0.25), "hl": Vector3(-0.36, 0.45, -0.72), "gun": Vector2(-0.25, -0.05), "lean": 0.16, "sink": 0.12, "rack": 0.0},
 	"escudo_misiles": {"hr": Vector3(0.86, 0.02, -0.22), "hl": Vector3(-0.36, 0.45, -0.72), "gun": Vector2(-0.35, -0.05), "lean": 0.18, "sink": 0.14, "rack": 1.0},
@@ -53,6 +54,7 @@ var walk := 0.0                     # 0 quieto, 1 andando
 var stomp := 0.0                    # 0-1: pierna derecha levantada
 var spin := 0.0                     # vueltas por segundo de los cañones
 var recoil := 0.0
+var jerk := 0.0                     # sacudida al recibir daño, 0-1
 var shield_on := false
 var shield_power := 1.0             # brillo del escudo (baja cuando está dañado)
 var missiles_left := 5
@@ -67,6 +69,8 @@ var muzzle: Node3D
 var rack: Node3D
 var shield: MeshInstance3D
 var missiles: Array[Node3D] = []
+var cables: Array[Node3D] = []       # cables que asoman donde ha saltado una placa
+var plates: Array[Node3D] = []       # [pecho, antebrazo derecho, hombrera izquierda]
 var eyes: StandardMaterial3D
 var hot: StandardMaterial3D
 var emitter: StandardMaterial3D
@@ -84,6 +88,7 @@ var _belt: MultiMesh
 var _shield_mat: ShaderMaterial
 var _shield_k := 0.0
 var _hit_t := 1.0
+var _loose: Array = []               # placas en el aire: [nodo, velocidad, giro, tiempo]
 var _cur := {}
 var _rack_rest := Vector3(-0.52, 1.4, 0.36)
 
@@ -154,6 +159,25 @@ func _pivot(p: Vector3, parent: Node3D = null) -> Node3D:
 	return _enemy.add_pivot(p, parent if parent else self)
 
 
+## Placa de blindaje que puede saltar (ver break_plate).
+func _plate(parent: Node3D) -> Node3D:
+	var n := _pivot(Vector3.ZERO, parent)
+	plates.append(n)
+	return n
+
+
+## Manojo de cables bajo una placa: no se ve hasta que la placa salta. yaw: hacia dónde da.
+func _cables(parent: Node3D, at: Vector3, yaw: float) -> void:
+	var n := _pivot(at, parent)
+	n.rotation.y = yaw
+	n.visible = false
+	for k in 5:
+		var c: Color = [RUST, YELLOW, Color(0.7, 0.08, 0.06), TEAL, YELLOW][k]
+		_put(n, Enemy.cylinder(0.016, 0.016, 0.26 - (k % 2) * 0.06, 5), Vector3((k - 2) * 0.062, (k % 3) * 0.03 - 0.03, 0), c, Vector3(0.2 - k * 0.1, 0, (k - 2) * 0.22))
+	_put(n, LowPoly.block(Vector3(0.12, 0.05, 0.03), 0.01), Vector3(0.05, -0.05, 0.0), Color.WHITE, Vector3.ZERO, emitter)
+	cables.append(n)
+
+
 func _build_legs() -> void:
 	var LP := LowPoly
 	for sx: float in [1.0, -1.0]:
@@ -193,7 +217,8 @@ func _build_torso() -> void:
 	_put(torso, LP.loft([[0.0, 0.2, 0.06], [0.2, 0.25, 0.08], [0.46, 0.24, 0.09]], 0.05), Vector3(0, 0.02, -0.27), NAVY)
 	# pecho: bloque ancho que se abre hacia los hombros
 	_put(torso, LP.loft([[0.42, 0.4, 0.28], [0.62, 0.54, 0.36], [0.86, 0.6, 0.36], [1.02, 0.42, 0.28]], 0.14), Vector3.ZERO, NAVY)
-	_put(torso, LP.loft([[0.5, 0.26, 0.05], [0.66, 0.36, 0.08], [0.86, 0.33, 0.07]], 0.05), Vector3(0, 0, -0.36), TEAL)
+	_put(_plate(torso), LP.loft([[0.5, 0.26, 0.05], [0.66, 0.36, 0.08], [0.86, 0.33, 0.07]], 0.05), Vector3(0, 0, -0.36), TEAL)
+	_cables(torso, Vector3(0, 0.68, -0.365), 0.0)
 	_put(torso, LP.block(Vector3(0.52, 0.07, 0.1), 0.03, 0.9), Vector3(0, 0.89, -0.36), NAVY)
 	for sx: float in [1.0, -1.0]:
 		_put(torso, LP.block(Vector3(0.07, 0.5, 0.06), 0.015), Vector3(sx * 0.29, 0.68, -0.43), SUIT, Vector3(0.05, 0, sx * -0.12))
@@ -248,15 +273,21 @@ func _build_arms() -> void:
 		for k in 3:
 			_put(up, LP.block(Vector3(0.36 - k * 0.02, 0.055, 0.37 - k * 0.02), 0.08), Vector3(0, -0.24 - k * 0.09, 0), NAVY_D)
 		# hombrera grande: parte alta clara, faja azul verdosa y borde óxido
-		_put(up, LP.loft([[-0.2, 0.09, 0.2], [0.0, 0.17, 0.27], [0.18, 0.15, 0.22], [0.27, 0.07, 0.12]], 0.09), Vector3(sx * 0.11, 0.02, 0), PALE, Vector3(0, 0, sx * 0.16))
-		_put(up, LP.loft([[-0.12, 0.05, 0.21], [0.1, 0.06, 0.24]], 0.03), Vector3(sx * 0.255, 0.02, 0), TEAL, Vector3(0, 0, sx * 0.16))
-		_put(up, LP.block(Vector3(0.22, 0.07, 0.46), 0.05), Vector3(sx * 0.15, -0.2, 0), RUST, Vector3(0, 0, sx * 0.16))
+		var pad := up if sx > 0.0 else _plate(up)
+		if sx < 0.0:
+			_cables(up, Vector3(sx * 0.18, -0.04, 0), PI / 2.0)
+		_put(pad, LP.loft([[-0.2, 0.09, 0.2], [0.0, 0.17, 0.27], [0.18, 0.15, 0.22], [0.27, 0.07, 0.12]], 0.09), Vector3(sx * 0.11, 0.02, 0), PALE, Vector3(0, 0, sx * 0.16))
+		_put(pad, LP.loft([[-0.12, 0.05, 0.21], [0.1, 0.06, 0.24]], 0.03), Vector3(sx * 0.255, 0.02, 0), TEAL, Vector3(0, 0, sx * 0.16))
+		_put(pad, LP.block(Vector3(0.22, 0.07, 0.46), 0.05), Vector3(sx * 0.15, -0.2, 0), RUST, Vector3(0, 0, sx * 0.16))
 		_put(fo, LP.loft([[-FORE + 0.06, 0.13, 0.13], [-0.18, 0.18, 0.18], [0.04, 0.15, 0.15]], 0.06), Vector3.ZERO, SUIT)
 		for k in 2:
 			_put(fo, LP.block(Vector3(0.39, 0.06, 0.39), 0.08), Vector3(0, -0.12 - k * 0.17, 0), NAVY_D)
-		_put(fo, LP.loft([[-0.4, 0.06, 0.13], [-0.16, 0.08, 0.2], [0.06, 0.06, 0.14]], 0.05), Vector3(sx * 0.15, 0, 0), PALE)
-		_put(fo, LP.loft([[-0.42, 0.04, 0.15], [-0.28, 0.06, 0.18]], 0.03), Vector3(sx * 0.19, 0, 0), TEAL)
-		_put(fo, LP.block(Vector3(0.04, 0.05, 0.1), 0.01), Vector3(sx * 0.235, -0.1, 0), YELLOW)
+		var cover := _plate(fo) if sx > 0.0 else fo
+		if sx > 0.0:
+			_cables(fo, Vector3(sx * 0.17, -0.18, 0), PI / 2.0)
+		_put(cover, LP.loft([[-0.4, 0.06, 0.13], [-0.16, 0.08, 0.2], [0.06, 0.06, 0.14]], 0.05), Vector3(sx * 0.15, 0, 0), PALE)
+		_put(cover, LP.loft([[-0.42, 0.04, 0.15], [-0.28, 0.06, 0.18]], 0.03), Vector3(sx * 0.19, 0, 0), TEAL)
+		_put(cover, LP.block(Vector3(0.04, 0.05, 0.1), 0.01), Vector3(sx * 0.235, -0.1, 0), YELLOW)
 		_upper.append(up)
 		_fore.append(fo)
 		# Mano: palma arriba del puño y dedos cerrados. Eje del agarre a lo largo de Z.
@@ -442,6 +473,39 @@ func reload() -> void:
 		m.visible = true
 
 
+## Repone un misil (el último que salió).
+func reload_one() -> void:
+	if missiles_left < 5:
+		missiles_left += 1
+		missiles[5 - missiles_left].visible = true
+
+
+## Salta una placa de blindaje y deja los cables al aire. Devuelve dónde estaba.
+func break_plate(i: int, push: Vector3) -> Vector3:
+	var n := plates[i]
+	var hole := cables[i]
+	hole.visible = true
+	if n.top_level:
+		return hole.global_position
+	var xf := n.global_transform
+	n.top_level = true
+	n.global_transform = xf
+	_loose.append([n, push, Vector3(3.0, 2.0, 4.0), 2.5])
+	return hole.global_position
+
+
+func _update_loose(delta: float) -> void:
+	for l: Array in _loose.duplicate():
+		var n: Node3D = l[0]
+		l[1] = (l[1] as Vector3) - Vector3(0, 20.0, 0) * delta
+		l[3] = float(l[3]) - delta
+		n.global_position += (l[1] as Vector3) * delta
+		n.global_basis = Basis.from_euler((l[2] as Vector3) * delta) * n.global_basis
+		if float(l[3]) <= 0.0:
+			n.visible = false
+			_loose.erase(l)
+
+
 ## Calor de la boca de la minigun, de 0 a 1.
 func set_heat(k: float) -> void:
 	_enemy.set_glow(hot, Color(0.03, 0.025, 0.02).lerp(HOT_GLOW * 3.5, k))
@@ -467,11 +531,12 @@ func update(delta: float, snap := false) -> void:
 		_shins[i].rotation.x = -bend * 2.0 - maxf(-s, 0.0) * 0.5 - up * 1.0
 		_feet[i].rotation.x = bend - s * 0.42 + maxf(-s, 0.0) * 0.5 - up * 0.1
 		_feet[i].rotation.z = -_legs[i].rotation.z
-	torso.rotation = Vector3(-float(_cur["lean"]), sw * 0.07, sw * 0.035)
-	head.rotation.x = float(_cur["lean"]) * 0.7
+	jerk = move_toward(jerk, 0.0, delta * 4.0)
+	var level: float = _cur["lean"] - jerk * 0.16
+	torso.rotation = Vector3(-level, sw * 0.07, sw * 0.035)
+	head.rotation.x = level * 0.7 + jerk * 0.25
 	# Manos y armas. El arma y el escudo compensan la inclinación del torso.
 	recoil = move_toward(recoil, 0.0, delta * 0.6)
-	var level: float = _cur["lean"]
 	var g: Vector2 = _cur["gun"]
 	hand_r.position = _cur["hr"] + Vector3(0, sw * 0.02, recoil - sw * 0.05)
 	hand_r.rotation = Vector3(level + g.x + aim.x, g.y + aim.y, 0)
@@ -485,6 +550,8 @@ func update(delta: float, snap := false) -> void:
 	rack.rotation.x = level * 0.6 + 0.35 * r
 	_lid.rotation.x = 1.9 * r
 	_update_belt()
+	if not _loose.is_empty():
+		_update_loose(delta)
 	# Escudo: se despliega desde el centro.
 	_shield_k = float(shield_on) if snap else move_toward(_shield_k, 1.0 if shield_on else 0.0, delta * 5.0)
 	_hit_t = minf(_hit_t + delta * 2.2, 1.0)

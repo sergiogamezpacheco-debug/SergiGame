@@ -30,7 +30,7 @@ func _ready() -> void:
 		Arena.wave_list = Arena.TRIAL_WAVES
 		if level_kind == "bestias":
 			Arena.wave_list = Arena.BEAST_WAVES
-	elif is_campaign() or level_kind in ["samurai", "guardian"]:
+	elif is_campaign() or level_kind in ["samurai", "guardian", "grandullon"]:
 		level = create_campaign_level(level_kind)
 		Arena.spawn_list = []
 		Enemy.doorways = []
@@ -119,7 +119,7 @@ static var auto_start_combat := true
 ## "foundry" (mapa de la Fase 6), "test" (sala de pruebas, la usan las pruebas automáticas),
 ## "bestias" (sala de pruebas con oleadas de Loupoli, Depredador óseo y Juggernaut),
 ## "samurai" (zona de pruebas del jefe: la sala del trono del nivel 5), "guardian" (zona de pruebas del
-## Guardián Serpentino: la caverna de México 3)
+## Guardián Serpentino: la caverna de México 3), "grandullon" (la nave de montaje de la fábrica)
 ## o un nivel de campaña: "nivel1" Despertar, "nivel2" Fundición, "nivel3" La fábrica de guerra,
 ## "nivel4" El camino de los mil ninjas, "japon2" La capital caída, "nivel5" El templo
 ## del Samurái, "nivel6" La jungla maldita, "nivel7" La ciudadela de obsidiana, "mexico3" El templo
@@ -153,6 +153,11 @@ static func create_campaign_level(id: String) -> LevelBase:
 		"guardian":
 			# Zona de pruebas del Guardián Serpentino: solo el corazón del templo.
 			var lv := LevelSerpiente.new()
+			lv.arena_only = true
+			return lv
+		"grandullon":
+			# Zona de pruebas del Grandullón: solo la nave de montaje de la fábrica.
+			var lv := LevelFabrica.new()
 			lv.arena_only = true
 			return lv
 	return LevelDespertar.new()
