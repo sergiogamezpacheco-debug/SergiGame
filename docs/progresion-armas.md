@@ -8,15 +8,15 @@ precios se calculan en `weapon_price_config.gd` ([tabla completa](precios-armas.
 
 | Arma | Daño | Velocidad | Recarga | Efectos | Especial (requisito) | Niveles | Maná |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Cañón voltaico | daño | - | batería | alcance del salto | cada salto conserva más daño (Samurái) | 14 | 3095 |
-| Katana infernal | combo | entre golpes | Tajo infernal | estamina, rastro de fuego | daño del Tajo (Samurái) | 19 | 3655 |
-| Lanzamisiles | explosión | - | misil | radio, aturdimiento | corrección del vuelo (Guardián) | 15 | 3150 |
-| Minigun doble | bala | cadencia máxima | enfriamiento | fuego seguido | menos dispersión (Samurái) | 17 | 3160 |
-| Burst Cola | bola | cadencia | depósito | capacidad, radio de la espuma | presión del reventón (Guardián) | 18 | 2925 |
-| Matadora | proyectil, sierra | escopeta | arranque de la sierra | alcance de la sierra | mordiscos por segundo (Guardián) | 18 | 2775 |
-| Infierno líquido | inicial | - | presión | duración, alcance | daño a blindados (Samurái) | 15 | 2640 |
-| Hojas gemelas | tajo, púas | tajos | púas | alcance de las púas | amplitud del tajo (Guardián) | 19 | 2725 |
-| Brazales Serpiente | mordisco | mordiscos | no tiene | robo de vida, veneno | duración del veneno (Guardián) | 16 | 3460 |
+| Cañón voltaico | daño | - | batería | alcance del salto | cada salto conserva más daño (Samurái) | 14 | 2825 |
+| Katana infernal | combo | entre golpes | Tajo infernal | estamina, rastro de fuego | daño del Tajo (Samurái) | 19 | 2900 |
+| Lanzamisiles | explosión | - | misil | radio, aturdimiento | corrección del vuelo (Guardián) | 15 | 2800 |
+| Minigun doble | bala | cadencia máxima | enfriamiento | fuego seguido | menos dispersión (Samurái) | 17 | 2250 |
+| Burst Cola | bola | cadencia | depósito | capacidad, radio de la espuma | presión del reventón (Guardián) | 18 | 2410 |
+| Matadora | proyectil, sierra | escopeta | arranque de la sierra | alcance de la sierra | mordiscos por segundo (Guardián) | 18 | 2650 |
+| Infierno líquido | inicial | - | presión | duración, alcance | daño a blindados (Samurái) | 15 | 1800 |
+| Hojas gemelas | tajo, púas | tajos | púas | alcance de las púas | amplitud del tajo (Guardián) | 19 | 2025 |
+| Brazales Serpiente | mordisco | mordiscos | no tiene | robo de vida, veneno | duración del veneno (Guardián) | 16 | 2940 |
 
 El nivel del arma es 1 más los niveles comprados. Una arma bloqueada en la campaña también se puede mejorar.
 Se ajustan solo variables que el arma ya tenía: ninguna mejora añade ataques. Se conservan el combo de cuatro golpes,
@@ -71,3 +71,8 @@ son los mismos.
 | Matadora, motosierra | 12,0 | 13,8 | | |
 
 La ficha del arma muestra la cadencia nominal (24 en la Minigun), algo mayor que la real.
+
+## Robo de vida de los Brazales (v0.32.3)
+
+El arma roba el 5 % del daño (antes, el 10 %) y Sed de sangre suma 1 punto por nivel: 5, 6, 7 y 8 %. El tope de 50 de
+vida adicional es el mismo. Con el 10 % se sobrevivía sin esquivar y sin haber gastado Maná.

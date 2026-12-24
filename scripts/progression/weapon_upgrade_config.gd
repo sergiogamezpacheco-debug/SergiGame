@@ -200,7 +200,7 @@ const UPGRADES := {
 		"speed": {"name": "Mordisco veloz", "text": "Más mordiscos por segundo.",
 			"category": "speed", "stat": "bite_rate", "mult": 0.04, "levels": 3},
 		"steal": {"name": "Sed de sangre", "text": "Robas una parte mayor del daño. El tope de vida adicional no cambia.",
-			"category": "effect", "stat": "steal", "add": 0.02, "levels": 3},
+			"category": "effect", "stat": "steal", "add": 0.01, "levels": 3},
 		"poison": {"name": "Veneno concentrado", "text": "El veneno hace más daño.",
 			"category": "effect", "stat": "poison_dps", "add": 1.5, "levels": 4},
 		"venom": {"name": "Veneno del Guardián", "text": "El veneno dura más.",

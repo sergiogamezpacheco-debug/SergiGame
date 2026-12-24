@@ -12,7 +12,7 @@ var damage := 17.0
 var reach := 2.8
 var arc_deg := 90.0
 var bite_rate := 8.0
-var steal := 0.1              # parte del daño que pasa a vida adicional
+var steal := 0.05             # parte del daño que pasa a vida adicional
 var poison_dps := 14.0
 var poison_time := 3.0
 
