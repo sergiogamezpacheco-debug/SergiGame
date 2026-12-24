@@ -1216,12 +1216,7 @@ func _on_death() -> void:
 	_drip.amount = 24
 	Sfx.play("guard_roar", 0.45, 4.0)
 	# Recompensa: solo al vencerlo en la campaña (no en la zona de pruebas).
-	if WeaponRegistry.in_campaign() and not WeaponRegistry.guardian_defeated():
-		var st := get_node_or_null("/root/Settings")
-		if st:
-			st.set_value("guardian_defeated", true)
-			st.save_settings()
-			unlocked_brazales = true
+	unlocked_brazales = Progression.defeat_boss("guardian")
 
 
 ## Cae de rodillas, el veneno se le escapa por las grietas y se desploma hacia delante.

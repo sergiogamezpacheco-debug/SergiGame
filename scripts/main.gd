@@ -11,6 +11,8 @@ var arena: Arena
 ## Solo en los niveles de campaña (Despertar, Fundición, Ciudad condenada).
 var campaign: Campaign
 var mana_drops: ManaDrops
+## Secretos sin descubrir. Solo en los niveles de campaña.
+var secrets: SecretSpots
 var abilities: AbilityRunner
 
 
@@ -93,6 +95,10 @@ func _ready() -> void:
 	mana_drops = ManaDrops.new()
 	add_child(mana_drops)
 	mana_drops.setup(player, arena, level_kind, campaign)
+	if campaign:
+		secrets = SecretSpots.new()
+		add_child(secrets)
+		secrets.setup(level_kind)
 
 	if edit_layout_on_start:
 		# Se viene de Configuración > Editar distribución táctil: sin tutorial ni enemigos.

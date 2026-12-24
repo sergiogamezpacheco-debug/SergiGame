@@ -34,8 +34,6 @@ const BOSSES := {
 	"samurai": "al Samurái Infernal (Japón 3)",
 	"guardian": "al Guardián Serpentino (México 3)",
 }
-## Secretos que abren mejoras: {id: "cómo se nombra"}. Los pondrá la fase 6.
-const SECRETS := {}
 
 const UPGRADES := {
 	# --- Resistencia y supervivencia

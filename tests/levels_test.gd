@@ -63,6 +63,7 @@ func _run() -> void:
 	get_tree().root.size = Vector2i(1280, 720)
 	var settings = get_node("/root/Settings")
 	settings.reset_all()
+	Progression.new_game()
 	settings.values["tutorial_done"] = true
 	MainScript.auto_start_combat = false
 	MainScript.keyboard_debug = false
@@ -236,13 +237,39 @@ func test_route(id: String) -> void:
 
 
 func test_alt_routes(id: String) -> void:
-	for ar: Dictionary in level.alt_routes:
+	var easy: Array = RewardConfig.secrets.get(id, []).filter(func(d: Dictionary) -> bool: return Progression.has("secrets", d["id"]))
+	check(easy.is_empty(), id + ": el recorrido principal no pasa por encima de ningún secreto", str(easy.map(func(d: Dictionary) -> String: return d["id"])))
+	for i in level.alt_routes.size():
+		var ar: Dictionary = level.alt_routes[i]
 		campaign.reset()
 		await _place(ar["start"], ar.get("yaw", 0.0))
 		var r := await _drive(ar["points"])
 		var y_ok := player.global_position.y >= float(ar.get("min_y", -100.0))
 		check(r["ok"] and r["reached"] == (ar["points"] as Array).size() and y_ok, id + ": ruta alternativa: " + ar["name"],
 			"%d/%d puntos, final en %s" % [r["reached"], (ar["points"] as Array).size(), str(player.global_position).substr(0, 40)])
+		await _check_secrets(id, i, ar)
+
+
+## Los secretos de esta ruta se alcanzan: los de zona ya se han descubierto al recorrerla y los
+## destructibles se ven desde el punto más cercano de la ruta.
+func _check_secrets(id: String, route: int, ar: Dictionary) -> void:
+	for def: Dictionary in RewardConfig.secrets.get(id, []):
+		if def["route"] != route:
+			continue
+		var name: String = id + ": secreto al alcance: " + def["name"]
+		if def["kind"] != "destructible":
+			check(Progression.has("secrets", def["id"]), name)
+			continue
+		var pos: Vector3 = def["pos"]
+		var from := Vector3.INF
+		for wp: Dictionary in ar["points"]:
+			var p := Vector3(wp["p"].x, pos.y + 1.5, wp["p"].z)
+			if p.distance_to(pos) < from.distance_to(pos):
+				from = p
+		await _frames(1)
+		var q := PhysicsRayQueryParameters3D.create(from, pos + Vector3(0, 0.8, 0), 1)
+		var hit := level.get_world_3d().direct_space_state.intersect_ray(q)
+		check(from.distance_to(pos) < 5.0 and hit.get("collider") is ManaContainer, name, "a %.1f m" % from.distance_to(pos))
 
 
 func test_wallruns(id: String) -> void:

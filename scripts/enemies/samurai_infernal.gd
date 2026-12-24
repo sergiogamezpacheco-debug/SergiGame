@@ -1409,12 +1409,7 @@ func _on_death() -> void:
 	_attackers.clear()
 	Sfx.play("samurai_roar", 0.5, 4.0)
 	# Recompensa: solo al vencerlo en la campaña (no en la zona de pruebas).
-	if WeaponRegistry.in_campaign() and not WeaponRegistry.samurai_defeated():
-		var st := get_node_or_null("/root/Settings")
-		if st:
-			st.set_value("samurai_defeated", true)
-			st.save_settings()
-			unlocked_katana = true
+	unlocked_katana = Progression.defeat_boss("samurai")
 	if _env and not _env_from.is_empty():
 		var tw := create_tween()
 		tw.tween_property(_env, "fog_density", float(_env_from["dens"]), 3.0)
