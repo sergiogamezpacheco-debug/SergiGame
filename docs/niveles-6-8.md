@@ -30,13 +30,13 @@ Sergio); los niveles 6-8 abren la zona azteca y preparan la llegada del segundo 
 - **B. La línea de ensamblaje:** cadenas con cuerpos de Condenados a medio montar (el ejército de máquinas), prensas, grúa y cintas.
 - **C. La fundición:** suelo de lava con una pasarela fija y, como atajo, islotes unidos por **4 plataformas móviles**.
 - **D. Los hornos:** hornos gigantes, canal de metal fundido con puentes, calderas y prensas.
-- **E. El Proyecto Grandullón:** en una cuna de montaje, el Juggernaut gigante (×5) a medio terminar, sin vida ni colisión de enemigo, junto al soporte de su minigun de doble cañón. Rótulos: "PROYECTO GRANDULLÓN · UNIDAD 10 · ENSAMBLAJE 87 %".
+- **E. El Proyecto Grandullón:** en una cuna de montaje, el modelo del jefe Grandullón a tamaño gigante (×7), quieto, sin vida ni colisión de enemigo. Desde la v0.33.1 el nivel no tiene rótulos con texto.
 
 ## Piezas nuevas (`scripts/levels/aztec_props.gd`, LevelAztec)
 - **Arquitectura:** pirámides escalonadas (la pendiente de los cuerpos coincide con la escalera, así que no hay escalones que bloqueen), templos de cima, muros tallados con glifos y almenas, cabezas de serpiente, columnas, estelas e ídolos.
 - **Ciudadela:** torres de obsidiana, puentes de piedra y la puerta de losas que se hunden.
 - **Jungla:** árboles gigantes con raíces y lianas, helechos, raíces sobre ruinas, templos derruidos y cuevas.
-- **Fábrica:** trampas de púas con aviso rojo, plataformas móviles que llevan al jugador, máquinas expuestas (cuerpos de enemigos sin IA, en metal de imprimación) y rótulos 3D.
+- **Fábrica:** trampas de púas con aviso rojo, plataformas móviles que llevan al jugador, máquinas expuestas (cuerpos de enemigos sin IA; el Grandullón, con sus colores).
 
 ## Enemigos
 Solo los que ya existían. No hay ninjas (Sergio los quiere solo en los niveles 3-5) ni

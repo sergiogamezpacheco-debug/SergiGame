@@ -435,8 +435,8 @@ func _add_mover(a: Vector3, b: Vector3, size: Vector3, period: float, offset: fl
 
 
 ## Máquina de guerra sin vida (sin IA ni colisión): el cuerpo de un enemigo a escala, en una
-## cuna de montaje. Para la fábrica del nivel 8.
-func machine_display(kind: String, p: Vector3, yaw := 0.0, scale := 1.0) -> Node3D:
+## cuna de montaje. Para la fábrica del nivel 8. painted: con sus colores, no en imprimación.
+func machine_display(kind: String, p: Vector3, yaw := 0.0, scale := 1.0, painted := false) -> Node3D:
 	var e: Enemy = Arena.create_enemy(kind)
 	e.visual = Node3D.new()
 	e._build()
@@ -445,7 +445,9 @@ func machine_display(kind: String, p: Vector3, yaw := 0.0, scale := 1.0) -> Node
 	# Sin pintar todavía: las piezas que no brillan quedan en metal de imprimación (gris
 	# claro), así la máquina se distingue en la penumbra de la fábrica.
 	var primer := Art.plate(Color(0.42, 0.4, 0.38), 0.6, 0.45)
-	var stack: Array[Node] = [v]
+	var stack: Array[Node] = []
+	if not painted:
+		stack.append(v)
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
 		stack.append_array(n.get_children())
@@ -505,19 +507,3 @@ func stone_gate(c: Vector3, width := 12.0, height := 10.0, yaw := 0.0) -> void:
 		body.add_child(cs)
 		leaf.add_child(body)
 		gate_part(leaf, Vector3(0, -height - 0.3, 0))
-
-
-## Rótulo luminoso de la fábrica (texto 3D que se lee de lejos).
-func factory_label(text: String, p: Vector3, yaw := 0.0, size := 1.0, color := Color(1.0, 0.25, 0.1)) -> void:
-	var l := Label3D.new()
-	l.text = text
-	l.font_size = 96
-	l.pixel_size = 0.02 * size
-	l.modulate = color
-	l.outline_size = 12
-	l.outline_modulate = Color(0.05, 0.0, 0.0)
-	l.shaded = false
-	l.double_sided = false
-	l.transform = Kit.at(p, yaw)
-	add_child(l)
-	glow_light(p + Basis.from_euler(Vector3(0, deg_to_rad(yaw), 0)).z * 2.0, color, 8.0 * size, 0.8)
