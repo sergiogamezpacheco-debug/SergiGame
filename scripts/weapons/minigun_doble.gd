@@ -46,6 +46,10 @@ func _init() -> void:
 		Vector2(-0.2, 0.2), Vector2(-0.3, 0.45), Vector2(-1.0, 0.45)]
 
 
+func base_rate() -> float:
+	return lerpf(min_rate, original("max_rate"), spin)
+
+
 func can_fire() -> bool:
 	return not overheated and spin >= 0.3
 

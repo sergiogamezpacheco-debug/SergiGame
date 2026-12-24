@@ -27,6 +27,9 @@ var weapons: Array[Weapon] = []
 var current := 0
 var trigger_held := false
 var shots_fired := 0
+## Espera hasta el próximo disparo. En el paso en que se cumple puede quedar algo por debajo de 0: es el
+## tiempo que sobra, y se descuenta de la espera siguiente para no perder cadencia. Si no se dispara en
+## ese paso, se olvida.
 var cooldown := 0.0
 var buffered_press := 0.0
 var damage_dealt := 0.0
@@ -146,7 +149,9 @@ func _physics_process(delta: float) -> void:
 
 
 func tick(delta: float) -> void:
-	cooldown = maxf(cooldown - delta, 0.0)
+	cooldown = cooldown - delta if cooldown > 0.0 else 0.0
+	if absf(cooldown) < 0.00001:
+		cooldown = 0.0
 	for i in weapons.size():
 		weapons[i].ammo_tick(delta, i == current)
 		weapons[i].tick(self, delta, trigger_held, i == current)
@@ -166,7 +171,7 @@ func tick(delta: float) -> void:
 
 func _fire() -> void:
 	var w := weapon()
-	cooldown += 1.0 / w.fire_rate
+	cooldown += w.fire_interval()
 	shots_fired += 1
 	if camera and is_inside_tree():
 		w.fire(self)

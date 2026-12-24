@@ -48,6 +48,10 @@ func _derive() -> void:
 	fire_rate = bite_rate
 
 
+func base_rate() -> float:
+	return original("bite_rate")
+
+
 func look_mounts(_root: Node3D) -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	for s: Dictionary in _snakes.values():
@@ -85,8 +89,8 @@ func fire(ctrl: WeaponController) -> void:
 
 func tick(ctrl: WeaponController, delta: float, held: bool, cur: bool) -> void:
 	_since += delta
-	if cur and held and ctrl.cooldown <= 0.0 and _since >= 1.0 / bite_rate:
-		ctrl.cooldown += 1.0 / bite_rate
+	if cur and held and ctrl.cooldown <= 0.0 and _since + delta >= fire_interval():
+		ctrl.cooldown += fire_interval()
 		ctrl.shots_fired += 1
 		fire(ctrl)
 		Sfx.play(sound, 1.0 + (0.12 if _side > 0.0 else 0.0))
