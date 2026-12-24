@@ -33,7 +33,7 @@ static func effect(id: String) -> String:
 	var def := ProgressionCatalog.upgrade(id)
 	var step := ""
 	if def.has("mult"):
-		step = "+%d %%" % roundi(float(def["mult"]) * 100.0)
+		step = "%+d %%" % roundi(float(def["mult"]) * 100.0)
 	elif def.has("add"):
 		match def["stat"]:
 			"damage_reduction": step = "-%d %%" % roundi(float(def["add"]) * 100.0)

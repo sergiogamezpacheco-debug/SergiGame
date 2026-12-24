@@ -7,6 +7,8 @@ extends Control
 var player: Player
 var anchor_control: JumpSlideButton
 var arena: Arena
+## Barras que hay justo encima de la de vida (la de energía, si se llevan habilidades).
+var rows_above := 0
 var _hurt := 0.0
 var _hurt_dirs: Array = []      # [ángulo, vida]
 var _banner := ""
@@ -183,7 +185,7 @@ func _draw_bonus_health(at: Vector2, bw: float, bh: float, s: Vector2, u: float)
 	var w := bw * Player.BONUS_HEALTH_MAX / player.health_max
 	var p := at + Vector2(bw + u * 0.008, 0)
 	if p.x + w > s.x - u * 0.01:
-		p = at - Vector2(0, bh + u * 0.008)
+		p = at - Vector2(0, (bh + u * 0.012) * (rows_above + 1))
 	var k := clampf(player.bonus_health / Player.BONUS_HEALTH_MAX, 0.0, 1.0)
 	draw_rect(Rect2(p, Vector2(w, bh)), Color(0.02, 0.1, 0.0, 0.6))
 	draw_rect(Rect2(p, Vector2(w * k, bh)), Color(0.35, 0.9, 0.0))

@@ -19,6 +19,10 @@ const FLY_MAX := 0.8
 const SOUND_GAP := 0.055             # segundos entre sonidos: muchas a la vez no saturan las voces
 const FLOATS := 16                   # números por partícula en el búfer: matriz (12) y color (4)
 
+var colors := COLORS
+## Tope de partículas a la vez, en parte de MAX_ORBS.
+var pool_share := 1.0
+
 ## Color de la última recogida (lo usa el contador).
 static var last_color: Color = COLORS[0]
 
@@ -80,6 +84,10 @@ func _crystal() -> ArrayMesh:
 	return st.commit()
 
 
+func _most() -> int:
+	return int(MAX_ORBS[_level()] * pool_share)
+
+
 func _level() -> int:
 	return clampi(int(Settings.get_value("effects_level")), 0, 2)
 
@@ -90,7 +98,7 @@ func burst(at: Vector3, amount: int, big := false) -> void:
 		return
 	var lv := _level()
 	var want := mini(amount, roundi(MAX_BURST[lv] * (BOSS_BURST if big else 1.0)))
-	var n := mini(want, MAX_ORBS[lv] - count)
+	var n := mini(want, _most() - count)
 	if n <= 0:
 		# Reserva llena: se reparte entre las que ya están en el aire.
 		for i in count:
@@ -108,7 +116,7 @@ func burst(at: Vector3, amount: int, big := false) -> void:
 		_value[i] = value
 		_size[i] = 0.2 * clampf(1.0 + 0.12 * (value - 1), 1.0, 2.2)
 		_color[i] = _next_color
-		_next_color = (_next_color + 1) % 3
+		_next_color = (_next_color + 1) % colors.size()
 	set_process(true)
 
 
@@ -133,7 +141,7 @@ func _process(delta: float) -> void:
 			var t := age / _time[i]
 			if t >= 1.0:
 				got += _value[i]
-				last_color = COLORS[_color[i]]
+				_landed(i)
 				_remove(i)
 				continue
 			# Curva hacia el jugador allí donde esté: aunque corra o se teletransporte, llega.
@@ -183,7 +191,7 @@ func _write(i: int, size: float) -> void:
 	var a := _age[i] * 9.0 + i
 	var c := cos(a) * size
 	var s := sin(a) * size
-	var col: Color = COLORS[_color[i]]
+	var col: Color = colors[_color[i]]
 	_buffer[o] = c
 	_buffer[o + 1] = 0.0
 	_buffer[o + 2] = s
@@ -202,8 +210,17 @@ func _write(i: int, size: float) -> void:
 	_buffer[o + 15] = 1.0
 
 
-func _collect(amount: int) -> void:
+func _landed(i: int) -> void:
+	last_color = colors[_color[i]]
+
+
+## A dónde va lo que llega.
+func _deposit(amount: int) -> void:
 	Progression.add_mana(amount)
+
+
+func _collect(amount: int) -> void:
+	_deposit(amount)
 	if _since_sound >= SOUND_GAP:
 		# Cada recogida seguida suena un poco más aguda.
 		Sfx.play("mana", 1.0 + 0.05 * mini(_combo, 12), -4.0)
@@ -226,7 +243,7 @@ func collect_all() -> void:
 	if _mm:
 		_mm.visible_instance_count = 0
 	set_process(false)
-	Progression.add_mana(total)
+	_deposit(total)
 
 
 func _exit_tree() -> void:

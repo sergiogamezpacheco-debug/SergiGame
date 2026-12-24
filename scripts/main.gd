@@ -11,6 +11,7 @@ var arena: Arena
 ## Solo en los niveles de campaña (Despertar, Fundición, Ciudad condenada).
 var campaign: Campaign
 var mana_drops: ManaDrops
+var abilities: AbilityRunner
 
 
 func _ready() -> void:
@@ -60,7 +61,12 @@ func _ready() -> void:
 	# Al morir: reaparición instantánea (en player.respawn) y la oleada vuelve a empezar.
 	player.died.connect(arena.restart_wave)
 
+	abilities = AbilityRunner.new()
+	add_child(abilities)
+	abilities.setup(player, arena)
+
 	hud = Hud.new()
+	hud.abilities = abilities
 	add_child(hud)
 	hud.setup(player)
 	hud.attach_arena(arena)
@@ -179,6 +185,7 @@ func restart_level() -> void:
 	if campaign:
 		campaign.reset()
 	player.respawn()
+	abilities.restart()
 	if campaign:
 		return
 	if tutorial.is_running():

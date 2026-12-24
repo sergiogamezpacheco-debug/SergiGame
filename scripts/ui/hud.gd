@@ -21,6 +21,9 @@ var stamina_bar: StaminaBar
 var combat: CombatOverlay
 var speed_lines: SpeedLines
 var arena: Arena
+var abilities: AbilityRunner   # se pone antes de setup()
+var ability_buttons: Array[AbilityButton] = []
+var energy_bar: EnergyBar
 
 var root: Control
 var menu_button: Button
@@ -68,6 +71,13 @@ func setup(p: Player) -> void:
 	special_button = SpecialButton.new()
 	special_button.weapons = player.weapons
 	router.add_touch_control(special_button)
+	for i in ProgressionData.ACTIVE_SLOTS if abilities else 0:
+		var b := AbilityButton.new()
+		b.abilities = abilities
+		b.slot = i
+		b.control_id = "ability%d" % (i + 1)
+		router.add_touch_control(b)
+		ability_buttons.append(b)
 	move_stick = MoveStick.new()
 	move_stick.player = player
 	router.add_touch_control(move_stick)
@@ -80,6 +90,12 @@ func setup(p: Player) -> void:
 	stamina_bar.anchor_control = jump_button
 	root.add_child(stamina_bar)
 
+	if abilities and abilities.any_equipped():
+		energy_bar = EnergyBar.new()
+		energy_bar.abilities = abilities
+		energy_bar.anchor_control = jump_button
+		root.add_child(energy_bar)
+
 	speed_lines = SpeedLines.new()
 	speed_lines.player = player
 	root.add_child(speed_lines)
@@ -87,6 +103,7 @@ func setup(p: Player) -> void:
 	combat = CombatOverlay.new()
 	root.add_child(combat)
 	combat.setup(player, jump_button)
+	combat.rows_above = 1 if energy_bar else 0
 
 	player.weapons.fired.connect(func(_i): crosshair.flash_fire())
 	player.weapons.target_hit.connect(func(_t): crosshair.flash_hit())
@@ -473,7 +490,8 @@ func _edit_set(key: String, val: float) -> void:
 
 func _on_edit_selected(c: TouchControl) -> void:
 	_syncing = true
-	var names := {"move": "Joystick de movimiento", "jump": "Botón de salto / deslizamiento", "wheel": "Rueda de armas", "special": "Botón especial del arma"}
+	var names := {"move": "Joystick de movimiento", "jump": "Botón de salto / deslizamiento", "wheel": "Rueda de armas", "special": "Botón especial del arma",
+		"ability1": "Habilidad 1", "ability2": "Habilidad 2"}
 	if c == null:
 		edit_title.text = "Toca un control para elegirlo y arrástralo para moverlo"
 		edit_scale.editable = false

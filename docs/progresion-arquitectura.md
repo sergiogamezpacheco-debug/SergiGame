@@ -22,7 +22,7 @@ Dependencias en un solo sentido: enemigos, mapas, armas e interfaz llaman a `Pro
 | Jefes y encuentros | `claim_reward(id, {"mana", "collectibles", "visuals"})`, una sola vez por partida | 2 y 6 |
 | Exploración | `unlock("secrets", id)`, `unlock("collectibles", id)`, `unlock("visuals", id)` | 6 |
 | Estadísticas del jugador | `stat("health_max", valor_base)` al empezar y con la señal `upgrades_changed` | 3 |
-| Habilidades | `use_energy`, `add_energy`, `equip_active`, `equip_passive` | 4 |
+| Habilidades | `use_energy`, `add_energy`, `ability_value`, `equip_active`, `equip_passive` | 4 |
 | Armas | `weapon_stat(arma, variable, valor_base)`, `weapon_upgrade_level` | 5 |
 | Interfaz | Las consultas anteriores, `list(tipo)` y las señales `mana_changed`, `energy_changed`, `upgrades_changed`, `abilities_changed`, `unlocked`, `game_reset` | 7 |
 | Regiones y poscampaña | `level_done(nivel)`, `campaign_done()` | 3 y 6 |
@@ -33,7 +33,7 @@ Añadir una mejora es una línea en el catálogo; añadir un dato guardado, una 
 
 - Un solo archivo, `user://settings.cfg`, para configuración, campaña y progresión.
 - Se escribe en un temporal y luego se cambia el nombre, con copia anterior (`.bak`). Si el archivo está dañado, se usa la copia.
-- Las compras, desbloqueos y recompensas se guardan al final del fotograma. El Maná y la energía, como mucho cada 2 segundos:
+- Las compras, desbloqueos y recompensas se guardan al final del fotograma. El Maná, como mucho cada 2 segundos:
   un cierre forzado puede perder hasta 2 segundos de Maná recogido. Pausar o salir guarda siempre.
 - La marca "recompensa entregada" y su contenido van en la misma escritura.
 - `new_game()` borra progresión, campaña, jefes y récords en una sola escritura, y conserva configuración y equipamiento.
@@ -42,7 +42,6 @@ Añadir una mejora es una línea en el catálogo; añadir un dato guardado, una 
 ## Pendiente
 
 - `new_game()` no tiene botón: no hay "Partida nueva" en el menú, que no se toca en esta fase.
-- La energía máxima no tiene valor: hasta la fase 4 es 0 y no se puede usar.
 
 ## Pruebas
 

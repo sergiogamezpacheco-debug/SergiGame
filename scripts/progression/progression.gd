@@ -4,8 +4,8 @@ extends Node
 ## ProgressionData (forma de los datos) y ProgressionCatalog (definiciones).
 ##
 ## Guardado: los datos viven en Settings.values["progression"], en el mismo archivo que la campaña.
-## Los cambios importantes se escriben al final del fotograma. El Maná y la energía cambian muchas
-## veces en combate y se agrupan: como mucho una escritura cada SAVE_DELAY segundos.
+## Los cambios importantes se escriben al final del fotograma. El Maná cambia muchas veces en
+## combate y se agrupa: como mucho una escritura cada SAVE_DELAY segundos.
 ## No hay _process: nada se calcula por fotograma.
 
 signal mana_changed(total: int, delta: int)
@@ -25,8 +25,21 @@ const CAMPAIGN_KEYS := ["campaign_progress", "samurai_defeated", "guardian_defea
 
 ## Parte del Maná que se recupera al reiniciar (UpgradeConfig.REFUND_SHARE; las pruebas la cambian).
 var refund_share := UpgradeConfig.REFUND_SHARE
+## Tope de pasivas equipadas (las pruebas lo cambian).
+var passive_limit := AbilityConfig.PASSIVE_LIMIT
+## Con una partida en marcha no se cambia el equipamiento de habilidades. Lo pone AbilityRunner.
+var loadout_locked := false
 var _data := {}
+var _energy := 0.0
+var _energy_max := -1.0    # -1 = hay que volver a calcularla
+var _boosts := {}          # efectos temporales: {habilidad: {"stat", "mode", "power"}}
 var _save_pending := false
+
+
+func _ready() -> void:
+	# La primera conexión: quien escuche después ya encuentra el máximo al día.
+	for s: Signal in [upgrades_changed, abilities_changed, game_reset]:
+		s.connect(_forget_energy_max)
 
 
 ## Los datos actuales. Si Settings ha cargado otros (al abrir el juego), se validan una vez.
@@ -35,6 +48,7 @@ func _d() -> Dictionary:
 	if not is_same(stored, _data):
 		_data = ProgressionData.clean(stored if stored is Dictionary else {})
 		Settings.values["progression"] = _data
+		_forget_energy_max()
 	return _data
 
 
@@ -94,21 +108,28 @@ func spend_mana(amount: int) -> bool:
 # ------------------------------------------------------------------ energía de combate
 
 func energy() -> float:
-	return minf(_d()["energy"], energy_max())
+	return minf(_energy, energy_max())
 
 
+## Se calcula solo cuando cambian las mejoras o las habilidades: se consulta en cada fotograma.
 func energy_max() -> float:
-	return stat("energy_max", _d()["energy_max"])
+	_d()
+	if _energy_max < 0.0:
+		_energy_max = stat("energy_max", AbilityConfig.ENERGY_MAX)
+	return _energy_max
 
 
-## Máximo de base, sin mejoras. Lo fijará la fase 4.
-func set_energy_base(value: float) -> void:
-	_d()["energy_max"] = maxf(value, 0.0)
-	_set_energy(energy())
+func _forget_energy_max() -> void:
+	_energy_max = -1.0
+
+
+## Energía con la que se empieza un nivel.
+func refill_energy() -> void:
+	_set_energy(energy_max() * AbilityConfig.ENERGY_START)
 
 
 func add_energy(amount: float) -> void:
-	if amount > 0.0:
+	if amount > 0.0 and energy() < energy_max():
 		_set_energy(energy() + amount)
 
 
@@ -121,9 +142,8 @@ func use_energy(amount: float) -> bool:
 
 
 func _set_energy(value: float) -> void:
-	_d()["energy"] = clampf(value, 0.0, energy_max())
-	energy_changed.emit(energy(), energy_max())
-	_save_soon()
+	_energy = clampf(value, 0.0, energy_max())
+	energy_changed.emit(_energy, energy_max())
 
 
 # ------------------------------------------------------------------ mejoras y estadísticas
@@ -204,10 +224,10 @@ func upgrades_refund() -> int:
 	return int(spent_on_upgrades() * clampf(refund_share, 0.0, 1.0))
 
 
-## Lo que pasaría al reiniciar ahora, para explicarlo antes de confirmar: mejoras y niveles que se
+## Lo que pasaría al reiniciar ahora, para explicarlo antes de confirmar: mejoras, niveles y habilidades que se
 ## quitan, Maná gastado, recuperado y perdido, y estadísticas que cambian ({"stat", "now", "base"}).
 func reset_summary() -> Dictionary:
-	var out := {"upgrades": 0, "levels": 0, "spent": spent_on_upgrades(), "refund": upgrades_refund(), "stats": []}
+	var out := {"upgrades": 0, "levels": 0, "abilities": _tree_abilities().size(), "spent": spent_on_upgrades(), "refund": upgrades_refund(), "stats": []}
 	out["lost"] = out["spent"] - out["refund"]
 	for id in _d()["upgrades"]:
 		out["upgrades"] += 1
@@ -220,15 +240,27 @@ func reset_summary() -> Dictionary:
 	return out
 
 
+## Habilidades que se tienen solo por una mejora del árbol: se pierden al reiniciarlo.
+func _tree_abilities() -> Array:
+	return ProgressionCatalog.abilities.keys().filter(func(id: String) -> bool:
+		return has_ability(id) and not _d()["abilities"].has(id))
+
+
 ## Quita todas las mejoras generales y devuelve solo la parte configurada del Maná.
 func reset_upgrades() -> int:
 	var refund := upgrades_refund()
+	for id in _tree_abilities():
+		_d()["passives"].erase(id)
+		var slot := (_d()["active_slots"] as Array).find(id)
+		if slot >= 0:
+			_d()["active_slots"][slot] = ""
 	_d()["upgrades"].clear()
 	_d()["upgrade_spent"].clear()
 	_d()["mana"] += refund
 	if refund > 0:
 		mana_changed.emit(mana(), refund)
 	upgrades_changed.emit()
+	abilities_changed.emit()
 	_save_now()
 	return refund
 
@@ -286,10 +318,19 @@ func _set_level(levels: Dictionary, def: Dictionary, id: String, level: int) -> 
 	return true
 
 
-## Estadística del jugador con sus mejoras y su tope (UpgradeConfig.LIMITS). "base" es el valor actual del juego, así que sin
+## Estadística del jugador con sus mejoras, sus pasivas y su tope (UpgradeConfig.LIMITS). "base" es el valor actual del juego, así que sin
 ## mejoras devuelve lo mismo. Consúltala al empezar y con upgrades_changed, no cada fotograma.
 func stat(id: String, base: float) -> float:
-	return ProgressionCatalog.limit(id, base, ProgressionCatalog.apply(ProgressionCatalog.upgrades, _d()["upgrades"], id, base))
+	var value := ProgressionCatalog.apply(ProgressionCatalog.upgrades, _d()["upgrades"], id, base)
+	for p: String in ProgressionCatalog.abilities:
+		var def := ProgressionCatalog.ability(p)
+		if def.get("stat", "") == id and passive_working(p):
+			value += ability_value(p, "power") * (base if def.get("mode", "add") == "mult" else 1.0)
+	value = ProgressionCatalog.limit(id, base, value)
+	for b: Dictionary in _boosts.values():
+		if b["stat"] == id:
+			value += b["power"] * (base if b["mode"] == "mult" else 1.0)
+	return value
 
 
 ## Lo mismo para una variable de un arma (daño, cadencia, recarga...).
@@ -299,52 +340,118 @@ func weapon_stat(weapon: String, id: String, base: float) -> float:
 
 # ------------------------------------------------------------------ habilidades
 
+## Se tiene si la desbloquea una mejora comprada o si se ha conseguido de otra forma (unlock_ability).
 func has_ability(id: String) -> bool:
-	return _d()["abilities"].has(id)
+	if _d()["abilities"].has(id):
+		return true
+	var up := ProgressionCatalog.unlocker(id)
+	return up != "" and upgrade_level(up) > 0
 
 
+## Para las que no vienen del árbol (recompensas).
 func unlock_ability(id: String) -> bool:
 	if id == "" or has_ability(id):
 		return false
 	_d()["abilities"][id] = true
-	abilities_changed.emit()
-	_save_now()
+	_abilities_changed()
 	return true
+
+
+## Nivel de una habilidad: 1 al tenerla, más uno por cada nivel de sus mejoras. 0 = bloqueada.
+func ability_level(id: String) -> int:
+	if not has_ability(id):
+		return 0
+	var level := 1
+	for up in ProgressionCatalog.ability_upgrades(id):
+		level += upgrade_level(up)
+	return level
+
+
+func ability_max_level(id: String) -> int:
+	var level := 1
+	var ups := ProgressionCatalog.ability_upgrades(id)
+	for up in ups:
+		level += ProgressionCatalog.max_level(ups[up])
+	return level
+
+
+## Valor de un campo de una habilidad ("power", "cost", "cooldown", "duration", "radius") con sus mejoras,
+## sin pasar de AbilityConfig.BOUNDS. La potencia general ("ability_power") cuenta en las activas.
+func ability_value(id: String, field: String) -> float:
+	var base := float(ProgressionCatalog.ability(id).get(field, 0.0))
+	var value := ProgressionCatalog.apply(ProgressionCatalog.ability_upgrades(id), _d()["upgrades"], field, base)
+	if field == "power" and ProgressionCatalog.is_active(id):
+		value *= stat("ability_power", 1.0)
+	return AbilityConfig.bound(field, base, value)
 
 
 ## Las habilidades activas equipadas ("" = espacio libre).
 func active_abilities() -> Array:
-	return _d()["active_slots"].duplicate()
+	return (_d()["active_slots"] as Array).map(func(id: String) -> String:
+		return id if ProgressionCatalog.is_active(id) and has_ability(id) else "")
 
 
 ## Equipa una activa en un espacio ("" lo vacía). Si ya estaba en el otro, se mueve.
+## Durante una partida no se puede cambiar (loadout_locked).
 func equip_active(slot: int, id: String) -> bool:
-	var slots: Array = _d()["active_slots"]
-	if slot < 0 or slot >= slots.size() or (id != "" and not has_ability(id)):
+	var slots := active_abilities()
+	if loadout_locked or slot < 0 or slot >= slots.size():
+		return false
+	if id != "" and not (ProgressionCatalog.is_active(id) and has_ability(id)):
 		return false
 	var other := slots.find(id)
 	if id != "" and other >= 0:
 		slots[other] = ""
 	slots[slot] = id
-	abilities_changed.emit()
-	_save_now()
+	_d()["active_slots"] = slots
+	_abilities_changed()
 	return true
 
 
 func passive_equipped(id: String) -> bool:
-	return _d()["passives"].has(id)
+	return _d()["passives"].has(id) and has_ability(id)
 
 
 func equip_passive(id: String, on: bool) -> bool:
-	if not has_ability(id):
+	if loadout_locked or not ProgressionCatalog.is_passive(id) or not has_ability(id):
+		return false
+	if on and not passive_equipped(id) and passives_full():
 		return false
 	if on:
 		_d()["passives"][id] = true
 	else:
 		_d()["passives"].erase(id)
+	_abilities_changed()
+	return true
+
+
+## ¿Se ha llegado al tope de pasivas equipadas? (AbilityConfig.PASSIVE_LIMIT, 0 = sin tope)
+func passives_full() -> bool:
+	return passive_limit > 0 and _d()["passives"].keys().filter(passive_equipped).size() >= passive_limit
+
+
+## ¿Está haciendo efecto? Las permanentes, desde que se tienen; las demás, si están equipadas.
+func passive_working(id: String) -> bool:
+	if not ProgressionCatalog.is_passive(id):
+		return false
+	return has_ability(id) if ProgressionCatalog.ability(id).get("permanent", false) else passive_equipped(id)
+
+
+## Efecto temporal de una habilidad sobre una estadística. Va por encima del tope de las mejoras, para
+## que se note siempre; lo limita su propia potencia.
+func set_boost(id: String, stat_id: String, mode: String, power: float) -> void:
+	_boosts[id] = {"stat": stat_id, "mode": mode, "power": power}
+	upgrades_changed.emit()
+
+
+func clear_boost(id: String) -> void:
+	if _boosts.erase(id):
+		upgrades_changed.emit()
+
+
+func _abilities_changed() -> void:
 	abilities_changed.emit()
 	_save_now()
-	return true
 
 
 # ------------------------------------------------------------------ recompensas y exploración

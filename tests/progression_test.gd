@@ -37,6 +37,10 @@ func _run() -> void:
 		"p_vida": {"max_level": 3, "stat": "health_max", "add": 10.0},
 		"p_vida2": {"max_level": 1, "stat": "health_max", "mult": 0.5},
 	}
+	ProgressionCatalog.abilities = {
+		"p_a": {"kind": "active"},
+		"p_b": {"kind": "passive"},
+	}
 	ProgressionCatalog.weapon_upgrades = {"katana": {"p_filo": {"max_level": 2, "stat": "damage", "mult": 0.1}}}
 	await test_api()
 	await test_save()
@@ -70,10 +74,9 @@ func test_api() -> void:
 	check(is_equal_approx(Progression.weapon_stat("katana", "damage", 50.0), 60.0) and Progression.weapon_stat("minigun", "damage", 9.0) == 9.0,
 		"Armas: cada una consulta solo sus mejoras")
 
-	check(not Progression.use_energy(1.0), "Energía: sin definir no se puede usar")
-	Progression.set_energy_base(50.0)
-	Progression.add_energy(80.0)
-	check(Progression.energy() == 50.0 and Progression.use_energy(20.0) and not Progression.use_energy(31.0) and Progression.energy() == 30.0,
+	var most := AbilityConfig.ENERGY_MAX
+	Progression.add_energy(most * 2.0)
+	check(Progression.energy() == most and Progression.use_energy(most * 0.4) and not Progression.use_energy(most * 0.61) and is_equal_approx(Progression.energy(), most * 0.6),
 		"Energía: tope, consumo y rechazo si no llega")
 
 	check(not Progression.equip_active(0, "p_a"), "Habilidades: no se equipa una bloqueada")
@@ -81,8 +84,8 @@ func test_api() -> void:
 	Progression.unlock_ability("p_b")
 	Progression.equip_active(0, "p_a")
 	Progression.equip_active(1, "p_a")
-	check(Progression.active_abilities() == ["", "p_a"] and not Progression.equip_active(2, "p_b"), "Habilidades: dos espacios y sin repetir")
-	check(Progression.equip_passive("p_b", true) and Progression.passive_equipped("p_b"), "Habilidades: pasiva equipada")
+	check(Progression.active_abilities() == ["", "p_a"] and not Progression.equip_active(2, "p_a") and not Progression.equip_active(0, "p_b"), "Habilidades: dos espacios, sin repetir y sin pasivas")
+	check(not Progression.equip_passive("p_a", true) and Progression.equip_passive("p_b", true) and Progression.passive_equipped("p_b"), "Habilidades: pasiva equipada")
 
 	var before := Progression.mana()
 	var reward := {"mana": 5, "collectibles": ["p_c"], "visuals": ["p_v"]}
