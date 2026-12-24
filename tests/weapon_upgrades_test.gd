@@ -100,7 +100,34 @@ func test_config() -> void:
 
 # ------------------------------------------------------------------ precios
 
+## Precios aprobados por Sergio (2026-12-24): 142 niveles, 22.600 de Maná.
+const APPROVED := {
+	"voltaico": {"damage": [110, 140, 170, 215, 270], "recharge": [215, 270, 335, 420], "chain": [100, 125, 155], "falloff": [300]},
+	"katana": {"damage": [115, 145, 180, 225, 280], "speed": [70, 90, 110], "tajo": [55, 70, 90], "stamina": [210, 260, 325], "trail": [105, 130, 160], "tajo_core": [280]},
+	"misiles": {"damage": [110, 140, 170, 215], "reload": [210, 260, 325, 410], "radius": [125, 155, 195], "stun": [100, 125], "steer": [260]},
+	"minigun": {"damage": [110, 140, 170, 215, 270], "rate": [95, 120, 150], "cool": [55, 70, 85, 110], "heat": [100, 130, 160], "spread": [270]},
+	"cola": {"damage": [105, 130, 160, 200], "rate": [85, 105, 130], "refill": [85, 105, 135], "tank": [145, 180, 225], "foam": [90, 110, 135], "pressure": [285]},
+	"matadora": {"pellet": [105, 130, 165, 205, 255], "saw": [105, 130, 165, 205], "rate": [105, 130, 160], "pull": [55, 70], "reach": [95, 120], "chain": [450]},
+	"infierno": {"damage": [50, 60, 75, 95], "recharge": [120, 150, 190, 235], "burn": [80, 100, 125], "range": [115, 145], "armored": [260]},
+	"hojas": {"damage": [100, 125, 155, 195, 245], "spikes": [50, 65, 80], "speed": [60, 75, 95], "cooldown": [50, 65, 80, 100], "range": [90, 115], "arc": [280]},
+	"brazales": {"damage": [115, 145, 180, 225], "speed": [75, 90, 115], "steal": [300, 380, 470], "poison": [105, 130, 160, 200], "venom": [250]},
+}
+
+
 func test_prices() -> void:
+	var levels := 0
+	var total := 0
+	var wrong := []
+	for weapon: String in ProgressionCatalog.weapon_upgrades:
+		for id: String in _defs(weapon):
+			var now: Array = _defs(weapon)[id]["prices"]
+			if now != APPROVED[weapon].get(id, []):
+				wrong.append("%s/%s %s" % [weapon, id, now])
+			levels += now.size()
+			for price: int in now:
+				total += price
+	check(wrong.is_empty() and levels == 142 and total == 22600, "Precios: los 142 coinciden con la tabla aprobada", "%d, %d, %s" % [levels, total, wrong])
+	_test_every_purchase()
 	var c := WeaponPriceConfig
 	check([c.BASE["damage"], c.BASE["speed"], c.BASE["reload"], c.BASE["effect"], c.BASE["visual"], c.BASE["special"]] == [100, 120, 100, 180, 80, 300], "Precios: las bases de cada categoría son las pedidas")
 	var bad := []
@@ -110,7 +137,8 @@ func test_prices() -> void:
 			var prices: Array = def["prices"]
 			if prices.size() != int(def["levels"]) or not c.IMPACT.has(def["stat"]) or not c.WEAPONS.has(weapon):
 				bad.append(weapon + "/" + id)
-			if prices[0] < c.BASE[def["category"]] * 0.5 or prices[0] > c.BASE[def["category"]] * 2.0:
+			var unit: float = c.BASE[def["category"]] * c.WEAPONS[weapon][0]
+			if prices[0] < unit * c.MIN_POWER - c.ROUND_TO or prices[0] > unit * c.MAX_POWER + c.ROUND_TO:
 				bad.append("%s/%s primer nivel %d" % [weapon, id, prices[0]])
 			for i in range(1, prices.size()):
 				var step: float = float(prices[i]) / prices[i - 1]
@@ -365,6 +393,42 @@ func _burst(id: String, seconds: float) -> float:
 	return lost
 
 
+## Compra los 142 niveles en orden: cada uno descuenta su precio, sin saldo no se compra y todo se guarda.
+func _test_every_purchase() -> void:
+	_fresh()
+	var bought := 0
+	var bad := []
+	var pending := true
+	while pending:
+		pending = false
+		for weapon: String in APPROVED:
+			for id: String in APPROVED[weapon]:
+				var level := Progression.weapon_upgrade_level(weapon, id)
+				if level >= APPROVED[weapon][id].size() or not Progression.missing_weapon_requirements(weapon, id).is_empty():
+					continue
+				var price: int = APPROVED[weapon][id][level]
+				Progression.spend_mana(Progression.mana())
+				Progression.add_mana(price - 1)
+				if Progression.buy_weapon_upgrade(weapon, id):
+					bad.append("%s/%s sin saldo" % [weapon, id])
+				Progression.add_mana(1 + 7)
+				if not Progression.buy_weapon_upgrade(weapon, id) or Progression.mana() != 7:
+					bad.append("%s/%s nivel %d deja %d" % [weapon, id, level + 1, Progression.mana()])
+				bought += 1
+				pending = true
+	check(bad.is_empty() and bought == 142, "Compras: los 142 niveles descuentan su precio exacto y no se compran sin saldo", "%d %s" % [bought, bad])
+	Settings.save_settings()
+	Settings.values.erase("progression")
+	Settings.load_settings()
+	var kept := Progression.mana() == 7
+	var spent := 0
+	for weapon: String in APPROVED:
+		spent += Progression.spent_on_weapon(weapon)
+		for id: String in APPROVED[weapon]:
+			kept = kept and Progression.weapon_upgrade_level(weapon, id) == APPROVED[weapon][id].size()
+	check(kept and spent == 22600, "Compras: los 142 niveles y los 22.600 de Maná siguen al volver a abrir el juego", str(spent))
+
+
 ## Ataques por segundo de verdad, con munición y estamina sin límite.
 func _rate(id: String, level_ids: Dictionary, saw := false) -> float:
 	_fresh()
@@ -454,6 +518,24 @@ func _test_combos() -> void:
 	_buy_all("brazales")
 	player.bonus_health = 0.0
 	await _burst("brazales", 4.0)
+	# Robo de vida medido en cada nivel de Sed de sangre: 5, 6, 7 y 8 % del daño, con el mismo tope.
+	var shares := []
+	for level in 4:
+		_fresh()
+		if level > 0:
+			Progression.set_weapon_upgrade_level("brazales", "steal", level)
+		player.bonus_health = 0.0
+		var hurt := await _burst("brazales", 0.5)
+		var b := ctrl.weapon() as BrazalesSerpiente
+		shares.append(b.stolen / (hurt - b.poison_dealt) * 100.0)
+	var exact := true
+	for level in 4:
+		exact = exact and absf(shares[level] - (5.0 + level)) < 0.05
+	check(exact, "brazales: roban el 5, 6, 7 y 8 % del daño según el nivel", str(shares))
+	_fresh()
+	_buy_all("brazales")
+	player.bonus_health = 0.0
+	await _burst("brazales", 8.0)
 	check(is_equal_approx(player.bonus_health, Player.BONUS_HEALTH_MAX), "brazales: con todo comprado la vida robada no pasa del tope", "%.1f" % player.bonus_health)
 	player.bonus_health = 0.0
 

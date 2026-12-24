@@ -305,7 +305,7 @@ func test_brazales() -> void:
 	await _sec(1.0)
 	ctrl.release_trigger() if ctrl.has_method("release_trigger") else ctrl.set("trigger_held", false)
 	check(w.bites - b0 >= 6, "Brazales: ataques muy rápidos (%d en 1 s manteniendo)" % (w.bites - b0))
-	for i in 120:
+	for i in 240:   # con el 5 % de robo hacen falta más mordiscos para llegar al tope
 		w.fire(ctrl)
 	check(player.bonus_health == Player.BONUS_HEALTH_MAX, "Vida adicional: tiene un tope (%.0f)" % player.bonus_health)
 	await _free(e)

@@ -24,7 +24,7 @@ Todos los valores ajustables están al principio del archivo; donde hay tres, so
 
 ## Brazales Serpiente — `scripts/weapons/brazales_serpiente.gd`
 
-17 de daño, 8 mordiscos por segundo. El 10 % del daño hecho pasa a vida adicional
+17 de daño, 8 mordiscos por segundo. El 5 % del daño hecho pasa a vida adicional
 (`Player.bonus_health`, tope 50). Envenenan: 14 por segundo durante 3 s; el veneno no roba vida.
 Bloqueados en la campaña hasta vencer al Guardián (ajuste `guardian_defeated`); libres en pruebas.
 
