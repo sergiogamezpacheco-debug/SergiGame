@@ -57,6 +57,14 @@ var jump_buffer := 0.0
 
 var stamina := STAMINA_MAX
 var health := HEALTH_MAX
+# Con las mejoras aplicadas (_apply_upgrades). Sin mejoras no cambian nada.
+var health_max := HEALTH_MAX
+var armor := 0.0                  # puntos que se restan a cada golpe
+var damage_reduction := 0.0       # parte del daño que se quita (0..1)
+var move_upgrade := 1.0           # multiplica caminar y correr
+var slide_upgrade := 0.0          # m/s de más al deslizar
+var wallrun_upgrade := 0.0        # m/s de más en la pared
+var melee_upgrade := 1.0          # multiplica el daño cuerpo a cuerpo
 ## Vida adicional robada con los Brazales Serpiente: se gasta antes que la normal y no se regenera.
 var bonus_health := 0.0
 var _since_damage := 100.0
@@ -129,6 +137,23 @@ func _ready() -> void:
 	camera.add_child(arms)
 	arms.setup(self)
 	floor_snap_length = 0.3
+	Progression.upgrades_changed.connect(_apply_upgrades)
+	Progression.game_reset.connect(_apply_upgrades)
+	_apply_upgrades()
+	health = health_max
+
+
+## Lee las mejoras al empezar y cuando cambian, nunca por fotograma.
+func _apply_upgrades() -> void:
+	var before := health_max
+	health_max = Progression.stat("health_max", HEALTH_MAX)
+	health = clampf(health + maxf(health_max - before, 0.0), 0.0, health_max)
+	armor = Progression.stat("armor", 0.0)
+	damage_reduction = Progression.stat("damage_reduction", 0.0)
+	move_upgrade = Progression.stat("move_speed", 1.0)
+	slide_upgrade = Progression.stat("slide_speed", 0.0)
+	wallrun_upgrade = Progression.stat("wallrun_speed", 0.0)
+	melee_upgrade = Progression.stat("melee_damage", 1.0)
 
 
 # ------------------------------------------------------------------ cámara
@@ -264,8 +289,8 @@ func start_slide() -> bool:
 	var entry := maxf(horiz.length(), move_speed())
 	var cap := _cost("max_speed")
 	var smult: float = weapons.weapon().slide_mult if weapons and weapons.count() > 0 else 1.0
-	slide_peak = minf(entry + _cost("slide_boost") * smult, cap)
-	slide_floor = minf(maxf(entry + _cost("slide_boost") * _cost("slide_sustain") * smult, move_speed() + SLIDE_OVER_RUN * smult), slide_peak)
+	slide_peak = minf(entry + (_cost("slide_boost") + slide_upgrade) * smult, cap)
+	slide_floor = minf(maxf(entry + _cost("slide_boost") * _cost("slide_sustain") * smult, move_speed() + SLIDE_OVER_RUN * smult) + slide_upgrade * smult, slide_peak)
 	slide_speed = slide_peak
 	_slide_elapsed = 0.0
 	is_sliding = true
@@ -341,7 +366,7 @@ func _try_start_wallrun() -> void:
 		wall_dir = along * signf(a)
 		wall_normal = n
 		var entry := Vector3(velocity.x, 0, velocity.z).length()
-		wall_speed = minf(maxf(entry, move_speed() + WALLRUN_OVER_RUN) + _cost("wallrun_boost"), _cost("max_speed"))
+		wall_speed = minf(maxf(entry, move_speed() + WALLRUN_OVER_RUN) + _cost("wallrun_boost") + wallrun_upgrade, _cost("max_speed"))
 		_last_wall = collider
 		is_wall_running = true
 		wall_residual = 0.0
@@ -406,11 +431,11 @@ func _end_wallrun(reason: String, detach: bool) -> void:
 
 ## Velocidad de correr (ajustable en el menú).
 func move_speed() -> float:
-	return _cost("move_speed") * weapon_move_mult()
+	return _cost("move_speed") * move_upgrade * weapon_move_mult()
 
 
 func walk_speed() -> float:
-	return _cost("walk_speed") * weapon_move_mult()
+	return _cost("walk_speed") * move_upgrade * weapon_move_mult()
 
 
 ## Las armas pesadas (Minigun) frenan un poco, impiden la pared y acortan el deslizamiento.
@@ -478,6 +503,8 @@ func take_damage(amount: float, from_position: Vector3) -> void:
 		amount = damage_filter.call(amount, from_position)
 		if amount <= 0.0:
 			return
+	# Armadura (resta fija, con un máximo por golpe) y después reducción porcentual.
+	amount = maxf(amount - armor, amount * (1.0 - UpgradeConfig.ARMOR_MAX_SHARE)) * (1.0 - damage_reduction)
 	var absorbed := minf(bonus_health, amount)
 	bonus_health -= absorbed
 	health = maxf(health - (amount - absorbed), 0.0)
@@ -502,8 +529,8 @@ func add_bonus_health(amount: float) -> float:
 
 func _update_health(delta: float) -> void:
 	_since_damage += delta
-	if health < HEALTH_MAX and _since_damage >= _cost("health_regen_delay"):
-		health = minf(health + _cost("health_regen_rate") * delta, HEALTH_MAX)
+	if health < health_max and _since_damage >= _cost("health_regen_delay"):
+		health = minf(health + _cost("health_regen_rate") * delta, health_max)
 
 
 ## Empujón externo (explosiones). Conserva la velocidad horizontal como velocidad extra
@@ -731,7 +758,7 @@ var spawn_yaw := 0.0
 
 func respawn() -> void:
 	global_position = spawn_point
-	health = HEALTH_MAX
+	health = health_max
 	bonus_health = 0.0
 	if weapons:
 		weapons.refill_all()

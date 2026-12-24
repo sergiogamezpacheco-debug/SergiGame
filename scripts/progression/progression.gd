@@ -23,6 +23,8 @@ const FOUND := ["rewards", "collectibles", "secrets", "visuals"]
 const CAMPAIGN_KEYS := ["campaign_progress", "samurai_defeated", "guardian_defeated", "last_level",
 	"best_wave_foundry", "best_wave_test", "best_wave_bestias"]
 
+## Parte del Maná que se recupera al reiniciar (UpgradeConfig.REFUND_SHARE; las pruebas la cambian).
+var refund_share := UpgradeConfig.REFUND_SHARE
 var _data := {}
 var _save_pending := false
 
@@ -130,9 +132,102 @@ func upgrade_level(id: String) -> int:
 	return _d()["upgrades"].get(id, 0)
 
 
-## Fija el nivel de una mejora del catálogo (0 = quitarla). No cobra: la compra es de la fase 3.
+## Fija el nivel de una mejora del catálogo (0 = quitarla), sin cobrar ni mirar requisitos.
+## Para el jugador está buy_upgrade().
 func set_upgrade_level(id: String, level: int) -> bool:
 	return _set_level(_d()["upgrades"], ProgressionCatalog.upgrade(id), id, level)
+
+
+## Lo que falta para desbloquear una mejora: lista vacía si se puede. Cada elemento es
+## {"upgrades": {...}}, {"any": [...]}, {"boss": id} o {"secret": id}, para que la interfaz lo explique.
+func missing_requirements(id: String) -> Array:
+	var req: Dictionary = ProgressionCatalog.upgrade(id).get("requires", {})
+	var out := []
+	if req.has("upgrades") and not _has_levels(req["upgrades"]):
+		out.append({"upgrades": req["upgrades"]})
+	if req.has("any") and not (req["any"] as Array).any(_has_levels):
+		out.append({"any": req["any"]})
+	if req.has("boss") and not boss_defeated(req["boss"]):
+		out.append({"boss": req["boss"]})
+	if req.has("secret") and not has("secrets", req["secret"]):
+		out.append({"secret": req["secret"]})
+	return out
+
+
+func _has_levels(levels: Dictionary) -> bool:
+	for id in levels:
+		if upgrade_level(id) < int(levels[id]):
+			return false
+	return true
+
+
+## Estado de una mejora: "available", "no_mana", "locked" (faltan requisitos), "max" (al máximo),
+## "not_ready" (preparada para otra fase) o "unknown".
+func upgrade_state(id: String) -> String:
+	var def := ProgressionCatalog.upgrade(id)
+	if def.is_empty():
+		return "unknown"
+	if not def.get("ready", true):
+		return "not_ready"
+	var price := ProgressionCatalog.price(def, upgrade_level(id))
+	if price < 0:
+		return "max"
+	if not missing_requirements(id).is_empty():
+		return "locked"
+	return "available" if mana() >= price else "no_mana"
+
+
+## Compra el siguiente nivel. Devuelve false, sin tocar nada, si no se puede. El Maná y el nivel
+## cambian en el mismo fotograma y se guardan juntos: un cierre no puede cobrar sin dar la mejora.
+func buy_upgrade(id: String) -> bool:
+	if upgrade_state(id) != "available":
+		return false
+	var price := ProgressionCatalog.price(ProgressionCatalog.upgrade(id), upgrade_level(id))
+	var spent: Dictionary = _d()["upgrade_spent"]
+	spent[id] = int(spent.get(id, 0)) + price
+	_d()["upgrades"][id] = upgrade_level(id) + 1
+	spend_mana(price)
+	upgrades_changed.emit()
+	return true
+
+
+## Maná pagado por las mejoras que se tienen (lo que costaron, aunque luego cambien los precios).
+func spent_on_upgrades() -> int:
+	var total := 0
+	for id in _d()["upgrade_spent"]:
+		total += int(_d()["upgrade_spent"][id])
+	return total
+
+
+## Maná que devolvería reset_upgrades().
+func upgrades_refund() -> int:
+	return int(spent_on_upgrades() * clampf(refund_share, 0.0, 1.0))
+
+
+## Quita todas las mejoras generales y devuelve solo la parte configurada del Maná.
+func reset_upgrades() -> int:
+	var refund := upgrades_refund()
+	_d()["upgrades"].clear()
+	_d()["upgrade_spent"].clear()
+	_d()["mana"] += refund
+	if refund > 0:
+		mana_changed.emit(mana(), refund)
+	upgrades_changed.emit()
+	_save_now()
+	return refund
+
+
+## Cuánto han avanzado las mejoras de una parte del robot (UpgradeConfig.VISUAL_PARTS), de 0 a 1.
+## Lo usará la personalización visual, junto con upgrades_changed, para elegir el aspecto.
+func visual_progress(part: String) -> float:
+	var got := 0
+	var most := 0
+	for id in ProgressionCatalog.upgrades:
+		var def := ProgressionCatalog.upgrade(id)
+		if def.get("visual", "") == part and def.get("ready", true):
+			got += upgrade_level(id)
+			most += ProgressionCatalog.max_level(def)
+	return float(got) / most if most > 0 else 0.0
 
 
 func weapon_upgrade_level(weapon: String, id: String) -> int:
@@ -154,7 +249,7 @@ func set_weapon_upgrade_level(weapon: String, id: String, level: int) -> bool:
 
 
 func _set_level(levels: Dictionary, def: Dictionary, id: String, level: int) -> bool:
-	if def.is_empty() or level < 0 or level > int(def["max_level"]):
+	if def.is_empty() or level < 0 or level > ProgressionCatalog.max_level(def):
 		return false
 	if level == 0:
 		levels.erase(id)
@@ -165,10 +260,10 @@ func _set_level(levels: Dictionary, def: Dictionary, id: String, level: int) -> 
 	return true
 
 
-## Estadística del jugador con sus mejoras. "base" es el valor actual del juego, así que sin
+## Estadística del jugador con sus mejoras y su tope (UpgradeConfig.LIMITS). "base" es el valor actual del juego, así que sin
 ## mejoras devuelve lo mismo. Consúltala al empezar y con upgrades_changed, no cada fotograma.
 func stat(id: String, base: float) -> float:
-	return ProgressionCatalog.apply(ProgressionCatalog.upgrades, _d()["upgrades"], id, base)
+	return ProgressionCatalog.limit(id, base, ProgressionCatalog.apply(ProgressionCatalog.upgrades, _d()["upgrades"], id, base))
 
 
 ## Lo mismo para una variable de un arma (daño, cadencia, recarga...).
@@ -265,6 +360,11 @@ func claim_reward(id: String, contents := {}) -> bool:
 
 func level_done(level_id: String) -> bool:
 	return bool(Settings.get_value("campaign_progress").get(level_id, {}).get("done", false))
+
+
+## Jefe vencido en la campaña: "samurai" o "guardian".
+func boss_defeated(boss: String) -> bool:
+	return bool(Settings.get_value(boss + "_defeated"))
 
 
 func campaign_done() -> bool:

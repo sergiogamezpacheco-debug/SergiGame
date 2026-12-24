@@ -130,7 +130,7 @@ func _draw() -> void:
 		var bh := maxf(6.0, u * 0.018)
 		var gap := u * 0.02
 		var top_left := anchor_control.center + Vector2(-h.x, -h.y - bh * 2.0 - gap - u * 0.012)
-		var r := player.health / Player.HEALTH_MAX
+		var r := player.health / player.health_max
 		var col := Color(0.3, 1.0, 0.45).lerp(Color(1, 0.2, 0.2), 1.0 - r)
 		draw_rect(Rect2(top_left, Vector2(bw, bh)), Color(0, 0, 0, 0.45))
 		draw_rect(Rect2(top_left, Vector2(bw * r, bh)), col)
@@ -180,7 +180,7 @@ func _draw() -> void:
 func _draw_bonus_health(at: Vector2, bw: float, bh: float, s: Vector2, u: float) -> void:
 	if player.bonus_health <= 0.0 and not player.weapons.weapon() is BrazalesSerpiente:
 		return
-	var w := bw * Player.BONUS_HEALTH_MAX / Player.HEALTH_MAX
+	var w := bw * Player.BONUS_HEALTH_MAX / player.health_max
 	var p := at + Vector2(bw + u * 0.008, 0)
 	if p.x + w > s.x - u * 0.01:
 		p = at - Vector2(0, bh + u * 0.008)

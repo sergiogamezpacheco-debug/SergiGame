@@ -8,7 +8,7 @@ Estructura interna. No hay todavía mejoras, habilidades, precios ni cantidades:
 | --- | --- |
 | `scripts/progression/progression.gd` | Autoload `Progression`: el único punto de entrada para los demás sistemas. Avisa con señales y no tiene `_process` |
 | `scripts/progression/progression_data.gd` | Forma de los datos guardados, limpieza al cargar y conversión de versiones antiguas |
-| `scripts/progression/progression_catalog.gd` | Definiciones de mejoras generales y de armas (vacío hasta las fases 3 y 5) |
+| `scripts/progression/progression_catalog.gd` | Definiciones de mejoras generales y de armas (las generales están en `upgrade_config.gd`; las de armas, vacías hasta la fase 5) |
 | `scripts/settings.gd` | Sigue siendo quien guarda. Ahora incluye la clave `progression` y escribe de forma segura |
 
 Dependencias en un solo sentido: enemigos, mapas, armas e interfaz llaman a `Progression`, y esta usa `Settings`.
@@ -42,8 +42,6 @@ Añadir una mejora es una línea en el catálogo; añadir un dato guardado, una 
 ## Pendiente
 
 - `new_game()` no tiene botón: no hay "Partida nueva" en el menú, que no se toca en esta fase.
-- `Player.HEALTH_MAX` es una constante usada por el jugador, el HUD y las pruebas. La fase 3 tendrá que pasarla a variable.
-- El Maná gastado en cada mejora, necesario para la devolución parcial, se añadirá con las compras (fase 3).
 - La energía máxima no tiene valor: hasta la fase 4 es 0 y no se puede usar.
 
 ## Pruebas

@@ -79,6 +79,12 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" mana_out.txt; then echo "Hay errores de script"; exit 1; fi
 
+      - name: Pruebas del árbol general de mejoras
+        run: |
+          godot --headless --path . res://tests/upgrades_test.tscn 2>&1 | tee upgrades_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" upgrades_out.txt; then echo "Hay errores de script"; exit 1; fi
+
       - name: Pruebas de las armas de fuego y cuerpo a cuerpo
         run: |
           godot --headless --path . res://tests/weapons_test.tscn 2>&1 | tee weapons_out.txt

@@ -358,6 +358,12 @@ func test_encounters(id: String) -> void:
 			await get_tree().physics_frame
 			player.global_position = spot
 			player.velocity = Vector3.ZERO
+			if k % 30 == 0:
+				# Clavado = en los 10 s ni se aleja de su sitio ni llega a ver al jugador. Mirar solo el
+				# último instante fallaba por azar con el Ejecutor, que se tapa un momento entre disparos.
+				for e: Enemy in main.arena.alive_enemies:
+					if is_instance_valid(e) and (e.can_see_player() or e.global_position.distance_to(start.get(e.get_instance_id(), e.global_position)) >= 2.0):
+						moved[e.get_instance_id()] = true
 			for e: Enemy in main.arena.alive_enemies:
 				if is_instance_valid(e) and e.global_position.y < level.kill_y:
 					fell += 1
@@ -373,7 +379,7 @@ func test_encounters(id: String) -> void:
 			var d_player := e.global_position.distance_to(player.global_position)
 			if d_player < 30.0 or e.can_see_player():
 				near += 1
-			elif e.global_position.distance_to(s0) < 2.0:
+			elif not moved.has(e.get_instance_id()) and e.global_position.distance_to(s0) < 2.0:
 				stuck.append("%s en %s" % [e.get_class() if e.get_script() == null else e.get_script().get_global_name(), str(e.global_position).substr(0, 30)])
 		var total: int = main.arena.alive_enemies.size()
 		check(fell == 0 and total > 0, id + ": " + enc["name"] + ": ningún enemigo se cae del mapa", "%d enemigos %s" % [total, ", ".join(fell_names)])
