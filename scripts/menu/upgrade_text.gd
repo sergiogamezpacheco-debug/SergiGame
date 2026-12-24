@@ -100,7 +100,7 @@ static func missing(id: String, weapon := "") -> Array[String]:
 		elif r.has("boss"):
 			out.append("Necesitas derrotar %s." % UpgradeConfig.BOSSES.get(r["boss"], "a un jefe de la campaña"))
 		elif r.has("secret"):
-			out.append("Necesitas descubrir %s." % UpgradeConfig.SECRETS.get(r["secret"], "un secreto de la campaña"))
+			out.append("Necesitas descubrir %s." % RewardConfig.secret(r["secret"]).get("name", "un secreto de la campaña"))
 	return out
 
 

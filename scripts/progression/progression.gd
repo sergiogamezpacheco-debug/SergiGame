@@ -14,13 +14,15 @@ signal upgrades_changed
 signal abilities_changed
 ## Recompensa, secreto, coleccionable o modificación visual nuevos. kind: una de las claves de FOUND.
 signal unlocked(kind: String, id: String)
+## Para avisar al jugador: jefe vencido por primera vez o secreto descubierto, y qué ha ganado.
+signal reward_granted(title: String, subject: String, lines: PackedStringArray)
 ## Se ha empezado una partida nueva: hay que volver a leerlo todo.
 signal game_reset
 
 const SAVE_DELAY := 2.0
-const FOUND := ["rewards", "collectibles", "secrets", "visuals"]
+const FOUND := ["rewards", "collectibles", "items", "secrets", "visuals"]
 ## Progreso que guarda Settings y que también se borra al empezar una partida nueva.
-const CAMPAIGN_KEYS := ["campaign_progress", "samurai_defeated", "guardian_defeated", "last_level",
+const CAMPAIGN_KEYS := ["campaign_progress", "samurai_defeated", "guardian_defeated", "grandullon_defeated", "last_level",
 	"best_wave_foundry", "best_wave_test", "best_wave_bestias"]
 
 ## Parte del Maná que se recupera al reiniciar (UpgradeConfig.REFUND_SHARE; las pruebas la cambian).
@@ -519,7 +521,7 @@ func _abilities_changed() -> void:
 
 # ------------------------------------------------------------------ recompensas y exploración
 
-## ¿Se tiene ya? kind: "rewards", "collectibles", "secrets" o "visuals".
+## ¿Se tiene ya? kind: una de las claves de FOUND.
 func has(kind: String, id: String) -> bool:
 	return kind in FOUND and _d()[kind].has(id)
 
@@ -540,16 +542,70 @@ func unlock(kind: String, id: String) -> bool:
 
 
 ## Entrega una recompensa una sola vez por partida (jefe, secreto, encuentro...). contents:
-## {"mana": cantidad, "collectibles": [ids], "visuals": [ids]}, todo opcional. La marca de
+## {"mana": cantidad, "collectibles": [ids], "items": [ids], "visuals": [ids]}, todo opcional. La marca de
 ## "ya entregada" y el contenido se guardan juntos, así que un cierre no la duplica ni la pierde.
 func claim_reward(id: String, contents := {}) -> bool:
 	if not unlock("rewards", id):
 		return false
 	add_mana(int(contents.get("mana", 0)))
-	for kind in ["collectibles", "visuals"]:
+	for kind in ["collectibles", "items", "visuals"]:
 		for item in contents.get(kind, []):
 			unlock(kind, item)
 	return true
+
+
+## Descubre un secreto de RewardConfig y entrega lo que da. Solo la primera vez por partida.
+func discover_secret(id: String) -> bool:
+	var def := RewardConfig.secret(id)
+	if def.is_empty() or not unlock("secrets", id):
+		return false
+	claim_reward("secreto/" + id, def["reward"])
+	reward_granted.emit("SECRETO DESCUBIERTO", _capital(def["name"]), RewardConfig.describe(def["reward"]))
+	return true
+
+
+## Un jefe ha muerto. Solo cuenta en la campaña: las zonas de pruebas no dan nada. La primera vez
+## registra la derrota (que desbloquea su arma) y entrega lo demás, todo en la misma escritura,
+## que se hace ya. Devuelve true si acaba de desbloquear su arma.
+func defeat_boss(boss: String) -> bool:
+	if not RewardConfig.bosses.has(boss) or not WeaponRegistry.in_campaign():
+		return false
+	var def: Dictionary = RewardConfig.bosses[boss]
+	var reward: Dictionary = def.get("reward", {})
+	var first := not boss_defeated(boss)
+	Settings.set_value(boss + "_defeated", true)
+	# La marca es aparte de la derrota: quien lo venció antes de existir estas recompensas las gana al repetirlo.
+	var claimed := claim_reward("jefe/" + boss, reward)
+	Settings.save_settings()
+	var lines := RewardConfig.describe(reward) if claimed else PackedStringArray()
+	if first and def.get("weapon", "") != "":
+		lines.insert(0, "Arma desbloqueada: %s" % WeaponRegistry.create(def["weapon"]).display_name)
+	if not lines.is_empty():
+		reward_granted.emit("JEFE DERROTADO", def["name"], lines)
+	return first
+
+
+func _capital(text: String) -> String:
+	return text.left(1).to_upper() + text.substr(1)
+
+
+## Todo lo que se puede conseguir y lo que ya se tiene, para el menú de colección (fase 7):
+## {"bosses" | "weapons" | "collectibles" | "items" | "secrets" | "visuals": {id: ¿se tiene?}}.
+func collection() -> Dictionary:
+	var out := {"bosses": {}, "weapons": {}, "collectibles": {}, "items": {}, "secrets": {}, "visuals": {}}
+	for id: String in RewardConfig.bosses:
+		if not RewardConfig.bosses[id].get("pending", false):
+			out["bosses"][id] = boss_defeated(id)
+	for id: String in WeaponRegistry.ids():
+		out["weapons"][id] = weapon_unlocked(id)
+	for level: String in RewardConfig.secrets:
+		for def: Dictionary in RewardConfig.secrets[level]:
+			out["secrets"][def["id"]] = has("secrets", def["id"])
+	var names := {"collectibles": RewardConfig.COLLECTIBLES, "items": RewardConfig.ITEMS, "visuals": RewardConfig.VISUALS}
+	for kind: String in names:
+		for id: String in names[kind]:
+			out[kind][id] = has(kind, id)
+	return out
 
 
 # ------------------------------------------------------------------ campaña (la guarda Settings)
@@ -558,7 +614,7 @@ func level_done(level_id: String) -> bool:
 	return bool(Settings.get_value("campaign_progress").get(level_id, {}).get("done", false))
 
 
-## Jefe vencido en la campaña: "samurai" o "guardian".
+## Jefe vencido en la campaña: un id de RewardConfig.bosses.
 func boss_defeated(boss: String) -> bool:
 	return bool(Settings.get_value(boss + "_defeated"))
 

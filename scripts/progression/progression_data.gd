@@ -26,6 +26,7 @@ static func blank() -> Dictionary:
 		"passives": {},            # pasivas equipadas: {habilidad: true}
 		"rewards": {},             # recompensas ya entregadas: {recompensa: true}
 		"collectibles": {},
+		"items": {},               # objetos especiales
 		"secrets": {},
 		"visuals": {},             # modificaciones visuales desbloqueadas
 	}
@@ -52,7 +53,7 @@ static func clean(raw: Dictionary) -> Dictionary:
 		if raw.get(key) is Dictionary:
 			for weapon in raw[key]:
 				out[key][weapon] = _levels(raw[key][weapon])
-	for key in ["abilities", "passives", "rewards", "collectibles", "secrets", "visuals"]:
+	for key in ["abilities", "passives", "rewards", "collectibles", "items", "secrets", "visuals"]:
 		if raw.get(key) is Dictionary:
 			for id in raw[key]:
 				out[key][id] = true

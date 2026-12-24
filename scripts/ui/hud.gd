@@ -30,6 +30,7 @@ var menu_button: Button
 var fps_label: Label
 var speed_label: Label
 var mana_counter: ManaCounter
+var reward_notice: RewardNotice
 var weapon_label: Label
 var reload_button: Button
 var tutorial_panel: PanelContainer
@@ -102,6 +103,8 @@ func setup(p: Player) -> void:
 
 	combat = CombatOverlay.new()
 	root.add_child(combat)
+	reward_notice = RewardNotice.new()
+	root.add_child(reward_notice)
 	combat.setup(player, jump_button)
 	combat.rows_above = 1 if energy_bar else 0
 
@@ -146,6 +149,7 @@ func _rescale() -> void:
 		b.custom_minimum_size = Vector2(u * 0.8, u * 0.105)
 	menu_button.custom_minimum_size = Vector2(u * 0.12, u * 0.09)
 	mana_counter.set_unit(u)
+	reward_notice.set_unit(u)
 	reload_button.custom_minimum_size = Vector2(u * 0.2, u * 0.075)
 	tutorial_panel.custom_minimum_size.x = u * 0.95
 	tutorial_progress.custom_minimum_size.y = u * 0.02

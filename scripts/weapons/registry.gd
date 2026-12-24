@@ -19,10 +19,9 @@ const ALL := {
 
 const MAX_EQUIPPED := 4
 ## Armas bloqueadas en la campaña hasta vencer a un jefe: la Katana infernal (Samurái infernal,
-## Japón 3) y los Brazales Serpiente (Guardián Serpentino, México 3). Valor: ajuste guardado.
+## Japón 3) y los Brazales Serpiente (Guardián Serpentino, México 3). Las reparte RewardConfig.bosses.
 ## En los niveles de pruebas (sala de pruebas, Fundición, zonas de bestias y del jefe) se puede
 ## usar siempre, pero eso no las desbloquea en la campaña.
-const LOCKED_BY := {"katana": "samurai_defeated", "brazales": "guardian_defeated"}
 
 
 static func _settings() -> Node:
@@ -43,10 +42,8 @@ static func guardian_defeated() -> bool:
 
 ## Bloqueada en la campaña (todavía no se ha vencido a su jefe).
 static func locked(id: String) -> bool:
-	if not LOCKED_BY.has(id):
-		return false
-	var st := _settings()
-	return st == null or not bool(st.get_value(LOCKED_BY[id]))
+	var boss := RewardConfig.boss_of_weapon(id)
+	return boss != "" and not Progression.boss_defeated(boss)
 
 
 ## ¿Estamos en un nivel de campaña? (las reglas de bloqueo solo se aplican ahí)
