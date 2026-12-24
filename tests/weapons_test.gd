@@ -605,13 +605,17 @@ func test_performance() -> void:
 		await _equip(id)
 		_aim_at(Vector3(0, 0.9, -10))
 		ctrl.trigger_down()
-		var total := 0.0
-		for i in 90:
+		# Godot da aquí el pico de cada segundo, no la media. Se descarta el primero, que aún incluye crear
+		# los enemigos o cambiar de arma, y se usa la mediana: un tirón suelto del ordenador no cuenta.
+		var samples: Array[float] = []
+		for i in 270:
 			player.add_look(sin(i * 0.2) * 0.02, 0)
 			await get_tree().physics_frame
-			total += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+			if i >= 70:
+				samples.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 		ctrl.trigger_up()
-		worst[id] = total / 90.0
+		samples.sort()
+		worst[id] = samples[samples.size() / 2]
 	var mx := 0.0
 	for v in worst.values():
 		mx = maxf(mx, v)
