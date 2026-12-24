@@ -253,6 +253,8 @@ func _report(col: Object, res: Dictionary, at := Vector3.INF, fx := "", from := 
 ## Devuelve los enemigos golpeados.
 func melee_sweep(reach: float, arc_deg: float, damage: float, push := 0.0, stagger := 0.0, fx := "") -> Array:
 	var out := []
+	if player:
+		damage *= player.melee_upgrade
 	var eye := camera.global_position
 	var fwd := aim_dir()
 	var cos_arc := cos(deg_to_rad(arc_deg * 0.5))

@@ -43,6 +43,7 @@ var screens := {}
 var current := ""
 var fader: ColorRect
 var settings_screen: SettingsScreen
+var upgrades_screen: UpgradesScreen
 var _busy := false
 # Personaje
 var _zoom_slider: HSlider
@@ -78,6 +79,7 @@ func _ready() -> void:
 	_build_levels()
 	_build_character()
 	_build_arsenal()
+	_build_upgrades()
 	_build_settings()
 	_build_quit()
 	_build_report()
@@ -116,6 +118,9 @@ func show_screen(name: String) -> void:
 		"arsenal":
 			bg.set_mode("arsenal")
 			_refresh_arsenal()
+		"upgrades":
+			bg.set_mode("character")
+			upgrades_screen.refresh()
 		"settings":
 			bg.set_mode("home")
 			settings_screen.open()
@@ -129,7 +134,7 @@ func go_back() -> void:
 	match current:
 		"home":
 			show_screen("quit")
-		"character", "arsenal", "levels", "settings", "quit", "report":
+		"character", "arsenal", "upgrades", "levels", "settings", "quit", "report":
 			show_screen("home")
 
 
@@ -415,7 +420,7 @@ func _build_character() -> void:
 func _tabs(v: VBoxContainer, active: String) -> void:
 	var h := HBoxContainer.new()
 	v.add_child(h)
-	for t in [["character", "PERSONAJE"], ["arsenal", "ARMAS"]]:
+	for t in [["character", "PERSONAJE"], ["arsenal", "ARMAS"], ["upgrades", "MEJORAS"]]:
 		var b := UiTheme.button(t[1], show_screen.bind(t[0]), Vector2(0, u * 0.085))
 		b.toggle_mode = true
 		b.set_pressed_no_signal(t[0] == active)
@@ -659,6 +664,17 @@ func toggle_favorite(id: String) -> void:
 			Settings.set_value("equipped_weapons", eq)
 	Settings.set_value("favorite_weapons", fav)
 	_refresh_arsenal()
+
+
+# ------------------------------------------------------------------ mejoras (pantalla provisional)
+
+func _build_upgrades() -> void:
+	var v := _panel(_screen("upgrades"), 0.03, 0.05, 0.72, 0.95)
+	_header(v, "MEJORAS")
+	_tabs(v, "upgrades")
+	upgrades_screen = UpgradesScreen.new()
+	upgrades_screen.u = u
+	v.add_child(upgrades_screen)
 
 
 # ------------------------------------------------------------------ configuración y salir

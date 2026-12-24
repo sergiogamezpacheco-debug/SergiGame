@@ -19,6 +19,7 @@ static func blank() -> Dictionary:
 		"energy": 0.0,             # energía actual
 		"energy_max": 0.0,         # máximo de base, sin mejoras. 0 = sin definir todavía (fase 4)
 		"upgrades": {},            # árbol general: {mejora: nivel}
+		"upgrade_spent": {},       # Maná pagado por cada mejora general, para devolver una parte
 		"weapon_upgrades": {},     # {arma: {mejora: nivel}}
 		"abilities": {},           # desbloqueadas: {habilidad: true}
 		"active_slots": ["", ""],  # habilidades activas equipadas
@@ -48,6 +49,7 @@ static func clean(raw: Dictionary) -> Dictionary:
 	out["energy"] = _float(raw.get("energy"))
 	out["energy_max"] = _float(raw.get("energy_max"))
 	out["upgrades"] = _levels(raw.get("upgrades"))
+	out["upgrade_spent"] = _levels(raw.get("upgrade_spent"))
 	if raw.get("weapon_upgrades") is Dictionary:
 		for weapon in raw["weapon_upgrades"]:
 			out["weapon_upgrades"][weapon] = _levels(raw["weapon_upgrades"][weapon])
