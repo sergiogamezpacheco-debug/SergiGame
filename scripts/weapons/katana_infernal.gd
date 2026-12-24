@@ -66,6 +66,10 @@ func _derive() -> void:
 	fire_rate = 1.0 / swing_gap
 
 
+func base_rate() -> float:
+	return 1.0 / float(original("swing_gap"))
+
+
 func look_mounts(_root: Node3D) -> Array[Node3D]:
 	return [_blade]
 
@@ -119,7 +123,8 @@ func fire(ctrl: WeaponController) -> void:
 	step += 1
 	if step >= 4:
 		step = 0
-		_pause = combo_pause
+		# El tiempo que sobró en los golpes del combo se descuenta del descanso, para no perder cadencia.
+		_pause = _steps(combo_pause) + minf(ctrl.cooldown - fire_interval(), 0.0)
 
 
 # ------------------------------------------------------------------ Tajo infernal
@@ -238,10 +243,15 @@ func tick(ctrl: WeaponController, delta: float, held: bool, cur: bool) -> void:
 	_ctrl = ctrl
 	_tick_tajos(ctrl, delta)
 	_since += delta
-	_pause = maxf(_pause - delta, 0.0)
+	if _pause > 0.0:
+		_pause -= delta
+		if _pause < 0.00001:
+			if cur and ctrl.cooldown <= 0.0:
+				ctrl.cooldown = minf(_pause, 0.0)
+			_pause = 0.0
 	# Mantener el dedo sigue el combo en orden; levantarlo lo detiene tras el golpe actual.
-	if cur and held and ctrl.cooldown <= 0.0 and _since >= swing_gap and can_fire():
-		ctrl.cooldown += swing_gap
+	if cur and held and ctrl.cooldown <= 0.0 and _since + delta >= fire_interval() and can_fire():
+		ctrl.cooldown += fire_interval()
 		ctrl.shots_fired += 1
 		fire(ctrl)
 		Sfx.play(sound, 1.0 + last_step * 0.08)

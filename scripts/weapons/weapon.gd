@@ -100,6 +100,34 @@ func _derive() -> void:
 	pass
 
 
+## Valor de una variable sin ninguna mejora.
+func original(stat: String) -> Variant:
+	return _base.get(stat, get(stat))
+
+
+## Cadencia que tendría ahora mismo sin mejoras (disparos por segundo).
+func base_rate() -> float:
+	return original("fire_rate")
+
+
+## Segundos entre un disparo y el siguiente. Las armas sin mejoras disparan en pasos enteros de física
+## (la Burst Cola, 8 por segundo, tarda 8 pasos y no 7,5). Las mejoras se aplican sobre esa espera real,
+## sin redondear: un 5 % más de cadencia es un 5 % más de disparos.
+func fire_interval() -> float:
+	var base := base_rate()
+	return _steps(1.0 / base) * base / fire_rate
+
+
+## La espera en pasos de física enteros, contada como la descuenta WeaponController.
+static func _steps(wait: float) -> float:
+	var delta := 1.0 / Engine.physics_ticks_per_second
+	var n := 0
+	while wait > 0.0:
+		wait -= delta
+		n += 1
+	return n * delta
+
+
 ## Modelo en primera persona con los detalles de sus mejoras. Es lo que llaman el juego y el menú.
 func build_model(root: Node3D) -> void:
 	build_view_model(root)

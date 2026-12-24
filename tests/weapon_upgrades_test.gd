@@ -365,6 +365,99 @@ func _burst(id: String, seconds: float) -> float:
 	return lost
 
 
+## Ataques por segundo de verdad, con munición y estamina sin límite.
+func _rate(id: String, level_ids: Dictionary, saw := false) -> float:
+	_fresh()
+	for up: String in level_ids:
+		Progression.set_weapon_upgrade_level(id, up, level_ids[up])
+	var w := WeaponRegistry.create(id)
+	w.refill()
+	ctrl.trigger_up()
+	ctrl.weapons = [w]
+	ctrl.current = 0
+	ctrl.cooldown = 0.0
+	ctrl.weapon_changed.emit(0)
+	if saw:
+		w.special_pressed(ctrl)
+		await _frames(60)
+	ctrl.trigger_down()
+	await _frames(100)
+	var first := -1
+	var last := 0
+	var count := 0
+	for i in 600:
+		player.stamina = Player.STAMINA_MAX
+		w.energy = 1.0
+		if w is MinigunDoble:
+			(w as MinigunDoble).heat = 0.0
+		if not w.automatic:
+			ctrl.trigger_up()
+			ctrl.trigger_down()
+		var before := ctrl.shots_fired
+		await get_tree().physics_frame
+		# La Katana se cuenta por combos enteros, de primer golpe a primer golpe.
+		if ctrl.shots_fired > before and not (w is KatanaInfernal and (w as KatanaInfernal).last_step != 0):
+			if first < 0:
+				first = i
+			else:
+				count += ctrl.shots_fired - before
+			last = i
+	ctrl.trigger_up()
+	return count * 60.0 / maxf(last - first, 1.0)
+
+
+## Cada nivel de cadencia se nota, ninguno da más de lo que anuncia y las armas sin mejoras no cambian.
+func _test_cadence() -> void:
+	# arma, mejora, ataques por segundo reales sin mejoras, ganancia por nivel
+	for c: Array in [["minigun", "rate", 20.0, 0.05], ["cola", "rate", 7.5, 0.05], ["hojas", "speed", 6.67, 0.04],
+			["brazales", "speed", 7.5, 0.04], ["matadora", "rate", 1.25, 0.05], ["matadora", "chain", 12.0, 0.15]]:
+		var saw: bool = c[1] == "chain"
+		var rates := []
+		for level in ProgressionCatalog.max_level(ProgressionCatalog.weapon_upgrade(c[0], c[1])) + 1:
+			rates.append(await _rate(c[0], {c[1]: level} if level > 0 else {}, saw))
+		var ok := absf(rates[0] - c[2]) < 0.05
+		for level in range(1, rates.size()):
+			ok = ok and absf(rates[level] / rates[0] - (1.0 + c[3] * level)) < 0.012
+		check(ok, "%s: cada nivel de %s da la cadencia que anuncia" % [c[0], c[1]], str(rates))
+	# La Katana alterna golpes y descanso: solo se acortan los golpes, y el combo sigue siendo de cuatro.
+	var combos := []
+	for level in 4:
+		combos.append(60.0 / await _rate("katana", {"speed": level} if level > 0 else {}))
+	var good := absf(combos[0] - 61.0) < 0.6
+	for level in range(1, 4):
+		good = good and absf(combos[level] - (22.0 + 39.0 * (1.0 - 0.05 * level))) < 0.8
+	check(good, "katana: cada nivel acorta el combo lo que anuncia", str(combos))
+
+
+## Todas las mejoras juntas: el combo de la Katana y el tope de vida de los Brazales no cambian.
+func _test_combos() -> void:
+	_fresh()
+	_buy_all("katana")
+	await _burst("katana", 0.1)
+	var k := ctrl.weapon() as KatanaInfernal
+	var e := _dummy(Vector3(0, 0, 4.2))
+	var steps := []
+	ctrl.trigger_down()
+	for i in 240:
+		player.stamina = Player.STAMINA_MAX
+		var n := k.swings
+		await get_tree().physics_frame
+		if k.swings > n:
+			steps.append(k.last_step)
+	ctrl.trigger_up()
+	var order := steps.size() > 8
+	for i in range(1, steps.size()):
+		order = order and steps[i] == (steps[i - 1] + 1) % 4
+	check(order, "katana: con todo comprado el combo sigue siendo de cuatro golpes", str(steps))
+	e.queue_free()
+	_fresh()
+	_buy_all("brazales")
+	player.bonus_health = 0.0
+	await _burst("brazales", 4.0)
+	check(is_equal_approx(player.bonus_health, Player.BONUS_HEALTH_MAX), "brazales: con todo comprado la vida robada no pasa del tope", "%.1f" % player.bonus_health)
+	player.bonus_health = 0.0
+
+
 func test_game() -> void:
 	Settings.values["equipped_weapons"] = ["voltaico", "katana", "misiles", "hojas"]
 	_fresh()
@@ -406,6 +499,9 @@ func test_game() -> void:
 		var ratio := after / maxf(before, 1.0)
 		check(before > 0.0 and ratio > 1.1 and ratio < 2.0, "%s: golpea más fuerte de verdad (%.0f a %.0f, x%.2f)" % [id, before, after, ratio])
 		check(ctrl.weapon().looks != null and ctrl.weapon().looks.stage == 3, id + ": con todo comprado llega a la última etapa visual")
+
+	await _test_cadence()
+	await _test_combos()
 
 	# Efectos especiales en uso.
 	for full in [false, true]:

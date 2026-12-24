@@ -99,6 +99,10 @@ func on_unequip(_ctrl: WeaponController) -> void:
 	_apply_mode()
 
 
+func base_rate() -> float:
+	return original("saw_rate" if mode == Mode.SAW else "shotgun_rate")
+
+
 func _apply_mode() -> void:
 	automatic = mode == Mode.SAW
 	fire_rate = saw_rate if mode == Mode.SAW else shotgun_rate

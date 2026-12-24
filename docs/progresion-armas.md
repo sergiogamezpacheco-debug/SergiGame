@@ -51,3 +51,23 @@ el 90 %. El brillo sube con cada nivel y al disparar.
 
 `tests/weapon_upgrades_test.tscn` (83 comprobaciones), añadida a la compilación automática.
 Capturas: `tests/capture_weapon_upgrades.tscn`.
+
+## Cadencia real (v0.32.2)
+
+El combate se calcula 60 veces por segundo. Antes la espera entre ataques se redondeaba hacia arriba y muchos
+niveles de cadencia no hacían nada. Ahora `Weapon.fire_interval()` parte de la espera real del arma sin mejoras
+(que no cambia) y le aplica la mejora sin redondear; `WeaponController.cooldown` guarda el tiempo que sobra y lo
+descuenta de la espera siguiente. En la Katana solo se acortan los golpes: el combo de cuatro y el descanso final
+son los mismos.
+
+| Ataques por segundo | Sin mejoras | Nivel 1 | Nivel 2 | Nivel 3 |
+| --- | --- | --- | --- | --- |
+| Minigun doble (a pleno giro) | 20,0 | 21,0 | 22,0 | 23,0 |
+| Burst Cola | 7,5 | 7,9 | 8,25 | 8,6 |
+| Hojas gemelas | 6,7 | 6,9 | 7,2 | 7,5 |
+| Brazales Serpiente | 7,5 | 7,8 | 8,1 | 8,4 |
+| Katana infernal (pasos por combo) | 61 | 59 | 57 | 55 |
+| Matadora, escopeta | 1,25 | 1,31 | 1,37 | 1,44 |
+| Matadora, motosierra | 12,0 | 13,8 | | |
+
+La ficha del arma muestra la cadencia nominal (24 en la Minigun), algo mayor que la real.
