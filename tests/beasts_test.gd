@@ -439,12 +439,10 @@ func test_zone() -> void:
 	var seen := {}
 	var attacks := 0
 	var fell := 0
-	var phys := 0.0
-	var frames := 0
+	var phys: Array[float] = []
 	for i in 900:
 		await get_tree().physics_frame
-		frames += 1
-		phys += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+		phys.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 		player.global_position.x = sin(i * 0.02) * 8.0   # el jugador se mueve por la sala
 		for e in main.arena.alive_enemies:
 			seen[e.enemy_name] = true
@@ -452,9 +450,12 @@ func test_zone() -> void:
 				fell += 1
 	for e in main.arena.alive_enemies:
 		attacks += e.attacks_started
-	var ms := phys * 1000.0 / frames
+	# Godot da aquí el pico de cada segundo, no la media: un solo tirón del ordenador cuenta como un
+	# segundo entero lento. Con la mediana solo falla si la lentitud se mantiene.
+	phys.sort()
+	var ms := phys[phys.size() / 2]
 	check(seen.size() == 3 and attacks >= 4 and fell == 0, "Zona de pruebas: los tres juntos atacan sin caerse del mapa (%d ataques en 15 s)" % attacks, str(seen.keys()))
-	print("[rendimiento] zona de pruebas con los tres: %.2f ms de física por fotograma" % ms)
+	print("[rendimiento] zona de pruebas con los tres: %.2f ms de física por fotograma (pico %.2f)" % [ms, phys[-1]])
 	check(ms < 4.0, "Zona de pruebas: física e IA de los cuatro enemigos y el jugador, %.2f ms por fotograma en este ordenador" % ms)
 	# Oleadas del Ninja: primero solo y luego con dos bestias.
 	main.arena.start(6)
