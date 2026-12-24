@@ -8,10 +8,13 @@ extends LevelAztec
 ##   C. La fundición: suelo de lava, pasarela fija junto al muro norte y, como atajo, islotes
 ##      unidos por plataformas móviles.
 ##   D. Los hornos: hornos gigantes, canal de metal fundido, calderas y prensas.
-##   E. El Proyecto Grandullón: en una cuna de montaje, una máquina de guerra gigantesca a
-##      medio terminar (aún sin vida) y la puerta de salida.
+##   E. El Proyecto Grandullón: en una cuna de montaje, el Grandullón a tamaño gigante,
+##      todavía sin vida, y la puerta de salida.
 
 const H_B := 22.0
+
+## Solo la nave de montaje, como zona de pruebas del jefe Grandullón.
+var arena_only := false
 
 
 func build() -> void:
@@ -24,12 +27,47 @@ func build() -> void:
 	aztec_palette()
 	setup_environment(Color(0.01, 0.005, 0.005), Color(0.14, 0.035, 0.02), Color(0.01, 0.01, 0.01),
 		Color(0.45, 0.4, 0.38), 0.75, Color(0.07, 0.03, 0.02), 0.011, Color(0.7, 0.45, 0.3), 0.25, Vector3(-60, -40, 0))
+	if arena_only:
+		_arena()
+		return
 	_zone_descenso()
 	_zone_ensamblaje()
 	_zone_fundicion()
 	_zone_hornos()
 	_zone_grandullon()
 	_gameplay()
+
+
+## Zona de pruebas: la misma nave, con la cuna vacía y unas coberturas contra el barrido.
+func _arena() -> void:
+	level_id = "grandullon_arena"
+	title = "ZONA DE PRUEBAS · GRANDULLÓN"
+	subtitle = "La nave de montaje de la fábrica de guerra"
+	player_start = Vector3(116, 0.1, 10)
+	_zone_grandullon()
+	for p: Vector3 in [Vector3(130, 0, 24), Vector3(130, 0, -1), Vector3(156, 0, 27), Vector3(158, 0, 0)]:
+		add(Kit.bbox(Vector3(4.5, 2.6, 1.8), 0.08), Kit.at(p + Vector3(0, 1.3, 0), 90.0), M["trim"], 0)
+		add(Kit.bbox(Vector3(4.6, 0.25, 1.9), 0.0), Kit.at(p + Vector3(0, 2.45, 0), 90.0), M["hazard"], 1)
+		col_box(p + Vector3(0, 1.3, 0), Vector3(1.8, 2.6, 4.5))
+	encounters = [
+		{"name": "EL GRANDULLÓN", "trigger": aabb(110, 176, -2, 12, -40, 40), "overlap": 0, "final": true, "boss": true,
+			"waves": [[["grandullon", Vector3(146, 0.1, 12)]]]},
+	]
+	exit_area = aabb(177, 190, -2, 10, -7, 7)
+	nav_areas = [aabb(110, 190, -6, 30, -40, 40)]
+
+
+func _bake_navigation() -> void:
+	super()
+	if arena_only:
+		# Rodea la cuna, las coberturas y la escalera de la pasarela (que no sube).
+		GuardianSerpentino.bake_nav(self, aabb(111, 175, -1, 7, -39, 39), [], [aabb(120, 124, -0.5, 8, -21, -8), aabb(139, 161, -0.5, 8, -31, -17)])
+
+
+func _exit_tree() -> void:
+	super()
+	if arena_only:
+		GuardianSerpentino.free_nav()
 
 
 func _room_opts() -> Dictionary:
@@ -83,8 +121,6 @@ func _zone_ensamblaje() -> void:
 	machine_display("desgarrador", Vector3(-56, 0.0, -21), 30.0, 1.3)
 	machine_display("desgarrador", Vector3(-56, 0.0, 21), 150.0, 1.3)
 	crane(Vector3(-116, 18.0, 0), Vector3(-44, 18.0, 0), 66.0, 24.0, false, false, 6.0)
-	factory_label("LÍNEA DE ENSAMBLAJE 3 · CONDENADOS", Vector3(-80, 12.0, -32.6), 0.0, 1.4)
-	factory_label("CUOTA: 666 UNIDADES / DÍA", Vector3(-80, 12.0, 32.6), 180.0, 1.1, Color(1.0, 0.6, 0.1))
 	for x in [-110.0, -80.0, -50.0]:
 		lamp(Vector3(x, H_B - 3.0, 0), Color(1.0, 0.55, 0.3), true, Basis(), 20.0)
 
@@ -116,7 +152,6 @@ func _zone_fundicion() -> void:
 	for x in [-30.0, -10.0, 10.0, 30.0]:
 		chain_line(Vector3(x, 0.5, -22.5), Vector3(x, 26.0, -22.5))
 		lamp(Vector3(x, 18.0, -30), Color(1.0, 0.5, 0.25), true, Basis(), 16.0)
-	factory_label("FUNDICIÓN DE BLINDAJE", Vector3(0, 14.0, -32.6), 0.0, 1.3)
 
 
 # ------------------------------------------------------------------ D · hornos
@@ -140,23 +175,24 @@ func _zone_hornos() -> void:
 	turbine(Vector3(100, 0, -24), 2.4, 9.0, 0.0)
 	for x in [50.0, 75.0, 100.0]:
 		lamp(Vector3(x, 18.0, 0), Color(1.0, 0.5, 0.25), true, Basis(), 18.0)
-	factory_label("HORNOS DE NÚCLEO INFERNAL", Vector3(75, 15.0, -32.6), 0.0, 1.3)
 
 
 # ------------------------------------------------------------------ E · Proyecto Grandullón
 
 func _zone_grandullon() -> void:
 	floor_slab(110, 176, -40, 40, 0.0, 1.0, "floor")
-	room(110, 176, -40, 40, 36.0, 1.5, {"e": [[40.0, 14.0, 12.0]]}, _room_opts(), ["w"])
+	room(110, 176, -40, 40, 36.0, 1.5, {"e": [[40.0, 14.0, 12.0]]}, _room_opts(), [] if arena_only else ["w"])
 	roof(110, 176, -40, 40, 36.5, true, 0.0, 84)
 	# cuna de montaje con la máquina de guerra gigante (sin vida todavía)
 	var c := Vector3(150, 0, -24)
 	add(Kit.bbox(Vector3(22, 1.2, 14), 0.1), Kit.at(c + Vector3(0, 0.6, 0)), M["trim"], 0)
 	add(Kit.bbox(Vector3(22.1, 0.2, 14.1), 0.0), Kit.at(c + Vector3(0, 1.1, 0)), M["hazard"], 1)
 	col_box(c + Vector3(0, 0.6, 0), Vector3(22, 1.2, 14))
-	machine_display("juggernaut", c + Vector3(0, 1.2, 0), 180.0, 5.0)
+	# (algo echada hacia atrás: la minigun, en su mano derecha, llega casi al borde de la cuna)
+	if not arena_only:
+		machine_display("grandullon", c + Vector3(0, 1.2, -4), 180.0, 7.0, true)
 	# panel de montaje encendido detrás (recorta su silueta) y focos de verdad sobre él:
-	# su blindaje es negro y sin luz no se distinguiría
+	# su blindaje es oscuro y sin luz no se distinguiría
 	add(Kit.bbox(Vector3(20, 18, 0.2), 0.0), Kit.at(Vector3(150, 9.5, -38.9)), Art.glow(Color(0.5, 0.12, 0.04), 0.9), 0)
 	for sx: float in [-1.0, 1.0]:
 		var fl := OmniLight3D.new()
@@ -164,30 +200,26 @@ func _zone_grandullon() -> void:
 		fl.light_energy = 2.2
 		fl.omni_range = 22.0
 		fl.position = c + Vector3(sx * 7.0, 10.0, 9.0)
+		if arena_only:
+			# en la zona de pruebas alumbran el centro de la nave, donde se pelea
+			fl.light_energy = 3.0
+			fl.omni_range = 34.0
+			fl.position = Vector3(143 + sx * 15.0, 13.0, 12.0)
 		add_child(fl)
-	col_box(c + Vector3(0, 8.0, 0), Vector3(10, 14, 6))
+	if not arena_only:
+		col_box(c + Vector3(0, 8.0, -4), Vector3(12, 14, 6))
+		col_box(c + Vector3(-5.9, 4.0, 1.0), Vector3(3.6, 5.6, 11))   # la minigun
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			var cp := c + Vector3(sx * 10.0, 0, sz * 6.0)
 			column(cp, 26.0, 1.0, "trim")
-			chain_line(cp + Vector3(-sx * 4.0, 25.0, 0), c + Vector3(sx * 3.0, 13.0, sz * 1.5))
+			chain_line(cp + Vector3(-sx * 4.0, 25.0, 0), c + Vector3(sx * 4.6, 14.5, -4 + sz * 1.5))
 		truss(c + Vector3(sx * 10.0, 25.5, -6), c + Vector3(sx * 10.0, 25.5, 6), 1.6, "steel", 0)
 	truss(c + Vector3(-10, 25.5, 0), c + Vector3(10, 25.5, 0), 1.6, "steel", 0)
 	for k in 5:
-		sparks(c + Vector3(-4.0 + k * 2.0, 4.0 + (k % 3) * 3.5, 3.5), Color(0.6, 0.85, 1.0), 1.2 + k * 0.4)
+		sparks(c + Vector3(-4.0 + k * 2.0, 4.0 + (k % 3) * 3.5, -0.5), Color(0.6, 0.85, 1.0), 1.2 + k * 0.4)
 	for sx: float in [-1.0, 1.0]:
 		lamp(c + Vector3(sx * 9.0, 24.0, 10.0), Color(1.0, 0.15, 0.08), true, Basis(), 22.0)
-	# su arma: el soporte con la minigun de doble cañón (gigante)
-	var g := Vector3(130, 0, -26)
-	add(Kit.bbox(Vector3(4, 4, 4), 0.1), Kit.at(g + Vector3(0, 2, 0)), M["trim"], 0)
-	col_box(g + Vector3(0, 2, 0), Vector3(4, 4, 4))
-	for s: float in [-1.0, 1.0]:
-		add(Kit.cyl(0.9, 0.9, 12.0, 12), Transform3D(Basis(Vector3.RIGHT, PI / 2), g + Vector3(s * 1.0, 5.2, 4.0)), M["steel"], 0)
-		add(Kit.cyl(1.2, 1.2, 1.0, 12), Transform3D(Basis(Vector3.RIGHT, PI / 2), g + Vector3(s * 1.0, 5.2, 9.5)), M["trim"], 1)
-	add(Kit.bbox(Vector3(4.4, 2.4, 3.0), 0.1), Kit.at(g + Vector3(0, 5.2, -1.0)), M["paint"], 0)
-	factory_label("PROYECTO GRANDULLÓN", Vector3(150, 30.0, -32.0), 0.0, 1.6)
-	factory_label("UNIDAD 10 · ENSAMBLAJE 87 %", Vector3(150, 27.6, -32.0), 0.0, 0.9, Color(1.0, 0.6, 0.1))
-	factory_label("ARMAMENTO: MINIGUN DE DOBLE CAÑÓN", Vector3(130, 9.5, -28.5), 0.0, 0.8, Color(1.0, 0.6, 0.1))
 	# pasarela de observación
 	catwalk(Vector3(118, 8.0, -8), Vector3(170, 8.0, -8), 3.0, {"rails": 3, "supports": "posts", "floor_y": 0.0, "gaps": [[2.3, 5.7]]})
 	stairs(Vector3(122, 0, -20.8), 8.0, 3.0, 180.0, true)
