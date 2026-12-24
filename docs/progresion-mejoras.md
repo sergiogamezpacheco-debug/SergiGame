@@ -1,6 +1,20 @@
 # Progresión, fase 3: árbol general de mejoras
 
-Se compra en el menú: PERSONAJE Y ARSENAL > MEJORAS. La pantalla es provisional; la definitiva es de la fase 7.
+Se compra en el menú: PERSONAJE Y ARSENAL > MEJORAS. La pantalla de progresión completa es de la fase 7.
+
+## La pantalla
+
+| Archivo | Qué hace |
+| --- | --- |
+| `scripts/menu/upgrades_screen.gd` | Lista para leer y comprar, detalle del árbol y ventana de reinicio |
+| `scripts/menu/upgrade_tree.gd` | Dibujo del árbol: nodos y líneas |
+| `scripts/menu/upgrade_text.gd` | Textos comunes a la lista y al árbol |
+
+- **Líneas:** salen de `ProgressionCatalog.links(id)`, que lee el mismo `requires` que decide la compra. Continua =
+  obligatorio; discontinua = basta con una. La columna del nodo se calcula; la fila es `row` en `UpgradeConfig`.
+- **Bloqueadas:** `UpgradeText.missing(id)` da una frase por requisito que falta. Los nombres de jefes y secretos están
+  en `UpgradeConfig.BOSSES` y `SECRETS`.
+- **Reinicio:** `Progression.reset_summary()` calcula lo que enseña la ventana. Nada cambia hasta confirmar.
 
 ## Cambiar las mejoras
 
@@ -12,7 +26,7 @@ Todo está en `scripts/progression/upgrade_config.gd`. **Los números son provis
 | `LIMITS` | Tope de cada estadística, se sumen las mejoras que se sumen |
 | `ARMOR_MAX_SHARE` | Parte máxima de un golpe que puede quitar la armadura |
 | `REFUND_SHARE` | Parte del Maná que devuelve el reinicio. **Sin decidir**: 0,5 es solo un valor de prueba |
-| `TEST_MANA` | Botón "+500" para probar. A 0 desaparece |
+| `TEST_MANA` | Botón "+500" para probar. Solo existe en compilaciones de depuración; en una versión normal (release) no aparece |
 
 El nivel máximo es el número de precios. Con uno solo, la mejora es única.
 
@@ -55,13 +69,14 @@ la categoría Sistemas especiales (vacía) y el requisito de secreto (ninguna me
 
 ## Conexiones para otras fases
 
-- Aspecto del robot: `Progression.visual_progress("arms" | "legs" | "chest" | "head" | "energy_fx")` da el avance de 0 a 1.
+- Aspecto del robot: `Progression.visual_progress("arms" | "legs" | "chest" | "head" | "energy_fx")` da el avance de 0 a 1, y
+  `visual_levels(parte)` el nivel de cada mejora de esa parte. Para avisar de un cambio está `upgrades_changed`.
 - Interfaz: `upgrade_state(id)` y `missing_requirements(id)`.
 - Fase 4: poner precio y valor a las mejoras de Energía y quitar `"ready": false`.
 
 ## Pruebas
 
-`tests/upgrades_test.tscn` (51 comprobaciones), añadida a la compilación automática.
+`tests/upgrades_test.tscn` (76 comprobaciones), añadida a la compilación automática.
 
 En `levels_test` se corrigió la comprobación de enemigos clavados: miraba un solo instante y fallaba por azar
 con el Ejecutor, también sin las mejoras. Ahora mira los 10 segundos completos.

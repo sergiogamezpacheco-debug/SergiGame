@@ -1,0 +1,81 @@
+class_name UpgradeText
+## Textos de las mejoras. La lista y el árbol los toman de aquí, así que siempre dicen lo mismo.
+## Todo sale de Progression y de UpgradeConfig.
+
+
+static func name_of(id: String) -> String:
+	return ProgressionCatalog.upgrade(id).get("name", id)
+
+
+static func unique(id: String) -> bool:
+	return ProgressionCatalog.max_level(ProgressionCatalog.upgrade(id)) == 1
+
+
+## "única", "nivel 2 de 5" o nada si todavía no tiene niveles.
+static func level(id: String) -> String:
+	var most := ProgressionCatalog.max_level(ProgressionCatalog.upgrade(id))
+	if most == 1:
+		return "única"
+	return "nivel %d de %d" % [Progression.upgrade_level(id), most] if most > 1 else ""
+
+
+## Lo que se lee en el botón de compra y en el nodo del árbol.
+static func status(id: String) -> String:
+	match Progression.upgrade_state(id):
+		"max": return "COMPRADA" if unique(id) else "MÁXIMO"
+		"not_ready": return "PRÓXIMAMENTE"
+		"locked": return "BLOQUEADA"
+	return "%d MANÁ" % ProgressionCatalog.price(ProgressionCatalog.upgrade(id), Progression.upgrade_level(id))
+
+
+## Qué hace y lo que sube cada nivel: "+10", "+3 %", "+1,5 m/s".
+static func effect(id: String) -> String:
+	var def := ProgressionCatalog.upgrade(id)
+	var step := ""
+	if def.has("mult"):
+		step = "+%d %%" % roundi(float(def["mult"]) * 100.0)
+	elif def.has("add"):
+		match def["stat"]:
+			"damage_reduction": step = "-%d %%" % roundi(float(def["add"]) * 100.0)
+			"slide_speed", "wallrun_speed": step = "+%s m/s" % str(def["add"]).replace(".", ",")
+			"armor": step = "-%d por golpe" % roundi(def["add"])
+			_: step = "+%d" % roundi(def["add"])
+	return def.get("text", "") + ("  " + step if step != "" else "")
+
+
+## Una frase por cada requisito que falta. Vacío si no falta ninguno.
+static func missing(id: String) -> Array[String]:
+	var out: Array[String] = []
+	for r: Dictionary in Progression.missing_requirements(id):
+		if r.has("upgrades"):
+			for other: String in r["upgrades"]:
+				if Progression.upgrade_level(other) < int(r["upgrades"][other]):
+					out.append("Necesitas %s." % _need(other, r["upgrades"][other]))
+		elif r.has("any"):
+			var options: Array[String] = []
+			for option: Dictionary in r["any"]:
+				var parts: Array[String] = []
+				for other: String in option:
+					parts.append(_need(other, option[other]))
+				options.append(" y ".join(parts))
+			out.append("Necesitas %s." % " o ".join(options))
+		elif r.has("boss"):
+			out.append("Necesitas derrotar %s." % UpgradeConfig.BOSSES.get(r["boss"], "a un jefe de la campaña"))
+		elif r.has("secret"):
+			out.append("Necesitas descubrir %s." % UpgradeConfig.SECRETS.get(r["secret"], "un secreto de la campaña"))
+	return out
+
+
+static func _need(id: String, to: int) -> String:
+	return "comprar %s" % name_of(id) if unique(id) else "mejorar %s al nivel %d" % [name_of(id), to]
+
+
+## Valor de una estadística para el jugador: "145", "+8 %", "+1,5 m/s".
+static func stat_value(stat: String, value: float) -> String:
+	var info: Dictionary = UpgradeConfig.STAT_INFO[stat]
+	if info.get("percent", false):
+		var p := roundi((value - float(info["base"])) * 100.0)
+		return "+%d %%" % p if p > 0 else "0 %"
+	if info.has("unit"):
+		return ("+%s" % str(snappedf(value, 0.1)).replace(".", ",") if value > 0.0 else "0") + info["unit"]
+	return str(roundi(value))

@@ -53,6 +53,8 @@ func _run() -> void:
 	MainScript.level_kind = "test"
 	test_config()
 	test_requirements()
+	test_links()
+	test_messages()
 	test_buying()
 	main = load("res://main.tscn").instantiate()
 	get_tree().root.add_child(main)
@@ -66,7 +68,11 @@ func _run() -> void:
 	await test_save()
 	main.queue_free()
 	await get_tree().process_frame
+	get_tree().root.size = Vector2i(1600, 720)   # sin pantalla real la ventana es diminuta
 	await test_screen()
+	await test_tree()
+	await test_reset_dialog()
+	await test_sizes()
 	Settings.reset_all()
 	Progression.new_game()
 	print("\n==== MEJORAS: %d correctas, %d fallos ====" % [passed, failures])
@@ -354,10 +360,7 @@ func test_save() -> void:
 
 func test_screen() -> void:
 	_fresh(100000, false)
-	MainMenu.scene_changer = func(_p: String) -> void: pass
-	var menu: MainMenu = load("res://menu.tscn").instantiate()
-	get_tree().root.add_child(menu)
-	menu.show_screen("upgrades")
+	var menu := _menu()
 	var s := menu.upgrades_screen
 	var shown := 0
 	for cat: String in UpgradeConfig.CATEGORIES:
@@ -374,10 +377,251 @@ func test_screen() -> void:
 	check(Progression.upgrade_level("health") == 1 and not (s.find_child("buy_armor", true, false) as Button).disabled, "Pantalla: comprar funciona y abre la siguiente")
 	var reset := s.find_child("reset", true, false) as Button
 	reset.pressed.emit()
-	check(Progression.upgrade_level("health") == 1, "Pantalla: reiniciar pide confirmación")
 	reset.pressed.emit()
-	check(Progression.upgrade_level("health") == 0, "Pantalla: al confirmar, reinicia")
+	check(Progression.upgrade_level("health") == 1, "Pantalla: pulsar REINICIAR, aunque sea dos veces, no reinicia nada")
+	menu.go_back()
+	check(menu.current == "upgrades" and s._dialog == null and Progression.upgrade_level("health") == 1, "Pantalla: Atrás cierra la confirmación sin reiniciar")
 	menu.go_back()
 	check(menu.current == "home", "Pantalla: el botón Atrás vuelve a la portada")
 	menu.queue_free()
 	await get_tree().process_frame
+
+
+func _menu() -> MainMenu:
+	MainMenu.scene_changer = func(_p: String) -> void: pass
+	var menu: MainMenu = load("res://menu.tscn").instantiate()
+	get_tree().root.add_child(menu)
+	menu.show_screen("upgrades")
+	return menu
+
+
+## Las líneas del árbol contra las reglas de compra: se prueba comprando, no comparando tablas.
+func test_links() -> void:
+	var wrong := []
+	for id: String in ProgressionCatalog.upgrades:
+		if not ProgressionCatalog.upgrade(id).get("ready", true):
+			continue
+		var must := ProgressionCatalog.links(id).filter(func(l: Dictionary) -> bool: return not l["any"])
+		var any := ProgressionCatalog.links(id).filter(func(l: Dictionary) -> bool: return l["any"])
+		var sets := []   # combinaciones mínimas que deberían abrirla: lo obligatorio y una alternativa
+		for option in any if not any.is_empty() else [null]:
+			sets.append(must + ([option] if option else []))
+		for links: Array in sets:
+			_fresh()
+			for l: Dictionary in links:
+				Progression.set_upgrade_level(l["from"], l["level"])
+			if Progression.upgrade_state(id) != "available":
+				wrong.append("%s no se abre con %s" % [id, links])
+			for l: Dictionary in links:
+				Progression.set_upgrade_level(l["from"], l["level"] - 1)
+				if Progression.upgrade_state(id) != "locked":
+					wrong.append("%s se abre sin %s" % [id, l])
+				Progression.set_upgrade_level(l["from"], l["level"])
+	check(wrong.is_empty(), "Árbol: cada línea es un requisito real, y no falta ninguno", str(wrong))
+
+
+func test_messages() -> void:
+	_fresh(1000000, false)
+	var bad := []
+	for id: String in ProgressionCatalog.upgrades:
+		var text := " ".join(UpgradeText.missing(id))
+		if Progression.upgrade_state(id) == "locked":
+			for l: Dictionary in ProgressionCatalog.links(id):
+				if not ("%s al nivel %d" % [UpgradeText.name_of(l["from"]), l["level"]]) in text:
+					bad.append(id)
+			if ProgressionCatalog.upgrade(id)["requires"].has("boss") and not "derrotar" in text:
+				bad.append(id)
+		elif Progression.upgrade_state(id) == "available" and text != "":
+			bad.append(id)
+		var boss: String = ProgressionCatalog.upgrade(id).get("requires", {}).get("boss", "samurai")
+		if not UpgradeConfig.BOSSES.has(boss):
+			bad.append(id)
+	check(bad.is_empty(), "Bloqueadas: se explica cada requisito que falta", str(bad))
+	Progression.set_upgrade_level("health", 3)
+	check(" ".join(UpgradeText.missing("health_core")) == "Necesitas derrotar al Samurái Infernal (Japón 3).", "Bloqueadas: lo ya cumplido deja de pedirse", str(UpgradeText.missing("health_core")))
+	var real := ProgressionCatalog.upgrades
+	ProgressionCatalog.upgrades = {"p": {"prices": [1], "requires": {"secret": "s"}}}
+	check("descubrir" in " ".join(UpgradeText.missing("p")), "Bloqueadas: también explica un secreto")
+	ProgressionCatalog.upgrades = real
+	check(UpgradeConfig.test_mana(false) == 0 and UpgradeConfig.test_mana(true) == UpgradeConfig.TEST_MANA, "Maná de prueba: no existe en una versión normal")
+
+
+func _finger(pos: Vector2, down: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.position = pos
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+	await get_tree().process_frame
+
+
+## Arrastre con el dedo, como en el móvil.
+func _swipe(from: Vector2, by: Vector2) -> void:
+	await _finger(from, true)
+	for i in 10:
+		var e := InputEventScreenDrag.new()
+		e.position = from + by * (i + 1) / 10.0
+		e.relative = by / 10.0
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		await get_tree().process_frame
+	await _finger(from + by, false)
+
+
+func test_tree() -> void:
+	_fresh(100000, false)
+	var menu := _menu()
+	var s := menu.upgrades_screen
+	await get_tree().create_timer(0.8).timeout
+	(s.find_child("view", true, false) as Button).pressed.emit()
+	for i in 3:
+		await get_tree().process_frame
+	var t := s.tree
+	check(s.tree_view and t.is_visible_in_tree() and t.nodes.size() == ProgressionCatalog.upgrades.size(), "Árbol: un nodo por mejora")
+	var links := 0
+	var crossed := []
+	for id: String in t.nodes:
+		links += ProgressionCatalog.links(id).size()
+		for other: String in t.nodes:
+			if id != other and (t.nodes[id] as Button).get_rect().intersects((t.nodes[other] as Button).get_rect()):
+				crossed.append([id, other])
+		var box := (t.nodes[id] as Button).get_rect().grow(-2.0)
+		for p: Dictionary in t.paths:
+			for i in 3:
+				var seg := Rect2(p["points"][i], Vector2.ZERO).expand(p["points"][i + 1]).grow(0.5)
+				if box.intersects(seg):
+					crossed.append([id, p["from"], p["to"]])
+	check(t.paths.size() == links and links > 0, "Árbol: una línea por requisito (%d)" % links)
+	check(crossed.is_empty(), "Árbol: ni nodos encimados ni líneas que crucen otra mejora", str(crossed))
+	# Con el dedo: arrastrar desde un nodo mueve el árbol sin elegirlo; un toque lo elige.
+	var scroll := t.get_parent() as ScrollContainer
+	var node: Button = t.nodes["armor"]
+	await _swipe(node.get_global_rect().get_center(), Vector2(0, -150))
+	await get_tree().process_frame
+	check(scroll.scroll_vertical > 50 and t.selected == "", "Táctil: el árbol se arrastra también desde un nodo (%d px)" % scroll.scroll_vertical)
+	await get_tree().create_timer(0.8).timeout
+	scroll.scroll_vertical = 0
+	await get_tree().process_frame
+	await _finger(node.get_global_rect().get_center(), true)
+	await _finger(node.get_global_rect().get_center(), false)
+	check(t.selected == "armor", "Táctil: un toque en el nodo lo explica")
+	var said := func() -> String: return " ".join(s._detail.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text))
+	check(UpgradeText.missing("armor")[0] in said.call(), "Árbol: el detalle dice qué falta", said.call())
+	# Lista y árbol, los mismos datos en varios momentos de la partida.
+	var differ := []
+	for step in ["", "health", "health", "armor", "move_speed", "slide_speed", "melee_damage"]:
+		if step != "":
+			Progression.buy_upgrade(step)
+		for id: String in t.nodes:
+			s.show_tree(true)
+			s.pick(id)
+			var tree_says: String = said.call()
+			s.show_tree(false)
+			s.show_category(ProgressionCatalog.upgrade(id)["category"])
+			var card := s._list.find_child("card_" + id, false, false)
+			var buy := s.find_child("buy_" + id, true, false) as Button
+			var level := UpgradeText.level(id)
+			if not buy.text in tree_says or buy.disabled != (Progression.upgrade_state(id) != "available"):
+				differ.append(id)
+			for l: Label in card.find_children("*", "Label", true, false):
+				for part in l.text.split("  ·  "):
+					if not part in tree_says:
+						differ.append([id, part])
+			if level != "" and not level in tree_says:
+				differ.append(id)
+	check(differ.is_empty(), "La lista y el árbol dicen lo mismo de cada mejora", str(differ))
+	# La lista, con el dedo sobre un botón de compra.
+	s.show_tree(false)
+	s.show_category("survival")
+	for i in 3:
+		await get_tree().process_frame
+	var mana := Progression.mana()
+	await _swipe((s.find_child("buy_armor", true, false) as Button).get_global_rect().get_center(), Vector2(0, -120))
+	check(s._scroll.scroll_vertical > 30 and Progression.mana() == mana, "Táctil: la lista se arrastra desde un botón sin comprar (%d px)" % s._scroll.scroll_vertical)
+	await get_tree().create_timer(0.8).timeout
+	s.show_category("survival")
+	for i in 3:
+		await get_tree().process_frame
+	var at := (s.find_child("buy_health", true, false) as Button).get_global_rect().get_center()
+	await _finger(at, true)
+	await _finger(at, false)
+	check(Progression.mana() < mana, "Táctil: un toque compra")
+	menu.queue_free()
+	await get_tree().process_frame
+
+
+func test_reset_dialog() -> void:
+	_fresh(100000)
+	Progression.refund_share = 0.3
+	var menu := _menu()
+	var s := menu.upgrades_screen
+	check((s.find_child("reset", true, false) as Button).disabled, "Reinicio: sin mejoras no hay nada que reiniciar")
+	for id in ["health", "health", "armor", "move_speed"]:
+		Progression.buy_upgrade(id)
+	await get_tree().process_frame
+	var mana := Progression.mana()
+	var spent := 100000 - mana
+	(s.find_child("reset", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	var text := " | ".join(s._dialog.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text))
+	var wanted := ["3 (4 niveles)", str(spent), "(30 %)", str(int(spent * 0.3)), str(spent - int(spent * 0.3)), "Vida máxima", "Armadura", "Velocidad de movimiento",
+		"%d  a  %d" % [roundi(Progression.stat("health_max", Player.HEALTH_MAX)), roundi(Player.HEALTH_MAX)]]
+	check(wanted.all(func(w: String) -> bool: return w in text) and not "Daño cuerpo a cuerpo" in text, "Reinicio: la ventana dice mejoras, Maná gastado, recuperado y perdido, y solo las estadísticas que cambian", text)
+	(s._dialog.find_child("cancel_reset", true, false) as Button).pressed.emit()
+	check(s._dialog == null and Progression.mana() == mana and Progression.upgrade_level("health") == 2, "Reinicio: cancelar no cambia nada")
+	(s.find_child("reset", true, false) as Button).pressed.emit()
+	(s._dialog.find_child("confirm_reset", true, false) as Button).pressed.emit()
+	check(Progression.mana() == mana + int(spent * 0.3) and Progression.reset_summary()["stats"].is_empty() and Progression.upgrade_level("health") == 0,
+		"Reinicio: confirmar devuelve solo la parte configurada y restaura las estadísticas")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Settings.load_settings()
+	check(Progression.mana() == mana + int(spent * 0.3) and Progression.upgrade_level("health") == 0, "Reinicio: queda guardado")
+	Progression.refund_share = UpgradeConfig.REFUND_SHARE
+	var parts := {}
+	for part: String in UpgradeConfig.VISUAL_PARTS:
+		parts[part] = Progression.visual_levels(part).size()
+	Progression.buy_upgrade("armor")
+	Progression.buy_upgrade("health")
+	check(not 0 in parts.values() and Progression.visual_levels("chest")["health"] == 1, "Aspecto del robot: cada parte tiene mejoras de las que depender", str(parts))
+	menu.queue_free()
+	await get_tree().process_frame
+
+
+## Móviles alargados, 16:9, tableta y una pantalla pequeña: nada cortado y botones cómodos.
+func test_sizes() -> void:
+	var before := get_tree().root.size
+	for size: Vector2i in [Vector2i(2400, 1080), Vector2i(1600, 720), Vector2i(1280, 720), Vector2i(1024, 768), Vector2i(800, 360)]:
+		get_tree().root.size = size
+		await get_tree().process_frame
+		_fresh()
+		var menu := _menu()
+		var s := menu.upgrades_screen
+		_buy_everything()
+		var screen := Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
+		var bad := []
+		for view in ["list", "tree", "dialog"]:
+			s.show_tree(view == "tree")
+			if view == "tree":
+				s.pick("melee_core")
+			if view == "dialog":
+				s._open_reset()
+			for i in 4:
+				await get_tree().process_frame
+			var root: Control = s._dialog if view == "dialog" else s.panel
+			if view != "dialog" and not screen.encloses(root.get_global_rect()):
+				bad.append([view, root.get_global_rect()])
+			for b: Button in root.find_children("*", "Button", true, false):
+				if not b.is_visible_in_tree():
+					continue
+				var in_scroll := s._scroll.is_ancestor_of(b) or s._tree_row.is_ancestor_of(b)
+				if b.size.y < s.u * 0.084 or (not in_scroll and not screen.encloses(b.get_global_rect())):
+					bad.append([view, b.name, b.get_global_rect()])
+			if view == "list" and s._scroll.size.y < s.u * 0.25:
+				bad.append(["lista baja", s._scroll.size])
+			if view == "tree" and s.tree.get_parent_control().size.y < s.u * 0.3:
+				bad.append(["árbol bajo", s.tree.get_parent_control().size])
+		check(bad.is_empty() and screen.size == Vector2(size), "Pantalla de %dx%d: todo dentro y botones de tamaño cómodo" % [size.x, size.y], str(bad))
+		menu.queue_free()
+		await get_tree().process_frame
+	get_tree().root.size = before

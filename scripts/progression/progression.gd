@@ -204,6 +204,22 @@ func upgrades_refund() -> int:
 	return int(spent_on_upgrades() * clampf(refund_share, 0.0, 1.0))
 
 
+## Lo que pasaría al reiniciar ahora, para explicarlo antes de confirmar: mejoras y niveles que se
+## quitan, Maná gastado, recuperado y perdido, y estadísticas que cambian ({"stat", "now", "base"}).
+func reset_summary() -> Dictionary:
+	var out := {"upgrades": 0, "levels": 0, "spent": spent_on_upgrades(), "refund": upgrades_refund(), "stats": []}
+	out["lost"] = out["spent"] - out["refund"]
+	for id in _d()["upgrades"]:
+		out["upgrades"] += 1
+		out["levels"] += upgrade_level(id)
+	for id: String in UpgradeConfig.STAT_INFO:
+		var base: float = UpgradeConfig.STAT_INFO[id]["base"]
+		var now := stat(id, base)
+		if not is_equal_approx(now, base):
+			out["stats"].append({"stat": id, "now": now, "base": base})
+	return out
+
+
 ## Quita todas las mejoras generales y devuelve solo la parte configurada del Maná.
 func reset_upgrades() -> int:
 	var refund := upgrades_refund()
@@ -228,6 +244,16 @@ func visual_progress(part: String) -> float:
 			got += upgrade_level(id)
 			most += ProgressionCatalog.max_level(def)
 	return float(got) / most if most > 0 else 0.0
+
+
+## Mejoras que se reflejan en una parte del robot, con su nivel: {id: nivel}. Para que un cambio visual
+## concreto pueda depender de una mejora concreta, y no solo del avance total de la parte.
+func visual_levels(part: String) -> Dictionary:
+	var out := {}
+	for id: String in ProgressionCatalog.upgrades:
+		if ProgressionCatalog.upgrade(id).get("visual", "") == part:
+			out[id] = upgrade_level(id)
+	return out
 
 
 func weapon_upgrade_level(weapon: String, id: String) -> int:
