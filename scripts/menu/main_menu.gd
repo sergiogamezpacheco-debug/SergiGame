@@ -131,6 +131,8 @@ func show_screen(name: String) -> void:
 
 
 func go_back() -> void:
+	if current == "upgrades" and upgrades_screen.close_dialog():
+		return
 	match current:
 		"home":
 			show_screen("quit")
@@ -666,14 +668,17 @@ func toggle_favorite(id: String) -> void:
 	_refresh_arsenal()
 
 
-# ------------------------------------------------------------------ mejoras (pantalla provisional)
+# ------------------------------------------------------------------ mejoras
 
 func _build_upgrades() -> void:
-	var v := _panel(_screen("upgrades"), 0.03, 0.05, 0.72, 0.95)
+	var s := _screen("upgrades")
+	var v := _panel(s, 0.03, 0.05, 0.72, 0.95)
 	_header(v, "MEJORAS")
 	_tabs(v, "upgrades")
 	upgrades_screen = UpgradesScreen.new()
 	upgrades_screen.u = u
+	upgrades_screen.panel = v.get_parent()
+	upgrades_screen.overlay = s
 	v.add_child(upgrades_screen)
 
 

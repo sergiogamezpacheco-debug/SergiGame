@@ -35,6 +35,19 @@ static func price(def: Dictionary, level: int) -> int:
 	return int(prices[level]) if level >= 0 and level < prices.size() else -1
 
 
+## Requisitos de otras mejoras, como conexiones del árbol: [{"from": id, "level": nivel, "any": si basta
+## con ella o con otra alternativa}, ...]. Salen de "requires", lo mismo que decide si se puede comprar.
+static func links(id: String) -> Array:
+	var req: Dictionary = upgrade(id).get("requires", {})
+	var out := []
+	for from: String in req.get("upgrades", {}):
+		out.append({"from": from, "level": int(req["upgrades"][from]), "any": false})
+	for option: Dictionary in req.get("any", []):
+		for from: String in option:
+			out.append({"from": from, "level": int(option[from]), "any": true})
+	return out
+
+
 ## Aplica el tope de la estadística, sin dejarla nunca por debajo de su base.
 static func limit(stat: String, base: float, value: float) -> float:
 	var top: Dictionary = UpgradeConfig.LIMITS.get(stat, {})

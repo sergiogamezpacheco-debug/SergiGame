@@ -12,6 +12,7 @@ class_name UpgradeConfig
 ##                "guardian", "secret": id}. "any" se cumple con una cualquiera de sus opciones.
 ##   ready        false = preparada, pero no se puede comprar porque aún no tendría efecto
 ##   visual       opcional: parte del robot que la refleja (VISUAL_PARTS)
+##   row          fila dentro de su categoría en el árbol dibujado (la columna sale de los requisitos)
 ## El orden de aquí es el que se ve en la pantalla. Los identificadores no se cambian: se guardan.
 
 const CATEGORIES := {
@@ -25,12 +26,20 @@ const CATEGORIES := {
 ## Partes del robot que podrán cambiar de aspecto (documento maestro, punto 9).
 const VISUAL_PARTS := ["arms", "legs", "chest", "head", "energy_fx"]
 
+## Jefes que abren mejoras: cómo se nombran en la pantalla y dónde están.
+const BOSSES := {
+	"samurai": "al Samurái Infernal (Japón 3)",
+	"guardian": "al Guardián Serpentino (México 3)",
+}
+## Secretos que abren mejoras: {id: "cómo se nombra"}. Los pondrá la fase 6.
+const SECRETS := {}
+
 const UPGRADES := {
 	# --- Resistencia y supervivencia
 	"health": {
 		"name": "Vida máxima", "text": "Aumenta la vida del robot.",
 		"category": "survival", "stat": "health_max", "add": 15.0,
-		"prices": [100, 160, 250, 380, 550], "visual": "chest",
+		"prices": [100, 160, 250, 380, 550], "visual": "chest", "row": 1,
 	},
 	"armor": {
 		"name": "Armadura", "text": "Resta una cantidad fija a cada golpe: rinde más contra muchos impactos pequeños.",
@@ -41,13 +50,13 @@ const UPGRADES := {
 	"damage_reduction": {
 		"name": "Reducción de daño", "text": "Quita un porcentaje a todo el daño: rinde más contra golpes fuertes.",
 		"category": "survival", "stat": "damage_reduction", "add": 0.04,
-		"prices": [300, 500, 800], "visual": "arms",
+		"prices": [300, 500, 800], "visual": "arms", "row": 1,
 		"requires": {"any": [{"armor": 2}, {"health": 3}]},
 	},
 	"health_core": {
 		"name": "Vida máxima avanzada", "text": "Una gran mejora de vida, de una sola vez.",
 		"category": "survival", "stat": "health_max", "add": 25.0,
-		"prices": [1200], "visual": "chest",
+		"prices": [1200], "visual": "chest", "row": 2,
 		"requires": {"boss": "samurai", "upgrades": {"health": 3}},
 	},
 	# --- Movilidad
@@ -59,7 +68,7 @@ const UPGRADES := {
 	"slide_speed": {
 		"name": "Velocidad de deslizamiento", "text": "Te deslizas más rápido, del golpe inicial al final.",
 		"category": "mobility", "stat": "slide_speed", "add": 1.5,
-		"prices": [150, 250, 400], "visual": "legs",
+		"prices": [150, 250, 400], "visual": "legs", "row": 1,
 		"requires": {"upgrades": {"move_speed": 1}},
 	},
 	"wallrun_speed": {
@@ -71,7 +80,7 @@ const UPGRADES := {
 	"move_core": {
 		"name": "Velocidad de movimiento avanzada", "text": "Un salto de velocidad al caminar y correr, de una sola vez.",
 		"category": "mobility", "stat": "move_speed", "mult": 0.08,
-		"prices": [1400], "visual": "legs",
+		"prices": [1400], "visual": "legs", "row": 1,
 		"requires": {"boss": "guardian", "any": [{"slide_speed": 2}, {"wallrun_speed": 2}]},
 	},
 	# --- Potencia física
@@ -98,9 +107,20 @@ const UPGRADES := {
 	},
 	"ability_power": {
 		"name": "Potencia de las habilidades", "text": "Las habilidades son más potentes.",
-		"category": "energy", "stat": "ability_power", "prices": [], "ready": false, "visual": "head",
+		"category": "energy", "stat": "ability_power", "prices": [], "ready": false, "visual": "head", "row": 1,
 		"requires": {"upgrades": {"energy_max": 1}},
 	},
+}
+
+## Cómo se lee cada estadística en la pantalla. "base" = valor sin mejoras (1 en las que multiplican).
+const STAT_INFO := {
+	"health_max": {"name": "Vida máxima", "base": Player.HEALTH_MAX},
+	"armor": {"name": "Armadura", "base": 0.0},
+	"damage_reduction": {"name": "Reducción de daño", "base": 0.0, "percent": true},
+	"move_speed": {"name": "Velocidad de movimiento", "base": 1.0, "percent": true},
+	"slide_speed": {"name": "Velocidad de deslizamiento", "base": 0.0, "unit": " m/s"},
+	"wallrun_speed": {"name": "Carrera por paredes", "base": 0.0, "unit": " m/s"},
+	"melee_damage": {"name": "Daño cuerpo a cuerpo", "base": 1.0, "percent": true},
 }
 
 ## Tope de cada estadística, se sumen las mejoras que se sumen. "max" = valor final;
@@ -122,5 +142,11 @@ const ARMOR_MAX_SHARE := 0.4
 ## prueba hasta que Sergio fije el definitivo.
 const REFUND_SHARE := 0.5
 
-## Botón "+500" en la pantalla de mejoras, solo para probar el árbol. Poner a 0 para quitarlo.
+## Botón "+500" en la pantalla de mejoras, solo para probar el árbol. Solo existe en compilaciones de
+## depuración (el APK de prueba): al exportar la versión normal del juego (release) desaparece solo.
 const TEST_MANA := 500
+
+
+## Maná del botón de prueba: 0, y por tanto sin botón, en una versión normal.
+static func test_mana(debug := OS.is_debug_build()) -> int:
+	return TEST_MANA if debug else 0

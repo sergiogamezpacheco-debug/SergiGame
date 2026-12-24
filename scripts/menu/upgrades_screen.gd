@@ -1,16 +1,28 @@
 class_name UpgradesScreen
 extends VBoxContainer
-## Pantalla PROVISIONAL del árbol general, para comprar y probar las mejoras. El diseño definitivo es
+## Pantalla del árbol general de mejoras. Dos vistas de los mismos datos: la lista, para leer los
+## detalles y comprar, y el árbol dibujado, para ver los caminos. La pantalla de progresión completa es
 ## de la fase 7. Solo muestra lo que dice Progression: ninguna regla de compra está aquí.
 
-const BOSSES := {"samurai": "vence al Samurái infernal", "guardian": "vence al Guardián Serpentino"}
+const NARROW := 0.72   # ancho del panel con la lista: deja ver el fondo
+const WIDE := 0.97     # con el árbol, o en pantallas poco alargadas
 
 var u := 720.0
+var panel: Control     # panel que contiene la pantalla: se ensancha con el árbol
+var overlay: Control   # dónde se abre la confirmación, por encima de todo
 var category := "survival"
+var tree_view := false
+var tree: UpgradeTree
 var _tabs := {}
+var _tab_row: Control
+var _scroll: ScrollContainer
 var _list: VBoxContainer
+var _tree_row: HBoxContainer
+var _detail: VBoxContainer
 var _reset: Button
-var _confirming := false
+var _view: Button
+var _dialog: Control
+var _queued := false
 
 
 func _ready() -> void:
@@ -22,35 +34,66 @@ func _ready() -> void:
 	counter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	counter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(counter)
-	if UpgradeConfig.TEST_MANA > 0:
-		var test := UiTheme.button("+%d (PRUEBA)" % UpgradeConfig.TEST_MANA, func() -> void: Progression.add_mana(UpgradeConfig.TEST_MANA), Vector2(0, u * 0.075))
+	if UpgradeConfig.test_mana() > 0:
+		var test := UiTheme.button("+%d (PRUEBA)" % UpgradeConfig.test_mana(), func() -> void: Progression.add_mana(UpgradeConfig.test_mana()), Vector2(0, u * 0.09))
 		test.name = "test_mana"
 		top.add_child(test)
-	_reset = UiTheme.button("", _on_reset, Vector2(0, u * 0.075))
+	_reset = UiTheme.button("REINICIAR", _open_reset, Vector2(0, u * 0.09))
 	_reset.name = "reset"
 	top.add_child(_reset)
-	var row := HFlowContainer.new()
-	add_child(row)
+	_view = UiTheme.button("", func() -> void: show_tree(not tree_view), Vector2(u * 0.24, u * 0.09))
+	_view.name = "view"
+	top.add_child(_view)
+	_tab_row = HFlowContainer.new()
+	add_child(_tab_row)
 	for id: String in UpgradeConfig.CATEGORIES:
-		var b := UiTheme.button(UpgradeConfig.CATEGORIES[id], show_category.bind(id), Vector2(0, u * 0.07))
+		var b := UiTheme.button(UpgradeConfig.CATEGORIES[id], show_category.bind(id), Vector2(0, u * 0.085))
 		b.add_theme_font_size_override("font_size", int(u * 0.03))
 		b.name = "cat_" + id
 		b.toggle_mode = true
-		row.add_child(b)
+		_tab_row.add_child(b)
 		_tabs[id] = b
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
+	_scroll = _make_scroll(self)
+	_scroll.name = "list_scroll"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(_list)
+	_scroll.add_child(_list)
+	_build_tree()
 	# Una compra cambia el Maná y el nivel: se redibuja una sola vez, al final del fotograma.
 	Progression.mana_changed.connect(func(_t: int, _d: int) -> void: _queue_refresh())
 	Progression.upgrades_changed.connect(_queue_refresh)
 
 
-var _queued := false
+func _make_scroll(parent: Control) -> ScrollContainer:
+	var s := ScrollContainer.new()
+	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.scroll_deadzone = int(u * 0.02)   # un toque con el dedo algo movido sigue siendo un toque
+	parent.add_child(s)
+	return s
+
+
+func _build_tree() -> void:
+	_tree_row = HBoxContainer.new()
+	_tree_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(_tree_row)
+	tree = UpgradeTree.new()
+	tree.u = u
+	var scroll := _make_scroll(_tree_row)
+	scroll.name = "tree_scroll"
+	scroll.add_child(tree)
+	for s in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		scroll.get_h_scroll_bar().add_theme_stylebox_override(s, get_theme_stylebox("grabber", "VScrollBar"))
+	tree.build()
+	tree.picked.connect(pick)
+	var side := _make_scroll(_tree_row)
+	side.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	side.size_flags_horizontal = Control.SIZE_FILL
+	side.custom_minimum_size.x = u * 0.44
+	_detail = VBoxContainer.new()
+	_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.add_child(_detail)
 
 
 func _queue_refresh() -> void:
@@ -61,19 +104,51 @@ func _queue_refresh() -> void:
 
 func show_category(id: String) -> void:
 	category = id
+	_scroll.scroll_vertical = 0
 	refresh()
+
+
+## Cambia entre la lista y el árbol.
+func show_tree(on: bool) -> void:
+	tree_view = on
+	refresh()
+
+
+## Toque en un nodo: explica la mejora al lado, sin salir del árbol.
+func pick(id: String) -> void:
+	tree.selected = id
+	refresh()
+
+
+## Del árbol a la lista, con la mejora elegida a la vista.
+func show_in_list(id: String) -> void:
+	tree_view = false
+	show_category(ProgressionCatalog.upgrade(id)["category"])
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var card := _list.find_child("card_" + id, false, false) as Control
+	if card:
+		_scroll.ensure_control_visible(card)
 
 
 func refresh() -> void:
 	_queued = false
-	_confirming = false
+	close_dialog()
+	_view.text = "VER LISTA" if tree_view else "VER ÁRBOL"
+	_reset.disabled = Progression.reset_summary()["upgrades"] == 0
+	_tab_row.visible = not tree_view
+	_scroll.visible = not tree_view
+	_tree_row.visible = tree_view
+	if panel:
+		var size := get_viewport().get_visible_rect().size
+		panel.anchor_right = WIDE if tree_view or size.x / size.y < 1.95 else NARROW
+	if tree_view:
+		tree.refresh()
+		_refresh_detail()
+		return
 	for id in _tabs:
 		(_tabs[id] as Button).set_pressed_no_signal(id == category)
-	_reset.text = "REINICIAR"
-	_reset.disabled = Progression.spent_on_upgrades() == 0
-	for c in _list.get_children():
-		_list.remove_child(c)
-		c.queue_free()
+	_clear(_list)
 	for id: String in ProgressionCatalog.upgrades:
 		if ProgressionCatalog.upgrade(id).get("category", "") == category:
 			_list.add_child(_card(id))
@@ -81,78 +156,135 @@ func refresh() -> void:
 		_list.add_child(_label("Reservado para mejoras futuras.", 0.034, UiTheme.DIM))
 
 
-## Reiniciar pide confirmar: el segundo toque lo hace.
-func _on_reset() -> void:
-	if _confirming:
-		Progression.reset_upgrades()
-		return
-	_confirming = true
-	_reset.text = "¿SEGURO? RECUPERAS %d" % Progression.upgrades_refund()
+func _clear(box: Node) -> void:
+	for c in box.get_children():
+		box.remove_child(c)
+		c.queue_free()
 
 
 func _card(id: String) -> Control:
-	var def := ProgressionCatalog.upgrade(id)
-	var level := Progression.upgrade_level(id)
-	var most := ProgressionCatalog.max_level(def)
 	var state := Progression.upgrade_state(id)
 	var row := HBoxContainer.new()
+	row.name = "card_" + id
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation", 0)
 	row.add_child(info)
-	var title: String = def["name"]
-	if most == 1:
-		title += "  ·  única"
-	elif most > 1:
-		title += "  ·  nivel %d de %d" % [level, most]
-	info.add_child(_label(title, 0.038, UiTheme.TEXT if state in ["available", "no_mana", "max"] else UiTheme.DIM))
-	info.add_child(_label(def["text"] + ("  " + _step(def) if most > 0 else ""), 0.03, UiTheme.DIM))
+	var level := UpgradeText.level(id)
+	info.add_child(_label(UpgradeText.name_of(id) + ("  ·  " + level if level != "" else ""), 0.038,
+		UiTheme.TEXT if state in ["available", "no_mana", "max"] else UiTheme.DIM))
+	info.add_child(_label(UpgradeText.effect(id), 0.03, UiTheme.DIM))
 	if state == "locked":
-		info.add_child(_label("Necesitas: " + _requirements(id), 0.03, UiTheme.AMBER))
-	var text := ""
-	match state:
-		"max": text = "COMPRADA" if most == 1 else "MÁXIMO"
-		"not_ready": text = "PRÓXIMAMENTE"
-		"locked": text = "BLOQUEADA"
-		_: text = "%d MANÁ" % ProgressionCatalog.price(def, level)
-	var buy := UiTheme.button(text, func() -> void: Progression.buy_upgrade(id), Vector2(u * 0.3, u * 0.1))
+		for text in UpgradeText.missing(id):
+			info.add_child(_label(text, 0.03, UiTheme.AMBER))
+	var buy := UiTheme.button(UpgradeText.status(id), func() -> void: Progression.buy_upgrade(id), Vector2(u * 0.3, u * 0.115))
 	buy.name = "buy_" + id
 	buy.disabled = state != "available"
+	buy.mouse_filter = Control.MOUSE_FILTER_PASS   # deja arrastrar la lista desde el botón
 	buy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(buy)
 	return row
 
 
-## Lo que sube cada nivel: "+10", "+3 %", "+1,5 m/s".
-func _step(def: Dictionary) -> String:
-	if def.has("mult"):
-		return "+%d %%" % roundi(float(def["mult"]) * 100.0)
-	match def["stat"]:
-		"damage_reduction": return "-%d %%" % roundi(float(def["add"]) * 100.0)
-		"slide_speed", "wallrun_speed": return "+%s m/s" % str(def["add"]).replace(".", ",")
-		"armor": return "-%d por golpe" % roundi(def["add"])
-	return "+%d" % roundi(def["add"])
+func _refresh_detail() -> void:
+	_clear(_detail)
+	var id := tree.selected
+	if id == "":
+		_detail.add_child(_label("Toca una mejora para ver qué hace y qué necesita.", 0.034, UiTheme.TEXT))
+		_detail.add_child(_label("Línea continua: requisito obligatorio.", 0.03, UiTheme.DIM))
+		_detail.add_child(_label("Línea discontinua: basta con una de ellas.", 0.03, UiTheme.DIM))
+		_detail.add_child(_label("Rombo: mejora única. Barras: niveles.", 0.03, UiTheme.DIM))
+		return
+	_detail.add_child(_label(UpgradeText.name_of(id), 0.04, UiTheme.ORANGE))
+	var level := UpgradeText.level(id)
+	_detail.add_child(_label(UpgradeText.status(id) + ("  ·  " + level if level != "" else ""), 0.032, UiTheme.TEXT))
+	var go := UiTheme.button("VER EN LA LISTA", show_in_list.bind(id), Vector2(0, u * 0.1))
+	go.name = "to_list"
+	go.mouse_filter = Control.MOUSE_FILTER_PASS
+	_detail.add_child(go)
+	for text in UpgradeText.missing(id):
+		_detail.add_child(_label(text, 0.03, UiTheme.AMBER))
+	_detail.add_child(_label(UpgradeText.effect(id), 0.03, UiTheme.DIM))
 
 
-func _requirements(id: String) -> String:
-	var parts: Array[String] = []
-	for r: Dictionary in Progression.missing_requirements(id):
-		if r.has("upgrades"):
-			parts.append(_levels(r["upgrades"]))
-		elif r.has("any"):
-			parts.append(" o ".join((r["any"] as Array).map(_levels)))
-		elif r.has("boss"):
-			parts.append(BOSSES.get(r["boss"], "vence a un jefe"))
-		elif r.has("secret"):
-			parts.append("descubre un secreto")
-	return "; ".join(parts)
+# ------------------------------------------------------------------ reinicio
+
+## Ventana que explica el reinicio. No cambia nada hasta confirmar.
+func _open_reset() -> void:
+	close_dialog()
+	var r := Progression.reset_summary()
+	_dialog = ColorRect.new()
+	(_dialog as ColorRect).color = Color(0, 0, 0, 0.75)
+	_dialog.set_anchors_preset(Control.PRESET_FULL_RECT)
+	(overlay if overlay else self as Control).add_child(_dialog)
+	var box := PanelContainer.new()
+	box.name = "box"
+	box.anchor_left = 0.5
+	box.anchor_right = 0.5
+	box.anchor_top = 0.06
+	box.anchor_bottom = 0.94
+	var half := minf(u * 0.62, get_viewport().get_visible_rect().size.x * 0.47)
+	box.offset_left = -half
+	box.offset_right = half
+	_dialog.add_child(box)
+	var solid := box.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+	solid.bg_color.a = 1.0
+	box.add_theme_stylebox_override("panel", solid)
+	var v := VBoxContainer.new()
+	box.add_child(v)
+	var title := UiTheme.title("¿REINICIAR LAS MEJORAS?", int(u * 0.045), UiTheme.ORANGE)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(title)
+	var s := _make_scroll(v)
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", int(u * 0.006))
+	s.add_child(rows)
+	_line(rows, "Mejoras que se reinician", "%d (%d %s)" % [r["upgrades"], r["levels"], "nivel" if r["levels"] == 1 else "niveles"], UiTheme.TEXT)
+	_line(rows, "Maná gastado", str(r["spent"]), UiTheme.TEXT)
+	_line(rows, "Maná que recuperas (%d %%)" % roundi(Progression.refund_share * 100.0), str(r["refund"]), UiTheme.AMBER)
+	_line(rows, "Maná que pierdes", str(r["lost"]), UiTheme.ORANGE)
+	rows.add_child(_label("Vuelven a su valor original:", 0.034, UiTheme.DIM))
+	for st: Dictionary in r["stats"]:
+		_line(rows, UpgradeConfig.STAT_INFO[st["stat"]]["name"], "%s  a  %s" % [UpgradeText.stat_value(st["stat"], st["now"]), UpgradeText.stat_value(st["stat"], st["base"])], UiTheme.TEXT)
+	var h := HBoxContainer.new()
+	v.add_child(h)
+	var no := UiTheme.button("CANCELAR", close_dialog, Vector2(0, u * 0.115))
+	no.name = "cancel_reset"
+	no.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(no)
+	var yes := UiTheme.button("REINICIAR", _confirm_reset, Vector2(0, u * 0.115))
+	yes.name = "confirm_reset"
+	yes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(yes)
 
 
-func _levels(levels: Dictionary) -> String:
-	var out: Array[String] = []
-	for id in levels:
-		out.append("%s nivel %d" % [ProgressionCatalog.upgrade(id).get("name", id), levels[id]])
-	return " y ".join(out)
+func _line(box: Control, left: String, right: String, color: Color) -> void:
+	var h := HBoxContainer.new()
+	box.add_child(h)
+	var a := _label(left, 0.036, UiTheme.DIM)
+	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(a)
+	var b := Label.new()
+	b.text = right
+	b.add_theme_font_size_override("font_size", int(u * 0.036))
+	b.add_theme_color_override("font_color", color)
+	h.add_child(b)
+
+
+func _confirm_reset() -> void:
+	close_dialog()
+	Progression.reset_upgrades()
+
+
+## Cierra la confirmación sin reiniciar. Devuelve si estaba abierta (para el botón Atrás del móvil).
+func close_dialog() -> bool:
+	if _dialog == null:
+		return false
+	_dialog.queue_free()
+	_dialog = null
+	return true
 
 
 func _label(text: String, size: float, color: Color) -> Label:
