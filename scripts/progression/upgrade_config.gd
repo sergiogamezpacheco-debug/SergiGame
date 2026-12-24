@@ -10,6 +10,8 @@ class_name UpgradeConfig
 ##   add / mult   lo que sube por nivel: suma, o proporción sobre la base (0.04 = +4 %)
 ##   requires     opcional: {"upgrades": {id: nivel}, "any": [{id: nivel}, ...], "boss": "samurai" o
 ##                "guardian", "secret": id}. "any" se cumple con una cualquiera de sus opciones.
+##   unlocks      opcional: habilidad que desbloquea (entonces no lleva "stat")
+##   ability      opcional: habilidad que mejora; "stat" es entonces uno de sus campos (AbilityConfig)
 ##   ready        false = preparada, pero no se puede comprar porque aún no tendría efecto
 ##   visual       opcional: parte del robot que la refleja (VISUAL_PARTS)
 ##   row          fila dentro de su categoría en el árbol dibujado (la columna sale de los requisitos)
@@ -20,6 +22,7 @@ const CATEGORIES := {
 	"mobility": "Movilidad",
 	"power": "Potencia física",
 	"energy": "Energía",
+	"abilities": "Habilidades",
 	"special": "Sistemas especiales",   # reservada: todavía sin mejoras definidas
 }
 
@@ -95,19 +98,19 @@ const UPGRADES := {
 		"prices": [1200], "visual": "arms",
 		"requires": {"boss": "samurai", "upgrades": {"melee_damage": 3}, "any": [{"armor": 1}, {"move_speed": 2}]},
 	},
-	# --- Energía. Sin efecto hasta que haya habilidades (fase 4): se fijarán allí precio y valores.
+	# --- Energía
 	"energy_max": {
 		"name": "Capacidad de energía", "text": "Más energía para las habilidades.",
-		"category": "energy", "stat": "energy_max", "prices": [], "ready": false, "visual": "chest",
+		"category": "energy", "stat": "energy_max", "add": 20.0, "prices": [150, 260, 420], "visual": "chest",
 	},
 	"energy_regen": {
 		"name": "Recuperación de energía", "text": "La energía vuelve antes.",
-		"category": "energy", "stat": "energy_regen", "prices": [], "ready": false, "visual": "energy_fx",
+		"category": "energy", "stat": "energy_regen", "mult": 0.15, "prices": [200, 340, 540], "visual": "energy_fx",
 		"requires": {"upgrades": {"energy_max": 1}},
 	},
 	"ability_power": {
 		"name": "Potencia de las habilidades", "text": "Las habilidades son más potentes.",
-		"category": "energy", "stat": "ability_power", "prices": [], "ready": false, "visual": "head", "row": 1,
+		"category": "energy", "stat": "ability_power", "mult": 0.08, "prices": [250, 420, 650], "visual": "head", "row": 1,
 		"requires": {"upgrades": {"energy_max": 1}},
 	},
 }
@@ -121,6 +124,9 @@ const STAT_INFO := {
 	"slide_speed": {"name": "Velocidad de deslizamiento", "base": 0.0, "unit": " m/s"},
 	"wallrun_speed": {"name": "Carrera por paredes", "base": 0.0, "unit": " m/s"},
 	"melee_damage": {"name": "Daño cuerpo a cuerpo", "base": 1.0, "percent": true},
+	"energy_max": {"name": "Capacidad de energía", "base": AbilityConfig.ENERGY_MAX},
+	"energy_regen": {"name": "Recuperación de energía", "base": 1.0, "percent": true},
+	"ability_power": {"name": "Potencia de las habilidades", "base": 1.0, "percent": true},
 }
 
 ## Tope de cada estadística, se sumen las mejoras que se sumen. "max" = valor final;
@@ -133,6 +139,9 @@ const LIMITS := {
 	"slide_speed": {"max": 5.0},       # m/s de más
 	"wallrun_speed": {"max": 5.0},     # m/s de más
 	"melee_damage": {"ratio": 1.75},
+	"energy_max": {"max": 200.0},
+	"energy_regen": {"ratio": 2.0},
+	"ability_power": {"ratio": 1.5},
 }
 
 ## La armadura nunca quita más de esta parte de un golpe: ningún daño queda en nada.

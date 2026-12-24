@@ -245,6 +245,8 @@ func _open_reset() -> void:
 	_line(rows, "Maná gastado", str(r["spent"]), UiTheme.TEXT)
 	_line(rows, "Maná que recuperas (%d %%)" % roundi(Progression.refund_share * 100.0), str(r["refund"]), UiTheme.AMBER)
 	_line(rows, "Maná que pierdes", str(r["lost"]), UiTheme.ORANGE)
+	if r["abilities"] > 0:
+		_line(rows, "Habilidades que pierdes", str(r["abilities"]), UiTheme.ORANGE)
 	rows.add_child(_label("Vuelven a su valor original:", 0.034, UiTheme.DIM))
 	for st: Dictionary in r["stats"]:
 		_line(rows, UpgradeConfig.STAT_INFO[st["stat"]]["name"], "%s  a  %s" % [UpgradeText.stat_value(st["stat"], st["now"]), UpgradeText.stat_value(st["stat"], st["base"])], UiTheme.TEXT)

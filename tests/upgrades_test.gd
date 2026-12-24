@@ -51,6 +51,9 @@ func _run() -> void:
 	MainScript.auto_start_combat = false
 	MainScript.keyboard_debug = false
 	MainScript.level_kind = "test"
+	# Las reglas se prueban con el árbol del juego; las pantallas, también con las mejoras de prueba.
+	var with_trial := ProgressionCatalog.upgrades
+	ProgressionCatalog.upgrades = UpgradeConfig.UPGRADES
 	test_config()
 	test_requirements()
 	test_links()
@@ -69,6 +72,7 @@ func _run() -> void:
 	main.queue_free()
 	await get_tree().process_frame
 	get_tree().root.size = Vector2i(1600, 720)   # sin pantalla real la ventana es diminuta
+	ProgressionCatalog.upgrades = with_trial
 	await test_screen()
 	await test_tree()
 	await test_reset_dialog()
@@ -112,7 +116,7 @@ func test_requirements() -> void:
 		match Progression.upgrade_state(id):
 			"available": open.append(id)
 			"locked": locked.append(id)
-	check(open == ["health", "move_speed", "melee_damage"], "Al empezar solo está abierta la raíz de tres ramas", str(open))
+	check(open == ["health", "move_speed", "melee_damage", "energy_max"], "Al empezar solo está abierta la raíz de cuatro ramas", str(open))
 	var refused := true
 	for id in locked:
 		refused = refused and not Progression.buy_upgrade(id)
@@ -132,9 +136,10 @@ func test_requirements() -> void:
 		if Progression.upgrade_state(id) != "max" and ProgressionCatalog.upgrade(id).get("ready", true):
 			missing.append(id)
 	check(missing.is_empty(), "Todas las mejoras se pueden conseguir en la misma partida", str(missing))
-	check(Progression.upgrade_state("energy_max") == "not_ready" and not Progression.buy_upgrade("energy_max"), "Energía: preparada, pero no cobra algo que aún no tendría efecto")
-	# Requisito de secreto: preparado para la fase 6, con una mejora solo de esta prueba.
+	# Mejoras solo de esta prueba: una sin terminar y otra con un requisito de secreto (fase 6).
 	var real := ProgressionCatalog.upgrades
+	ProgressionCatalog.upgrades = {"p": {"prices": [1], "ready": false}}
+	check(Progression.upgrade_state("p") == "not_ready" and not Progression.buy_upgrade("p"), "Sin terminar: se ve, pero no cobra algo que aún no tendría efecto")
 	ProgressionCatalog.upgrades = {"p": {"prices": [1], "requires": {"secret": "s"}}}
 	var before := Progression.upgrade_state("p")
 	Progression.unlock("secrets", "s")
@@ -289,7 +294,8 @@ func test_limits() -> void:
 	_fresh()
 	# Con las cantidades del juego, ningún nivel se desperdicia contra el tope.
 	var wasted := []
-	var bases := {"health_max": Player.HEALTH_MAX, "move_speed": 1.0, "melee_damage": 1.0}
+	var bases := {"health_max": Player.HEALTH_MAX, "move_speed": 1.0, "melee_damage": 1.0,
+		"energy_max": AbilityConfig.ENERGY_MAX, "energy_regen": 1.0, "ability_power": 1.0}
 	for id in ProgressionCatalog.upgrades:
 		var d := ProgressionCatalog.upgrade(id)
 		if d.get("ready", true):

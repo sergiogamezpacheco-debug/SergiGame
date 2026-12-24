@@ -34,6 +34,8 @@ const DEFAULT_LAYOUT := {
 	"jump": {"pos": Vector2(0.50, 0.90), "scale": 1.0, "opacity": 1.0},
 	"wheel": {"pos": Vector2(0.92, 0.16), "scale": 1.0, "opacity": 1.0},
 	"special": {"pos": Vector2(0.86, 0.58), "scale": 1.0, "opacity": 1.0},
+	"ability1": {"pos": Vector2(0.95, 0.74), "scale": 1.0, "opacity": 1.0},
+	"ability2": {"pos": Vector2(0.87, 0.88), "scale": 1.0, "opacity": 1.0},
 }
 
 const DEFAULTS := {

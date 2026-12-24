@@ -11,13 +11,44 @@ const STATS := ["health_max", "armor", "damage_reduction", "move_speed", "slide_
 	"energy_max", "energy_regen", "ability_power"]
 
 ## Árbol general: {mejora: definición}.
-static var upgrades := UpgradeConfig.UPGRADES
+static var upgrades: Dictionary = UpgradeConfig.UPGRADES.merged(AbilityConfig.test_upgrades())
+## Habilidades: {habilidad: definición}. Se explican en AbilityConfig.
+static var abilities: Dictionary = AbilityConfig.abilities()
 ## Mejoras de cada arma: {arma (id de WeaponRegistry): {mejora: definición}}.
 static var weapon_upgrades := {}
 
 
 static func upgrade(id: String) -> Dictionary:
 	return upgrades.get(id, {})
+
+
+static func ability(id: String) -> Dictionary:
+	return abilities.get(id, {})
+
+
+static func is_active(id: String) -> bool:
+	return ability(id).get("kind", "") == "active"
+
+
+static func is_passive(id: String) -> bool:
+	return ability(id).get("kind", "") == "passive"
+
+
+## Mejoras del árbol que mejoran una habilidad.
+static func ability_upgrades(id: String) -> Dictionary:
+	var out := {}
+	for up in upgrades:
+		if upgrades[up].get("ability", "") == id:
+			out[up] = upgrades[up]
+	return out
+
+
+## Mejora del árbol que desbloquea una habilidad ("" si ninguna).
+static func unlocker(id: String) -> String:
+	for up in upgrades:
+		if upgrades[up].get("unlocks", "") == id:
+			return up
+	return ""
 
 
 static func weapon_upgrade(weapon: String, id: String) -> Dictionary:

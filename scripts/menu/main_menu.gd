@@ -44,6 +44,7 @@ var current := ""
 var fader: ColorRect
 var settings_screen: SettingsScreen
 var upgrades_screen: UpgradesScreen
+var abilities_screen: AbilitiesScreen
 var _busy := false
 # Personaje
 var _zoom_slider: HSlider
@@ -80,6 +81,7 @@ func _ready() -> void:
 	_build_character()
 	_build_arsenal()
 	_build_upgrades()
+	_build_abilities()
 	_build_settings()
 	_build_quit()
 	_build_report()
@@ -121,6 +123,9 @@ func show_screen(name: String) -> void:
 		"upgrades":
 			bg.set_mode("character")
 			upgrades_screen.refresh()
+		"abilities":
+			bg.set_mode("character")
+			abilities_screen.refresh()
 		"settings":
 			bg.set_mode("home")
 			settings_screen.open()
@@ -136,7 +141,7 @@ func go_back() -> void:
 	match current:
 		"home":
 			show_screen("quit")
-		"character", "arsenal", "upgrades", "levels", "settings", "quit", "report":
+		"character", "arsenal", "upgrades", "abilities", "levels", "settings", "quit", "report":
 			show_screen("home")
 
 
@@ -422,10 +427,11 @@ func _build_character() -> void:
 func _tabs(v: VBoxContainer, active: String) -> void:
 	var h := HBoxContainer.new()
 	v.add_child(h)
-	for t in [["character", "PERSONAJE"], ["arsenal", "ARMAS"], ["upgrades", "MEJORAS"]]:
+	for t in [["character", "PERSONAJE"], ["arsenal", "ARMAS"], ["upgrades", "MEJORAS"], ["abilities", "HABILIDADES"]]:
 		var b := UiTheme.button(t[1], show_screen.bind(t[0]), Vector2(0, u * 0.085))
 		b.toggle_mode = true
 		b.set_pressed_no_signal(t[0] == active)
+		b.add_theme_font_size_override("font_size", int(u * 0.032))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(b)
 
@@ -680,6 +686,22 @@ func _build_upgrades() -> void:
 	upgrades_screen.panel = v.get_parent()
 	upgrades_screen.overlay = s
 	v.add_child(upgrades_screen)
+
+
+func _build_abilities() -> void:
+	var s := _screen("abilities")
+	var v := _panel(s, 0.03, 0.05, 0.72, 0.95)
+	_header(v, "HABILIDADES")
+	_tabs(v, "abilities")
+	abilities_screen = AbilitiesScreen.new()
+	abilities_screen.u = u
+	v.add_child(abilities_screen)
+	abilities_screen.upgrade_requested.connect(func(id: String) -> void:
+		show_screen("upgrades")
+		upgrades_screen.show_in_list(id))
+	var size := get_viewport().get_visible_rect().size
+	if size.x / size.y < 1.95:
+		(v.get_parent() as Control).anchor_right = 0.97
 
 
 # ------------------------------------------------------------------ configuración y salir

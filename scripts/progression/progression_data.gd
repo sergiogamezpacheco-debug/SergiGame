@@ -6,6 +6,7 @@ class_name ProgressionData
 ##
 ## La campaña (campaign_progress) y los jefes vencidos (armas desbloqueadas) NO están aquí:
 ## ya los guarda Settings, y Progression los lee de allí para no tener el mismo dato dos veces.
+## La energía tampoco: es de la partida en curso y cada nivel se empieza con ella llena.
 
 const FORMAT := 1
 const ACTIVE_SLOTS := 2   # espacios de habilidades activas (documento maestro, punto 5)
@@ -16,12 +17,10 @@ static func blank() -> Dictionary:
 		"format": FORMAT,
 		"game_id": "%d-%d" % [int(Time.get_unix_time_from_system()), randi()],  # distinto en cada partida
 		"mana": 0,
-		"energy": 0.0,             # energía actual
-		"energy_max": 0.0,         # máximo de base, sin mejoras. 0 = sin definir todavía (fase 4)
 		"upgrades": {},            # árbol general: {mejora: nivel}
 		"upgrade_spent": {},       # Maná pagado por cada mejora general, para devolver una parte
 		"weapon_upgrades": {},     # {arma: {mejora: nivel}}
-		"abilities": {},           # desbloqueadas: {habilidad: true}
+		"abilities": {},           # conseguidas sin el árbol: {habilidad: true}. Las del árbol salen de "upgrades"
 		"active_slots": ["", ""],  # habilidades activas equipadas
 		"passives": {},            # pasivas equipadas: {habilidad: true}
 		"rewards": {},             # recompensas ya entregadas: {recompensa: true}
@@ -46,8 +45,6 @@ static func clean(raw: Dictionary) -> Dictionary:
 	if raw.get("game_id") is String and raw["game_id"] != "":
 		out["game_id"] = raw["game_id"]
 	out["mana"] = _int(raw.get("mana"))
-	out["energy"] = _float(raw.get("energy"))
-	out["energy_max"] = _float(raw.get("energy_max"))
 	out["upgrades"] = _levels(raw.get("upgrades"))
 	out["upgrade_spent"] = _levels(raw.get("upgrade_spent"))
 	if raw.get("weapon_upgrades") is Dictionary:
@@ -60,11 +57,8 @@ static func clean(raw: Dictionary) -> Dictionary:
 	if raw.get("active_slots") is Array:
 		for i in mini(ACTIVE_SLOTS, raw["active_slots"].size()):
 			var id = raw["active_slots"][i]
-			if id is String and out["abilities"].has(id) and not id in out["active_slots"]:
+			if id is String and not id in out["active_slots"]:
 				out["active_slots"][i] = id
-	for id in out["passives"].keys():
-		if not out["abilities"].has(id):
-			out["passives"].erase(id)
 	return out
 
 
@@ -76,10 +70,6 @@ static func _migrate(d: Dictionary) -> Dictionary:
 
 static func _int(v) -> int:
 	return maxi(int(v), 0) if v is int or v is float else 0
-
-
-static func _float(v) -> float:
-	return maxf(float(v), 0.0) if (v is int or v is float) and is_finite(v) else 0.0
 
 
 static func _levels(v) -> Dictionary:
