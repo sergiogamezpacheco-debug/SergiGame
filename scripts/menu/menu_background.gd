@@ -11,6 +11,7 @@ const STAND := Vector3(-7.0, 1.25, 2.0)
 var camera: Camera3D
 var model: EsquirlaModel
 var weapon_root: Node3D
+var _shown: Weapon
 var mode := "home"        # home / character / arsenal
 var model_yaw := PI + 0.5  # el visor mira a -z: así se ve de frente y algo de lado
 var zoom := 0.5            # 0 = lejos (cuerpo entero), 1 = cerca (torso)
@@ -234,13 +235,14 @@ func _build_stand() -> void:
 func show_weapon(w: Weapon) -> void:
 	for c in weapon_root.get_children():
 		c.queue_free()
+	_shown = w
 	if w == null:
 		return
 	var holder := Node3D.new()
 	holder.scale = Vector3.ONE * 2.3
 	holder.position = Vector3(0, 0, 0.25)
 	weapon_root.add_child(holder)
-	w.build_view_model(holder)
+	w.build_model(holder)
 
 
 func set_mode(m: String) -> void:
@@ -266,6 +268,8 @@ func _process(delta: float) -> void:
 	model.rotation.y = model_yaw
 	# El arma se ve de lado y se balancea despacio.
 	weapon_root.rotation.y = PI * 0.5 + sin(_t * 0.6) * 0.7
+	if _shown and _shown.looks:
+		_shown.looks.tick(delta)
 	_update_camera(minf(delta * 3.0, 1.0))
 
 

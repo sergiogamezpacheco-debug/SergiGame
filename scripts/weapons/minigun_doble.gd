@@ -148,7 +148,7 @@ func build_view_model(root: Node3D) -> void:
 
 
 func stats() -> Array:
-	return [["Daño", 0.2, "%d por bala, hasta %d balas/s" % [damage, max_rate]],
+	return [["Daño", 0.2, "%s por bala, hasta %s balas/s" % [num(damage), num(max_rate)]],
 		["Cadencia", 1.0, "arranca en %.1f s" % spin_up],
-		["Calor", 0.5, "%.0f s de fuego, %.0f s para enfriar" % [heat_time, cool_time]],
+		["Calor", 0.5, "%s s de fuego, %s s para enfriar" % [num(heat_time), num(cool_time)]],
 		["Peso", 0.3, "-15 % velocidad, sin paredes, deslizas menos"]]

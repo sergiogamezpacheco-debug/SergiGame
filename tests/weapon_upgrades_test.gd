@@ -1,0 +1,405 @@
+extends Node
+## Pruebas de las mejoras de armas (fase 5): configuración, requisitos, compra, efecto real de cada
+## mejora en su arma, aspecto, guardado, cambio de arma y pantalla.
+## Ejecutar:  godot --headless --fixed-fps 60 --path . res://tests/weapon_upgrades_test.tscn
+
+const MainScript := preload("res://scripts/main.gd")
+
+var failures := 0
+var passed := 0
+var main: Node
+var player: Player
+var ctrl: WeaponController
+
+
+func check(cond: bool, name: String, detail := "") -> void:
+	if cond:
+		passed += 1
+	else:
+		failures += 1
+	print(("OK    " if cond else "FALLO ") + name + ("" if cond or detail == "" else "  -> " + detail))
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func _fresh(mana := 1000000, bosses := true) -> void:
+	Progression.new_game()
+	Settings.values["samurai_defeated"] = bosses
+	Settings.values["guardian_defeated"] = bosses
+	Progression.add_mana(mana)
+
+
+func _defs(weapon: String) -> Dictionary:
+	return ProgressionCatalog.weapon_upgrades[weapon]
+
+
+## Compra todo lo que se pueda de un arma, con sus requisitos.
+func _buy_all(weapon: String) -> void:
+	var bought := true
+	while bought:
+		bought = false
+		for id in _defs(weapon):
+			bought = Progression.buy_weapon_upgrade(weapon, id) or bought
+
+
+func _run() -> void:
+	Settings.reset_all()
+	Settings.values["tutorial_done"] = true
+	MainScript.auto_start_combat = false
+	MainScript.keyboard_debug = false
+	MainScript.level_kind = "test"
+	test_config()
+	test_buying()
+	test_stats()
+	test_saving()
+	await test_menu()
+	await test_game()
+	print("Pasadas: %d  Fallidas: %d" % [passed, failures])
+	Progression.new_game()
+	get_tree().quit(1 if failures > 0 else 0)
+
+
+# ------------------------------------------------------------------ configuración
+
+func test_config() -> void:
+	_fresh()
+	check(ProgressionCatalog.weapon_upgrades.keys().all(func(id: String) -> bool: return id in WeaponRegistry.ids())
+		and WeaponRegistry.ids().all(func(id: String) -> bool: return ProgressionCatalog.weapon_upgrades.has(id) and WeaponLooks.PIECES.has(id)),
+		"Todas las armas del juego tienen sus mejoras y su aspecto")
+	var bad := []
+	var sizes := {}
+	var specials := []
+	for weapon: String in ProgressionCatalog.weapon_upgrades:
+		var w := WeaponRegistry.create(weapon)
+		sizes[Progression.weapon_max_level(weapon)] = true
+		for id: String in _defs(weapon):
+			var def: Dictionary = _defs(weapon)[id]
+			if w.get(def["stat"]) == null or not WeaponUpgradeConfig.STATS.has(def["stat"]) or not WeaponUpgradeConfig.CATEGORIES.has(def["category"]) or def["name"] == "" or def["text"] == "":
+				bad.append(weapon + "/" + id)
+			for i in range(1, def["prices"].size()):
+				if def["prices"][i] <= def["prices"][i - 1]:
+					bad.append(weapon + "/" + id + " (precio)")
+			if def["category"] == "special":
+				specials.append(weapon)
+				if not def.has("requires"):
+					bad.append(weapon + "/" + id + " (sin requisitos)")
+			for other: String in def.get("requires", {}).get("upgrades", {}):
+				if not _defs(weapon).has(other) or int(def["requires"]["upgrades"][other]) > ProgressionCatalog.max_level(_defs(weapon)[other]):
+					bad.append(weapon + "/" + id + " (requisito)")
+	check(bad.is_empty(), "Cada mejora cambia una variable real, sube de precio y pide cosas que existen", str(bad))
+	check(specials.size() == WeaponRegistry.ids().size() and sizes.size() >= 3, "Cada arma tiene su modificación especial y no todas tienen los mismos niveles", str(sizes.keys()))
+
+
+# ------------------------------------------------------------------ compra
+
+func test_buying() -> void:
+	_fresh(59)
+	check(not Progression.buy_weapon_upgrade("minigun", "damage") and Progression.weapon_upgrade_state("minigun", "damage") == "no_mana" and Progression.mana() == 59 and Progression.weapon_level("minigun") == 1,
+		"Sin Maná suficiente no se compra ni cambia nada")
+	Progression.add_mana(41)
+	check(Progression.buy_weapon_upgrade("minigun", "damage") and Progression.mana() == 40 and Progression.weapon_level("minigun") == 2 and Progression.spent_on_weapon("minigun") == 60,
+		"La compra descuenta el precio exacto y sube el nivel del arma")
+	check(Progression.weapon_level("katana") == 1 and Progression.weapon_upgrade_level("katana", "damage") == 0, "Comprar en un arma no toca las demás")
+	check(not Progression.buy_weapon_upgrade("minigun", "no_existe") and not Progression.buy_weapon_upgrade("no_existe", "damage"), "Una mejora o un arma que no existen no se compran")
+
+	_fresh(1000000, false)
+	Progression.set_weapon_upgrade_level("voltaico", "chain", 2)
+	check(Progression.weapon_upgrade_state("voltaico", "falloff") == "locked" and not Progression.buy_weapon_upgrade("voltaico", "falloff"), "Especial: bloqueada sin vencer al jefe")
+	Settings.values["samurai_defeated"] = true
+	Progression.set_weapon_upgrade_level("voltaico", "chain", 1)
+	check(Progression.weapon_upgrade_state("voltaico", "falloff") == "locked", "Especial: bloqueada sin la mejora anterior")
+	Progression.set_weapon_upgrade_level("voltaico", "chain", 2)
+	check(Progression.buy_weapon_upgrade("voltaico", "falloff"), "Especial: se compra con todos los requisitos")
+	Progression.set_weapon_upgrade_level("minigun", "damage", 5)
+	check(UpgradeText.missing("spread", "minigun") == ["Necesitas el arma al nivel 7."], "Requisito de nivel del arma, explicado", str(UpgradeText.missing("spread", "minigun")))
+	Progression.buy_weapon_upgrade("minigun", "rate")
+	check(Progression.weapon_upgrade_state("minigun", "spread") == "available", "Requisito de nivel del arma, cumplido")
+	var def := {"name": "x", "prices": [1], "requires": {"secret": "s1"}}
+	var before := ProgressionCatalog.weapon_upgrades
+	ProgressionCatalog.weapon_upgrades = {"cola": {"x": def}}
+	var locked := not Progression.buy_weapon_upgrade("cola", "x")
+	Progression.unlock("secrets", "s1")
+	check(locked and Progression.buy_weapon_upgrade("cola", "x"), "Preparado: una mejora puede depender de un secreto")
+	ProgressionCatalog.weapon_upgrades = before
+
+	_fresh()
+	var spent := 0
+	for weapon: String in ProgressionCatalog.weapon_upgrades:
+		_buy_all(weapon)
+		var cost := 0
+		for id: String in _defs(weapon):
+			for p: int in _defs(weapon)[id]["prices"]:
+				cost += p
+		spent += cost
+		check(Progression.weapon_level(weapon) == Progression.weapon_max_level(weapon) and Progression.spent_on_weapon(weapon) == cost, "%s: se puede completar entera (%d Maná)" % [weapon, cost])
+	check(Progression.mana() == 1000000 - spent, "Todas las mejoras de todas las armas caben en una partida y cuestan lo que dicen (%d Maná)" % spent)
+	check(ProgressionCatalog.weapon_upgrades.keys().all(func(w: String) -> bool:
+		return _defs(w).keys().all(func(id: String) -> bool: return Progression.weapon_upgrade_state(w, id) == "max" and not Progression.buy_weapon_upgrade(w, id))),
+		"Al máximo no se puede seguir comprando")
+
+
+# ------------------------------------------------------------------ efecto en las variables
+
+func test_stats() -> void:
+	for weapon: String in ProgressionCatalog.weapon_upgrades:
+		_fresh()
+		var plain := WeaponRegistry.create(weapon)
+		var same: bool = ((WeaponRegistry.ALL[weapon] as GDScript).new() as Weapon).stats() == plain.stats()
+		var bad := []
+		for id: String in _defs(weapon):
+			_fresh()
+			var def: Dictionary = _defs(weapon)[id]
+			var most := ProgressionCatalog.max_level(def)
+			var last: Variant = plain.get(def["stat"])
+			for level in range(1, most + 1):
+				Progression.set_weapon_upgrade_level(weapon, id, level)
+				var now: Variant = WeaponRegistry.create(weapon).get(def["stat"])
+				var up: bool = float(def.get("mult", def.get("add", 0.0))) > 0.0
+				var a := float(now[0] if now is Array else now)
+				var b := float(last[0] if last is Array else last)
+				if (a > b) != up or is_equal_approx(a, b):
+					bad.append("%s nivel %d: %s" % [id, level, now])
+				last = now
+		check(same and bad.is_empty(), weapon + ": sin mejoras es la original y cada nivel cambia su variable", str(bad))
+	_fresh()
+	for weapon: String in ProgressionCatalog.weapon_upgrades:
+		_buy_all(weapon)
+	var over := []
+	for weapon: String in ProgressionCatalog.weapon_upgrades:
+		var base: Weapon = (WeaponRegistry.ALL[weapon] as GDScript).new()
+		var w := WeaponRegistry.create(weapon)
+		for stat: String in ProgressionCatalog.weapon_stats(weapon):
+			var a: Variant = w.get(stat)
+			var b: Variant = base.get(stat)
+			var ratio := float(a[3] if a is Array else a) / float(b[3] if b is Array else b)
+			if ratio > WeaponUpgradeConfig.MAX_RATIO + 0.001 or ratio < WeaponUpgradeConfig.MIN_RATIO - 0.001:
+				over.append("%s/%s %.2f" % [weapon, stat, ratio])
+	check(over.is_empty(), "Con todo comprado ninguna variable pasa de su tope", str(over))
+	# Lo que depende de otra variable se recalcula.
+	var vol := WeaponRegistry.create("voltaico") as CanonVoltaico
+	var mis := WeaponRegistry.create("misiles") as Lanzamisiles
+	var cola := WeaponRegistry.create("cola") as BurstCola
+	var inf := WeaponRegistry.create("infierno") as InfiernoLiquido
+	check(is_equal_approx(vol.energy_regen, 1.0 / (vol.recharge_time - vol.energy_regen_delay)) and is_equal_approx(mis.energy_regen, 1.0 / mis.reload_secs)
+		and is_equal_approx(cola.energy_regen, 1.0 / cola.refill_secs) and is_equal_approx(cola.energy_per_shot, 1.0 / cola.tank_shots) and is_equal_approx(inf.energy_regen, 1.0 / inf.recharge_secs),
+		"Las recargas mejoradas llegan a la batería, al misil, al depósito y a la presión")
+	var kat := WeaponRegistry.create("katana") as KatanaInfernal
+	var hoj := WeaponRegistry.create("hojas") as HojasGemelas
+	var bra := WeaponRegistry.create("brazales") as BrazalesSerpiente
+	var mat := WeaponRegistry.create("matadora") as Matadora
+	check(is_equal_approx(kat.fire_rate, 1.0 / kat.swing_gap) and hoj.fire_rate == hoj.slash_rate and bra.fire_rate == bra.bite_rate and mat.fire_rate == mat.shotgun_rate,
+		"Las cadencias mejoradas llegan al gatillo")
+	# La identidad no cambia.
+	check(kat.damage.size() == 4 and mat.pellets == 8 and vol.max_chain == 10 and is_equal_approx(vol.rail_range, 250.0) and kat.has_special and mat.has_special and hoj.has_special
+		and WeaponRegistry.create("minigun").move_mult == 0.85, "Con todo comprado se conservan el combo de 4, los 8 proyectiles, la cadena y los especiales")
+	# Aplicarlas muchas veces no las acumula.
+	var d := vol.damage
+	for i in 20:
+		vol.apply_upgrades()
+	check(vol.damage == d, "Volver a aplicar las mejoras no las acumula")
+
+
+# ------------------------------------------------------------------ guardado
+
+func test_saving() -> void:
+	_fresh()
+	Progression.buy_weapon_upgrade("katana", "damage")
+	Progression.buy_weapon_upgrade("katana", "damage")
+	Progression.buy_weapon_upgrade("cola", "tank")
+	var mana := Progression.mana()
+	Settings.save_settings()
+	Settings.values.erase("progression")
+	Settings.load_settings()
+	check(Progression.weapon_upgrade_level("katana", "damage") == 2 and Progression.weapon_upgrade_level("cola", "tank") == 1 and Progression.mana() == mana and Progression.spent_on_weapon("katana") == 160,
+		"Las mejoras y el Maná gastado siguen al volver a abrir el juego")
+	check((WeaponRegistry.create("katana") as KatanaInfernal).damage[0] > 42.0 and (WeaponRegistry.create("cola") as BurstCola).tank_shots == 33, "Y su efecto también")
+	Progression.buy_upgrade("health")
+	Progression.reset_upgrades()
+	check(Progression.weapon_upgrade_level("katana", "damage") == 2, "Reiniciar el árbol general no quita las mejoras de las armas")
+	var old := ProgressionData.clean({"mana": 5, "weapon_upgrades": {"katana": {"damage": 1}}})
+	check(old["weapon_spent"] == {} and old["weapon_upgrades"]["katana"]["damage"] == 1, "Una partida de la versión anterior se abre sin perder nada")
+	Progression.new_game()
+	check(Progression.weapon_level("katana") == 1, "Una partida nueva empieza sin mejoras de armas")
+
+
+# ------------------------------------------------------------------ pantalla
+
+func _btn(root: Node, name: String) -> Button:
+	return root.find_child(name, true, false) as Button
+
+
+func test_menu() -> void:
+	get_tree().root.size = Vector2i(1600, 720)
+	_fresh(160, false)
+	MainMenu.scene_changer = func(_p: String) -> void: pass
+	var menu: MainMenu = load("res://menu.tscn").instantiate()
+	get_tree().root.add_child(menu)
+	menu.show_screen("arsenal")
+	_btn(menu._detail, "view_upgrades").pressed.emit()
+	await _frames(3)
+	var bad := []
+	for i in menu._weapons.size():
+		var w := menu._weapons[i]
+		menu._cat = w.category
+		menu.select_weapon(i)
+		await _frames(2)
+		var cards := menu._detail.find_children("card_*", "", true, false).size()
+		if cards != _defs(w.id).size() or menu.bg.weapon_root.get_child_count() == 0:
+			bad.append(w.id)
+		for b: Button in menu._detail.find_children("buy_*", "Button", true, false):
+			if minf(b.size.x, b.size.y) < menu.u * 0.1 or b.get_global_rect().end.x > get_viewport().get_visible_rect().size.x * 0.65:
+				bad.append(w.id + "/" + b.name)
+	check(bad.is_empty(), "Pantalla: cada arma enseña su modelo y todas sus mejoras, con botones cómodos y dentro del panel", str(bad))
+	menu._cat = "fuego"
+	menu.select_weapon(0)
+	await _frames(2)
+	var label := menu._detail.find_child("compare_damage", true, false) as Label
+	check(label.text == "Daño: 220 → 233,2", "Pantalla: compara antes y después de comprar", label.text)
+	check(_btn(menu._detail, "buy_falloff").disabled and _btn(menu._detail, "buy_falloff").text == "BLOQUEADA", "Pantalla: la mejora especial se ve bloqueada")
+	_btn(menu._detail, "buy_damage").pressed.emit()
+	await _frames(3)
+	label = menu._detail.find_child("compare_damage", true, false) as Label
+	check(Progression.mana() == 100 and label.text == "Daño: 233,2 → 246,4" and _btn(menu._detail, "view_upgrades").text.ends_with("NIVEL 2"), "Pantalla: al comprar se actualizan nivel y valores", label.text)
+	check(menu._weapons[0].looks != null and menu._weapons[0].looks.stage == 1, "Pantalla: el arma del expositor cambia de aspecto al comprar")
+	_btn(menu._detail, "buy_damage").pressed.emit()
+	await _frames(3)
+	check(_btn(menu._detail, "buy_damage").disabled and _btn(menu._detail, "buy_chain").disabled, "Pantalla: sin Maná no se puede pulsar")
+	_btn(menu._detail, "view_stats").pressed.emit()
+	await _frames(2)
+	check(_btn(menu._detail, "equip") != null and menu._detail.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.begins_with("246 al primero")), "Pantalla: la ficha sigue ahí, con el daño mejorado")
+	menu.queue_free()
+	await _frames(2)
+
+
+# ------------------------------------------------------------------ en partida
+
+## Enemigo quieto delante del jugador.
+func _dummy(at: Vector3) -> Enemy:
+	var e := Arena.create_enemy("condenado")
+	e.player = player
+	main.arena.add_child(e)
+	e.global_position = at
+	e.max_health = 100000.0
+	e.health = 100000.0
+	e.set_physics_process(false)
+	return e
+
+
+## Daño que hace un arma manteniendo el gatillo un rato contra un enemigo quieto.
+func _burst(id: String, seconds: float) -> float:
+	var w := WeaponRegistry.create(id)
+	w.refill()
+	ctrl.trigger_up()
+	ctrl.weapons = [w]
+	ctrl.current = 0
+	ctrl.cooldown = 0.0
+	ctrl.weapon_changed.emit(0)
+	player.global_position = Vector3(0, 0.05, 6)
+	player.velocity = Vector3.ZERO
+	player.stamina = Player.STAMINA_MAX
+	player.yaw = 0.0
+	player.pitch = 0.0
+	player.add_look(0, 0)
+	var e := _dummy(Vector3(0, 0, 4.2))
+	await _frames(12)
+	player.global_position = Vector3(0, 0.05, 6)
+	var hp := e.health
+	seed(7)
+	ctrl.trigger_down()
+	for i in int(seconds * 60.0):
+		player.global_position = Vector3(0, player.global_position.y, 6)
+		await get_tree().physics_frame
+	ctrl.trigger_up()
+	await _frames(20)
+	var lost := hp - e.health
+	e.queue_free()
+	await _frames(2)
+	return lost
+
+
+func test_game() -> void:
+	Settings.values["equipped_weapons"] = ["voltaico", "katana", "misiles", "hojas"]
+	_fresh()
+	main = load("res://main.tscn").instantiate()
+	get_tree().root.add_child(main)
+	await _frames(10)
+	player = main.player
+	ctrl = player.weapons
+	player.invulnerable = true
+	main.arena.stop()
+
+	# Comprar con el arma en la mano, cambiar de arma y morir.
+	var vol := ctrl.weapon() as CanonVoltaico
+	var arms: Node = player.camera.find_children("*", "FirstPersonArms", true, false).front() if not player.camera.find_children("*", "FirstPersonArms", true, false).is_empty() else null
+	Progression.buy_weapon_upgrade("voltaico", "damage")
+	check(vol.damage > 220.0, "En partida: funciona con el arma ya en la mano")
+	check(arms != null and vol.looks != null and vol.looks.stage == 1, "En partida: el arma en la mano cambia de aspecto")
+	ctrl.select(1)
+	await _frames(20)
+	ctrl.select(0)
+	await _frames(20)
+	check(ctrl.weapon() == vol and vol.damage > 220.0 and vol.looks != null, "En partida: cambiar de arma conserva las mejoras")
+	player.respawn()
+	ctrl.refill_all()
+	await _frames(3)
+	check((ctrl.weapon() as CanonVoltaico).damage > 220.0 and Progression.weapon_upgrade_level("voltaico", "damage") == 1, "En partida: morir no las quita")
+	vol.looks.pulse()
+	var bright := vol.looks._glow.albedo_color.b
+	await _frames(1)
+	check(vol.looks._pulse > 0.0 and vol.looks._pulse <= 1.0 and bright > 0.0, "En partida: el brillo responde al disparo")
+
+	# Cada arma hace más daño real con todas sus mejoras que sin ellas, y no se dispara de más.
+	var times := {"voltaico": 0.1, "misiles": 1.0, "infierno": 0.1, "matadora": 2.0, "cola": 1.2, "minigun": 2.0, "katana": 1.0, "hojas": 1.5, "brazales": 1.5}
+	for id: String in WeaponRegistry.ids():
+		_fresh()
+		var before := await _burst(id, times[id])
+		_buy_all(id)
+		var after := await _burst(id, times[id])
+		var ratio := after / maxf(before, 1.0)
+		check(before > 0.0 and ratio > 1.1 and ratio < 2.0, "%s: golpea más fuerte de verdad (%.0f a %.0f, x%.2f)" % [id, before, after, ratio])
+		check(ctrl.weapon().looks != null and ctrl.weapon().looks.stage == 3, id + ": con todo comprado llega a la última etapa visual")
+
+	# Efectos especiales en uso.
+	for full in [false, true]:
+		_fresh()
+		if full:
+			_buy_all("voltaico")
+		var a := _dummy(Vector3(0, 0, 2))
+		var b := _dummy(Vector3(0, 0, -14.5))   # a 16,5 m: fuera del salto original y dentro del mejorado
+		var w := WeaponRegistry.create("voltaico") as CanonVoltaico
+		w.refill()
+		ctrl.weapons = [w]
+		ctrl.current = 0
+		ctrl.cooldown = 0.0
+		ctrl.weapon_changed.emit(0)
+		player.global_position = Vector3(0, 0.05, 6)
+		await _frames(5)
+		w.chain_hits.clear()
+		w._chain_from(ctrl, a, 100.0)
+		check(w.chain_hits.has(b) == full, "Cañón voltaico: el salto %s a 16,5 m" % ("mejorado llega" if full else "original no llega"))
+		a.queue_free()
+		b.queue_free()
+		await _frames(2)
+
+	# Coste: aplicar las mejoras y los detalles visuales.
+	for id: String in WeaponRegistry.ids():
+		_buy_all(id)
+	var t := Time.get_ticks_usec()
+	for i in 100:
+		ctrl.weapon().apply_upgrades()
+	var each := (Time.get_ticks_usec() - t) / 100.0
+	t = Time.get_ticks_usec()
+	for i in 1000:
+		ctrl.weapon().looks.tick(0.016)
+	var frame := (Time.get_ticks_usec() - t) / 1000.0
+	check(each < 2000.0 and frame < 200.0, "Rendimiento: aplicar las mejoras y animar los detalles cuesta muy poco", "%.0f us y %.1f us" % [each, frame])
+	print("      aplicar: %.0f us por arma, solo al comprar; detalles: %.1f us por fotograma" % [each, frame])
+	main.queue_free()
+	await _frames(2)

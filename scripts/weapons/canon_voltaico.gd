@@ -42,7 +42,7 @@ var _recoil := 0.0
 
 func _init() -> void:
 	display_name = "Cañón voltaico"
-	description = "Rayo eléctrico enorme que atraviesa al primer enemigo y salta a los cercanos. Cada salto hace la mitad de daño."
+	description = "Rayo eléctrico enorme que atraviesa al primer enemigo y salta a los cercanos. Cada salto hace menos daño."
 	color = Color(0.3, 0.7, 1.0)
 	automatic = false
 	fire_rate = 1.0
@@ -52,9 +52,13 @@ func _init() -> void:
 	uses_energy = true
 	energy_per_shot = 1.0
 	energy_regen_delay = 0.1
-	energy_regen = 1.0 / (recharge_time - energy_regen_delay)
+	_derive()
 	shape = [Vector2(-1.0, -0.15), Vector2(-0.4, -0.3), Vector2(1.0, -0.3), Vector2(1.0, 0.0),
 		Vector2(0.1, 0.05), Vector2(0.0, 0.25), Vector2(-0.35, 0.25), Vector2(-0.45, 0.05), Vector2(-1.0, 0.25)]
+
+
+func _derive() -> void:
+	energy_regen = 1.0 / (recharge_time - energy_regen_delay)
 
 
 ## Solo dispara con la batería llena.
@@ -315,7 +319,7 @@ func build_view_model(root: Node3D) -> void:
 
 
 func stats() -> Array:
-	return [["Daño", 1.0, "%d al primero; 50 %% en cada salto" % damage],
-		["Cadencia", 0.08, "1 disparo cada %.0f s" % recharge_time],
-		["Alcance", 1.0, "%d m; salta a %d m" % [rail_range, chain_range]],
+	return [["Daño", 1.0, "%d al primero; %d %% en cada salto" % [roundi(damage), roundi(chain_falloff * 100.0)]],
+		["Cadencia", 0.08, "1 disparo cada %s s" % num(recharge_time)],
+		["Alcance", 1.0, "%d m; salta a %s m" % [rail_range, num(chain_range)]],
 		["Munición", 0.5, "batería que se recarga sola"]]

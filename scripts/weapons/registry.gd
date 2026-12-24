@@ -67,6 +67,7 @@ static func ids() -> Array:
 static func create(id: String) -> Weapon:
 	var w: Weapon = (ALL[id] as GDScript).new()
 	w.id = id
+	w.apply_upgrades()
 	return w
 
 

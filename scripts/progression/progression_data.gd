@@ -20,6 +20,7 @@ static func blank() -> Dictionary:
 		"upgrades": {},            # árbol general: {mejora: nivel}
 		"upgrade_spent": {},       # Maná pagado por cada mejora general, para devolver una parte
 		"weapon_upgrades": {},     # {arma: {mejora: nivel}}
+		"weapon_spent": {},        # Maná pagado por cada mejora de arma: {arma: {mejora: Maná}}
 		"abilities": {},           # conseguidas sin el árbol: {habilidad: true}. Las del árbol salen de "upgrades"
 		"active_slots": ["", ""],  # habilidades activas equipadas
 		"passives": {},            # pasivas equipadas: {habilidad: true}
@@ -47,9 +48,10 @@ static func clean(raw: Dictionary) -> Dictionary:
 	out["mana"] = _int(raw.get("mana"))
 	out["upgrades"] = _levels(raw.get("upgrades"))
 	out["upgrade_spent"] = _levels(raw.get("upgrade_spent"))
-	if raw.get("weapon_upgrades") is Dictionary:
-		for weapon in raw["weapon_upgrades"]:
-			out["weapon_upgrades"][weapon] = _levels(raw["weapon_upgrades"][weapon])
+	for key in ["weapon_upgrades", "weapon_spent"]:
+		if raw.get(key) is Dictionary:
+			for weapon in raw[key]:
+				out[key][weapon] = _levels(raw[key][weapon])
 	for key in ["abilities", "passives", "rewards", "collectibles", "secrets", "visuals"]:
 		if raw.get(key) is Dictionary:
 			for id in raw[key]:

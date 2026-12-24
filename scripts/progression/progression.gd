@@ -161,12 +161,19 @@ func set_upgrade_level(id: String, level: int) -> bool:
 ## Lo que falta para desbloquear una mejora: lista vacía si se puede. Cada elemento es
 ## {"upgrades": {...}}, {"any": [...]}, {"boss": id} o {"secret": id}, para que la interfaz lo explique.
 func missing_requirements(id: String) -> Array:
-	var req: Dictionary = ProgressionCatalog.upgrade(id).get("requires", {})
+	return _missing(ProgressionCatalog.upgrade(id), _d()["upgrades"])
+
+
+## `levels`: niveles de las mejoras del mismo árbol (el general o el de un arma).
+func _missing(def: Dictionary, levels: Dictionary) -> Array:
+	var req: Dictionary = def.get("requires", {})
 	var out := []
-	if req.has("upgrades") and not _has_levels(req["upgrades"]):
+	if req.has("upgrades") and not _has_levels(req["upgrades"], levels):
 		out.append({"upgrades": req["upgrades"]})
-	if req.has("any") and not (req["any"] as Array).any(_has_levels):
+	if req.has("any") and not (req["any"] as Array).any(_has_levels.bind(levels)):
 		out.append({"any": req["any"]})
+	if req.has("weapon_level") and _total(levels) + 1 < int(req["weapon_level"]):
+		out.append({"weapon_level": req["weapon_level"]})
 	if req.has("boss") and not boss_defeated(req["boss"]):
 		out.append({"boss": req["boss"]})
 	if req.has("secret") and not has("secrets", req["secret"]):
@@ -174,25 +181,35 @@ func missing_requirements(id: String) -> Array:
 	return out
 
 
-func _has_levels(levels: Dictionary) -> bool:
-	for id in levels:
-		if upgrade_level(id) < int(levels[id]):
+func _has_levels(need: Dictionary, levels: Dictionary) -> bool:
+	for id in need:
+		if int(levels.get(id, 0)) < int(need[id]):
 			return false
 	return true
+
+
+func _total(levels: Dictionary) -> int:
+	var sum := 0
+	for id in levels:
+		sum += int(levels[id])
+	return sum
 
 
 ## Estado de una mejora: "available", "no_mana", "locked" (faltan requisitos), "max" (al máximo),
 ## "not_ready" (preparada para otra fase) o "unknown".
 func upgrade_state(id: String) -> String:
-	var def := ProgressionCatalog.upgrade(id)
+	return _state(ProgressionCatalog.upgrade(id), id, _d()["upgrades"])
+
+
+func _state(def: Dictionary, id: String, levels: Dictionary) -> String:
 	if def.is_empty():
 		return "unknown"
 	if not def.get("ready", true):
 		return "not_ready"
-	var price := ProgressionCatalog.price(def, upgrade_level(id))
+	var price := ProgressionCatalog.price(def, levels.get(id, 0))
 	if price < 0:
 		return "max"
-	if not missing_requirements(id).is_empty():
+	if not _missing(def, levels).is_empty():
 		return "locked"
 	return "available" if mana() >= price else "no_mana"
 
@@ -200,12 +217,16 @@ func upgrade_state(id: String) -> String:
 ## Compra el siguiente nivel. Devuelve false, sin tocar nada, si no se puede. El Maná y el nivel
 ## cambian en el mismo fotograma y se guardan juntos: un cierre no puede cobrar sin dar la mejora.
 func buy_upgrade(id: String) -> bool:
-	if upgrade_state(id) != "available":
+	return _buy(ProgressionCatalog.upgrade(id), id, _d()["upgrades"], _d()["upgrade_spent"])
+
+
+func _buy(def: Dictionary, id: String, levels: Dictionary, spent: Dictionary) -> bool:
+	if _state(def, id, levels) != "available":
 		return false
-	var price := ProgressionCatalog.price(ProgressionCatalog.upgrade(id), upgrade_level(id))
-	var spent: Dictionary = _d()["upgrade_spent"]
+	var level := int(levels.get(id, 0))
+	var price := ProgressionCatalog.price(def, level)
 	spent[id] = int(spent.get(id, 0)) + price
-	_d()["upgrades"][id] = upgrade_level(id) + 1
+	levels[id] = level + 1
 	spend_mana(price)
 	upgrades_changed.emit()
 	return true
@@ -213,10 +234,7 @@ func buy_upgrade(id: String) -> bool:
 
 ## Maná pagado por las mejoras que se tienen (lo que costaron, aunque luego cambien los precios).
 func spent_on_upgrades() -> int:
-	var total := 0
-	for id in _d()["upgrade_spent"]:
-		total += int(_d()["upgrade_spent"][id])
-	return total
+	return _total(_d()["upgrade_spent"])
 
 
 ## Maná que devolvería reset_upgrades().
@@ -300,10 +318,54 @@ func set_weapon_upgrade_level(weapon: String, id: String, level: int) -> bool:
 	var def := ProgressionCatalog.weapon_upgrade(weapon, id)
 	if def.is_empty():
 		return false
-	var all: Dictionary = _d()["weapon_upgrades"]
+	return _set_level(_of_weapon("weapon_upgrades", weapon), def, id, level)
+
+
+## Los datos guardados de un arma, creados si aún no los tenía.
+func _of_weapon(key: String, weapon: String) -> Dictionary:
+	var all: Dictionary = _d()[key]
 	if not all.has(weapon):
 		all[weapon] = {}
-	return _set_level(all[weapon], def, id, level)
+	return all[weapon]
+
+
+## Igual que missing_requirements(), con las mejoras de un arma. Añade {"weapon_level": nivel}.
+func missing_weapon_requirements(weapon: String, id: String) -> Array:
+	return _missing(ProgressionCatalog.weapon_upgrade(weapon, id), weapon_levels(weapon))
+
+
+## Igual que upgrade_state(), con las mejoras de un arma.
+func weapon_upgrade_state(weapon: String, id: String) -> String:
+	return _state(ProgressionCatalog.weapon_upgrade(weapon, id), id, weapon_levels(weapon))
+
+
+func buy_weapon_upgrade(weapon: String, id: String) -> bool:
+	if ProgressionCatalog.weapon_upgrade(weapon, id).is_empty():
+		return false
+	return _buy(ProgressionCatalog.weapon_upgrade(weapon, id), id, _of_weapon("weapon_upgrades", weapon), _of_weapon("weapon_spent", weapon))
+
+
+## Nivel de un arma: 1 sin mejoras, más uno por cada nivel comprado.
+func weapon_level(weapon: String) -> int:
+	return 1 + _total(weapon_levels(weapon))
+
+
+func weapon_max_level(weapon: String) -> int:
+	var level := 1
+	for def: Dictionary in ProgressionCatalog.weapon_upgrades.get(weapon, {}).values():
+		level += ProgressionCatalog.max_level(def)
+	return level
+
+
+## Parte de las mejoras de un arma que se tiene, de 0 a 1. De aquí sale su aspecto.
+func weapon_progress(weapon: String) -> float:
+	var most := weapon_max_level(weapon) - 1
+	return clampf(float(weapon_level(weapon) - 1) / most, 0.0, 1.0) if most > 0 else 0.0
+
+
+## Maná pagado por las mejoras de un arma.
+func spent_on_weapon(weapon: String) -> int:
+	return _total(_d()["weapon_spent"].get(weapon, {}))
 
 
 func _set_level(levels: Dictionary, def: Dictionary, id: String, level: int) -> bool:
@@ -333,9 +395,10 @@ func stat(id: String, base: float) -> float:
 	return value
 
 
-## Lo mismo para una variable de un arma (daño, cadencia, recarga...).
-func weapon_stat(weapon: String, id: String, base: float) -> float:
-	return ProgressionCatalog.apply(ProgressionCatalog.weapon_upgrades.get(weapon, {}), weapon_levels(weapon), id, base)
+## Lo mismo para una variable de un arma (daño, cadencia, recarga...). Con `levels` se consulta cómo
+## quedaría con otros niveles, para comparar antes de comprar.
+func weapon_stat(weapon: String, id: String, base: float, levels := weapon_levels(weapon)) -> float:
+	return WeaponUpgradeConfig.bound(base, ProgressionCatalog.apply(ProgressionCatalog.weapon_upgrades.get(weapon, {}), levels, id, base))
 
 
 # ------------------------------------------------------------------ habilidades

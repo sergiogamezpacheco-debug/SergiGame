@@ -47,11 +47,15 @@ func _init() -> void:
 	sound = "cola_shot"
 	kick = 0.03
 	uses_energy = true
-	energy_per_shot = 1.0 / tank_shots
-	energy_regen = 1.0 / refill_secs
+	_derive()
 	energy_regen_delay = 0.35
 	shape = [Vector2(-1.0, -0.3), Vector2(0.6, -0.3), Vector2(1.0, -0.1), Vector2(1.0, 0.15), Vector2(0.2, 0.15),
 		Vector2(0.1, 0.65), Vector2(-0.45, 0.65), Vector2(-0.5, 0.15), Vector2(-1.0, 0.2)]
+
+
+func _derive() -> void:
+	energy_per_shot = 1.0 / tank_shots
+	energy_regen = 1.0 / refill_secs
 
 
 ## Si el depósito se vacía hay que esperar a que se llene del todo.
@@ -274,7 +278,7 @@ func build_view_model(root: Node3D) -> void:
 
 
 func stats() -> Array:
-	return [["Daño", 0.35, "%d por bola; reventón %d" % [damage, pop_self_damage]],
-		["Cadencia", 0.6, "%.0f bolas/s" % fire_rate],
+	return [["Daño", 0.35, "%s por bola; reventón %d" % [num(damage), pop_self_damage]],
+		["Cadencia", 0.6, "%s bolas/s" % num(fire_rate)],
 		["Área", 0.6, "explosión de espuma de %.1f m en cadena" % pop_radius],
-		["Depósito", 0.5, "%d bolas, %.0f s para rellenar" % [tank_shots, refill_secs]]]
+		["Depósito", 0.5, "%d bolas, %s s para rellenar" % [tank_shots, num(refill_secs)]]]

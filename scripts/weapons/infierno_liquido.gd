@@ -46,9 +46,13 @@ func _init() -> void:
 	uses_energy = true
 	energy_per_shot = 1.0
 	energy_regen_delay = 0.0
-	energy_regen = 1.0 / recharge_secs
+	_derive()
 	shape = [Vector2(-1.0, -0.25), Vector2(0.4, -0.25), Vector2(0.6, -0.15), Vector2(1.0, -0.2), Vector2(1.0, 0.2),
 		Vector2(0.6, 0.15), Vector2(0.3, 0.6), Vector2(-0.5, 0.6), Vector2(-0.6, 0.25), Vector2(-1.0, 0.25)]
+
+
+func _derive() -> void:
+	energy_regen = 1.0 / recharge_secs
 
 
 func has_ammo() -> bool:
@@ -253,7 +257,7 @@ func build_view_model(root: Node3D) -> void:
 
 
 func stats() -> Array:
-	return [["Daño", 0.7, "%d al instante + %d/s ardiendo %.0f s" % [initial_damage, burn_dps, burn_time]],
-		["Alcance", 0.35, "%.0f m, llamarada de %d°" % [flame_range, cone_deg]],
+	return [["Daño", 0.7, "%d al instante + %d/s ardiendo %s s" % [roundi(initial_damage), burn_dps, num(burn_time)]],
+		["Alcance", 0.35, "%s m, llamarada de %d°" % [num(flame_range), cone_deg]],
 		["Control", 0.8, "inmoviliza %.1f s sin empujar" % stun_time],
-		["Presión", 0.2, "1 llamarada cada %.0f s; floja contra blindados" % recharge_secs]]
+		["Presión", 0.2, "1 llamarada cada %s s; floja contra blindados" % num(recharge_secs)]]

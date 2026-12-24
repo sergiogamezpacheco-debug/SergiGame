@@ -1,31 +1,39 @@
 class_name UpgradeText
 ## Textos de las mejoras. La lista y el árbol los toman de aquí, así que siempre dicen lo mismo.
-## Todo sale de Progression y de UpgradeConfig.
+## Todo sale de Progression y de UpgradeConfig. Con `weapon`, la mejora es de esa arma.
 
 
-static func name_of(id: String) -> String:
-	return ProgressionCatalog.upgrade(id).get("name", id)
+static func _def(id: String, weapon: String) -> Dictionary:
+	return ProgressionCatalog.upgrade(id) if weapon == "" else ProgressionCatalog.weapon_upgrade(weapon, id)
 
 
-static func unique(id: String) -> bool:
-	return ProgressionCatalog.max_level(ProgressionCatalog.upgrade(id)) == 1
+static func _level(id: String, weapon: String) -> int:
+	return Progression.upgrade_level(id) if weapon == "" else Progression.weapon_upgrade_level(weapon, id)
+
+
+static func name_of(id: String, weapon := "") -> String:
+	return _def(id, weapon).get("name", id)
+
+
+static func unique(id: String, weapon := "") -> bool:
+	return ProgressionCatalog.max_level(_def(id, weapon)) == 1
 
 
 ## "única", "nivel 2 de 5" o nada si todavía no tiene niveles.
-static func level(id: String) -> String:
-	var most := ProgressionCatalog.max_level(ProgressionCatalog.upgrade(id))
+static func level(id: String, weapon := "") -> String:
+	var most := ProgressionCatalog.max_level(_def(id, weapon))
 	if most == 1:
 		return "única"
-	return "nivel %d de %d" % [Progression.upgrade_level(id), most] if most > 1 else ""
+	return "nivel %d de %d" % [_level(id, weapon), most] if most > 1 else ""
 
 
 ## Lo que se lee en el botón de compra y en el nodo del árbol.
-static func status(id: String) -> String:
-	match Progression.upgrade_state(id):
-		"max": return "COMPRADA" if unique(id) else "MÁXIMO"
+static func status(id: String, weapon := "") -> String:
+	match Progression.upgrade_state(id) if weapon == "" else Progression.weapon_upgrade_state(weapon, id):
+		"max": return "COMPRADA" if unique(id, weapon) else "MÁXIMO"
 		"not_ready": return "PRÓXIMAMENTE"
 		"locked": return "BLOQUEADA"
-	return "%d MANÁ" % ProgressionCatalog.price(ProgressionCatalog.upgrade(id), Progression.upgrade_level(id))
+	return "%d MANÁ" % ProgressionCatalog.price(_def(id, weapon), _level(id, weapon))
 
 
 ## Qué hace y lo que sube cada nivel: "+10", "+3 %", "+1,5 m/s".
@@ -43,22 +51,45 @@ static func effect(id: String) -> String:
 	return def.get("text", "") + ("  " + step if step != "" else "")
 
 
+## Cómo cambia un arma al comprar el siguiente nivel: "Daño: 220 → 233". Al máximo, solo cómo está.
+static func compare(w: Weapon, id: String) -> String:
+	var stat: String = ProgressionCatalog.weapon_upgrade(w.id, id)["stat"]
+	var levels := Progression.weapon_levels(w.id).duplicate()
+	var out: String = WeaponUpgradeConfig.STATS[stat]["name"] + ": " + weapon_value(stat, w.value_with(stat, levels))
+	if Progression.weapon_upgrade_state(w.id, id) == "max":
+		return out
+	levels[id] = int(levels.get(id, 0)) + 1
+	return out + " → " + weapon_value(stat, w.value_with(stat, levels))
+
+
+## Valor de una variable de un arma: "233,2", "2,79 s", "60 %", "45 / 45 / 61 / 101".
+static func weapon_value(stat: String, value: Variant) -> String:
+	if value is Array:
+		return " / ".join((value as Array).map(func(v: float) -> String: return str(roundi(v))))
+	var info: Dictionary = WeaponUpgradeConfig.STATS[stat]
+	if info.get("percent", false):
+		return "%d %%" % roundi(float(value) * 100.0)
+	return str(snappedf(value, info.get("step", 0.1))).trim_suffix(".0").replace(".", ",") + info.get("unit", "")
+
+
 ## Una frase por cada requisito que falta. Vacío si no falta ninguno.
-static func missing(id: String) -> Array[String]:
+static func missing(id: String, weapon := "") -> Array[String]:
 	var out: Array[String] = []
-	for r: Dictionary in Progression.missing_requirements(id):
+	for r: Dictionary in Progression.missing_requirements(id) if weapon == "" else Progression.missing_weapon_requirements(weapon, id):
 		if r.has("upgrades"):
 			for other: String in r["upgrades"]:
-				if Progression.upgrade_level(other) < int(r["upgrades"][other]):
-					out.append("Necesitas %s." % _need(other, r["upgrades"][other]))
+				if _level(other, weapon) < int(r["upgrades"][other]):
+					out.append("Necesitas %s." % _need(other, r["upgrades"][other], weapon))
 		elif r.has("any"):
 			var options: Array[String] = []
 			for option: Dictionary in r["any"]:
 				var parts: Array[String] = []
 				for other: String in option:
-					parts.append(_need(other, option[other]))
+					parts.append(_need(other, option[other], weapon))
 				options.append(" y ".join(parts))
 			out.append("Necesitas %s." % " o ".join(options))
+		elif r.has("weapon_level"):
+			out.append("Necesitas el arma al nivel %d." % r["weapon_level"])
 		elif r.has("boss"):
 			out.append("Necesitas derrotar %s." % UpgradeConfig.BOSSES.get(r["boss"], "a un jefe de la campaña"))
 		elif r.has("secret"):
@@ -66,8 +97,8 @@ static func missing(id: String) -> Array[String]:
 	return out
 
 
-static func _need(id: String, to: int) -> String:
-	return "comprar %s" % name_of(id) if unique(id) else "mejorar %s al nivel %d" % [name_of(id), to]
+static func _need(id: String, to: int, weapon: String) -> String:
+	return "comprar %s" % name_of(id, weapon) if unique(id, weapon) else "mejorar %s al nivel %d" % [name_of(id, weapon), to]
 
 
 ## Valor de una estadística para el jugador: "145", "+8 %", "+1,5 m/s".

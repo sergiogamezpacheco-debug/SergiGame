@@ -36,12 +36,23 @@ func _init() -> void:
 	description = "Dos brazales con cabezas de serpiente. Mordiscos rapidísimos que envenenan y roban vida: la vida robada es una barra verde aparte que se gasta antes que la tuya."
 	color = Color(0.45, 0.95, 0.15)
 	automatic = false
-	fire_rate = bite_rate
+	_derive()
 	sound = "brazal"
 	kick = 0.025
 	dual = true
 	shape = [Vector2(-1.0, -0.3), Vector2(-0.2, -0.35), Vector2(0.4, -0.6), Vector2(1.0, -0.25), Vector2(0.55, 0.0),
 		Vector2(1.0, 0.3), Vector2(0.4, 0.5), Vector2(-0.2, 0.35), Vector2(-1.0, 0.3), Vector2(-0.75, 0.0)]
+
+
+func _derive() -> void:
+	fire_rate = bite_rate
+
+
+func look_mounts(_root: Node3D) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for s: Dictionary in _snakes.values():
+		out.append(s["root"])
+	return out
 
 
 func can_fire() -> bool:
@@ -172,7 +183,7 @@ func build_view_model(root: Node3D) -> void:
 
 
 func stats() -> Array:
-	return [["Daño", 0.32, "%d por mordisco" % damage],
-		["Cadencia", 1.0, "%.0f mordiscos/s" % bite_rate],
+	return [["Daño", 0.32, "%d por mordisco" % roundi(damage)],
+		["Cadencia", 1.0, "%s mordiscos/s" % num(bite_rate)],
 		["Robo de vida", 0.6, "%d %% del daño, hasta %d de vida adicional" % [roundi(steal * 100.0), Player.BONUS_HEALTH_MAX]],
-		["Veneno", 0.45, "%d por segundo durante %.0f s" % [poison_dps, poison_time]]]
+		["Veneno", 0.45, "%s por segundo durante %s s" % [num(poison_dps), num(poison_time)]]]

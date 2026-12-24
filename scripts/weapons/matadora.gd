@@ -48,13 +48,21 @@ func _init() -> void:
 	description = "Escopeta de 8 proyectiles grandes en línea recta. Con el botón especial arranca su motosierra."
 	color = Color(0.7, 0.3, 1.0)
 	automatic = false
-	fire_rate = shotgun_rate
+	_derive()
 	sound = "matadora"
 	kick = 0.35
 	two_handed = true
 	has_special = true
 	shape = [Vector2(-1.0, -0.2), Vector2(-0.3, -0.2), Vector2(-0.2, -0.6), Vector2(0.9, -0.6), Vector2(1.0, -0.35),
 		Vector2(1.0, 0.2), Vector2(-0.2, 0.2), Vector2(-0.3, 0.45), Vector2(-1.0, 0.45)]
+
+
+func _derive() -> void:
+	_apply_mode()
+
+
+func look_mounts(_root: Node3D) -> Array[Node3D]:
+	return [_body]
 
 
 func is_saw() -> bool:
@@ -245,7 +253,7 @@ func build_view_model(root: Node3D) -> void:
 
 
 func stats() -> Array:
-	return [["Daño", 0.85, "8 × %d en línea recta" % pellet_damage],
+	return [["Daño", 0.85, "8 × %s en línea recta" % num(pellet_damage)],
 		["Cadencia", 0.2, "%.1f disparos/s" % shotgun_rate],
-		["Motosierra", 0.9, "%d por mordisco, %d/s" % [saw_damage, int(saw_damage * saw_rate)]],
+		["Motosierra", 0.9, "%s por mordisco, %d/s" % [num(saw_damage), int(saw_damage * saw_rate)]],
 		["Tipo", 0.0, "Botón especial: escopeta / motosierra"]]
