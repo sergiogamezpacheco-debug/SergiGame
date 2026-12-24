@@ -47,7 +47,7 @@ func _card(id: String) -> Control:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation", 0)
 	row.add_child(info)
-	_label(info, UpgradeText.name_of(id, weapon.id) + "  ·  " + UpgradeText.level(id, weapon.id), 0.034,
+	_label(info, UpgradeText.name_of(id, weapon.id) + "  ·  " + UpgradeText.next_level(id, weapon.id), 0.034,
 		UiTheme.DIM if state == "locked" else UiTheme.TEXT)
 	_label(info, UpgradeText.compare(weapon, id), 0.032, UiTheme.AMBER if state != "locked" else UiTheme.DIM).name = "compare_" + id
 	_label(info, ProgressionCatalog.weapon_upgrade(weapon.id, id)["text"], 0.028, UiTheme.DIM)
@@ -60,7 +60,15 @@ func _card(id: String) -> Control:
 	buy.mouse_filter = Control.MOUSE_FILTER_PASS   # deja arrastrar la lista desde el botón
 	buy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	buy.add_theme_font_size_override("font_size", int(u * 0.032))
-	row.add_child(buy)
+	var right := VBoxContainer.new()
+	right.alignment = BoxContainer.ALIGNMENT_CENTER
+	right.add_theme_constant_override("separation", 0)
+	row.add_child(right)
+	right.add_child(buy)
+	if state != "max":
+		var have := _label(right, ("Cuesta %d\n" % ProgressionCatalog.price(ProgressionCatalog.weapon_upgrade(weapon.id, id), Progression.weapon_upgrade_level(weapon.id, id)) if state == "locked" else "") + "Tienes %d" % Progression.mana(), 0.026, UiTheme.ORANGE if state == "no_mana" else UiTheme.DIM)
+		have.name = "have_" + id
+		have.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return row
 
 
