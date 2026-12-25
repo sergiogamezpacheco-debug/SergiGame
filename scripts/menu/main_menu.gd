@@ -1,6 +1,7 @@
 class_name MainMenu
 extends Node3D
-## Menú principal: JUGAR, PERSONAJE Y ARSENAL, CONFIGURACIÓN y SALIR, sobre el fondo 3D.
+## Menú principal, sobre el fondo 3D: CONTINUAR, NUEVA PARTIDA, MEJORAS, ARMAMENTO, COLECCIÓN y OPCIONES.
+## Debajo, más pequeños, elegir nivel (también las zonas de pruebas), el personaje y salir.
 ## Todo lo que se elige aquí se guarda solo (Settings) y se usa al entrar en la partida.
 
 const MainScript := preload("res://scripts/main.gd")
@@ -47,7 +48,11 @@ var fader: ColorRect
 var settings_screen: SettingsScreen
 var upgrades_screen: UpgradesScreen
 var abilities_screen: AbilitiesScreen
+var collection_screen: CollectionScreen
+var mana_counter: ManaCounter
 var _busy := false
+var _next_label: Label
+const MANA_WIDTH := 0.31   # sitio del contador de Maná, en partes del alto
 # Personaje
 var _zoom_slider: HSlider
 var _equip_list: VBoxContainer
@@ -80,6 +85,7 @@ func _ready() -> void:
 	ui.theme = UiTheme.make(u)
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(ui)
+	ui.add_to_group(ConfirmDialog.GROUP)
 	_weapons = WeaponRegistry.create_all()
 	Progression.upgrades_changed.connect(_weapons_changed)
 	Progression.game_reset.connect(_weapons_changed)
@@ -90,9 +96,11 @@ func _ready() -> void:
 	_build_arsenal()
 	_build_upgrades()
 	_build_abilities()
+	_build_collection()
 	_build_settings()
 	_build_quit()
 	_build_report()
+	_build_mana()
 	fader = ColorRect.new()
 	fader.color = Color.BLACK
 	fader.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -118,6 +126,9 @@ func show_screen(name: String) -> void:
 	for k in screens:
 		(screens[k] as Control).visible = false
 	current = name
+	ConfirmDialog.close_in(ui)
+	mana_counter.visible = not name in ["settings", "quit", "report"]
+	mana_counter.offset_top = u * (0.02 if name == "home" else 0.095)   # en la portada, por encima del título
 	print("[menu] pantalla: ", name)
 	var s: Control = screens[name]
 	UiTheme.fade_in(s)
@@ -134,22 +145,28 @@ func show_screen(name: String) -> void:
 		"abilities":
 			bg.set_mode("character")
 			abilities_screen.refresh()
+		"collection":
+			bg.set_mode("character")
+			collection_screen.refresh()
 		"settings":
 			bg.set_mode("home")
 			settings_screen.open()
 		_:
 			bg.set_mode("home")
-	if name == "levels":
-		_refresh_levels()
+	match name:
+		"levels": _refresh_levels()
+		"home": _refresh_home()
 
 
 func go_back() -> void:
+	if ConfirmDialog.close_in(ui) or current == "settings" and ConfirmDialog.close_in(settings_screen):
+		return
 	if current == "upgrades" and upgrades_screen.close_dialog():
 		return
 	match current:
 		"home":
 			show_screen("quit")
-		"character", "arsenal", "upgrades", "abilities", "levels", "settings", "quit", "report":
+		"character", "arsenal", "upgrades", "abilities", "collection", "levels", "settings", "quit", "report":
 			show_screen("home")
 
 
@@ -161,7 +178,7 @@ func _notification(what: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		go_back()
-	if current == "character":
+	if current == "character" or current == "collection" and collection_screen.tab == "visuals":
 		_character_input(event)
 
 
@@ -244,6 +261,18 @@ func _header(v: VBoxContainer, text: String) -> void:
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	h.add_child(t)
+	# El título deja libre lo que el panel ocupe por debajo del contador de Maná (depende de la pantalla).
+	var room := Control.new()
+	h.add_child(room)
+	var p := v.get_parent() as Control
+	while not p is PanelContainer:
+		p = p.get_parent() as Control
+	var fit := func() -> void:
+		var over := p.get_global_rect().end.x - (get_viewport().get_visible_rect().size.x * 0.97 - u * MANA_WIDTH)
+		room.visible = over > 0.0
+		room.custom_minimum_size.x = maxf(over, 0.0)
+	p.resized.connect(fit)
+	fit.call()
 
 
 func _dim(text: String, size := 0.034) -> Label:
@@ -294,33 +323,107 @@ func _build_home() -> void:
 	tw.tween_property(t, "modulate", Color(1.15, 1.0, 0.95), 1.6).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(t, "modulate", Color(0.85, 0.8, 0.8), 1.6).set_trans(Tween.TRANS_SINE)
 
+	# Seis botones grandes en dos columnas: caben en un móvil apaisado sin encogerlos.
 	var col := VBoxContainer.new()
-	col.anchor_left = 0.06
-	col.anchor_right = 0.06
-	col.anchor_top = 0.38
-	col.anchor_bottom = 0.95
-	col.offset_right = u * 0.75
-	col.add_theme_constant_override("separation", int(u * 0.025))
+	col.anchor_left = 0.05
+	col.anchor_right = 0.05
+	col.anchor_top = 0.31
+	col.anchor_bottom = 0.94
+	var width := minf(u * 1.26, get_viewport().get_visible_rect().size.x * 0.9)   # en una tableta 4:3 se estrechan
+	col.offset_right = width
+	col.add_theme_constant_override("separation", int(u * 0.03))
 	s.add_child(col)
-	var size := Vector2(u * 0.75, u * 0.11)
-	var play := UiTheme.button("JUGAR", func() -> void: show_screen("levels"), size)
-	play.add_theme_font_size_override("font_size", int(u * 0.05))
-	col.add_child(play)
-	col.add_child(UiTheme.button("PERSONAJE Y ARSENAL", func() -> void: show_screen("character"), size))
-	col.add_child(UiTheme.button("CONFIGURACIÓN", func() -> void: show_screen("settings"), size))
-	col.add_child(UiTheme.button("SALIR", func() -> void: show_screen("quit"), size))
-	for b in col.get_children():
-		b.name = (b as Button).text.replace(" ", "_")
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", int(u * 0.03))
+	grid.add_theme_constant_override("v_separation", int(u * 0.025))
+	col.add_child(grid)
+	for def: Array in [["CONTINUAR", continue_game], ["NUEVA PARTIDA", ask_new_game],
+			["MEJORAS", show_screen.bind("upgrades")], ["ARMAMENTO", show_screen.bind("arsenal")],
+			["COLECCIÓN", show_screen.bind("collection")], ["OPCIONES", show_screen.bind("settings")]]:
+		var b := UiTheme.button(def[0], def[1], Vector2((width - u * 0.03) * 0.5, u * 0.13))
+		b.name = (def[0] as String).replace(" ", "_")
+		b.add_theme_font_size_override("font_size", int(u * 0.046))
+		grid.add_child(b)
+	_next_label = _dim("", 0.032)
+	_next_label.modulate = UiTheme.AMBER
+	col.add_child(_next_label)
+	var row := HBoxContainer.new()
+	col.add_child(row)
+	for def: Array in [["ELEGIR NIVEL", "levels"], ["PERSONAJE", "character"], ["SALIR", "quit"]]:
+		var b := UiTheme.button(def[0], show_screen.bind(def[1]), Vector2(0, u * 0.095))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.name = (def[0] as String).replace(" ", "_")
+		b.add_theme_font_size_override("font_size", int(u * 0.034))
+		row.add_child(b)
 
 	var ver := _dim("v" + str(ProjectSettings.get_setting("application/config/version")) + "  ·  demo", 0.028)
 	ver.anchor_left = 1.0
 	ver.anchor_right = 1.0
 	ver.anchor_top = 1.0
 	ver.anchor_bottom = 1.0
-	ver.offset_left = -u * 0.4
-	ver.offset_top = -u * 0.06
+	ver.offset_left = -u * 0.45
+	ver.offset_right = -u * 0.03
+	ver.offset_top = -u * 0.05
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	s.add_child(ver)
+
+
+## Contador de Maná de todas las pantallas, arriba a la derecha.
+func _build_mana() -> void:
+	mana_counter = ManaCounter.new()
+	mana_counter.name = "mana_counter"
+	mana_counter.set_unit(u)
+	mana_counter.anchor_left = 0.97
+	mana_counter.anchor_right = 0.97
+	mana_counter.offset_left = -u * MANA_WIDTH
+	mana_counter.offset_top = u * 0.095
+	ui.add_child(mana_counter)
+
+
+static func level_name(id: String) -> String:
+	for lv: Dictionary in LEVELS:
+		if lv["id"] == id:
+			return lv["name"]
+	return id
+
+
+## Nivel por el que va la campaña: el primero sin completar. Con todos hechos, el último jugado.
+static func next_level() -> String:
+	for id: String in Campaign.LEVEL_ORDER:
+		if not Progression.level_done(id):
+			return id
+	var last := str(Settings.get_value("last_level"))
+	return last if last in Campaign.LEVEL_ORDER else Campaign.LEVEL_ORDER[-1]
+
+
+func _refresh_home() -> void:
+	_next_label.text = "Continuar en:  " + level_name(next_level())
+
+
+func continue_game() -> void:
+	start_game(next_level())
+
+
+## Partida nueva: si hay algo que perder, se explica y se confirma antes.
+func ask_new_game() -> void:
+	if not Progression.has_progress():
+		start_new_game()
+		return
+	var c := Progression.collection()
+	ConfirmDialog.open(ui, u, "¿BORRAR LA PARTIDA Y EMPEZAR OTRA?", [
+		["Niveles completados que pierdes", str(Campaign.LEVEL_ORDER.filter(Progression.level_done).size()), UiTheme.ORANGE],
+		["Maná que pierdes", str(Progression.mana()), UiTheme.ORANGE],
+		["Maná gastado en mejoras que pierdes", str(Progression.spent_on_upgrades() + WeaponRegistry.ids().reduce(func(sum: int, id: String) -> int: return sum + Progression.spent_on_weapon(id), 0)), UiTheme.ORANGE],
+		["Secretos y jefes que pierdes", str(c["secrets"].values().count(true) + c["bosses"].values().count(true)), UiTheme.ORANGE]],
+		"No se puede deshacer. Se conservan las opciones, los controles y las armas equipadas.", "BORRAR Y EMPEZAR", start_new_game)
+
+
+func start_new_game() -> void:
+	if _busy:
+		return
+	Progression.new_game()
+	start_game(Campaign.LEVEL_ORDER[0])
 
 
 # ------------------------------------------------------------------ niveles
@@ -437,9 +540,9 @@ func _build_character() -> void:
 
 
 func _tabs(v: VBoxContainer, active: String) -> void:
-	var h := HBoxContainer.new()
+	var h := HFlowContainer.new()   # en el panel estrecho del personaje ocupan dos filas
 	v.add_child(h)
-	for t in [["character", "PERSONAJE"], ["arsenal", "ARMAS"], ["upgrades", "MEJORAS"], ["abilities", "HABILIDADES"]]:
+	for t in [["upgrades", "MEJORAS"], ["abilities", "HABILIDADES"], ["arsenal", "ARMAS"], ["collection", "COLECCIÓN"], ["character", "PERSONAJE"]]:
 		var b := UiTheme.button(t[1], show_screen.bind(t[0]), Vector2(0, u * 0.085))
 		b.toggle_mode = true
 		b.set_pressed_no_signal(t[0] == active)
@@ -505,7 +608,7 @@ func _set_zoom(z: float) -> void:
 func _build_arsenal() -> void:
 	var s := _screen("arsenal")
 	var v := _panel(s, 0.03, 0.05, 0.64, 0.95)
-	_header(v, "ARSENAL")
+	_header(v, "ARMAMENTO")
 	_tabs(v, "arsenal")
 	var cats := HBoxContainer.new()
 	v.add_child(cats)
@@ -754,6 +857,17 @@ func _build_abilities() -> void:
 	var size := get_viewport().get_visible_rect().size
 	if size.x / size.y < 1.95:
 		(v.get_parent() as Control).anchor_right = 0.97
+
+
+func _build_collection() -> void:
+	var s := _screen("collection")
+	var v := _panel(s, 0.03, 0.05, 0.97, 0.95)
+	_header(v, "COLECCIÓN")
+	_tabs(v, "collection")
+	collection_screen = CollectionScreen.new()
+	collection_screen.u = u
+	collection_screen.panel = v.get_parent()
+	v.add_child(collection_screen)
 
 
 # ------------------------------------------------------------------ configuración y salir

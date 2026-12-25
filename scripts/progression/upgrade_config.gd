@@ -28,6 +28,11 @@ const CATEGORIES := {
 
 ## Partes del robot que podrán cambiar de aspecto (documento maestro, punto 9).
 const VISUAL_PARTS := ["arms", "legs", "chest", "head", "energy_fx"]
+const PART_NAMES := {"arms": "Brazos y armadura", "legs": "Piernas y sistema de movimiento", "chest": "Pecho y núcleo de energía",
+	"head": "Cabeza y sensores", "energy_fx": "Efectos de energía"}
+
+## Desde este precio, comprar pide confirmación. Solo afecta a la pantalla. PROVISIONAL.
+const CONFIRM_FROM := 300
 
 ## Jefes que abren mejoras: cómo se nombran en la pantalla y dónde están.
 const BOSSES := {

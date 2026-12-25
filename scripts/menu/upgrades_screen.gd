@@ -29,11 +29,9 @@ func _ready() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var top := HBoxContainer.new()
 	add_child(top)
-	var counter := ManaCounter.new()
-	counter.set_unit(u)
-	counter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	counter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top.add_child(counter)
+	var gap := Control.new()   # el Maná está siempre arriba a la derecha (MainMenu)
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(gap)
 	if UpgradeConfig.test_mana() > 0:
 		var test := UiTheme.button("+%d (PRUEBA)" % UpgradeConfig.test_mana(), func() -> void: Progression.add_mana(UpgradeConfig.test_mana()), Vector2(0, u * 0.09))
 		test.name = "test_mana"
@@ -174,10 +172,12 @@ func _card(id: String) -> Control:
 	info.add_child(_label(UpgradeText.name_of(id) + ("  ·  " + level if level != "" else ""), 0.038,
 		UiTheme.TEXT if state in ["available", "no_mana", "max"] else UiTheme.DIM))
 	info.add_child(_label(UpgradeText.effect(id), 0.03, UiTheme.DIM))
+	if state != "not_ready":
+		_add_change(info, id)
 	if state == "locked":
 		for text in UpgradeText.missing(id):
 			info.add_child(_label(text, 0.03, UiTheme.AMBER))
-	var buy := UiTheme.button(UpgradeText.status(id), func() -> void: Progression.buy_upgrade(id), Vector2(u * 0.3, u * 0.115))
+	var buy := UiTheme.button(UpgradeText.status(id), ConfirmDialog.buy.bind(self, u, id), Vector2(u * 0.3, u * 0.115))
 	buy.name = "buy_" + id
 	buy.disabled = state != "available"
 	buy.mouse_filter = Control.MOUSE_FILTER_PASS   # deja arrastrar la lista desde el botón
@@ -198,13 +198,29 @@ func _refresh_detail() -> void:
 	_detail.add_child(_label(UpgradeText.name_of(id), 0.04, UiTheme.ORANGE))
 	var level := UpgradeText.level(id)
 	_detail.add_child(_label(UpgradeText.status(id) + ("  ·  " + level if level != "" else ""), 0.032, UiTheme.TEXT))
+	if Progression.upgrade_state(id) in ["available", "no_mana"]:
+		var buy := UiTheme.button("COMPRAR", ConfirmDialog.buy.bind(self, u, id), Vector2(0, u * 0.115))
+		buy.name = "tree_buy"
+		buy.disabled = Progression.upgrade_state(id) != "available"
+		buy.mouse_filter = Control.MOUSE_FILTER_PASS
+		_detail.add_child(buy)
+		if buy.disabled:
+			_detail.add_child(_label("Te faltan %d de Maná." % (ProgressionCatalog.price(ProgressionCatalog.upgrade(id), Progression.upgrade_level(id)) - Progression.mana()), 0.03, UiTheme.ORANGE))
+	for text in UpgradeText.missing(id):
+		_detail.add_child(_label(text, 0.03, UiTheme.AMBER))
+	_detail.add_child(_label(UpgradeText.effect(id), 0.03, UiTheme.DIM))
+	if Progression.upgrade_state(id) != "not_ready":
+		_add_change(_detail, id)
 	var go := UiTheme.button("VER EN LA LISTA", show_in_list.bind(id), Vector2(0, u * 0.1))
 	go.name = "to_list"
 	go.mouse_filter = Control.MOUSE_FILTER_PASS
 	_detail.add_child(go)
-	for text in UpgradeText.missing(id):
-		_detail.add_child(_label(text, 0.03, UiTheme.AMBER))
-	_detail.add_child(_label(UpgradeText.effect(id), 0.03, UiTheme.DIM))
+
+
+func _add_change(box: Control, id: String) -> void:
+	var text := UpgradeText.change(id)
+	if text != "":
+		box.add_child(_label(text, 0.03, UiTheme.TEXT))
 
 
 # ------------------------------------------------------------------ reinicio

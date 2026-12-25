@@ -37,7 +37,7 @@ Un secreto descubierto no se vuelve a crear. En total suman 270 de Maná, una so
 
 **Añadir un secreto:** una línea en `RewardConfig.secrets` con `id`, `name`, `kind`, `pos`, `route` y `reward`. Los `id` se guardan: no se cambian.
 
-## Colección (para la fase 7)
+## Colección (pantalla: docs/progresion-interfaz.md)
 
 `Progression.collection()` devuelve jefes, armas, coleccionables, objetos especiales, secretos y modificaciones
 visuales, cada uno con si se tiene o no. Los nombres están en `RewardConfig`.

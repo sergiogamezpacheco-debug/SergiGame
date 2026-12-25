@@ -1,6 +1,6 @@
 # Progresión, fase 3: árbol general de mejoras
 
-Se compra en el menú: PERSONAJE Y ARSENAL > MEJORAS. La pantalla de progresión completa es de la fase 7.
+Se compra en el menú: MEJORAS (docs/progresion-interfaz.md).
 
 ## La pantalla
 

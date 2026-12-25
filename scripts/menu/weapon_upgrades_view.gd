@@ -15,18 +15,12 @@ func _init(w: Weapon, unit: float) -> void:
 
 
 func _ready() -> void:
-	var top := HBoxContainer.new()
-	add_child(top)
-	var counter := ManaCounter.new()
-	counter.set_unit(u)
-	counter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	counter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	top.add_child(counter)
 	if UpgradeConfig.test_mana() > 0:
 		var test := UiTheme.button("+%d (PRUEBA)" % UpgradeConfig.test_mana(), func() -> void: Progression.add_mana(UpgradeConfig.test_mana()), Vector2(0, u * 0.08))
 		test.name = "test_mana"
 		test.mouse_filter = Control.MOUSE_FILTER_PASS
-		top.add_child(test)
+		test.size_flags_horizontal = Control.SIZE_SHRINK_END
+		add_child(test)
 	var look: String = WeaponUpgradeConfig.LOOK_NAMES[WeaponLooks.stage_of(Progression.weapon_progress(weapon.id))]
 	_label(self, "Nivel %d de %d  ·  Aspecto: %s" % [Progression.weapon_level(weapon.id), Progression.weapon_max_level(weapon.id), look], 0.03, UiTheme.AMBER).name = "weapon_level"
 	var defs: Dictionary = ProgressionCatalog.weapon_upgrades.get(weapon.id, {})
@@ -37,6 +31,13 @@ func _ready() -> void:
 		_label(self, WeaponUpgradeConfig.CATEGORIES[cat].to_upper(), 0.032, UiTheme.ORANGE)
 		for id: String in ids:
 			add_child(_card(id))
+	# El aspecto no se compra: cambia solo con las mejoras.
+	_label(self, "ASPECTO", 0.032, UiTheme.ORANGE)
+	var most := Progression.weapon_max_level(weapon.id) - 1
+	for i in range(1, WeaponUpgradeConfig.LOOK_NAMES.size()):
+		var on := WeaponLooks.stage_of(Progression.weapon_progress(weapon.id)) >= i
+		var at := 1 + ceili(WeaponUpgradeConfig.LOOK_STAGES[i - 1] * most - 0.0001)
+		_label(self, "%s  ·  %s" % [WeaponUpgradeConfig.LOOK_NAMES[i], "conseguido" if on else "al llegar al nivel %d" % maxi(at, 2)], 0.03, UiTheme.TEXT if on else UiTheme.DIM).name = "look_%d" % i
 
 
 func _card(id: String) -> Control:
@@ -54,7 +55,7 @@ func _card(id: String) -> Control:
 	if state == "locked":
 		for text in UpgradeText.missing(id, weapon.id):
 			_label(info, text, 0.028, UiTheme.AMBER)
-	var buy := UiTheme.button(UpgradeText.status(id, weapon.id), func() -> void: Progression.buy_weapon_upgrade(weapon.id, id), Vector2(u * 0.25, u * 0.115))
+	var buy := UiTheme.button(UpgradeText.status(id, weapon.id), ConfirmDialog.buy.bind(self, u, id, weapon.id), Vector2(u * 0.25, u * 0.115))
 	buy.name = "buy_" + id
 	buy.disabled = state != "available"
 	buy.mouse_filter = Control.MOUSE_FILTER_PASS   # deja arrastrar la lista desde el botón

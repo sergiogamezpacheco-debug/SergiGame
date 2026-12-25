@@ -12,6 +12,8 @@ signal mana_changed(total: int, delta: int)
 signal energy_changed(current: float, maximum: float)
 signal upgrades_changed
 signal abilities_changed
+## Se ha equipado o quitado una modificación visual del robot.
+signal visuals_changed
 ## Recompensa, secreto, coleccionable o modificación visual nuevos. kind: una de las claves de FOUND.
 signal unlocked(kind: String, id: String)
 ## Para avisar al jugador: jefe vencido por primera vez o secreto descubierto, y qué ha ganado.
@@ -74,9 +76,21 @@ func new_game() -> void:
 	Settings.values["progression"] = _data
 	for key in CAMPAIGN_KEYS:
 		var value = Settings.DEFAULTS[key]
-		Settings.values[key] = value.duplicate(true) if value is Dictionary else value
+		Settings.values[key] = value.duplicate(true) if value is Dictionary or value is Array else value
 	Settings.save_settings()
 	game_reset.emit()
+
+
+## ¿Hay algo que se perdería con new_game()?
+func has_progress() -> bool:
+	var blank := ProgressionData.blank()
+	for key: String in blank:
+		if not key in ["format", "game_id"] and _d()[key] != blank[key]:
+			return true
+	for key in CAMPAIGN_KEYS:
+		if key != "last_level" and Settings.get_value(key) != Settings.DEFAULTS[key]:
+			return true
+	return false
 
 
 func game_id() -> String:
@@ -149,6 +163,11 @@ func _set_energy(value: float) -> void:
 
 
 # ------------------------------------------------------------------ mejoras y estadísticas
+
+## Niveles comprados del árbol general (copia).
+func upgrade_levels() -> Dictionary:
+	return (_d()["upgrades"] as Dictionary).duplicate()
+
 
 func upgrade_level(id: String) -> int:
 	return _d()["upgrades"].get(id, 0)
@@ -384,8 +403,9 @@ func _set_level(levels: Dictionary, def: Dictionary, id: String, level: int) -> 
 
 ## Estadística del jugador con sus mejoras, sus pasivas y su tope (UpgradeConfig.LIMITS). "base" es el valor actual del juego, así que sin
 ## mejoras devuelve lo mismo. Consúltala al empezar y con upgrades_changed, no cada fotograma.
-func stat(id: String, base: float) -> float:
-	var value := ProgressionCatalog.apply(ProgressionCatalog.upgrades, _d()["upgrades"], id, base)
+## Con `levels` se consulta cómo quedaría con otros niveles, para comparar antes de comprar.
+func stat(id: String, base: float, levels: Dictionary = _d()["upgrades"]) -> float:
+	var value := ProgressionCatalog.apply(ProgressionCatalog.upgrades, levels, id, base)
 	for p: String in ProgressionCatalog.abilities:
 		var def := ProgressionCatalog.ability(p)
 		if def.get("stat", "") == id and passive_working(p):
@@ -442,9 +462,9 @@ func ability_max_level(id: String) -> int:
 
 ## Valor de un campo de una habilidad ("power", "cost", "cooldown", "duration", "radius") con sus mejoras,
 ## sin pasar de AbilityConfig.BOUNDS. La potencia general ("ability_power") cuenta en las activas.
-func ability_value(id: String, field: String) -> float:
+func ability_value(id: String, field: String, levels: Dictionary = _d()["upgrades"]) -> float:
 	var base := float(ProgressionCatalog.ability(id).get(field, 0.0))
-	var value := ProgressionCatalog.apply(ProgressionCatalog.ability_upgrades(id), _d()["upgrades"], field, base)
+	var value := ProgressionCatalog.apply(ProgressionCatalog.ability_upgrades(id), levels, field, base)
 	if field == "power" and ProgressionCatalog.is_active(id):
 		value *= stat("ability_power", 1.0)
 	return AbilityConfig.bound(field, base, value)
@@ -537,6 +557,27 @@ func unlock(kind: String, id: String) -> bool:
 		return false
 	_d()[kind][id] = true
 	unlocked.emit(kind, id)
+	_save_now()
+	return true
+
+
+## Modificación visual equipada en una parte del robot (UpgradeConfig.VISUAL_PARTS), "" si ninguna.
+func equipped_visual(part: String) -> String:
+	var id: String = _d()["visuals_on"].get(part, "")
+	return id if has("visuals", id) and RewardConfig.VISUALS.get(id, {}).get("part", "") == part else ""
+
+
+## Equipa una modificación desbloqueada en su parte ("" la quita). Solo guarda la elección.
+func equip_visual(part: String, id: String) -> bool:
+	if not part in UpgradeConfig.VISUAL_PARTS:
+		return false
+	if id == "":
+		_d()["visuals_on"].erase(part)
+	elif has("visuals", id) and RewardConfig.VISUALS.get(id, {}).get("part", "") == part:
+		_d()["visuals_on"][part] = id
+	else:
+		return false
+	visuals_changed.emit()
 	_save_now()
 	return true
 

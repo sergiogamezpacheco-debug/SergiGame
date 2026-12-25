@@ -8,7 +8,7 @@ Estado: **menú principal, personaje y arsenal, configuración y pausa** (v0.9.0
 
 1. En el móvil, abre la página de releases del repositorio y entra en **"Demo de controles (último build)"**.
 2. Descarga `SergiGame.apk` e instálalo (Android pedirá permitir instalar apps de origen desconocido).
-3. Se abre en horizontal, en el menú principal. Pulsa JUGAR y elige nivel; la primera vez empieza el tutorial.
+3. Se abre en horizontal, en el menú principal. Pulsa CONTINUAR (o ELEGIR NIVEL); la primera vez empieza el tutorial.
 
 El APK se compila solo en GitHub Actions con cada cambio en `main` (workflow `Android APK`).
 También queda como artefacto de cada ejecución.

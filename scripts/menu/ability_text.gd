@@ -5,6 +5,16 @@ class_name AbilityText
 const NO_ACTION := ["ESPACIOS LLENOS", "TOPE DE PASIVAS", "SIEMPRE ACTIVA", "BLOQUEADA"]
 
 
+const FIELDS := {"cost": "Energía", "cooldown": "Reutilización", "power": "Potencia", "duration": "Duración", "radius": "Radio"}
+
+
+## Un valor suelto con su unidad.
+static func field(name: String, value: float, id: String) -> String:
+	if name == "power" and ProgressionCatalog.ability(id).get("mode", "") == "mult":
+		return "+%s %%" % _num(value * 100.0)
+	return _num(value) + {"cooldown": " s", "duration": " s", "radius": " m"}.get(name, "")
+
+
 static func name_of(id: String) -> String:
 	return ProgressionCatalog.ability(id).get("name", id)
 

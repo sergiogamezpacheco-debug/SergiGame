@@ -51,6 +51,25 @@ static func effect(id: String) -> String:
 	return def.get("text", "") + ("  " + step if step != "" else "")
 
 
+## Cómo cambia el robot al comprar el siguiente nivel: "Vida máxima: 100 → 115". Al máximo, solo cómo está.
+static func change(id: String) -> String:
+	var def := ProgressionCatalog.upgrade(id)
+	if def.has("unlocks"):
+		return "Desbloquea: %s" % AbilityText.name_of(def["unlocks"])
+	if not def.has("stat"):
+		return ""
+	var stat: String = def["stat"]
+	var levels := Progression.upgrade_levels()
+	var out := []
+	for i in 1 if Progression.upgrade_state(id) == "max" else 2:
+		if def.has("ability"):
+			out.append(AbilityText.field(stat, Progression.ability_value(def["ability"], stat, levels), def["ability"]))
+		else:
+			out.append(stat_value(stat, Progression.stat(stat, UpgradeConfig.STAT_INFO[stat]["base"], levels)))
+		levels[id] = int(levels.get(id, 0)) + 1
+	return (AbilityText.FIELDS[stat] if def.has("ability") else UpgradeConfig.STAT_INFO[stat]["name"]) + ": " + " → ".join(out)
+
+
 ## Nivel actual y siguiente de una mejora de arma: "nivel 2 → 3 (de 5)", "nivel 5, máximo".
 static func next_level(id: String, weapon: String) -> String:
 	var now := _level(id, weapon)

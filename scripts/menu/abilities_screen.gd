@@ -52,11 +52,12 @@ func refresh() -> void:
 	for c in _list.get_children():
 		_list.remove_child(c)
 		c.queue_free()
-	for kind in [["active", "ACTIVAS · dos como máximo, se usan con su botón"], ["passive", "PASIVAS · funcionan solas"]]:
+	for kind in [["active", "ACTIVAS · dos como máximo, se usan con su botón"], ["permanent", "PASIVAS PERMANENTES · funcionan desde que las tienes"], ["passive", "PASIVAS EQUIPABLES · funcionan mientras las lleves"]]:
 		_list.add_child(_label(kind[1], 0.032, UiTheme.ORANGE))
 		var any := false
 		for id: String in ProgressionCatalog.abilities:
-			if ProgressionCatalog.ability(id)["kind"] == kind[0]:
+			var def := ProgressionCatalog.ability(id)
+			if ("permanent" if def.get("permanent", false) else def["kind"]) == kind[0]:
 				_list.add_child(_card(id))
 				any = true
 		if not any:
