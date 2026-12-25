@@ -42,7 +42,7 @@ Si estás muy cerca, se aparta antes de lanzar lunas; si te le echas encima, no 
 Con un jugador automático que tarda 0,27 s en reaccionar y solo mira lo que ya está marcado. No sustituye a probarlo en el móvil.
 
 - Daño recibido por minuto (la vida del jugador es 100): esquivando, entre 0 y 26 en la fase 1, entre 0 y 48 en la 2 y entre 10 y 85 en la 3. Sin moverse: 252, 423 y 615.
-- Tiempo en vencerlo con una sola arma sin mejorar: Katana 56 s, Brazales 61, Matadora 67, Hojas 68, Minigun 85, Cañón voltaico 110, Lanzamisiles 153, Burst Cola 222. El Infierno líquido no basta solo (es un arma para grupos): en 330 s le quita algo menos de la mitad.
+- Tiempo en vencerlo con una sola arma sin mejorar: Katana 56 s, Brazales 61, Matadora 67, Hojas 68, Minigun 85, Cañón voltaico 110, Lanzamisiles 153, Burst Cola 222. El Infierno líquido no basta solo (es un arma para grupos): en 330 s le quita un 44 %.
 
 ## Qué cambia en lo que ya existía
 
