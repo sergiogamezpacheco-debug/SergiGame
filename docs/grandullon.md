@@ -1,4 +1,4 @@
-# Jefe Grandullón (v0.34.0)
+# Jefe Grandullón (v0.35.0)
 
 Robot pesado de 4,8 m. Se prueba en JUGAR → "Zona de pruebas · Grandullón" (la nave de montaje de la fábrica, con
 la cuna vacía y cuatro coberturas). Todavía no está en la campaña y no da recompensas.
@@ -7,22 +7,32 @@ la cuna vacía y cuatro coberturas). Todavía no está en la campaña y no da re
 - `scripts/enemies/grandullon_model.gd`: modelo, poses y sujeción de las armas. La minigun cuelga de la mano derecha y el brazo se coloca solo para llegar a ella.
 - `LevelFabrica.arena_only`: su zona. Usa el mapa de caminos de los jefes grandes (`GuardianSerpentino.bake_nav`).
 
-| Ataque | Aviso | Cómo se esquiva | Daño |
-|---|---|---|---|
-| Ráfaga | arrancan los cañones y un láser marca el punto (0,9 s) | correr de lado | 3 por bala |
-| Barrido | abanico rojo (1 s) | saltar o ponerse a cubierto | 9 por bala |
-| Misiles | se abre el lanzador (0,8 s) y círculo donde caen (1,3 s) | salir del círculo | 13-22 |
-| Pisotón | anillo rojo (0,85 s) | saltar o salir del anillo | 22 |
+| Ataque | Fases | Aviso | Cómo se esquiva | Daño |
+|---|---|---|---|---|
+| Ráfaga | 1-3 | arrancan los cañones y un láser marca el punto (0,9 s); tres tandas con 0,3 s entre ellas | cambiar de rumbo en cada tanda | 3 por bala |
+| Barrido | 1-3 | abanico rojo = bajo; ámbar a la altura del pecho = alto (1 s; 0,45 s entre pasadas) | saltar el bajo, deslizarse bajo el alto, cobertura | 9 por bala |
+| Misiles | 1-3 (1, 2 y 3) | se abre el lanzador (0,8 s) y círculo donde caen (1,3 s) | frenar o cambiar de rumbo: caen donde vas a estar | 13-22 |
+| Pisotón | 1-3 | anillo rojo (0,85 s) | saltar o salir del anillo | 22 |
+| Cortina | 2-3 | franja roja en el suelo (1 s) | cruzarla en las pausas (0,45 s) y salir de los círculos | 5 por bala, 13-22 por misil |
+| Empujón | 2 | franja ancha delante de él y el escudo parpadea (0,65 s) | apartarse a un lado | 20 |
+| Cerco | 3 | cinco círculos y un hueco | salir por el hueco; el barrido (bajo y alto) empieza por el lado contrario | 13-22 |
+| Descarga | 3 | carga el escudo 2,2 s y la onda se encoge a su alrededor | romper el escudo (300), saltar la onda o ponerse a cubierto | 20 |
+
+**Puntería:** las balas van a 68 m/s. Se fija en tu velocidad y en cómo giras con 0,3 s de retraso (`_watch`, `_predict`), y
+durante una tanda apenas corrige. Quien no cambia de rumbo recibe; quien cambia, no.
+
+**Misiles:** se reponen solos, uno cada 3,2 / 2,6 / 2 s según la fase, haga lo que haga menos lanzarlos. Si no le quedan
+bastantes para un ataque, elige otra arma.
 
 **Escudo:** aguanta 520 de daño (300 en la fase 3). Si se rompe, 2,5 s aturdido. Bloquea lo que le llega de frente; por los
-lados y la espalda, no. Nunca dispara la minigun con él encendido.
+lados y la espalda, no. Nunca dispara la minigun con él encendido. En la fase 1 solo lo enciende si le haces mucho daño.
 
 **Fases**
-1. Contención (100-65 %): un ataque cada vez, un misil, escudo a la defensiva.
-2. Asedio (65-30 %): pierde la hombrera izquierda. Avanza con el escudo lanzando misiles por encima; combina tres misiles con un barrido o una ráfaga.
-3. Sobrecarga (30-0 %): pierde las placas del pecho y del antebrazo derecho. Cinco misiles seguidos, barrido de ida y vuelta, escudo que falla. La minigun se recalienta: 3 s expuesto.
+1. Contención (100-65 %): un arma cada vez.
+2. Asedio (65-30 %): pierde la hombrera izquierda. Barrido doble, cortina, avance con escudo y empujón, y algunas combinaciones de dos.
+3. Sobrecarga (30-0 %): pierde las placas del pecho y del antebrazo derecho. Barrido triple, cerco y descarga. Tras sus ataques grandes la minigun se recalienta: 3 s expuesto.
 
-Aturdido, recalentado o recargando recibe un 35 % más. Los cambios de fase no se pueden saltar con un golpe grande.
+Aturdido o recalentado recibe un 35 % más. Los cambios de fase no se pueden saltar con un golpe grande.
 
-**Pruebas:** `godot --headless --fixed-fps 60 --path . res://tests/grandullon_test.tscn` (`ONLY=modelo,ataques,escudo,fases,ia,muerte,arena`).
+**Pruebas:** `godot --headless --fixed-fps 60 --path . res://tests/grandullon_test.tscn` (`ONLY=modelo,ataques,nuevos,esquiva,escudo,fases,ia,muerte,arena`).
 Capturas: `tests/capture_grandullon.tscn`.

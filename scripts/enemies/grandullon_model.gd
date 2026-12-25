@@ -40,6 +40,8 @@ const POSES := {
 	"misiles": {"hr": Vector3(0.88, 0.0, -0.22), "hl": Vector3(-0.92, 0.1, -0.2), "gun": Vector2(-0.45, -0.1), "lean": 0.24, "sink": 0.16, "rack": 1.0},
 	"escudo": {"hr": Vector3(0.84, 0.06, -0.25), "hl": Vector3(-0.36, 0.45, -0.72), "gun": Vector2(-0.25, -0.05), "lean": 0.16, "sink": 0.12, "rack": 0.0},
 	"escudo_misiles": {"hr": Vector3(0.86, 0.02, -0.22), "hl": Vector3(-0.36, 0.45, -0.72), "gun": Vector2(-0.35, -0.05), "lean": 0.18, "sink": 0.14, "rack": 1.0},
+	"cortina": {"hr": Vector3(0.74, 0.12, -0.5), "hl": Vector3(-0.92, 0.1, -0.2), "gun": Vector2(0.0, 0.0), "lean": 0.18, "sink": 0.18, "rack": 1.0},
+	"descarga": {"hr": Vector3(0.86, 0.0, -0.22), "hl": Vector3(-0.4, 0.2, -0.75), "gun": Vector2(-0.35, -0.05), "lean": 0.3, "sink": 0.3, "rack": 0.0},
 	"pisoton": {"hr": Vector3(0.95, 0.2, -0.12), "hl": Vector3(-1.0, 0.3, -0.1), "gun": Vector2(-0.2, -0.3), "lean": -0.12, "sink": 0.02, "rack": 0.0},
 	"recalentada": {"hr": Vector3(0.82, -0.04, -0.32), "hl": Vector3(-0.72, 0.0, -0.42), "gun": Vector2(-0.6, 0.0), "lean": 0.42, "sink": 0.24, "rack": 0.0},
 	"aturdido": {"hr": Vector3(0.9, -0.04, -0.15), "hl": Vector3(-0.98, 0.3, 0.12), "gun": Vector2(-0.5, -0.25), "lean": -0.16, "sink": 0.16, "rack": 0.0},
@@ -88,6 +90,7 @@ var _belt: MultiMesh
 var _shield_mat: ShaderMaterial
 var _shield_k := 0.0
 var _hit_t := 1.0
+var _load_k := 0.0                    # 1 = acaba de entrar un misil en su hueco
 var _loose: Array = []               # placas en el aire: [nodo, velocidad, giro, tiempo]
 var _cur := {}
 var _rack_rest := Vector3(-0.52, 1.4, 0.36)
@@ -463,21 +466,26 @@ func launch() -> Variant:
 		return null
 	var m := missiles[5 - missiles_left]
 	missiles_left -= 1
+	_load_k = 0.0
+	m.position.z = -0.2
 	m.visible = false
 	return m.global_transform
 
 
 func reload() -> void:
 	missiles_left = 5
+	_load_k = 0.0
 	for m in missiles:
 		m.visible = true
+		m.position.z = -0.2
 
 
-## Repone un misil (el último que salió).
+## Repone un misil (el último que salió): sube desde el fondo de su hueco y el lanzador da un golpe.
 func reload_one() -> void:
 	if missiles_left < 5:
 		missiles_left += 1
 		missiles[5 - missiles_left].visible = true
+		_load_k = 1.0
 
 
 ## Salta una placa de blindaje y deja los cables al aire. Devuelve dónde estaba.
@@ -547,8 +555,13 @@ func update(delta: float, snap := false) -> void:
 	barrels.rotation.z += spin * TAU * delta
 	var r: float = _cur["rack"]
 	rack.position = _rack_rest + Vector3(0, 0.12, -0.04) * r
-	rack.rotation.x = level * 0.6 + 0.35 * r
-	_lid.rotation.x = 1.9 * r
+	if _load_k > 0.0:
+		_load_k = maxf(_load_k - delta * 2.2, 0.0)
+		missiles[5 - missiles_left if missiles_left > 0 else 0].position.z = -0.2 + 0.26 * _load_k
+	var bump := sin(_load_k * PI)
+	rack.position.y -= 0.05 * bump
+	rack.rotation.x = level * 0.6 + 0.35 * r - 0.1 * bump
+	_lid.rotation.x = maxf(1.9 * r, 0.9 * bump)
 	_update_belt()
 	if not _loose.is_empty():
 		_update_loose(delta)
