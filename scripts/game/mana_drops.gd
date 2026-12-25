@@ -3,6 +3,9 @@ extends Node3D
 ## Une el Maná con la partida: escucha las muertes, los contenedores rotos y los encuentros
 ## superados, mira cuánto dan en ManaConfig y suelta las partículas. No cambia nada de ellos.
 
+## Las pruebas automáticas lo activan para probar las partículas y los contenedores en Ceniza-4.
+static var training_gives := ManaConfig.TRAINING_GIVES_MANA
+
 var orbs: ManaOrbs
 var level_id := ""
 var campaign: Campaign
@@ -14,7 +17,7 @@ func setup(player: Player, arena: Arena, level: String, c: Campaign) -> void:
 	orbs = ManaOrbs.new()
 	orbs.player = player
 	add_child(orbs)
-	if c == null and not ManaConfig.TRAINING_GIVES_MANA:
+	if not level_id in Campaign.LEVEL_ORDER and not training_gives:   # las zonas de los jefes también llevan Campaign
 		return
 	arena.enemy_killed.connect(_on_enemy_killed)
 	if c:

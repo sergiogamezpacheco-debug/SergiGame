@@ -67,6 +67,7 @@ func _run() -> void:
 	MainScript.auto_start_combat = false
 	MainScript.keyboard_debug = false
 	MainScript.level_kind = "test"
+	ManaDrops.training_gives = true   # se comprueba que la energía y el Maná van aparte
 	get_tree().root.size = Vector2i(1600, 720)
 	test_config()
 	test_unlock()

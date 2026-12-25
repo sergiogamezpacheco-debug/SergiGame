@@ -52,7 +52,8 @@ const ENCOUNTERS := {
 }
 
 ## ¿Se gana Maná fuera de la campaña (Fundición, sala y zonas de pruebas)?
-const TRAINING_GIVES_MANA := true
+## Sergio (2026-12-26): solo en la campaña, porque repetir a un jefe en su zona de pruebas daba demasiado.
+const TRAINING_GIVES_MANA := false
 
 
 static func enemy(kind: String) -> int:

@@ -1,6 +1,7 @@
 # Auditoría final de la progresión (fase 8)
 
-Cierra las fases 1 a 7. No cambia precios, armas, mejoras ni economía.
+Cierra las fases 1 a 7. No cambia precios, armas ni mejoras. Sergio aprobó que los
+entrenamientos dejen de dar Maná (`TRAINING_GIVES_MANA`).
 
 ## Pruebas
 
@@ -20,5 +21,5 @@ Cierra las fases 1 a 7. No cambia precios, armas, mejoras ni economía.
 
 ## Pendiente de decidir
 
-Ver el informe de la fase 8: Maná en los entrenamientos (`TRAINING_GIVES_MANA`), habilidades definitivas, devolución
+Ver el informe de la fase 8: habilidades definitivas, devolución
 del reinicio (`REFUND_SHARE`), modificaciones visuales, objetos especiales y tope de pasivas (`PASSIVE_LIMIT`).

@@ -50,6 +50,8 @@ func _run() -> void:
 	Progression.new_game()
 	MainScript.auto_start_combat = false
 	MainScript.keyboard_debug = false
+	await test_training()
+	ManaDrops.training_gives = true
 	await _open("test")
 	await test_enemies()
 	await test_orbs()
@@ -66,6 +68,17 @@ func _run() -> void:
 	Progression.new_game()
 	print("\n==== MANÁ: %d correctas, %d fallos ====" % [passed, failures])
 	get_tree().quit(1 if failures > 0 else 0)
+
+
+## Fuera de la campaña no se gana Maná.
+func test_training() -> void:
+	for zone: String in ["test", "foundry", "ronin"]:
+		await _open(zone)
+		var boxes := get_tree().get_nodes_in_group("targets").filter(func(t: Node) -> bool: return t is ManaContainer)
+		var e: Enemy = main.arena.spawn("condenado", Vector3(0, 0.5, -8))
+		e.apply_damage(99999.0, e.global_position, -1)
+		await get_tree().physics_frame
+		check(not e.alive and orbs.count == 0 and Progression.mana() == 0 and boxes.is_empty(), "%s: los entrenamientos no dan Maná ni tienen contenedores" % zone, str([e.alive, orbs.count, Progression.mana(), boxes.size()]))
 
 
 func test_enemies() -> void:

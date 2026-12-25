@@ -557,24 +557,28 @@ func test_group() -> void:
 	check(bad.is_empty(), "Grupo: vida y velocidad de los cinco como se pidió", str(bad))
 	var boosted := 0
 	var too_many := 0
+	var together := {}   # fotogramas que cada pareja pasa pegada en los dos últimos segundos
 	for t in 60 * 12:
 		await get_tree().physics_frame
+		if t >= 60 * 10:
+			for a in group.size():
+				for b in range(a + 1, group.size()):
+					if group[a].global_position.distance_to(group[b].global_position) < 0.6:
+						together[[a, b]] = together.get([a, b], 0) + 1
 		var n := 0
 		for e in group:
 			if e.boost > 1.0:
 				n += 1
 		boosted = maxi(boosted, n)
 		too_many += 1 if n > 1 else 0
-	var overlaps := 0
+	# Cruzarse un momento es normal; amontonarse es seguir pegados más de medio segundo.
+	var overlaps: int = together.values().filter(func(frames: int) -> bool: return frames > 30).size()
 	var idle: Array[String] = []
 	for a in group.size():
 		if group[a].attacks_started == 0:
 			idle.append(group[a].enemy_name)
-		for b in range(a + 1, group.size()):
-			if group[a].global_position.distance_to(group[b].global_position) < 0.6:
-				overlaps += 1
 	check(idle.is_empty(), "Grupo: los siete atacan durante el combate", str(idle))
-	check(overlaps == 0, "Grupo: no se amontonan en el mismo sitio", "%d solapados" % overlaps)
+	check(overlaps == 0, "Grupo: no se amontonan en el mismo sitio", str(together))
 	check(boosted == 1 and too_many == 0, "Grupo: el Dron potencia a uno solo a la vez")
 	for e in group:
 		await _free(e)
