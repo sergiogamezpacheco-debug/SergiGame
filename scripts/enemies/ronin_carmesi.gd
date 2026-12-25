@@ -1296,7 +1296,7 @@ static func defeated() -> bool:
 	return bool((Settings.get_value("boss_fights") as Dictionary).get("ronin", {}).get("defeated", false))
 
 
-## Solo en la campaña. No da recompensa: no hay ninguna decidida para él.
+## Solo en la campaña. La recompensa la entrega Progression.defeat_boss al morir.
 func _record(what: Dictionary) -> void:
 	if not WeaponRegistry.in_campaign():
 		return
@@ -1324,6 +1324,7 @@ func _on_death() -> void:
 	model.rate = 5.0
 	model.blade_mat.emission_energy_multiplier = 1.0
 	_record({"defeated": true})
+	Progression.defeat_boss("ronin")   # la Katana infernal, solo en la campaña
 
 
 ## Muere como mataba: se queda quieto, sereno; un instante después el corte se abre, cae de rodillas

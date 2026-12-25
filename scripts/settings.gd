@@ -20,7 +20,7 @@ const PLAYER_PREFS := ["look_sensitivity", "invert_y", "look_mode", "floating_mo
 	"master_volume", "music_volume", "sfx_volume", "show_speed", "show_damage_dirs", "show_wave_info",
 	"vibration", "language", "equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test",
 	"best_wave_bestias", "last_level", "character_skin", "campaign_progress", "samurai_defeated", "guardian_defeated", "grandullon_defeated",
-	"boss_fights", "progression"]
+	"ronin_defeated", "kept_weapons", "boss_fights", "progression"]
 
 ## Presets de calidad gráfica: Baja, Media, Alta.
 const QUALITY_PRESETS := [
@@ -100,9 +100,11 @@ const DEFAULTS := {
 	"best_wave_test": 0,
 	"best_wave_bestias": 0,       # zona de pruebas de Loupoli, Depredador óseo y Juggernaut
 	"last_level": "foundry",
-	"samurai_defeated": false,    # vencido en la campaña: desbloquea la Katana infernal y su Tajo infernal
+	"samurai_defeated": false,    # vencido en la campaña: abre mejoras del árbol, sin más recompensa
 	"guardian_defeated": false,   # vencido en la campaña: desbloquea los Brazales Serpiente
-	"grandullon_defeated": false, # vencido en la campaña (su recompensa sigue pendiente en RewardConfig)
+	"grandullon_defeated": false, # vencido en la campaña: desbloquea la Minigun doble
+	"ronin_defeated": false,      # vencido en la campaña: desbloquea la Katana infernal y su Tajo infernal
+	"kept_weapons": [],           # armas ganadas con otro jefe antes de un cambio de reglas: no se quitan
 	"boss_fights": {},            # {"grandullon": {"intro": presentación vista, "attempts": intentos}}
 	"campaign_progress": {},      # niveles de campaña: {"nivel1": {"done": true, "best_time": 123.4}, ...}
 	"progression": {},            # Maná, mejoras, habilidades, secretos...: lo gestiona Progression
@@ -235,7 +237,7 @@ func reset_all() -> void:
 ## Restablece solo la configuración: conserva equipamiento, progreso y tutorial.
 func reset_config() -> void:
 	var keep := {}
-	for k in ["equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test", "best_wave_bestias", "last_level", "tutorial_done", "character_skin", "campaign_progress", "samurai_defeated", "guardian_defeated", "grandullon_defeated", "boss_fights", "progression"]:
+	for k in ["equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test", "best_wave_bestias", "last_level", "tutorial_done", "character_skin", "campaign_progress", "samurai_defeated", "guardian_defeated", "grandullon_defeated", "ronin_defeated", "kept_weapons", "boss_fights", "progression"]:
 		keep[k] = values.get(k)
 	reset_all()
 	for k in keep.keys():
@@ -290,6 +292,11 @@ func load_settings() -> void:
 	for key in DEFAULTS.keys():
 		if same_version or key in PLAYER_PREFS:
 			values[key] = cfg.get_value("values", key, DEFAULTS[key])
+	if not cfg.has_section_key("values", "ronin_defeated"):
+		# Partida anterior a la v0.39.0: la Katana la daba el Samurái. Quien la ganó la conserva.
+		if values["samurai_defeated"]:
+			values["kept_weapons"] = ["katana"]
+		values["ronin_defeated"] = bool((values["boss_fights"] as Dictionary).get("ronin", {}).get("defeated", false))
 	# Equipamiento: solo armas que existen, y al menos una.
 	var known := WeaponRegistry.ids()
 	var eq: Array = []

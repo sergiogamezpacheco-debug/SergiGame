@@ -36,7 +36,9 @@ Recorrido de oeste a este, subiendo por la montaña hasta la puerta de la fortal
 - Al entrar en la sala del trono empieza el combate contra el **Samurái infernal** con su presentación (ver `docs/samurai.md`). Al caer aparece el verdadero jefe final, el **Ronin carmesí** (ver `docs/ronin-carmesi.md`). Al vencerlo se abre la puerta norte del patio del trono y se sale del nivel.
 - Rutas alternativas: jardines interiores, islote norte por los puentes estrechos, camino de ronda de la muralla norte. 4 paredes de wall-run comprobadas y puntos de control antes de cada zona.
 
-## Katana bloqueada hasta vencer al Samurái
+## Katana bloqueada hasta vencer al Ronin carmesí
+
+Desde la v0.39.0 la da el Ronin (`ronin_defeated`), no el Samurái. Lo demás de este apartado sigue igual.
 
 - En la campaña (niveles 1-5) la Katana infernal no se puede usar hasta vencer al Samurái en el nivel 5. En el arsenal sale como **BLOQUEADA EN CAMPAÑA** con una nota; si estaba equipada, en campaña se sustituye por otra arma.
 - Al vencerlo en la campaña se desbloquea para siempre (se guarda en la partida, `samurai_defeated`) y llega ya con su habilidad especial, el **Tajo infernal**.

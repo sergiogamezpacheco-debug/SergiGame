@@ -2,7 +2,7 @@
 
 Robot pesado de 4,8 m. Jefe del final del **nivel 3** (`LevelFabrica._zone_nave`), tras las
 oleadas de su guardia, y de JUGAR → "Zona de pruebas · Grandullón" (`arena_only`: la misma nave, sin guardia). Mientras luchas contra
-la guardia se le ve apagado en el trono (`_put_sleeper`: solo una figura); el jefe de verdad la sustituye al aparecer. Su recompensa sigue pendiente (`RewardConfig`, `pending`).
+la guardia se le ve apagado en el trono (`_put_sleeper`: solo una figura); el jefe de verdad la sustituye al aparecer. Al vencerlo da la Minigun doble y 175 de Maná (v0.39.0).
 
 - `scripts/enemies/grandullon.gd`: IA, ataques, escudo, misiles y fases. Valores ajustables al principio; donde hay tres, son los de cada fase.
 - `scripts/enemies/grandullon_model.gd`: modelo, poses y sujeción de las armas. La minigun cuelga de la mano derecha y el brazo se coloca solo para llegar a ella.

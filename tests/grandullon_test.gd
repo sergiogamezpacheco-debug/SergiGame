@@ -559,7 +559,7 @@ func test_death() -> void:
 	await _frames(5)
 	e.apply_area_damage(99999.0, e.global_position)
 	check(not e.alive and e.missiles_flying() == 0 and not e._fan.visible, "%s: al morir desaparecen misiles y avisos" % L)
-	check(not bool(st.get_value("grandullon_defeated")), "%s: no da recompensas ni desbloqueos" % L)
+	check(not bool(st.get_value("grandullon_defeated")), "%s: en pruebas no da recompensas ni desbloqueos" % L)
 	await _sec(e.death_time + 0.3)
 	check(not is_instance_valid(e), "%s: la animación de muerte termina" % L)
 
@@ -765,7 +765,7 @@ func test_campaign() -> void:
 		if e.phase < 3 or e.alive:
 			check(not st.get_value("grandullon_defeated"), "Nivel 3: en la fase %d aún no consta como vencido" % e.phase)
 	await _frames(60)
-	check(not e.alive and bool(st.get_value("grandullon_defeated")) and main.level.gate_open, "Nivel 3: al quedarse sin vida consta como vencido y se abre la salida")
+	check(not e.alive and bool(st.get_value("grandullon_defeated")) and main.level.gate_open and not WeaponRegistry.locked("minigun"), "Nivel 3: al quedarse sin vida consta como vencido, da la Minigun y se abre la salida")
 	await _sec(5.0)
 	check(not is_instance_valid(main.level._sleeper), "Nivel 3: vencido, no vuelve a aparecer en la nave")
 	main.restart_level()

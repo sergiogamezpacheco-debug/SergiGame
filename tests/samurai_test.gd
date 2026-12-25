@@ -401,7 +401,7 @@ func test_death_and_reward() -> void:
 	e.phase = 2
 	await _frames(5)
 	e.apply_area_damage(e.health + 10.0, e.global_position)
-	check(not e.alive and not e.unlocked_katana and not bool(st.get_value("samurai_defeated")), "%s: vencerlo en una zona de pruebas no desbloquea la Katana" % L)
+	check(not e.alive and not bool(st.get_value("samurai_defeated")), "%s: vencerlo en una zona de pruebas no cuenta en la campaña" % L)
 	var frames := 0
 	while is_instance_valid(e) and frames < 400:
 		await get_tree().physics_frame
@@ -415,7 +415,7 @@ func test_death_and_reward() -> void:
 	e.phase = 2
 	await _frames(5)
 	e.apply_area_damage(e.health + 10.0, e.global_position)
-	check(e.unlocked_katana and bool(st.get_value("samurai_defeated")), "%s: vencerlo en la campaña desbloquea para siempre la Katana y su Tajo infernal (guardado)" % L)
+	check(bool(st.get_value("samurai_defeated")) and WeaponRegistry.locked("katana"), "%s: vencerlo en la campaña queda guardado y no da la Katana (es del Ronin)" % L)
 	M.level_kind = "test"
 	await _sec(4.0)
 	# Sin fugas: las olas, ondas y estelas se borran solas.
@@ -441,7 +441,7 @@ func test_katana_lock() -> void:
 	st.values["samurai_defeated"] = false
 	st.values["equipped_weapons"] = ["matadora", "minigun", "katana", "voltaico"]
 	st.values["favorite_weapons"] = []
-	check(WeaponRegistry.locked("katana") and not WeaponRegistry.locked("matadora"), "Katana: bloqueada hasta vencer al Samurái (las demás armas no)")
+	check(WeaponRegistry.locked("katana") and not WeaponRegistry.locked("matadora"), "Katana: bloqueada hasta vencer al Ronin (la Matadora no)")
 	M.level_kind = "nivel4"
 	var ids: Array = WeaponRegistry.create_equipped().map(func(w: Weapon) -> String: return w.id)
 	check(not "katana" in ids and ids.size() == 4, "Katana: en la campaña no se puede usar todavía y se lleva otra arma en su lugar %s" % str(ids))
@@ -449,11 +449,11 @@ func test_katana_lock() -> void:
 		M.level_kind = k
 		ids = WeaponRegistry.create_equipped().map(func(w: Weapon) -> String: return w.id)
 		check("katana" in ids, "Katana: se puede usar en el nivel de pruebas «%s»" % k)
-	st.values["samurai_defeated"] = true
+	st.values["ronin_defeated"] = true
 	M.level_kind = "nivel4"
 	ids = WeaponRegistry.create_equipped().map(func(w: Weapon) -> String: return w.id)
-	check("katana" in ids and not WeaponRegistry.locked("katana"), "Katana: tras vencer al Samurái se usa también en la campaña")
-	st.values["samurai_defeated"] = false
+	check("katana" in ids and not WeaponRegistry.locked("katana"), "Katana: tras vencer al Ronin se usa también en la campaña")
+	st.values["ronin_defeated"] = false
 	M.level_kind = "test"
 
 	# Tajo infernal con el botón especial: atraviesa enemigos y no lo desvían guardias ni katanas.

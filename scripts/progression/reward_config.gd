@@ -23,16 +23,17 @@ const COLLECTIBLES := {
 const ITEMS := {}
 const VISUALS := {}
 
-## Jefes. La primera victoria en la campaña da siempre su arma y, además, "reward". El Maná que
+## Jefes. La primera victoria en la campaña da su arma, si tiene, y, además, "reward". El Maná que
 ## suelta el jefe al morir es aparte (ManaConfig.BOSSES).
-##   weapon    arma exclusiva: está bloqueada en la campaña hasta vencerlo.
+##   weapon    arma exclusiva: está bloqueada en la campaña hasta vencerlo. Es opcional.
 ##   pending   el jefe aún no existe en el juego: su arma no se bloquea, porque no se podría ganar.
 ## JEFE NUEVO: una línea aquí, su ajuste "<id>_defeated" en Settings.DEFAULTS y en
 ## Progression.CAMPAIGN_KEYS, y Progression.defeat_boss("<id>") cuando muera.
 static var bosses := {
-	"samurai": {"name": "Samurái Infernal", "weapon": "katana", "reward": {}},
+	"samurai": {"name": "Samurái Infernal", "reward": {}},   # no da nada: la recompensa de Japón es del Ronin
+	"ronin": {"name": "Ronin carmesí", "weapon": "katana", "reward": {}},
 	"guardian": {"name": "Guardián Serpentino", "weapon": "brazales", "reward": {}},
-	"grandullon": {"name": "Grandullón", "weapon": "minigun", "reward": {}, "pending": true},
+	"grandullon": {"name": "Grandullón", "weapon": "minigun", "reward": {}},
 }
 
 ## Maná de un objeto destructible que esconde un secreto: lo mismo que un contenedor grande.
