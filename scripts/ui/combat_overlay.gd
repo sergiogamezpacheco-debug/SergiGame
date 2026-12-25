@@ -165,6 +165,7 @@ func _draw() -> void:
 			draw_string(bfont, Vector2((s.x - ptw) * 0.5, s.y * 0.42), pt, HORIZONTAL_ALIGNMENT_LEFT, -1, pfs, Color(1, 0.4, 0.1, pa))
 	_draw_guardian(s, u)
 	_draw_grandullon(s, u)
+	_draw_ronin(s, u)
 	# Aviso de oleada y enemigos restantes (arriba, pequeño).
 	var font := get_theme_default_font()
 	var fs := int(u * 0.04)
@@ -236,6 +237,27 @@ func _draw_grandullon(s: Vector2, u: float) -> void:
 	_centered(font, "GRANDULLÓN  ·  " + name, at.y - u * 0.012, int(u * 0.032), Color(0.85, 0.95, 0.95), 4, s)
 	if boss.phase_flash > 0.0:
 		_centered(font, name, s.y * 0.42, int(u * 0.07), Color(1.0, 0.6, 0.2, minf(boss.phase_flash, 1.0)), 6, s)
+
+
+## Barra del Ronin carmesí, blanca como su túnica, con las marcas de sus fases.
+func _draw_ronin(s: Vector2, u: float) -> void:
+	var boss := RoninCarmesi.current
+	if boss == null or not is_instance_valid(boss) or not boss.alive or boss.presenting():
+		return
+	var font := get_theme_default_font()
+	var w := minf(s.x * 0.6, u * 1.3)
+	var h := maxf(8.0, u * 0.022)
+	var at := Vector2((s.x - w) * 0.5, u * 0.1)
+	var fill: Color = [Color(0.88, 0.86, 0.9), Color(0.9, 0.45, 0.45), Color(0.85, 0.03, 0.06)][boss.phase - 1]
+	draw_rect(Rect2(at, Vector2(w, h)), Color(0, 0, 0, 0.55))
+	draw_rect(Rect2(at, Vector2(w * clampf(boss.health / boss.max_health, 0.0, 1.0), h)), fill)
+	for m: float in boss.phase_at:
+		draw_line(at + Vector2(w * m, 0), at + Vector2(w * m, h), Color(1, 0.2, 0.2, 0.9), 2.0)
+	draw_rect(Rect2(at, Vector2(w, h)), Color(0.8, 0.1, 0.12, 0.7), false, 1.5)
+	var name: String = RoninCarmesi.PHASES[boss.phase - 1]
+	_centered(font, RoninCarmesi.TITLE + "  ·  " + name, at.y - u * 0.012, int(u * 0.032), Color(0.95, 0.92, 0.95), 4, s)
+	if boss.phase_flash > 0.0:
+		_centered(font, name, s.y * 0.42, int(u * 0.07), Color(0.95, 0.1, 0.12, minf(boss.phase_flash, 1.0)), 6, s)
 
 
 func _centered(font: Font, text: String, y: float, size: int, c: Color, outline: int, s: Vector2) -> void:

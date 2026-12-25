@@ -18,6 +18,7 @@ const LEVELS := [
 	{"id": "foundry", "name": "ENTRENAMIENTO · CENIZA-4", "text": "Mapa de entrenamiento: muelle de aprendizaje y nave de colada con oleadas sin fin."},
 	{"id": "bestias", "name": "ZONA DE PRUEBAS · BESTIAS", "text": "Enfréntate al Loupoli, al Depredador óseo, al Juggernaut y al Ninja infernal: primero por separado y luego juntos."},
 	{"id": "samurai", "name": "ZONA DE PRUEBAS · SAMURÁI", "text": "La sala del trono de Japón 3: combate directo contra el Samurái infernal. Vencerlo aquí no desbloquea la Katana en la campaña."},
+	{"id": "ronin", "name": "ZONA DE PRUEBAS · RONIN CARMESÍ", "text": "El verdadero jefe final de Japón: remata al Samurái, que ya está en las últimas, y enfréntate a quien viene detrás. Aquí no da recompensas."},
 	{"id": "guardian", "name": "ZONA DE PRUEBAS · GUARDIÁN SERPENTINO", "text": "La caverna del Templo de la Serpiente: combate directo contra el Guardián Serpentino. Aquí ya puedes usar los Brazales Serpiente si los equipas."},
 	{"id": "grandullon", "name": "ZONA DE PRUEBAS · GRANDULLÓN", "text": "La nave de montaje de la fábrica de guerra: combate directo contra el Grandullón. Aquí no da recompensas."},
 	{"id": "test", "name": "SALA DE PRUEBAS", "text": "Sala sencilla para practicar. Los cinco enemigos aparecen primero de uno en uno y luego juntos."},
@@ -376,6 +377,8 @@ func _refresh_levels() -> void:
 			var w := int(bw) if bw is int or bw is float else 0
 			if lv["id"] == "samurai":
 				rec = "Vencido en la campaña" if WeaponRegistry.samurai_defeated() else "Aún sin vencer en la campaña"
+			elif lv["id"] == "ronin":
+				rec = "Vencido en la campaña" if RoninCarmesi.defeated() else "Aún sin vencer en la campaña"
 			elif lv["id"] == "guardian":
 				rec = "Vencido en la campaña" if WeaponRegistry.guardian_defeated() else "En pruebas: todavía no está en la campaña"
 			elif lv["id"] == "grandullon":

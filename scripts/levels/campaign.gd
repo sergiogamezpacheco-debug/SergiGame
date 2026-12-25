@@ -24,6 +24,7 @@ var active := -1
 var _wave := 0
 var _done: Array[bool] = []
 var _reached: Array[bool] = []
+var _resume := {}      # encuentro -> tanda desde la que se reintenta ("retry_wave")
 var _hazard_tick := 0.0
 var _lava_cd := 0.0
 var _last_safe := Vector3.ZERO
@@ -47,6 +48,7 @@ func reset() -> void:
 	_wave = 0
 	_done.clear()
 	_reached.clear()
+	_resume.clear()
 	for e in level.encounters:
 		_done.append(false)
 	for c in level.checkpoints:
@@ -165,7 +167,7 @@ func _hazards(delta: float, p: Vector3) -> void:
 
 func _start(i: int) -> void:
 	active = i
-	_wave = 0
+	_wave = int(_resume.get(i, 0))
 	_wave_time = 0.0
 	encounter_started.emit(i)
 	if not enemies_enabled:
@@ -173,9 +175,9 @@ func _start(i: int) -> void:
 		return
 	var enc: Dictionary = level.encounters[i]
 	# "quiet": el jefe tiene presentación y su nombre sale cuando empieza el combate.
-	if not enc.get("quiet", false):
+	if not enc.get("quiet", false) and _wave == 0:
 		_banner(enc.get("name", "¡Enemigos!"))
-	_spawn_wave(enc["waves"][0])
+	_spawn_wave(enc["waves"][_wave])
 
 
 func _spawn_wave(wave: Array) -> void:
@@ -213,6 +215,10 @@ func _on_player_died() -> void:
 	# El encuentro en curso vuelve a empezar al volver a entrar en su zona.
 	arena._clear()
 	if active >= 0:
+		# "retry_wave": a quien ya ha llegado a esa tanda no se le hace repetir las anteriores.
+		var from := int(level.encounters[active].get("retry_wave", 0))
+		if from > 0 and _wave >= from:
+			_resume[active] = from
 		active = -1
 	_banner("Has caído: vuelves al último punto de control")
 
