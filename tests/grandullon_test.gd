@@ -1,7 +1,7 @@
 extends "res://tests/beasts_test.gd"
 ## Pruebas del jefe Grandullón.
 ## Ejecutar:  godot --headless --fixed-fps 60 --path . res://tests/grandullon_test.tscn
-## Variable ONLY=modelo,ataques,escudo,fases,ia,muerte,arena para probar solo algunas partes.
+## Variable ONLY=modelo,ataques,nuevos,esquiva,escudo,fases,ia,muerte,arena para probar solo algunas partes.
 
 const S := Grandullon.State
 const L := "Grandullón"
@@ -26,6 +26,10 @@ func _run() -> void:
 	Grandullon.default_skip_intro = true
 	if only == "" or "ataques" in only:
 		await test_attacks()
+	if only == "" or "nuevos" in only:
+		await test_new_attacks()
+	if only == "" or "esquiva" in only:
+		await test_dodging()
 	if only == "" or "escudo" in only:
 		await test_shield()
 	if only == "" or "fases" in only:
@@ -99,6 +103,13 @@ func test_model() -> void:
 
 # ------------------------------------------------------------------ ataques
 
+var quiet_ok := true
+
+
+func check_quiet(ok: bool) -> void:
+	quiet_ok = quiet_ok and ok
+
+
 ## Lanza un ataque. dodge: "" (quieto), "lado", "atras" o "saltar" en el estado dodge_state cuando
 ## le quedan menos de `at` segundos.
 func _attack(kind: String, dist: float, ph := 1, dodge := "", dodge_state := -1, at := 9.0) -> Dictionary:
@@ -111,17 +122,18 @@ func _attack(kind: String, dist: float, ph := 1, dodge := "", dodge_state := -1,
 	player.invulnerable = false
 	player.health = player.health_max
 	var hp := player.health
-	var info := {"wind": 0.0, "warn": false, "left": 5, "low": 9.0}
+	var info := {"wind": 0.0, "warn": false, "left": 5, "empty": false}
 	var moved := false
 	for i in 700:
 		await get_tree().physics_frame
 		player.health = maxf(player.health, 1.0)
 		if e.attacks_started > 0:
 			e.force_attack = "ninguno"
-		if e.state in [S.RAF_WIND, S.BAR_WIND, S.MIS_WIND, S.PIS_WIND]:
+		if e.state in [S.RAF_WIND, S.BAR_WIND, S.MIS_WIND, S.PIS_WIND, S.CORT_WIND, S.EMP_WIND, S.DESC_WIND]:
 			info["wind"] += 1.0 / 60.0
-		if e._fan.visible or e._stomp_ring.visible or e._laser.visible or e.missiles_flying() > 0:
+		if e._fan.visible or e._stomp_ring.visible or e._laser.visible or e._strip.visible or e._wave.visible or e.missiles_flying() > 0:
 			info["warn"] = true
+		info["empty"] = info["empty"] or e.model.missiles_left == 0 and e.model.missiles.all(func(n: Node3D) -> bool: return not n.visible)
 		if not moved and dodge != "" and e.state == dodge_state and e.timer < at:
 			moved = true
 			if dodge == "saltar":
@@ -139,10 +151,53 @@ func _attack(kind: String, dist: float, ph := 1, dodge := "", dodge_state := -1,
 	return info
 
 
+## Vueltas a la sala a 15 m del centro, sin parar. Si choca, da la vuelta.
+var _way := 1.0
+
+
+func _circle() -> Vector2:
+	if player.move_input != Vector2.ZERO and player.is_on_wall():
+		_way = -_way
+	var p := player.global_position
+	p.y = 0.0
+	var t := Vector3(-p.z, 0, p.x).normalized() * _way + p.normalized() * clampf((15.0 - p.length()) * 0.3, -1.0, 1.0)
+	return Vector2(t.x, -t.z).limit_length(1.0)
+
+
+## Vida que quita una ráfaga entera (o un misil) según cómo se mueva el jugador (a 16 m).
+func _burst_run(how: String, kind := "rafaga") -> float:
+	await _place_player(Vector3(11, 0.1, 10), true)
+	var e := _boss(Vector3(0, 0.1, 0))
+	await _frames(3)
+	player.invulnerable = false
+	player.health = player.health_max
+	player.yaw = 0.0
+	e.force_attack = kind
+	e.cooldown = 0.0
+	var side := 1.0
+	var tanda := 0
+	for i in 260:
+		await get_tree().physics_frame
+		if e.attacks_started > 0:
+			e.force_attack = "ninguno"
+		if how == "cambiando" and e.state == S.RAFAGA and e._gap <= 0.0 and e._tanda != tanda:
+			tanda = e._tanda         # cambia de rumbo cuando empieza cada tanda
+			side = -side
+		# recto: siempre hacia el mismo lado, rodeándolo
+		player.move_input = _circle() * side if how != "quieto" and (e.state in [S.RAFAGA, S.MISILES] or e.missiles_flying() > 0 or e.state == S.MIS_WIND or e.state == S.RAF_WIND and e.timer < 0.45) else Vector2.ZERO
+		if e.attacks_started > 0 and e.state == S.STALK and e.missiles_flying() == 0:
+			break
+	player.move_input = Vector2.ZERO
+	await _frames(20)
+	player.invulnerable = true
+	var lost := player.health_max - player.health
+	await _free(e)
+	return lost
+
+
 func test_attacks() -> void:
 	# [ataque, distancia, esquiva, estado, segundos que faltan, nombre]
 	for t: Array in [
-			["rafaga", 14.0, "lado", S.RAF_WIND, 0.5, "ráfaga (corriendo de lado)"],
 			["barrido", 11.0, "saltar", S.BARRIDO, 0.88, "barrido (saltando)"],
 			["misiles", 16.0, "lado", S.MISILES, 9.0, "misil (saliendo del círculo)"],
 			["pisoton", 4.0, "saltar", S.PIS_WIND, 0.2, "pisotón (saltando)"]]:
@@ -155,18 +210,47 @@ func test_attacks() -> void:
 		r = await _attack(t[0], t[1], 1, t[2], t[3], t[4])
 		check(r["lost"] <= 3.1, "%s · %s: se esquiva" % [L, t[5]], "pierde %.0f" % r["lost"])
 		await _free(r["e"])
+	# Ráfaga: quieto o en línea recta te alcanza; cambiando de rumbo, casi nada.
+	var got := {}
+	for how: String in ["quieto", "recto", "cambiando"]:
+		var sum := 0.0
+		for n in 4:
+			sum += await _burst_run(how)
+		got[how] = sum / 4.0
+	check(got["quieto"] > 20.0 and got["quieto"] <= 55.0, "%s · ráfaga: quieto pierdes %.0f de vida" % [L, got["quieto"]])
+	check(got["recto"] >= 6.0, "%s · ráfaga: corriendo siempre recto ya no te libras (%.0f)" % [L, got["recto"]])
+	check(got["cambiando"] <= got["recto"] * 0.6 and got["cambiando"] <= 9.0, "%s · ráfaga: cambiando de dirección se esquiva (%.0f)" % [L, got["cambiando"]])
+	var fly := 0.0
+	for n in 4:
+		fly += await _burst_run("recto", "misiles") / 4.0
+	check(fly >= 8.0, "%s · misil: cae donde vas a estar si no cambias de rumbo (%.0f)" % [L, fly])
 	# Los cinco misiles, uno a uno, y la recarga.
-	var f := await _attack("misiles", 16.0, 3, "atras", S.MISILES)
+	var f := await _attack("cerco", 16.0, 3)
 	var e: Grandullon = f["e"]
-	check(f["left"] == 0 and e.model.missiles.all(func(n: Node3D) -> bool: return not n.visible), "%s: los cinco misiles se gastan y los cinco huecos quedan vacíos" % L)
-	check(f["lost"] <= 25.0, "%s · cinco misiles: se puede salir corriendo" % L, "pierde %.0f" % f["lost"])
-	e.force_attack = ""
+	while e.model.missiles_left > 0:
+		e.model.launch()
+	check(f["empty"], "%s: los cinco misiles se gastan y los cinco huecos quedan vacíos" % L)
+	# Se reponen solos mientras sigue peleando.
+	e.force_attack = "rafaga"
+	e.phase = 1
 	e.cooldown = 0.0
-	check(await _wait_state(e, S.RELOAD, 200) and not e.shield_up(), "%s: sin misiles se para a recargar, sin escudo" % L)
-	check(e.vulnerable_multiplier() > 1.2, "%s: recargando recibe más daño" % L)
-	e.force_attack = "ninguno"
-	await _sec(e.reload_time + 0.2)
-	check(e.model.missiles_left == 5 and e.model.missiles.all(func(n: Node3D) -> bool: return n.visible), "%s: vuelve a tener los cinco" % L)
+	var seen := {}
+	var most := 0
+	var jumps := 0
+	for i in 60 * 18:
+		await get_tree().physics_frame
+		if i == 300:
+			e.force_attack = "ninguno"
+		if i == 600 and e.state == S.STALK:
+			e._start_guard()
+		var now := e.model.missiles.filter(func(n: Node3D) -> bool: return n.visible).size()
+		check_quiet(now == e.model.missiles_left)
+		if now > most:
+			jumps = maxi(jumps, now - most)
+			most = now
+			seen[e.state] = true
+	check(e.model.missiles_left == 5 and jumps == 1 and quiet_ok, "%s: repone los cinco misiles uno a uno, y lo que se ve coincide con lo que tiene" % L)
+	check(seen.size() >= 2 and e.bullets > 0, "%s: recarga mientras camina, dispara o usa el escudo" % L, str(seen))
 	await _free(e)
 	# Persecución rodeando una pared.
 	var from := Vector3(0, 0.1, -20)
@@ -183,6 +267,178 @@ func test_attacks() -> void:
 	_remove_wall()
 	check(t > 0.0, "%s: te persigue rodeando una pared (%.1f s)" % [L, t], str(e.global_position))
 	await _free(e)
+
+
+# ------------------------------------------------------------------ ataques nuevos de las fases 2 y 3
+
+## Juega como alguien que lee los avisos: salta lo bajo, se desliza bajo lo alto y sale de los círculos.
+func _dodge(e: Grandullon) -> void:
+	var to := player.global_position - e.global_position
+	var flat := Vector3(to.x, 0, to.z)
+	var dist := flat.length()
+	var go := Vector3.ZERO
+	var right := Vector3(-flat.z, 0, flat.x).normalized()
+	# círculos de los misiles
+	for m: Dictionary in e._missiles:
+		if not m["on"]:
+			continue
+		var d: Vector3 = player.global_position - (m["to"] as Vector3)
+		d.y = 0.0
+		if d.length() < e.mis_radius + 1.2:
+			go += d.normalized() if d.length() > 0.1 else right
+	if e._cerco:
+		go = e._exit
+	match e.state:
+		S.RAF_WIND, S.RAFAGA:
+			# cambia de rumbo cuando empieza cada tanda
+			if e.state == S.RAFAGA and e._gap <= 0.0 and e._tanda != _bot_tanda:
+				_bot_tanda = e._tanda
+				_bot_side = -_bot_side
+			go += right * _bot_side
+		S.BARRIDO:
+			var ray := e._fwd().rotated(Vector3.UP, deg_to_rad(e.bar_arc * 0.5) * e._swing)
+			var gap := rad_to_deg(ray.signed_angle_to(flat, Vector3.UP)) * e._from_side
+			var secs: float = gap / e.bar_arc * float(e._ph(e.bar_time)) + maxf(e.timer - float(e._ph(e.bar_time)), 0.0)
+			if not e._high and secs > 0.0 and secs < 0.24 and player.is_on_floor():
+				player.stop_slide()
+				player.request_jump()
+			elif e._high and secs > -0.1 and secs < 0.3 and not player.is_sliding:
+				player.start_slide()
+			elif player.is_sliding and (not e._high or secs < -0.15):
+				player.stop_slide()
+		S.CORT_WIND, S.CORTINA:
+			# no se mete en la línea de fuego
+			var line := e._aim - e.global_position
+			line = Vector3(line.x, 0, line.z).normalized()
+			var off := flat - line * flat.dot(line)
+			if off.length() < 2.5 and off.length() > 0.05:
+				var away := off.normalized()
+				go = go - away * minf(go.dot(away), 0.0) + away * 0.6
+		S.EMP_WIND, S.EMPUJON:
+			go += right * _bot_side
+		S.PIS_WIND:
+			if e.timer < 0.2 and player.is_on_floor():
+				player.request_jump()
+	if e.state != S.BARRIDO and player.is_sliding:
+		player.stop_slide()
+	if e._wave_r > 0.0 and dist - e._wave_r < e.desc_speed * 0.2 and dist > e._wave_r and player.is_on_floor():
+		player.request_jump()
+	if go == Vector3.ZERO and dist < 9.0 and e.state != S.BARRIDO:
+		go = flat.normalized()
+	go = go.limit_length(1.0)
+	# hacia el centro de la sala si se sale
+	if player.global_position.length() > 24.0 and go != Vector3.ZERO:
+		go = (go - player.global_position.normalized()).normalized()
+	player.yaw = 0.0
+	player.move_input = Vector2(go.x, -go.z)
+
+
+var _bot_tanda := 0
+var _bot_side := 1.0
+
+
+## Un solo ataque, quieto o esquivando. Devuelve la vida que quita.
+func _try(kind: String, ph: int, dist: float, dodging: bool) -> Dictionary:
+	await _place_player(Vector3(0, 0.1, 12), true)
+	var e := _boss(Vector3(0, 0.1, 12 - dist))
+	await _frames(3)
+	e.phase = ph
+	e.force_attack = kind
+	e.cooldown = 0.0
+	player.invulnerable = false
+	var lost := 0.0
+	var wind := 0.0
+	var passes := 0
+	var high := 0
+	var was := false
+	for i in 900:
+		await get_tree().physics_frame
+		lost += player.health_max - player.health
+		player.health = player.health_max
+		if e.attacks_started > 0:
+			e.force_attack = "ninguno"
+		wind += float(e.state in [S.BAR_WIND, S.MIS_WIND, S.CORT_WIND, S.EMP_WIND, S.DESC_WIND]) / 60.0
+		var on := e.state == S.BARRIDO and e.timer <= float(e._ph(e.bar_time))
+		if on and not was:
+			passes += 1
+			high += int(e._high)
+		was = on
+		if dodging:
+			_dodge(e)
+		if e.attacks_started > 0 and e.state in [S.STALK, S.OVERHEAT] and e.missiles_flying() == 0 and e._wave_r < 0.0:
+			break
+	player.move_input = Vector2.ZERO
+	player.stop_slide()
+	player.invulnerable = true
+	await _free(e)
+	return {"lost": lost, "wind": wind, "passes": passes, "high": high}
+
+
+func test_new_attacks() -> void:
+	# [ataque, fase, distancia, quieto te quita al menos, avisa al menos]
+	for t: Array in [["barrido", 2, 11.0, 15.0, 0.95], ["barrido", 3, 11.0, 25.0, 0.95], ["cortina", 2, 14.0, 15.0, 0.95], ["empujon", 2, 5.5, 15.0, 0.6],
+			["cerco", 3, 14.0, 0.0, 0.75], ["descarga", 3, 14.0, 15.0, 2.0]]:
+		var still := await _try(t[0], t[1], t[2], false)
+		var sum := 0.0
+		var top := 0.0
+		for n in 4:
+			var d: float = (await _try(t[0], t[1], t[2], true))["lost"]
+			sum += d
+			top = maxf(top, d)
+		var tag := "%s · %s (fase %d)" % [L, t[0], t[1]]
+		check(still["lost"] >= t[3] and still["wind"] >= t[4], "%s: avisa %.1f s y quieto pierdes %.0f" % [tag, still["wind"], still["lost"]])
+		check(sum / 4.0 <= 6.0, "%s: leyendo el aviso se esquiva (%.0f de media)" % [tag, sum / 4.0], "máximo %.0f" % top)
+		if t[0] == "barrido":
+			check(still["passes"] == t[1] and still["high"] == 1, "%s: %d pasadas, una alta" % [tag, t[1]], str(still))
+	# Cerco: cinco misiles y un hueco.
+	await _place_player(Vector3(0, 0.1, 12), true)
+	var e := _boss(Vector3(0, 0.1, -2))
+	await _frames(3)
+	e.phase = 3
+	e._plan_ring()
+	var c := player.global_position
+	var near := e._shots.map(func(p: Vector3) -> float: return rad_to_deg((p - c).angle_to(e._exit)))
+	check(e._shots.size() == 5 and near.min() > 55.0, "%s · cerco: cinco misiles y una sola salida" % L, str(near))
+	e._cerco = false
+	# Romper el escudo durante la descarga la corta.
+	e.force_attack = "descarga"
+	e.cooldown = 0.0
+	check(await _wait_state(e, S.DESC_WIND, 200) and e.shield_up(), "%s · descarga: carga con el escudo encendido" % L)
+	await _frames(40)
+	e.apply_area_damage(9999.0, e.global_position + Vector3(0, 1.8, 6))
+	check(e.state == S.STUNNED and e._wave_r < 0.0 and not e._wave.visible, "%s · descarga: si rompes el escudo queda aturdido y no hay onda" % L)
+	await _free(e)
+
+
+## Un minuto de combate por fase: quien lee los avisos aguanta; quien corre siempre igual, no.
+func test_dodging() -> void:
+	for ph: int in [1, 2, 3]:
+		var got := []
+		for how: String in ["esquivando", "corriendo"]:
+			await _place_player(Vector3(0, 0.1, 12), true)
+			var e := _boss(Vector3(0, 0.1, -2), "")
+			e.phase = ph
+			player.invulnerable = false
+			var lost := 0.0
+			var by := {}
+			for i in 60 * 60:
+				await get_tree().physics_frame
+				if player.health < player.health_max:
+					lost += player.health_max - player.health
+					by[e.state] = by.get(e.state, 0.0) + player.health_max - player.health
+				player.health = player.health_max
+				if how == "esquivando":
+					_dodge(e)
+				else:
+					# vueltas a la sala sin parar ni leer nada
+					player.move_input = _circle()
+			print("  fase %d %s: %.0f por minuto %s %s" % [ph, how, lost, str(by), str(e.used)])
+			got.append(lost)
+			player.move_input = Vector2.ZERO
+			player.stop_slide()
+			player.invulnerable = true
+			await _free(e)
+		check(got[0] < got[1] * 0.75, "%s · fase %d: esquivando pierdes %.0f de vida por minuto; corriendo sin mirar, %.0f" % [L, ph, got[0], got[1]])
 
 
 # ------------------------------------------------------------------ escudo
@@ -240,8 +496,8 @@ func test_phases() -> void:
 	e.cooldown = 0.0
 	check(await _wait_state(e, S.BARRIDO, 300), "%s · Sobrecarga: barrido" % L)
 	e.force_attack = "ninguno"
-	check(e.timer > e.bar_time * 1.8, "%s · Sobrecarga: el barrido va y vuelve" % L)
-	check(await _wait_state(e, S.OVERHEAT, 300) and e.timer > 2.8 and e.vulnerable_multiplier() > 1.0, "%s · Sobrecarga: la minigun se recalienta y queda %.0f s expuesto" % [L, e.overheat_time])
+	check(e._passes.size() == 2, "%s · Sobrecarga: el barrido son tres pasadas" % L)
+	check(await _wait_state(e, S.OVERHEAT, 500) and e.timer > 2.8 and e.vulnerable_multiplier() > 1.0, "%s · Sobrecarga: la minigun se recalienta y queda %.0f s expuesto" % [L, e.overheat_time])
 	await _free(e)
 
 
@@ -268,8 +524,8 @@ func test_ai() -> void:
 			if e.attacks_started > n:
 				n = e.attacks_started
 				seq.append(e.last_attack)
-			busy += int(e.state not in [S.STALK, S.RECOVER, S.GUARD, S.RELOAD, S.OVERHEAT])
-			both = both or e.shield_up() and e.state in [S.RAF_WIND, S.RAFAGA, S.BAR_WIND, S.BARRIDO]
+			busy += int(e.state not in [S.STALK, S.RECOVER, S.GUARD, S.OVERHEAT])
+			both = both or e.shield_up() and e.state in [S.RAF_WIND, S.RAFAGA, S.BAR_WIND, S.BARRIDO, S.CORT_WIND, S.CORTINA]
 			turn = maxf(turn, absf(angle_difference(yaw, e.rotation.y)) * 60.0)
 			yaw = e.rotation.y
 		var rep := 0
@@ -278,6 +534,9 @@ func test_ai() -> void:
 		check(seq.size() >= 12 and rep <= 2 and e.used.size() >= 3, "%s · fase %d: %d ataques en 90 s, variados (%s)" % [L, ph, seq.size(), str(e.used)], "repetidos %d" % rep)
 		check(not both and turn < 3.5, "%s · fase %d: gira sin brusquedad y nunca dispara con el escudo" % [L, ph], "%.1f rad/s" % turn)
 		check(busy < 60 * 90 * 0.72, "%s · fase %d: deja respirar (%d %% del tiempo atacando)" % [L, ph, busy * 100 / 5400])
+		var only: Array = {1: ["rafaga", "barrido", "misiles", "pisoton"], 2: ["cortina"], 3: ["cerco", "descarga"]}[ph]
+		check(only.any(func(k: String) -> bool: return e.used.has(k)) and (ph > 1 or e.used.keys().all(func(k: String) -> bool: return k in only)) \
+			and (ph == 3 or not e.used.has("cerco") and not e.used.has("descarga")), "%s · fase %d: tiene sus propios ataques" % [L, ph], str(e.used))
 		check((e.combos == 0) == (ph == 1) and (e.overheats > 0) == (ph == 3), "%s · fase %d: combinaciones %d, recalentones %d" % [L, ph, e.combos, e.overheats])
 		await _free(e)
 
@@ -356,7 +615,7 @@ func test_arena() -> void:
 		last = boss.global_position
 		out = out or absf(last.y) > 1.6 or last.x < 109.0 or last.x > 177.0
 	player.move_input = Vector2.ZERO
-	check(boss.used.size() == 4 and boss.phase == 3, "Combate: usa los 4 ataques en las 3 fases (%s)" % str(boss.used), "fase %d" % boss.phase)
+	check(boss.used.size() >= 6 and boss.phase == 3, "Combate: usa sus ataques en las 3 fases (%s)" % str(boss.used), "fase %d" % boss.phase)
 	check(worst < 1.5 and boss.relocations == 0, "Combate: no se queda bloqueado (máximo %.1f s)" % worst, "en %s, recolocado %d" % [worst_at, boss.relocations])
 	check(not out, "Combate: no se sale de la nave ni se sube a la cuna")
 	for i in 300:
