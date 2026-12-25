@@ -59,6 +59,7 @@ func _run() -> void:
 	MainScript.auto_start_combat = false
 	MainScript.keyboard_debug = false
 	Campaign.enemies_enabled = false
+	GuardianSerpentino.default_skip_intro = true   # su cinemática no se prueba aquí
 	Progression.reward_granted.connect(func(title: String, subject: String, lines: PackedStringArray) -> void:
 		granted.append([title, subject, lines]))
 	test_config()

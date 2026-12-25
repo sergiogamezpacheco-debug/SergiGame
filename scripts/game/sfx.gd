@@ -99,6 +99,14 @@ func _ready() -> void:
 	_make("guard_tail", 0.5, 180, 520, 0.9, 4.0, 0.75)       # Guardián: barrido de cola
 	_make("guard_dash", 0.6, 80, 240, 0.8, 3.5, 0.85)        # Guardián: embestida
 	_make("guard_bite", 0.25, 900, 260, 0.75, 9.0, 0.7)      # Guardián: el brazo sale disparado
+	_make("guard_erupt", 0.5, 70, 420, 0.92, 6.0, 0.7)       # Guardián: columna de veneno o mina que revienta
+	_make("guard_mine", 0.5, 900, 1900, 0.2, 2.0, 0.55)      # Guardián: mina encendida (hay que apartarse)
+	_make("guard_crack", 0.6, 240, 60, 0.88, 4.5, 0.7)       # Guardián: el suelo se abre
+	_make("guard_flood", 1.4, 60, 140, 0.94, 1.4, 0.7)       # Guardián: corriente de veneno, desagües
+	_make("guard_ring", 1.0, 260, 720, 0.35, 1.5, 0.55)      # Guardián: el anillo se levanta
+	_make("guard_wave", 1.5, 45, 210, 0.9, 1.1, 0.85)        # Guardián: la oleada se acerca
+	_make("guard_bubble", 0.22, 220, 520, 0.35, 13.0, 0.45)  # Guardián: burbujeo
+	_make("guard_scales", 0.7, 1500, 900, 0.98, 2.2, 0.4)    # Guardián: escamas rozando la piedra
 	_make("ronin_draw", 0.45, 2600, 5200, 0.35, 5.5, 0.4)    # Ronin: desenvaina (aviso del corte instantáneo)
 	_make("ronin_tick", 0.1, 2400, 3300, 0.1, 26.0, 0.5)     # Ronin: destello de aviso
 	_make("ronin_flash", 0.3, 5200, 380, 0.8, 9.0, 0.7)      # Ronin: se mueve más rápido que la vista

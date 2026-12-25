@@ -197,7 +197,7 @@ func _draw_bonus_health(at: Vector2, bw: float, bh: float, s: Vector2, u: float)
 ## Barra del Guardián Serpentino, con las marcas de sus tres fases.
 func _draw_guardian(s: Vector2, u: float) -> void:
 	var boss := GuardianSerpentino.current
-	if boss == null or not is_instance_valid(boss) or not boss.alive:
+	if boss == null or not is_instance_valid(boss) or not boss.alive or boss.presenting():
 		return
 	var font := get_theme_default_font()
 	var w := minf(s.x * 0.6, u * 1.3)

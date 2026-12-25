@@ -5,30 +5,41 @@ extends Enemy
 ## torrente de veneno sujeto por aros de bronce y acabado en unas fauces colosales; el otro es
 ## una serpiente que se estira. De la espalda le sale una cola.
 ##
-## Ataques (todos avisan antes y se pueden esquivar):
-##   1 zarpazo    alza el brazo de veneno (abanico rojo en el suelo) y barre por delante.
-##                Envenena. Se esquiva saliendo del abanico.
-##   2 lluvia     lanza bolas de veneno en parábola (círculos rojos donde van a caer). Explotan
-##                y dejan charcos que hacen daño unos segundos.
-##   3 cola       se encoge (anillo rojo) y gira barriendo el suelo. Se esquiva saltando.
-##   4 embestida  se agacha (franja roja) y se lanza en línea recta casi sin corregir el rumbo.
-##                Si choca con una pared queda aturdido y recibe más daño.
-##   5 mordedura  el brazo serpiente se estira en línea recta (franja estrecha). Envenena. Se
-##                esquiva de lado.
-##   6 furia      por debajo del 25 %: grietas encendidas, menos descanso y ataques encadenados.
-## Fases: 1 (100-60 %) ataques sueltos; 2 (60-25 %) encadena dos y los charcos duran más;
-## 3 (25-0 %) Furia venenosa, encadena hasta tres y después descansa vendido.
+## Todos los ataques avisan antes y se pueden esquivar. Los de una fase siguen en las siguientes.
+## Fase 1 (100-60 %), el acechador: ataques sueltos.
+##   zarpazo      abanico rojo por delante. Envenena.
+##   lluvia       bolas de veneno que caen en los círculos rojos y dejan charcos.
+##   cola         anillo rojo y barrido a ras de suelo: se salta.
+##   embestida    franja roja y carrera en línea recta. Contra una pared queda aturdido.
+##   mordedura    el brazo extensible sale en línea recta. Envenena.
+##   erupcion     columnas de veneno en los puntos marcados.
+##   minas        bolsas que revientan al acercarte o al rato.
+## Fase 2 (60-25 %), la cacería: te rodea, y encadena persecución con veneno en el suelo.
+##   cazador      varias embestidas seguidas; entre una y otra corrige el rumbo, con límite.
+##   perseguidor  el brazo gira hacia ti mientras avanza, hasta gastar su giro.
+##   salto        cae donde ibas a estar y suelta una onda baja: se salta.
+##   grietas, charcos, zona   contaminan parte de la arena un rato.
+## Fase 3 (25-0 %), la furia: guarda la distancia, lanza veneno andando y encadena hasta tres.
+##   rio, anillo, oleada      cortan la arena; siempre hay salida (ver escape_ways).
+##
+## Los venenos del suelo están en guardian_hazards.gd y la cinemática en guardian_intro.gd.
 ##
 ## Los brazos y la cola son curvas: en cada fotograma se colocan sus tramos entre el hombro y
 ## la mano, así que cada pose se define solo con el punto donde está la mano.
 
 enum State { INTRO, STALK, ZARPAZO_WIND, ZARPAZO, LLUVIA_WIND, LLUVIA, COLA_WIND, COLA,
-	EMB_WIND, EMB_DASH, STUNNED, MORD_WIND, MORD_OUT, MORD_BACK, RECOVER, FLINCH, PHASE }
+	EMB_WIND, EMB_DASH, STUNNED, MORD_WIND, MORD_OUT, MORD_BACK, RECOVER, FLINCH, PHASE,
+	CAZ_WIND, CAZ_DASH, PERS_WIND, PERS_OUT, PERS_BACK, SALTO_WIND, SALTO_AIR, CAST }
 
 ## El jefe que está en pie ahora (lo usa la barra de vida del HUD).
 static var current: GuardianSerpentino
 ## Las pruebas automáticas se saltan la presentación.
 static var default_skip_intro := false
+## La arena del nivel: {"floor", "rect", "drains", "hide", "out", "flood"}. Vacío = sin cinemática
+## (salas de pruebas): entra con su presentación corta.
+static var stage := {}
+## Ya se ha visto la presentación en la zona de pruebas (en la campaña se guarda en boss_fights).
+static var intro_seen_here := false
 
 # ------------------------------------------------------------------ valores ajustables
 ## Donde hay tres valores son los de [fase 1, fase 2, fase 3].
@@ -37,7 +48,7 @@ var phase_at := [0.6, 0.25]           # vida a la que empiezan las fases 2 y 3
 var model_scale := 2.1                # unos 4,7 m de alto
 var walk_speed := [4.6, 5.2, 5.8]
 var turn_rate := [2.0, 2.3, 2.6]      # radianes por segundo
-var rest := [[1.5, 2.1], [0.9, 1.4], [0.5, 0.85]]
+var rest := [[1.0, 1.5], [0.6, 0.95], [0.4, 0.7]]
 var windup_scale := [1.0, 0.92, 0.82] # los avisos se acortan poco: siempre hay tiempo
 var intro_time := 3.6
 var phase_time := [1.6, 2.6]          # rugido al pasar a la fase 2 y a la Furia
@@ -85,8 +96,84 @@ var mord_range := 16.0
 var mord_speed := 36.0
 var mord_radius := 1.35
 var mord_damage := [26.0, 28.0, 30.0]
-# 6 Furia y descansos
-var exposed_time := 1.4               # al acabar una cadena se queda vendido
+# Cazador venenoso (fase 2)
+var caz_count := [3, 3, 4]
+var caz_first := 0.85                 # aviso de la primera embestida
+var caz_wind := 0.62                  # y de las siguientes
+var caz_lock := 0.24                  # al final del aviso ya no gira
+var caz_turn := 4.2                   # radianes por segundo que corrige entre embestidas
+var caz_lead := 0.28                  # apunta un poco por delante si corres siempre hacia el mismo lado
+var caz_speed := 27.0
+var caz_time := 0.62
+var caz_width := 2.4
+var caz_damage := [18.0, 18.0, 20.0]
+# Brazo perseguidor (fase 2)
+var pers_wind := 0.85
+var pers_lock := 0.15
+var pers_speed := 21.0                # más lento que la mordedura: da tiempo a cambiar de lado
+var pers_range := 22.0
+var pers_turn := 78.0                 # grados por segundo
+var pers_limit := 58.0                # grados en total: gastados, sigue recto
+var pers_damage := [24.0, 24.0, 26.0]
+# Salto depredador (fase 2)
+var salto_wind := 0.6
+var salto_time := 0.95                # en el aire (el círculo rojo se ve todo ese rato)
+var salto_height := 3.4
+var salto_lead := 0.5                 # segundos de carrera tuya que anticipa
+var salto_radius := 3.4
+var salto_damage := [28.0, 28.0, 30.0]
+var onda_speed := 11.0
+var onda_radius := 9.5
+var onda_damage := 14.0
+# Venenos de la arena
+var cast_wind := 0.65
+var eru_count := [5, 6, 8]            # 7 erupción
+var eru_fuse := 1.15
+var eru_radius := 1.7
+var eru_height := 5.0
+var eru_damage := 18.0
+var mine_count := [3, 4, 5]           # 8 minas
+var mine_life := 9.0
+var mine_trigger := 2.3
+var mine_fuse := 0.6
+var mine_blast := 2.9
+var mine_damage := 18.0
+var crack_count := [5, 5, 6]          # 9 grietas
+var crack_fuse := 0.95
+var crack_length := 17.0
+var crack_speed := 20.0
+var crack_hold := 5.0
+var pud_count := [3, 3, 4]            # 10 charcos expansivos
+var pud_start := 1.1
+var pud_radius := 3.5
+var pud_grow := 3.5
+var pud_time := 8.0
+var pud_damage := 12.0                # si te cae encima el proyectil
+var zone_radius := 9.0                # 11 zona contaminada
+var zone_fuse := 1.9
+var zone_time := 7.0
+var river_fuse := 1.4                 # 12 río
+var river_width := 5.0
+var river_speed := 24.0
+var river_hold := 6.0
+var ring_radius := 8.5                # 13 anillo
+var ring_end := 2.0
+var ring_fuse := 1.0
+var ring_time := 3.2
+var ring_damage := 18.0
+var wave_fuse := 1.35                 # 14 oleada
+var wave_speed := 15.0
+var wave_lane := 5.0
+var wave_reach := 34.0
+var wave_damage := 22.0
+## Fracción de la arena que puede estar envenenada a la vez, y cuántos venenos grandes.
+var venom_share := [0.06, 0.17, 0.27]
+var big_max := [0, 1, 2]
+## Direcciones libres (de 12) que tienen que quedarte siempre a 7 m.
+var min_ways := 4
+var hit_gap := 0.5                    # nunca recibes dos golpes en menos de esto
+# Furia y descansos
+var exposed_time := 1.25              # al acabar una cadena se queda vendido
 var recover_mult := 1.25
 var flinch_every := 420.0             # daño acumulado que le hace encogerse un momento
 var crit_mult := 1.6                  # la cabeza es su punto débil
@@ -103,6 +190,24 @@ var last_attack := ""
 var phase_flash := 0.0
 var poison_left := 0.0
 var unlocked_brazales := false
+var venom: GuardianHazards
+var intro: GuardianIntro
+var dash_count := 0                    # embestidas dadas en este Cazador
+var pairs := {}                        # combinaciones usadas: "zona>salto" -> veces
+var _quick := false                    # reintento: entra de pie y en 1 s
+var _show: Array[String] = []          # ataques recién desbloqueados que aún no ha enseñado
+var _used_at := {}                     # ataque -> en qué turno lo usó por última vez
+var _cast := ""
+var _steer := 0.0
+var _back_from := Vector3.ZERO
+var _jump_from := Vector3.ZERO
+var _jump_to := Vector3.ZERO
+var _phase_due := false                # cambia de fase al aterrizar
+var _last_hit := -9.0
+var _side_t := 0.0
+var _side_dir := 1.0
+var _spare_balls: Array[MeshInstance3D] = []
+var _spare_discs: Array[MeshInstance3D] = []
 # Contadores (pruebas)
 var used := {}
 var hits_by := {}
@@ -337,7 +442,67 @@ func _build() -> void:
 	_fan = _flat_mesh(_sector(zar_reach, zar_arc))
 	_ring = make_ground_warning(cola_reach)
 	_line = _flat_mesh(box(Vector3.ONE))
+	venom = GuardianHazards.new()
+	venom.boss = self
+	add_child(venom)
 	_pose(1.0)
+
+
+func _ready() -> void:
+	super()
+	_take_place.call_deferred()
+
+
+## Decide cómo entra: cinemática la primera vez, directo si ya se ha visto. (Tras add_child, para tener
+## ya su sitio y al jugador.)
+func _take_place() -> void:
+	if not is_inside_tree() or not alive:
+		return
+	venom.floor_y = float(stage.get("floor", _ground_below()))
+	if stage.is_empty() or skip_intro:
+		return
+	if intro_seen():
+		_quick = true
+		timer = 1.0
+		_presented = true
+	else:
+		intro = GuardianIntro.new(self, stage)
+
+
+func _ground_below() -> float:
+	var p := global_position
+	var g := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.0, 0), p - Vector3(0, 8.0, 0), WeaponController.LAYER_WORLD))
+	return p.y if g.is_empty() else (g["position"] as Vector3).y
+
+
+## Suelo del combate (x, z).
+func arena_rect() -> Rect2:
+	return stage["rect"] if stage.has("rect") else Rect2(player.global_position.x - 20.0, player.global_position.z - 20.0, 40.0, 40.0)
+
+
+## En la cinemática: sin barra de vida todavía.
+func presenting() -> bool:
+	return intro != null and not intro.bar
+
+
+static func intro_seen() -> bool:
+	if WeaponRegistry.in_campaign():
+		return bool((Settings.get_value("boss_fights") as Dictionary).get("guardian", {}).get("intro", false))
+	return intro_seen_here
+
+
+## Solo en la campaña: que ya se vio la presentación y cuántos intentos lleva.
+func _record() -> void:
+	intro_seen_here = true
+	if not WeaponRegistry.in_campaign():
+		return
+	var all: Dictionary = (Settings.get_value("boss_fights") as Dictionary).duplicate(true)
+	var mine: Dictionary = all.get("guardian", {})
+	mine["intro"] = true
+	mine["attempts"] = int(mine.get("attempts", 0)) + 1
+	all["guardian"] = mine
+	Settings.set_value("boss_fights", all)
+	Settings.save_settings()
 
 
 func _build_body() -> void:
@@ -534,6 +699,9 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	if intro:
+		intro.cancel()
+		intro = null
 	if current == self:
 		current = null
 
@@ -553,7 +721,7 @@ func _w(t: float) -> float:
 # ------------------------------------------------------------------ daño
 
 func invulnerable() -> bool:
-	return state == State.INTRO or state == State.PHASE
+	return state == State.INTRO or state == State.PHASE or _phase_due
 
 
 func vulnerable_multiplier() -> float:
@@ -588,7 +756,10 @@ func _take(dmg: float, point: Vector3, crit: bool) -> Dictionary:
 		var limit := max_health * float(phase_at[phase - 1])
 		if health - dmg <= limit:
 			var res := super._take(maxf(health - limit, 0.0), point, crit)
-			_start_phase()
+			if state == State.SALTO_AIR:
+				_phase_due = true      # ruge al caer
+			else:
+				_start_phase()
 			return res
 	return super._take(dmg, point, crit)
 
@@ -711,6 +882,61 @@ func _ai(delta: float) -> void:
 			_bite = _bite_from + _dir * _bite_d * clampf(timer / 0.35, 0.0, 1.0)
 			if timer <= 0.0:
 				_after("mordedura", 0.8)
+		State.CAZ_WIND:
+			if timer > caz_lock:
+				var ahead := to_p + Vector3(player.velocity.x, 0, player.velocity.z) * caz_lead
+				face(Vector3(ahead.x, 0, ahead.z).normalized(), delta * caz_turn)
+			_show_line(global_position, _fwd(), caz_width * 1.4, caz_speed * caz_time)
+			if timer <= 0.0:
+				_line.visible = false
+				state = State.CAZ_DASH
+				timer = caz_time
+				_dir = _fwd()
+				_hit = false
+				dash_count += 1
+				Sfx.play("guard_dash", 1.15)
+		State.CAZ_DASH:
+			_hunt(to_p, dist)
+		State.PERS_WIND:
+			if timer > pers_lock:
+				face(dir, delta * tr * 1.6)
+				_dir = _arm_aim()
+			_show_line(global_position, _dir, mord_radius * 2.4, pers_range)
+			if timer <= 0.0:
+				_line.visible = false
+				state = State.PERS_OUT
+				_bite_from = _mouth_origin()
+				_bite = _bite_from
+				_bite_d = 0.0
+				_steer = deg_to_rad(pers_limit)
+				_hit = false
+				Sfx.play("guard_bite", 0.75, 2.0)
+		State.PERS_OUT:
+			_chase_step(delta)
+		State.PERS_BACK:
+			_bite = _mouth_origin().lerp(_back_from, clampf(timer / 0.4, 0.0, 1.0))
+			if timer <= 0.0:
+				_after("perseguidor", 0.9)
+		State.SALTO_WIND:
+			face(dir, delta * tr * 1.6)
+			if timer <= 0.0:
+				_jump()
+		State.SALTO_AIR:
+			_fly()
+		State.CAST:
+			face(dir, delta * tr)
+			if phase == 3:
+				# en la Furia no se para para lanzar
+				_circle(delta, dir, dist, 0.6)
+			if timer <= 0.0:
+				var kind := _cast
+				if not _release(kind):
+					_chain = 0
+				_after(kind, 0.3)
+				# el veneno en el suelo no le gasta el turno: detrás viene él
+				if state == State.RECOVER and (phase > 1 or randf() < 0.5):
+					_chain = maxi(_chain, 1)
+					timer = 0.25
 		State.RECOVER, State.STUNNED:
 			if timer <= 0.0:
 				_next()
@@ -734,6 +960,21 @@ func _stop() -> void:
 
 
 func _intro(delta: float, dir: Vector3) -> void:
+	if intro:
+		intro.advance(delta)
+		if intro.done:
+			intro = null
+			state = State.STALK
+			cooldown = 0.9
+			_record()
+		return
+	if _quick:
+		face(dir, delta * 4.0)
+		if timer <= 0.0:
+			state = State.STALK
+			cooldown = 0.6
+			_record()
+		return
 	if not _presented:
 		_presented = true
 		timer = 0.0 if skip_intro else intro_time
@@ -769,11 +1010,37 @@ func _stalk(delta: float, dir: Vector3, dist: float, dy: float, tr: float) -> vo
 	wants_to_walk = go != Vector3.ZERO
 	velocity.x = go.x * float(_ph(walk_speed))
 	velocity.z = go.z * float(_ph(walk_speed))
+	# Fase 2: a media distancia te rodea en vez de venir recto. Fase 3: guarda la distancia.
+	if sees and absf(dy) < 2.0 and (phase == 2 and dist > 6.0 and dist < 13.0 or phase == 3 and dist < 15.0):
+		wants_to_walk = false
+		_circle(delta, dir, dist, 1.0)
 	# Atascado contra algo: en vez de empujar, ataca desde donde está.
 	if stuck_time > 0.8 and sees:
 		cooldown = minf(cooldown, 0.0)
 	if cooldown <= 0.0 and (sees or dist < 9.0 or not _reach):
 		_pick(dist, dy)
+
+
+## Se mueve de lado alrededor de ti (en la fase 3, además, se aparta si estás encima).
+func _circle(delta: float, dir: Vector3, dist: float, k: float) -> void:
+	_side_t -= delta
+	if _side_t <= 0.0:
+		_side_t = randf_range(1.6, 3.0)
+		_side_dir = -_side_dir if randf() < 0.6 else _side_dir
+	var way := dir.cross(Vector3.UP) * _side_dir
+	if phase == 3:
+		way = (way - dir * clampf((9.0 - dist) / 5.0, -0.8, 1.2)).normalized()
+	way = open_dir(way, delta)
+	if own_map.is_valid() and way != Vector3.ZERO:
+		# sin salirse de su mapa de caminos: por los rincones se atascaría
+		var ahead := global_position + way * 1.5
+		var on := NavigationServer3D.map_get_closest_point(own_map, ahead)
+		if Vector2(on.x - ahead.x, on.z - ahead.z).length() > 0.4:
+			_side_dir = -_side_dir
+			_side_t = 1.0
+			way = Vector3.ZERO
+	velocity.x = way.x * float(_ph(walk_speed)) * k
+	velocity.z = way.z * float(_ph(walk_speed)) * k
 
 
 ## Calcula su mapa de caminos con las colisiones del nivel.
@@ -860,55 +1127,203 @@ func nav_dir(want: Vector3, delta: float) -> Vector3:
 
 # ------------------------------------------------------------------ elección de ataque
 
-## Empieza un ataque adecuado a la distancia. false = ahora no puede (no te tiene delante).
+const FRONT := ["zarpazo", "embestida", "mordedura", "cazador", "perseguidor"]
+const CHASE := ["embestida", "cazador", "perseguidor", "salto"]
+const VENOMS := ["erupcion", "minas", "grietas", "charcos", "zona", "rio", "anillo", "oleada"]
+const UNLOCKS := {2: ["cazador", "perseguidor", "salto", "grietas", "charcos", "zona"], 3: ["rio", "anillo", "oleada"]}
+## Segundos seguros entre empezar un ataque y su primer golpe (los venenos, 1,35).
+const LEAD := {"zarpazo": 0.55, "cola": 0.6, "mordedura": 0.55, "embestida": 0.7, "cazador": 0.75, "perseguidor": 0.8, "salto": 1.2}
+## Qué sigue bien a qué: veneno que te mueve y luego caza, o caza y luego veneno donde has acabado.
+const FOLLOW := {
+	"lluvia": ["mordedura", "perseguidor", "embestida", "cazador"],
+	"zarpazo": ["cola", "salto", "erupcion", "charcos"],
+	"cola": ["zarpazo", "mordedura", "grietas", "oleada"],
+	"embestida": ["minas", "erupcion", "zarpazo", "charcos"],
+	"mordedura": ["embestida", "salto", "grietas", "zona"],
+	"cazador": ["charcos", "minas", "erupcion"],
+	"perseguidor": ["zona", "rio", "salto", "lluvia"],
+	"salto": ["grietas", "oleada", "cola", "erupcion"],
+	"erupcion": ["embestida", "perseguidor", "salto", "mordedura"],
+	"minas": ["cazador", "embestida", "anillo", "perseguidor"],
+	"grietas": ["perseguidor", "salto", "mordedura", "lluvia"],
+	"charcos": ["cazador", "oleada", "embestida", "perseguidor"],
+	"zona": ["salto", "perseguidor", "lluvia", "minas"],
+	"rio": ["salto", "perseguidor", "erupcion", "charcos"],
+	"anillo": ["perseguidor", "embestida", "lluvia"],
+	"oleada": ["cazador", "salto", "charcos", "mordedura"],
+}
+
+
+## ¿Puede lanzar ahora ese veneno sin pasarse de la parte de arena que le toca a su fase?
+func _venom_fits(kind: String) -> bool:
+	if venom.running(kind):
+		return false
+	var room := arena_rect().get_area()
+	var load := venom.load_area() + _pools.size() * PI * pool_radius * pool_radius
+	if kind in ["zona", "rio", "grietas", "anillo", "oleada"] and venom.big() >= int(_ph(big_max)):
+		return false
+	if kind in ["anillo", "zona"] and escape_ways(player.global_position, 11.0) < min_ways + 1:
+		return false
+	return load < room * float(_ph(venom_share)) * (0.7 if kind in ["zona", "rio"] else 1.0)
+
+
+## Direcciones (de 12) por las que puedes salir andando a `far` metros sin pared, sin agujero y sin
+## acabar en otro peligro.
+func escape_ways(p: Vector3, far := 7.0) -> int:
+	var list := venom.threats()
+	for b: Dictionary in _balls:
+		list.append({"shape": "circle", "c": (b["mark"] as Node3D).global_position, "r": llu_radius + 0.3, "hard": true})
+	for q: Dictionary in _pools:
+		list.append({"shape": "circle", "c": q["p"], "r": pool_radius + 0.2, "hard": false})
+	var n := 0
+	for i in 12:
+		var d := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 12.0)
+		if reach(p, d, far) < far:
+			continue
+		var bad := false
+		for t: Dictionary in list:
+			if t.get("kind", "") == "oleada" or t["shape"] == "shock":
+				continue                       # se salta, no hay que irse
+			if t["shape"] == "ring":
+				# estando dentro, solo se sale andando por el hueco
+				bad = GuardianHazards.inside(t, p) and rad_to_deg(d.angle_to(t["gap"])) > GuardianHazards.RING_GAP * 0.5
+				if bad:
+					break
+				continue
+			if GuardianHazards.inside(t, p + d * far) or t["hard"] and not GuardianHazards.inside(t, p) and GuardianHazards.inside(t, p + d * far * 0.5):
+				bad = true
+				break
+		if not bad:
+			n += 1
+	return n
+
+
+## Metros libres de paredes desde un punto, a la altura del pecho.
+func reach(from: Vector3, dir: Vector3, far: float) -> float:
+	var a := from + Vector3(0, 1.0, 0)
+	var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + dir * far, WeaponController.LAYER_WORLD))
+	return far if h.is_empty() else a.distance_to(h["position"])
+
+
+## Empieza un ataque adecuado a la distancia. false = ahora no puede (no te tiene delante, o lo que ya
+## ha lanzado todavía está cayendo).
 func _pick(dist: float, dy: float) -> bool:
 	if force_attack == "ninguno":
 		cooldown = 0.5
 		return false
 	var to := player.global_position - global_position
 	var behind := rad_to_deg(_fwd().angle_to(Vector3(to.x, 0, to.z).normalized())) > 50.0 if dist > 0.3 else false
-	if behind and force_attack in ["zarpazo", "embestida", "mordedura"]:
+	if behind and force_attack in FRONT:
 		return false
+	if force_attack != "":
+		_begin(force_attack)
+		return true
+	# Un golpe cada vez: lo que empiece ahora tiene que caer después de lo que ya está marcado.
+	var left := maxf(venom.hard_left(), 0.9 if not _balls.is_empty() else 0.0)
 	var opts: Array[String] = []
+	var high := absf(dy) > 3.0
 	if behind:
 		# Le has ganado la espalda: solo ataques que no necesitan encararte.
-		opts.append("lluvia")
+		opts.append_array(["lluvia", "erupcion"])
 		if dist < 7.0 and absf(dy) < 3.0:
-			opts.append("cola")
-	elif absf(dy) > 3.0:
+			opts.append_array(["cola", "cola"])
+	elif high:
 		# estás en alto (o muy abajo): solo lo que llega hasta ti
-		opts.append("lluvia")
+		opts.append_array(["lluvia", "erupcion"])
 		if dist < mord_range * 0.8:
 			opts.append_array(["mordedura", "mordedura"])
 	elif dist < 7.0:
-		opts.append_array(["zarpazo", "zarpazo", "cola", "cola", "mordedura"])
+		opts.append_array(["zarpazo", "zarpazo", "cola", "cola", "mordedura", "erupcion"])
 		if phase > 1:
 			opts.append("lluvia")
 	elif dist < 15.0:
-		opts.append_array(["mordedura", "mordedura", "embestida", "embestida", "lluvia"])
+		opts.append_array(["mordedura", "mordedura", "embestida", "embestida", "lluvia", "erupcion", "minas"])
 	else:
-		opts.append_array(["lluvia", "embestida", "lluvia", "embestida"])
-	# no repite el último ataque; el penúltimo, solo si no hay otra cosa
-	var fresh := opts.filter(func(o: String) -> bool: return o != last_attack and o != _prev_attack)
-	if fresh.is_empty():
-		fresh = opts.filter(func(o: String) -> bool: return o != last_attack)
-	if fresh.is_empty():
-		fresh = opts
-	var pick: String = fresh[randi() % fresh.size()] if force_attack == "" else force_attack
-	if _chain <= 0 and force_attack == "":
+		opts.append_array(["lluvia", "embestida", "lluvia", "embestida", "erupcion", "minas"])
+	if not high:
+		if phase >= 2:
+			opts.append_array(["grietas", "charcos", "zona"])
+			if not behind and dist > 5.0 and dist < 22.0:
+				opts.append_array(["cazador", "perseguidor"])
+			if dist > 7.0 and dist < 24.0:
+				opts.append("salto")
+		if phase >= 3:
+			opts.append_array(["rio", "anillo", "oleada"])
+	var can := func(o: String) -> bool:
+		if o == last_attack or left > float(LEAD.get(o, 1.35)) or o in VENOMS and not _venom_fits(o):
+			return false
+		return o != "salto" or _jump_spot() != Vector3.INF
+	var good: Array[String] = []
+	for o in opts:
+		if not o in good and can.call(o):
+			good.append(o)
+	if good.is_empty():
+		cooldown = 0.15
+		return false
+	var pick := _weigh(good, opts, dist)
+	if _chain <= 0:
 		# cuántos ataques encadena: 1 en la fase 1, hasta 2 en la 2 y hasta 3 en la Furia
 		_chain = [1, 1 + int(randf() < 0.65), 2 + int(randf() < 0.45)][phase - 1]
 		if _chain > 1:
 			combos += 1
+	elif last_attack != "":
+		var pair := last_attack + ">" + pick
+		pairs[pair] = int(pairs.get(pair, 0)) + 1
 	_begin(pick)
 	return true
+
+
+## Al estrenar fase enseña lo nuevo. En una cadena, lo que combina con lo anterior. Y siempre tira más
+## por lo que lleva tiempo sin usar.
+func _weigh(good: Array[String], opts: Array[String], dist: float) -> String:
+	for n in _show:
+		if n in good:
+			return n
+	var total := 0.0
+	var w := []
+	for o in good:
+		var k := float(opts.count(o))
+		k *= clampf((attacks_started - int(_used_at.get(o, -8))) / 4.0, 0.25, 4.0)
+		if _chain > 0 and FOLLOW.has(last_attack):
+			k *= 6.0 if o in FOLLOW[last_attack] else 0.3
+		if phase == 2 and o in CHASE or phase == 3 and o in VENOMS and dist > 7.0:
+			k *= 1.6
+		if dist < 7.0 and o in ["zarpazo", "cola"]:
+			k *= 1.0 + 0.5 * (phase - 1)   # con más ataques donde elegir, de cerca sigue pegando de cerca
+		total += k
+		w.append(total)
+	var r := randf() * total
+	for i in good.size():
+		if r <= w[i]:
+			return good[i]
+	return good[-1]
 
 
 func _begin(pick: String) -> void:
 	_prev_attack = last_attack
 	last_attack = pick
 	attacks_started += 1
+	_used_at[pick] = attacks_started
+	_show.erase(pick)
 	match pick:
+		"cazador":
+			state = State.CAZ_WIND
+			timer = caz_first
+			dash_count = 0
+			Sfx.play("guard_roar", 1.7, -2.0)
+		"perseguidor":
+			state = State.PERS_WIND
+			timer = pers_wind
+			Sfx.play("guard_hiss", 0.6, 2.0)
+		"salto":
+			state = State.SALTO_WIND
+			timer = salto_wind
+			Sfx.play("guard_roar", 1.25, -3.0)
+		"erupcion", "minas", "grietas", "charcos", "zona", "rio", "anillo", "oleada":
+			state = State.CAST
+			_cast = pick
+			timer = cast_wind
+			Sfx.play("guard_gurgle", 0.8 if pick in ["zona", "rio", "oleada"] else 1.2)
 		"zarpazo":
 			state = State.ZARPAZO_WIND
 			timer = _w(zar_wind)
@@ -958,6 +1373,9 @@ func _next() -> void:
 # ------------------------------------------------------------------ golpes
 
 func _hit_player(name: String, dmg: float, poison := false) -> void:
+	if anim_time - _last_hit < hit_gap:
+		return
+	_last_hit = anim_time
 	hits_by[name] = int(hits_by.get(name, 0)) + 1
 	player.take_damage(dmg, global_position)
 	player.add_shake(0.15)
@@ -1056,6 +1474,253 @@ func _bite_step(delta: float) -> void:
 		timer = 0.35
 
 
+# ------------------------------------------------------------------ persecución (fase 2)
+
+## Una embestida del Cazador: recta, sin corregir nada mientras corre.
+func _hunt(to_p: Vector3, dist: float) -> void:
+	burst_move = true
+	blocks_player = false
+	velocity.x = _dir.x * caz_speed
+	velocity.z = _dir.z * caz_speed
+	if Fx.instance and randf() < 0.4:
+		Fx.instance.burst(global_position + Vector3(0, 0.4, 0), VENOM_GLOW, 3, 4.0)
+	if not _hit and dist < caz_width and absf(to_p.y + 0.9 - 2.0) < 3.0:
+		_hit = true
+		_hit_player("cazador", _ph(caz_damage))
+	if caz_time - timer > 0.08 and _world_ahead():
+		_stop()
+		wall_hits += 1
+		used["cazador"] = int(used.get("cazador", 0)) + 1
+		_chain = 0
+		state = State.STUNNED
+		_rec_mult = stun_mult
+		timer = float(_ph(stun_time))
+		player.add_shake(0.3)
+		Sfx.play("stomp", 0.8, 2.0)
+	elif timer <= 0.0:
+		_stop()
+		if dash_count < int(_ph(caz_count)):
+			state = State.CAZ_WIND
+			timer = caz_wind
+			Sfx.play("guard_hiss", 1.4)
+		else:
+			_chain = 1          # acaba sin aliento: aquí se le puede castigar
+			_after("cazador", 1.6)
+
+
+func _arm_aim() -> Vector3:
+	var d := (player_target() - _mouth_origin()).normalized()
+	var fl := _fwd() * Vector2(d.x, d.z).length()
+	return Vector3(fl.x, d.y, fl.z).normalized()
+
+
+## El brazo gira hacia ti mientras avanza, a pers_turn grados por segundo y pers_limit en total. En
+## cuanto lo rebasas deja de girar.
+func _chase_step(delta: float) -> void:
+	var to := player_target() - _bite
+	if _steer > 0.0 and Vector3(to.x, 0, to.z).dot(_dir) > 0.0:
+		var turn := angle_difference(atan2(_dir.x, _dir.z), atan2(to.x, to.z))
+		turn = clampf(turn, -deg_to_rad(pers_turn) * delta, deg_to_rad(pers_turn) * delta)
+		_steer -= absf(turn)
+		_dir = _dir.rotated(Vector3.UP, turn)
+	var next := _bite + _dir * pers_speed * delta
+	_bite_d += pers_speed * delta
+	var wall := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(_bite, next, WeaponController.LAYER_WORLD))
+	_bite = next
+	if not _hit and _bite.distance_to(player_target()) < mord_radius:
+		_hit = true
+		_hit_player("perseguidor", _ph(pers_damage), true)
+	if _hit or not wall.is_empty() or _bite_d >= pers_range:
+		if Fx.instance:
+			Fx.instance.burst(_bite, VENOM_GLOW, 6, 5.0)
+		_back_from = _bite
+		state = State.PERS_BACK
+		timer = 0.4
+
+
+## Donde ibas a estar, si cabe él y no hay nada en medio. INF = ahora no puede saltar.
+func _jump_spot() -> Vector3:
+	var v := Vector3(player.velocity.x, 0, player.velocity.z) * salto_lead
+	var t := player.global_position + v.limit_length(8.0)
+	var r := arena_rect().grow(-2.0)
+	t = Vector3(clampf(t.x, r.position.x, r.end.x), venom.floor_y, clampf(t.z, r.position.y, r.end.y))
+	if own_map.is_valid():
+		t = NavigationServer3D.map_get_closest_point(own_map, t)
+		if absf(t.y - venom.floor_y) > 0.8:
+			return Vector3.INF
+		t.y = venom.floor_y
+	var d := t - global_position
+	d.y = 0.0
+	if d.length() < 3.0 or d.length() > 26.0:
+		return Vector3.INF
+	var space := get_world_3d().direct_space_state
+	for h: float in [1.6, 5.0, 7.8]:
+		var a := global_position + Vector3(0, h, 0)
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + d, WeaponController.LAYER_WORLD)).is_empty():
+			return Vector3.INF
+	return t
+
+
+func _jump() -> void:
+	_jump_to = _jump_spot()
+	if _jump_to == Vector3.INF:
+		_after("salto", 0.3)      # te has metido donde no llega: lo deja
+		used["salto"] = int(used["salto"]) - 1
+		return
+	_jump_from = global_position
+	state = State.SALTO_AIR
+	timer = salto_time
+	venom.landing(_jump_to, salto_time)
+	Sfx.play("guard_dash", 0.8, 1.0)
+
+
+func _fly() -> void:
+	burst_move = true
+	blocks_player = false
+	collision_mask = 0
+	velocity = Vector3.ZERO
+	var k := clampf(1.0 - timer / salto_time, 0.0, 1.0)
+	global_position = _jump_from.lerp(_jump_to, k) + Vector3(0, 4.0 * salto_height * k * (1.0 - k), 0)
+	if k < 1.0:
+		return
+	collision_mask = WeaponController.LAYER_WORLD | WeaponController.LAYER_PLAYER
+	global_position = _jump_to + Vector3(0, 0.05, 0)
+	venom.land()
+	_after("salto", 1.0)
+	if _phase_due:
+		_phase_due = false
+		_start_phase()
+
+
+# ------------------------------------------------------------------ venenos de la arena
+
+func _ground_at(p: Vector3) -> Vector3:
+	var g := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 2.0, 0), p + Vector3(0, -9.0, 0), WeaponController.LAYER_WORLD))
+	return Vector3.INF if g.is_empty() or (g["normal"] as Vector3).y < 0.8 else g["position"]
+
+
+## Punto al azar alrededor de `c` separado de los que ya hay. INF si no encuentra.
+func _spot_near(c: Vector3, r0: float, r1: float, gap: float, taken: Array) -> Vector3:
+	var area := arena_rect()
+	for i in 10:
+		var d := Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+		var q := c + d * randf_range(r0, r1)
+		if not area.has_point(Vector2(q.x, q.z)) or taken.any(func(o: Vector3) -> bool: return Vector2(o.x - q.x, o.z - q.z).length() < gap):
+			continue
+		if reach(c, d, c.distance_to(q)) < c.distance_to(q) - 0.1:
+			continue
+		q = _ground_at(q)
+		if q != Vector3.INF:
+			return q
+	return Vector3.INF
+
+
+## Suelta el veneno que estaba preparando. Lo que dejaría sin salida al jugador se retira al momento.
+func _release(kind: String) -> bool:
+	var p := player.global_position
+	var spots: Array = []
+	var hand := (_arm_v["end"] as Node3D).global_position + Vector3(0, 0.4, 0)
+	match kind:
+		"erupcion", "minas", "charcos":
+			var n: int = _ph({"erupcion": eru_count, "minas": mine_count, "charcos": pud_count}[kind])
+			for i in n:
+				var q := Vector3.INF
+				if kind == "erupcion":
+					q = _ground_at(p) if i == 0 else _spot_near(p, 3.0, 9.5, eru_radius * 2.0 + 1.5, spots)
+				elif kind == "minas":
+					q = _spot_near(p, mine_trigger + 2.0, 11.0, mine_blast * 2.0 + 0.6, spots)
+				else:
+					var lead := p + Vector3(player.velocity.x, 0, player.velocity.z).limit_length(20.0) * 0.4
+					q = _ground_at(lead) if i == 0 else _spot_near(p, 4.0, 12.0, pud_radius * 2.0 + 1.6, spots)
+				if q == Vector3.INF:
+					continue
+				var h: Dictionary
+				match kind:
+					"erupcion": h = venom.column(q, eru_fuse + i * 0.05)
+					"minas": h = venom.mine(hand, q, mine_life + i * 0.4)
+					"charcos": h = venom.puddle(hand, q, 0.95 + i * 0.08)
+				if h.is_empty():
+					break
+				if escape_ways(p) < min_ways:
+					venom.cancel(h)
+					continue
+				spots.append(q)
+			return not spots.is_empty()
+		"grietas":
+			var d0 := Vector3(p.x - global_position.x, 0, p.z - global_position.z).normalized()
+			var from := global_position + d0 * 1.6
+			var n: int = _ph(crack_count)
+			for i in n:
+				var d := d0.rotated(Vector3.UP, deg_to_rad((i - n / 2) * 34.0 + (0.0 if i == n / 2 else randf_range(-6.0, 6.0))))
+				var l := minf(reach(from, d, crack_length), crack_length)
+				if l > 4.0:
+					var h := venom.crack(from, d, l, crack_fuse, crack_hold)
+					if escape_ways(p) < min_ways - 1:
+						venom.cancel(h)
+			Sfx.play("stomp", 0.9)
+			return true
+		"zona":
+			venom.zone(p, zone_fuse, zone_time)
+			return true
+		"rio":
+			# de lado a lado y por donde estás
+			var area := arena_rect()
+			var along := randf() < 0.5
+			var off := randf_range(-1.6, 1.6)
+			var lean := randf_range(-6.0, 6.0)
+			var a: Vector3
+			var b: Vector3
+			if along:
+				var f := (p.x - area.position.x) / area.size.x
+				var z := clampf(p.z + off, area.position.y + 4.0, area.end.y - 4.0)
+				a = Vector3(area.position.x, 0, clampf(z + lean * f, area.position.y + 2.0, area.end.y - 2.0))
+				b = Vector3(area.end.x, 0, clampf(z - lean * (1.0 - f), area.position.y + 2.0, area.end.y - 2.0))
+			else:
+				var f := (p.z - area.position.y) / area.size.y
+				var x := clampf(p.x + off, area.position.x + 4.0, area.end.x - 4.0)
+				a = Vector3(clampf(x + lean * f, area.position.x + 2.0, area.end.x - 2.0), 0, area.position.y)
+				b = Vector3(clampf(x - lean * (1.0 - f), area.position.x + 2.0, area.end.x - 2.0), 0, area.end.y)
+			if randf() < 0.5:
+				var c := a
+				a = b
+				b = c
+			venom.river(a, b, river_fuse, river_hold)
+			return true
+		"anillo":
+			var best := -INF
+			var gap := Vector3.ZERO
+			var list := venom.threats()
+			for i in 12:
+				var d := Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 12.0)
+				var far := ring_radius + 3.5
+				var v := reach(p, d, far)
+				if v < far:
+					continue
+				var q := p + d * far
+				if list.any(func(t: Dictionary) -> bool: return GuardianHazards.inside(t, q)):
+					continue
+				var away := q.distance_to(global_position)
+				# mejor por donde ya estás mirando: la salida se ve sin girarse
+				v += minf(away, 10.0) * 0.5 + 6.0 * d.dot(-player.global_basis.z.rotated(Vector3.UP, player.yaw - player.rotation.y)) + randf() * 2.0
+				if v > best:
+					best = v
+					gap = d
+			if gap == Vector3.ZERO:
+				return false
+			venom.ring(p, gap, ring_fuse)
+			return true
+		"oleada":
+			var dir := Vector3(p.x - global_position.x, 0, p.z - global_position.z).normalized()
+			var side := dir.cross(Vector3.UP)
+			var from := global_position + dir * 2.0
+			var lengths := []
+			for i in GuardianHazards.WAVE_LANES:
+				lengths.append(reach(from + side * (i - 2) * wave_lane, dir, wave_reach) if absf(i - 2) < 1 or reach(from, side * signf(i - 2), absf(i - 2) * wave_lane) >= absf(i - 2) * wave_lane else 0.0)
+			venom.wave(from, dir, wave_fuse, [0, 1, 3, 4][randi() % 4], lengths)
+			return true
+	return false
+
+
 func _show_flat(mi: MeshInstance3D, dir: Vector3) -> void:
 	mi.visible = true
 	mi.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP), global_position + Vector3(0, 0.08, 0))
@@ -1082,18 +1747,31 @@ func _throw_ball(i: int) -> void:
 	t = g["position"]
 	var from := (_arm_v["end"] as Node3D).global_position + Vector3(0, 0.5, 0)
 	var v := (t - from) / llu_flight + Vector3(0, GRAVITY * 0.5 * llu_flight, 0)
-	var mi := MeshInstance3D.new()
-	mi.mesh = LowPoly.block(Vector3(0.7, 0.7, 0.7), 0.22, 0.9, 0.05, 3)
-	mi.material_override = _venom_ball_mat()
-	mi.top_level = true
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
+	var mi: MeshInstance3D = _spare_balls.pop_back() if not _spare_balls.is_empty() else null
+	if mi == null:
+		mi = _flat_mesh(LowPoly.block(Vector3(0.7, 0.7, 0.7), 0.22, 0.9, 0.05, 3))
+		mi.material_override = _venom_ball_mat()
+	mi.visible = true
 	mi.global_position = from
-	var mark := _flat_mesh(_disc(llu_radius))
-	mark.visible = true
+	var mark := _take_disc(llu_radius, _warn_material())
 	mark.global_position = t + Vector3(0, 0.07, 0)
 	_balls.append({"node": mi, "mark": mark, "p": from, "v": v})
 	Sfx.play("guard_spit", randf_range(0.9, 1.2), -3.0)
+
+
+## Las bolas, los avisos y los charcos se reutilizan: solo se crean los que falten.
+func _take_disc(r: float, mat: Material) -> MeshInstance3D:
+	var mi: MeshInstance3D = _spare_discs.pop_back() if not _spare_discs.is_empty() else _flat_mesh(null)
+	mi.mesh = _disc(r)
+	mi.material_override = mat
+	mi.transform = Transform3D.IDENTITY
+	mi.visible = true
+	return mi
+
+
+func _give(node: Node, to: Array[MeshInstance3D]) -> void:
+	(node as MeshInstance3D).visible = false
+	to.append(node as MeshInstance3D)
 
 
 static var _discs := {}
@@ -1114,12 +1792,7 @@ func _splash(at: Vector3, floor_ok: bool) -> void:
 		_hit_player("lluvia", llu_damage)
 	if not floor_ok or _pools.size() >= pool_max:
 		return
-	var mi := MeshInstance3D.new()
-	mi.mesh = _disc(pool_radius)
-	mi.material_override = _venom_pool_mat()
-	mi.top_level = true
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
+	var mi := _take_disc(pool_radius, _venom_pool_mat())
 	mi.global_position = at + Vector3(0, 0.04 + 0.004 * _pools.size(), 0)
 	mi.rotation.y = randf() * TAU
 	_pools.append({"node": mi, "p": at, "t": float(_ph(pool_time)), "max": float(_ph(pool_time))})
@@ -1139,10 +1812,10 @@ func _tick_venom(delta: float) -> void:
 		if not hit.is_empty() or np.y < -200.0:
 			if not hit.is_empty():
 				_splash(hit["position"], (hit["normal"] as Vector3).y > 0.7)
-			(b["node"] as Node).queue_free()
-			(b["mark"] as Node).queue_free()
+			_give(b["node"], _spare_balls)
+			_give(b["mark"], _spare_discs)
 			_balls.erase(b)
-	var on_pool := false
+	var on_pool := venom.tick(delta)
 	var pp := player.global_position
 	for q: Dictionary in _pools.duplicate():
 		q["t"] = float(q["t"]) - delta
@@ -1152,7 +1825,7 @@ func _tick_venom(delta: float) -> void:
 		if k > 0.6 and Vector2(pp.x - c.x, pp.z - c.z).length() < pool_radius and absf(pp.y - c.y) < 0.5:
 			on_pool = true
 		if float(q["t"]) <= 0.0:
-			(q["node"] as Node).queue_free()
+			_give(q["node"], _spare_discs)
 			_pools.erase(q)
 	# Estar en varios charcos a la vez no suma: el daño es siempre el mismo.
 	if on_pool or poison_left > 0.0:
@@ -1178,6 +1851,8 @@ func _start_phase() -> void:
 	_flinch_dmg = 0.0
 	state = State.PHASE
 	timer = float(phase_time[phase - 2])
+	_show.assign(UNLOCKS[phase])
+	_show.shuffle()
 	if phase == 3:
 		phase_flash = 3.5
 	_stop()
@@ -1205,10 +1880,11 @@ func _on_death() -> void:
 	for mi: MeshInstance3D in [_fan, _ring, _line]:
 		mi.visible = false
 	for b: Dictionary in _balls:
-		(b["node"] as Node).queue_free()
-		(b["mark"] as Node).queue_free()
+		_give(b["node"], _spare_balls)
+		_give(b["mark"], _spare_discs)
 	for q: Dictionary in _pools:
-		(q["node"] as Node).queue_free()
+		_give(q["node"], _spare_discs)
+	venom.clear()
 	_balls.clear()
 	_pools.clear()
 	poison_left = 0.0
@@ -1268,7 +1944,31 @@ func _pose(f: float) -> void:
 	match state:
 		State.INTRO:
 			var t := intro_time - timer
-			if t < 1.4 and not skip_intro:
+			if intro:
+				match intro.pose:
+					"quieto":
+						crouch = 0.2
+					"amenaza":
+						hv = Vector3(1.25, 2.35, -0.35)
+						lv = Vector3(0.0, 0.9, -0.9)
+						hs = Vector3(-1.25, 1.3, -0.5)
+						jv = 1.0
+						js = 0.9
+						jaw = 1.0
+						head.x = -0.45
+						lean = -0.25
+						twist = -0.25
+					"combate":
+						crouch = 0.45
+						lean = 0.35
+						hv = Vector3(1.05, 0.7, -0.75)
+						hs = Vector3(-0.95, 1.15, -0.85)
+						js = 0.6
+						jaw = 0.35
+			elif _quick:
+				crouch = 0.4
+				lean = 0.3
+			elif t < 1.4 and not skip_intro:
 				crouch = 1.0
 				lean = 0.5
 				head.x = 0.5
@@ -1327,7 +2027,7 @@ func _pose(f: float) -> void:
 			hv = Vector3(1.3, 0.9, -0.2)
 			hs = Vector3(-1.3, 1.0, -0.2)
 			f = minf(f * 2.0, 1.0)
-		State.EMB_WIND:
+		State.EMB_WIND, State.CAZ_WIND:
 			crouch = 0.95
 			lean = 0.75
 			head.x = -0.5
@@ -1335,7 +2035,7 @@ func _pose(f: float) -> void:
 			hv = Vector3(1.05, 0.3, 0.55)
 			hs = Vector3(-1.0, 0.4, 0.5)
 			lv = Vector3(0.2, -0.2, -1)
-		State.EMB_DASH:
+		State.EMB_DASH, State.CAZ_DASH:
 			crouch = 0.5
 			lean = 0.95
 			head.x = -0.75
@@ -1355,18 +2055,67 @@ func _pose(f: float) -> void:
 			lv = Vector3(0, -0.6, -1)
 			ls = Vector3(0, -0.6, -1)
 			ht = Vector3(0.6, 0.1, 1.5)
-		State.MORD_WIND:
+		State.MORD_WIND, State.PERS_WIND:
 			hs = Vector3(-0.95, 1.55, 0.35)
 			bs = Vector3(-0.6, 0.4, 0.4)
 			js = 0.95
 			twist = 0.45
 			crouch = 0.35
 			hv = Vector3(1.05, 0.5, -0.2)
-		State.MORD_OUT, State.MORD_BACK:
+		State.MORD_OUT, State.MORD_BACK, State.PERS_OUT, State.PERS_BACK:
 			twist = -0.35
 			lean = 0.35
-			js = 1.0 if state == State.MORD_OUT else 0.05
+			js = 1.0 if state in [State.MORD_OUT, State.PERS_OUT] else 0.05
 			bs = Vector3(0, sin(anim_time * 25.0) * 0.12, 0)
+		State.SALTO_WIND:
+			crouch = 1.15
+			lean = 0.6
+			head.x = -0.5
+			jaw = 0.5
+			hv = Vector3(1.15, 0.2, 0.6)
+			hs = Vector3(-1.05, 0.3, 0.6)
+			ht = Vector3(0, 0.1, 1.5)
+		State.SALTO_AIR:
+			# sube abierto y cae con el brazo de veneno por delante
+			var fall := clampf(1.0 - timer / salto_time, 0.0, 1.0)
+			crouch = 0.9
+			lean = lerpf(-0.2, 0.7, fall)
+			head.x = -0.4
+			jaw = 1.0
+			hv = Vector3(1.2, 2.0, 0.2).lerp(Vector3(0.5, 0.2, -1.2), smoothstep(0.55, 1.0, fall))
+			hs = Vector3(-1.3, 1.6, 0.2)
+			lv = Vector3(0, -0.6, -1)
+			jv = 1.0
+			ht = Vector3(0, 0.9, 1.9)
+		State.CAST:
+			jv = 1.0
+			jaw = 0.7
+			if _cast in ["minas", "charcos"]:
+				# las lanza: brazo arriba
+				hv = Vector3(0.75, 2.35, -0.35)
+				bv = Vector3(0.7, -0.1, 0.1)
+				lv = Vector3(-0.05, 1.3, -0.8)
+				lean = -0.2
+				crouch = 0.35
+			elif _cast in ["zona", "anillo"]:
+				# las invoca: los dos brazos abiertos
+				hv = Vector3(1.4, 1.7 + sin(anim_time * 24.0) * 0.04, -0.3)
+				hs = Vector3(-1.35, 1.7 + sin(anim_time * 21.0) * 0.04, -0.3)
+				lv = Vector3(0.3, 0.7, -1)
+				ls = Vector3(-0.3, 0.7, -1)
+				js = 0.9
+				head.x = -0.5
+				lean = -0.15
+			else:
+				# clava las fauces de veneno en el suelo
+				hv = Vector3(0.7, 0.18, -1.15)
+				bv = Vector3(0.6, 0.5, -0.1)
+				lv = Vector3(-0.1, -1.0, -0.5)
+				hs = Vector3(-1.0, 1.2, 0.2)
+				lean = 0.6
+				crouch = 0.8
+				if timer > cast_wind * 0.55:
+					hv = Vector3(1.2, 2.1, 0.0)
 		State.RECOVER:
 			if phase == 3 and _chain <= 0:
 				crouch = 0.6
@@ -1430,7 +2179,7 @@ func _pose(f: float) -> void:
 		_cloth[i].rotation.x = lerpf(_cloth[i].rotation.x, lean + (0.55 * crouch + 0.35 * absf(step) if front else -0.25 * k) + sin(anim_time * 3.0 + i) * 0.05, f)
 	visual.rotation.y = _spin
 	# Brazos y cola
-	if state == State.MORD_OUT or state == State.MORD_BACK:
+	if state in [State.MORD_OUT, State.MORD_BACK, State.PERS_OUT, State.PERS_BACK]:
 		_arm_s["hand"] = visual.to_local(_bite)
 		ls = visual.global_transform.basis.inverse() * _dir
 	else:
