@@ -63,10 +63,13 @@ func _run() -> void:
 	Progression.reward_granted.connect(func(title: String, subject: String, lines: PackedStringArray) -> void:
 		granted.append([title, subject, lines]))
 	test_config()
-	await test_boss("samurai", "nivel5", "samurai", "katana")
+	RoninCarmesi.default_skip_intro = true
+	Grandullon.default_skip_intro = true
+	await test_samurai()
+	await test_boss("ronin", "nivel5", "ronin", "katana")
+	await test_boss("grandullon", "nivel3", "grandullon", "minigun")
 	await test_boss("guardian", "mexico3", "guardian", "brazales")
 	test_old_save()
-	test_pending_boss()
 	await test_secrets()
 	await test_reopen()
 	await _close()
@@ -96,7 +99,7 @@ func test_config() -> void:
 		"Configuración: %d secretos en los 9 niveles, sin repetir y sin dar estadísticas ni habilidades" % ids.size(), str(bad))
 	for id: String in RewardConfig.bosses:
 		var w: String = RewardConfig.bosses[id].get("weapon", "")
-		check(WeaponRegistry.ALL.has(w) and Settings.DEFAULTS.has(id + "_defeated") and id + "_defeated" in Progression.CAMPAIGN_KEYS,
+		check((WeaponRegistry.ALL.has(w) or id == "samurai") and Settings.DEFAULTS.has(id + "_defeated") and id + "_defeated" in Progression.CAMPAIGN_KEYS,
 			"Configuración: %s tiene su arma exclusiva (%s) y dónde guardar su derrota" % [id, w])
 
 
@@ -154,22 +157,33 @@ func test_old_save() -> void:
 	var data: Dictionary = Settings.values["progression"]
 	data.erase("items")
 	data["rewards"].erase("jefe/samurai")
+	Settings.values["ronin_defeated"] = false
+	Settings.values["boss_fights"] = {}
 	Settings.save_settings()
+	# como lo dejaba la v0.38: sin las claves nuevas
+	var cfg := ConfigFile.new()
+	cfg.load(Settings.SAVE_PATH)
+	cfg.erase_section_key("values", "ronin_defeated")
+	cfg.erase_section_key("values", "kept_weapons")
+	cfg.save(Settings.SAVE_PATH)
 	Settings.load_settings()
 	check(Progression.weapon_unlocked("katana") and Progression.boss_defeated("samurai") and Progression.list("items").is_empty(),
-		"Guardado antiguo: conserva el jefe vencido y su arma")
+		"Guardado antiguo: quien ganó la Katana con el Samurái la conserva")
+	check(not Progression.boss_defeated("ronin"), "Guardado antiguo: el Ronin sigue sin vencer")
+	granted.clear()
+	MainScript.level_kind = "nivel5"
+	check(not Progression.defeat_boss("ronin") and Progression.boss_defeated("ronin") and granted.is_empty(), "Guardado antiguo: al vencer al Ronin no se anuncia una Katana que ya tenía")
 
 
-func test_pending_boss() -> void:
-	check(not WeaponRegistry.locked("minigun") and not Progression.collection()["bosses"].has("grandullon"),
-		"Grandullón: preparado, sin bloquear la Minigun mientras no exista")
-	RewardConfig.bosses["grandullon"].erase("pending")
-	var locked := WeaponRegistry.locked("minigun")
-	MainScript.level_kind = "nivel3"
-	var won := Progression.defeat_boss("grandullon")
-	check(locked and won and not WeaponRegistry.locked("minigun") and not Progression.defeat_boss("grandullon"),
-		"Grandullón: al activarlo, vencerlo da la Minigun una sola vez")
-	RewardConfig.bosses["grandullon"]["pending"] = true
+## El Samurái ya no da nada: ni arma, ni Maná, ni aviso. Solo consta como vencido.
+func test_samurai() -> void:
+	await _open("nivel5")
+	granted.clear()
+	var mana := Progression.mana()
+	var e := await _kill("samurai")
+	await _frames(60)
+	check(not e.alive and Progression.boss_defeated("samurai") and WeaponRegistry.locked("katana") and granted.is_empty() and Progression.mana() == mana and main.mana_drops.orbs.pending() == 0,
+		"samurai: vencerlo consta en la partida y no da nada")
 
 
 func test_secrets() -> void:
@@ -215,8 +229,8 @@ func test_reopen() -> void:
 	check(var_to_str(Progression.collection()) == was and Progression.mana() == mana and mana > 0, "Guardado: colección, armas y Maná vuelven iguales al reabrir")
 	var c := Progression.collection()
 	check(c["secrets"].size() == 18 and not false in c["secrets"].values() and not false in c["collectibles"].values()
-		and c["bosses"] == {"samurai": true, "guardian": true} and c["weapons"].size() == 9, "Colección: jefes, armas, coleccionables y secretos listos para la fase 7")
+		and c["bosses"] == {"samurai": true, "ronin": true, "guardian": true, "grandullon": true} and c["weapons"].size() == 9, "Colección: jefes, armas, coleccionables y secretos listos para la fase 7")
 	Settings.reset_config()
 	check(Progression.boss_defeated("samurai") and Progression.has("secrets", "nivel1_almacen"), "Restablecer la configuración conserva las recompensas")
 	Progression.new_game()
-	check(not true in Progression.collection()["secrets"].values() and WeaponRegistry.locked("katana") and Progression.mana() == 0, "Partida nueva: todo vuelve a poder ganarse")
+	check(not true in Progression.collection()["secrets"].values() and WeaponRegistry.locked("katana") and WeaponRegistry.locked("minigun") and Progression.mana() == 0, "Partida nueva: todo vuelve a poder ganarse")

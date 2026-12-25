@@ -18,8 +18,8 @@ const ALL := {
 }
 
 const MAX_EQUIPPED := 4
-## Armas bloqueadas en la campaña hasta vencer a un jefe: la Katana infernal (Samurái infernal,
-## Japón 3) y los Brazales Serpiente (Guardián Serpentino, México 3). Las reparte RewardConfig.bosses.
+## Armas bloqueadas en la campaña hasta vencer a un jefe: la Minigun doble (Grandullón,
+## nivel 3), la Katana infernal (Ronin carmesí, Japón 3) y los Brazales Serpiente (Guardián, México 3). Las reparte RewardConfig.bosses.
 ## En los niveles de pruebas (sala de pruebas, Fundición, zonas de bestias y del jefe) se puede
 ## usar siempre, pero eso no las desbloquea en la campaña.
 
@@ -43,7 +43,7 @@ static func guardian_defeated() -> bool:
 ## Bloqueada en la campaña (todavía no se ha vencido a su jefe).
 static func locked(id: String) -> bool:
 	var boss := RewardConfig.boss_of_weapon(id)
-	return boss != "" and not Progression.boss_defeated(boss)
+	return boss != "" and not Progression.boss_defeated(boss) and not id in _settings().get_value("kept_weapons")
 
 
 ## ¿Estamos en un nivel de campaña? (las reglas de bloqueo solo se aplican ahí)
@@ -93,7 +93,7 @@ static func create_equipped() -> Array[Weapon]:
 		if id in eq and not id in fav and usable_here(id):
 			out.append(create(id))
 			taken.append(id)
-	# Un arma equipada pero bloqueada aquí (la Katana antes de vencer al Samurái) se
+	# Un arma equipada pero bloqueada aquí (la Katana antes de vencer al Ronin) se
 	# sustituye por otra del arsenal para seguir llevando las mismas armas.
 	var want := mini(eq.size(), MAX_EQUIPPED)
 	for id in ALL.keys():

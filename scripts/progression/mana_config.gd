@@ -15,8 +15,10 @@ const ENEMIES := {
 	"juggernaut": 40,
 }
 const BOSSES := {
-	"samurai": 150,
+	"samurai": 0,          # lo da el Ronin, que viene justo detrás
+	"ronin": 250,
 	"guardian": 200,
+	"grandullon": 175,
 }
 
 ## Objetos del escenario que contienen Maná, por tipo.

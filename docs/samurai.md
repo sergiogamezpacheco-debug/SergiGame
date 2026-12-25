@@ -35,13 +35,13 @@ No repite habilidad dos veces seguidas; las más fuertes tienen tiempo de espera
 
 - Presentación (4,4 s): está arrodillado en el estrado, se levanta, alza la katana y ruge. Aparece la barra de vida del jefe arriba, con la marca del 40 %.
 - Muerte (3,8 s): cae de rodillas, clava la katana y estalla en llamas.
-- **Recompensa:** al vencerlo en la campaña se desbloquea para siempre la Katana infernal con su habilidad especial, el **Tajo infernal**. Se guarda en la partida. No da ninguna otra arma.
+- **Recompensa:** ninguna desde la v0.39.0. La Katana infernal la da el Ronin carmesí, que viene detrás (`docs/progresion-recompensas.md`).
 - **Tajo infernal** (botón especial con la Katana): lanza hacia delante una media luna de fuego que atraviesa a los enemigos (90 de daño, 28 m de alcance, 8 s de recarga). Es daño de área, así que el Ninja no puede desviarlo.
 
 ## Dónde está
 
 - **Nivel 5**, sala del trono: el combate empieza al entrar. Al caer aparece el verdadero jefe final (`docs/ronin-carmesi.md`, v0.37.0).
-- **Zona de pruebas · Samurái** (menú JUGAR): la misma sala del trono, directa contra el jefe. La Katana está disponible, pero vencerlo aquí no la desbloquea en la campaña.
+- **Zona de pruebas · Samurái** (menú JUGAR): la misma sala del trono, directa contra el jefe. La Katana está disponible.
 
 ## Pruebas
 

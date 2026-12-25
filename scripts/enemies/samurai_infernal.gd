@@ -129,7 +129,6 @@ var skip_intro := false
 var force_attack := ""
 var last_attack := ""
 var phase_flash := 0.0                 # el HUD muestra "REY DE LAS LLAMAS" mientras > 0
-var unlocked_katana := false
 var vanished := false
 # Contadores (pruebas)
 var used := {}
@@ -1416,8 +1415,8 @@ func _on_death() -> void:
 			(a["node"] as Node).queue_free()
 	_attackers.clear()
 	Sfx.play("samurai_roar", 0.5, 4.0)
-	# Recompensa: solo al vencerlo en la campaña (no en la zona de pruebas).
-	unlocked_katana = Progression.defeat_boss("samurai")
+	# Solo consta al vencerlo en la campaña. No da nada: la Katana la da el Ronin carmesí.
+	Progression.defeat_boss("samurai")
 	if awaits_rival:
 		fallen = self
 		death_time = 10.0

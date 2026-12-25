@@ -46,13 +46,13 @@ Con un jugador automático que tarda 0,27 s en reaccionar y solo mira lo que ya 
 
 ## Qué cambia en lo que ya existía
 
-- `samurai_infernal.gd`: solo si el nivel activa `awaits_rival`, al morir espera de rodillas en vez de estallar. El desbloqueo de la Katana ocurre antes y no cambia.
+- `samurai_infernal.gd`: solo si el nivel activa `awaits_rival`, al morir espera de rodillas en vez de estallar. No da recompensa: la Katana y 250 de Maná los da el Ronin (v0.39.0).
 - `level_fortaleza.gd`: una oleada más en el combate final y la zona de pruebas "ronin". La zona "samurai" sigue igual.
 - `campaign.gd`: opción `retry_wave`. `combat_overlay.gd`: barra del jefe. `main_menu.gd`: fila en JUGAR.
-- No da recompensa ni Maná propios.
+- Al vencerlo en la campaña da la Katana infernal y 250 de Maná (v0.39.0).
 
 ## Pruebas
 
 `godot --headless --fixed-fps 60 --path . res://tests/ronin_test.tscn` (`ONLY=modelo,ataques,espectros,rio,fases,ia,muerte,cinematica,campana,arena,armas`, `REACT=` segundos de reacción, `WEAPON=` armas). Capturas: `tests/capture_ronin.tscn` (modelo) y `tests/capture_ronin_fight.tscn` (combate).
 
-**Pendiente de Sergio:** nombre definitivo, dificultad y FPS en su móvil, y si quiere una recompensa.
+**Pendiente de Sergio:** nombre definitivo, dificultad y FPS en su móvil.

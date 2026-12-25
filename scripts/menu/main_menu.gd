@@ -17,10 +17,10 @@ const LEVELS := [
 	{"id": "mexico3", "name": "9 · MÉXICO 3 · EL TEMPLO DE LA SERPIENTE", "text": "Complejo ceremonial azteca: la gran plaza, pirámides unidas por puentes, el pozo de la serpiente y las cámaras que bajan hasta el corazón del templo. Al fondo espera el Guardián Serpentino."},
 	{"id": "foundry", "name": "ENTRENAMIENTO · CENIZA-4", "text": "Mapa de entrenamiento: muelle de aprendizaje y nave de colada con oleadas sin fin."},
 	{"id": "bestias", "name": "ZONA DE PRUEBAS · BESTIAS", "text": "Enfréntate al Loupoli, al Depredador óseo, al Juggernaut y al Ninja infernal: primero por separado y luego juntos."},
-	{"id": "samurai", "name": "ZONA DE PRUEBAS · SAMURÁI", "text": "La sala del trono de Japón 3: combate directo contra el Samurái infernal. Vencerlo aquí no desbloquea la Katana en la campaña."},
-	{"id": "ronin", "name": "ZONA DE PRUEBAS · RONIN CARMESÍ", "text": "El verdadero jefe final de Japón: remata al Samurái, que ya está en las últimas, y enfréntate a quien viene detrás. Aquí no da recompensas."},
+	{"id": "samurai", "name": "ZONA DE PRUEBAS · SAMURÁI", "text": "La sala del trono de Japón 3: combate directo contra el Samurái infernal."},
+	{"id": "ronin", "name": "ZONA DE PRUEBAS · RONIN CARMESÍ", "text": "El verdadero jefe final de Japón: remata al Samurái, que ya está en las últimas, y enfréntate a quien viene detrás. Vencerlo aquí no desbloquea la Katana en la campaña."},
 	{"id": "guardian", "name": "ZONA DE PRUEBAS · GUARDIÁN SERPENTINO", "text": "La caverna del Templo de la Serpiente: combate directo contra el Guardián Serpentino. Aquí ya puedes usar los Brazales Serpiente si los equipas."},
-	{"id": "grandullon", "name": "ZONA DE PRUEBAS · GRANDULLÓN", "text": "La nave de montaje de la fábrica de guerra: combate directo contra el Grandullón. Aquí no da recompensas."},
+	{"id": "grandullon", "name": "ZONA DE PRUEBAS · GRANDULLÓN", "text": "La nave de montaje de la fábrica de guerra: combate directo contra el Grandullón. Vencerlo aquí no desbloquea la Minigun en la campaña."},
 	{"id": "test", "name": "SALA DE PRUEBAS", "text": "Sala sencilla para practicar. Los cinco enemigos aparecen primero de uno en uno y luego juntos."},
 ]
 const POSE_NAMES := {"idle": "Reposo", "run": "Carrera", "jump": "Salto", "fall": "Caída", "slide": "Deslizar", "wallrun": "Pared"}
@@ -648,7 +648,11 @@ func _refresh_arsenal() -> void:
 		return
 	_detail.add_child(_dim(("Arma de fuego" if w.category == "fuego" else "Cuerpo a cuerpo") + "  ·  " + w.description))
 	if WeaponRegistry.locked(w.id):
-		var how := "vence al Samurái infernal en Japón 3 para usarla en la campaña, junto a su habilidad especial (Tajo infernal)." if w.id == "katana" else "vence al Guardián Serpentino en México 3 para usarla en la campaña."
+		var how: String = {
+			"katana": "vence al Ronin carmesí, tras el Samurái, en Japón 3 para usarla en la campaña, junto a su habilidad especial (Tajo infernal).",
+			"minigun": "vence al Grandullón al final de la Fábrica de Guerra para usarla en la campaña.",
+			"brazales": "vence al Guardián Serpentino en México 3 para usarla en la campaña.",
+		}.get(w.id, "vence a su jefe para usarla en la campaña.")
 		var lk := _dim("BLOQUEADA: " + how + " En los niveles de pruebas ya puedes usarla.", 0.03)
 		lk.name = "locked_note"
 		lk.modulate = Color(1, 0.4, 0.3)

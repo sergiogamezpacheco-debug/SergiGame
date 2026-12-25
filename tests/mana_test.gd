@@ -70,7 +70,7 @@ func _run() -> void:
 
 func test_enemies() -> void:
 	var known := true
-	for kind in ["condenado", "desgarrador", "calavera", "verdugo", "ejecutor", "loupoli", "depredador", "juggernaut", "ninja", "samurai", "guardian"]:
+	for kind in ["condenado", "desgarrador", "calavera", "verdugo", "ejecutor", "loupoli", "depredador", "juggernaut", "ninja", "guardian", "grandullon", "ronin"]:
 		known = known and ManaConfig.enemy(kind) > 0
 	check(known, "Todos los enemigos y jefes tienen su cantidad configurada")
 	for kind in ["condenado", "verdugo"]:

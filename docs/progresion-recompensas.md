@@ -8,18 +8,23 @@ coleccionables son provisionales.
 - La primera victoria en la campaña registra la derrota, desbloquea el arma exclusiva y entrega las recompensas
   secundarias (`reward`: Maná, coleccionables, objetos especiales, modificaciones visuales). Va todo en una escritura inmediata.
 - Los jefes llaman a `Progression.defeat_boss(id)` al morir. Las zonas de pruebas no dan nada.
-- El Maná que suelta un jefe al morir es el de la fase 2 y no ha cambiado.
+- El Maná que suelta un jefe al morir está en `ManaConfig.BOSSES`, aparte de la recompensa única.
 
-| Jefe | Arma | Estado |
+Reparto decidido por Sergio el 2026-12-25 (v0.39.0):
+
+| Jefe | Arma | Maná al vencerlo |
 | --- | --- | --- |
-| Samurái Infernal | Katana infernal | Funciona |
-| Guardián Serpentino | Brazales Serpiente | Funciona |
-| Grandullón | Minigun doble | Preparado (`pending`): el jefe está al final del nivel 3 (v0.36.0), pero la Minigun sigue disponible hasta que Sergio decida |
+| Grandullón | Minigun doble | 175 |
+| Samurái Infernal | nada | nada |
+| Ronin carmesí | Katana infernal | 250 |
+| Guardián Serpentino | Brazales Serpiente | 200 |
+
+- Vencer al Samurái sigue contando en la partida: abre mejoras del árbol.
+- La Minigun y la Katana están bloqueadas en la campaña hasta vencer a su jefe, y libres en las zonas de pruebas.
+- Partidas anteriores a la v0.39.0: quien ganó la Katana con el Samurái la conserva (`kept_weapons`). La Minigun sí se
+  bloquea si aún no se ha vencido al Grandullón.
 
 Ningún jefe tiene todavía recompensas secundarias.
-
-**Activar el Grandullón:** quitar `pending` y llamar a `Progression.defeat_boss("grandullon")` cuando muera. Desde ese
-momento la Minigun queda bloqueada en la campaña hasta vencerlo, también en partidas ya empezadas.
 
 ## Secretos
 

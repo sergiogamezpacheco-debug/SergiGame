@@ -22,7 +22,7 @@ signal game_reset
 const SAVE_DELAY := 2.0
 const FOUND := ["rewards", "collectibles", "items", "secrets", "visuals"]
 ## Progreso que guarda Settings y que también se borra al empezar una partida nueva.
-const CAMPAIGN_KEYS := ["campaign_progress", "samurai_defeated", "guardian_defeated", "grandullon_defeated", "boss_fights", "last_level",
+const CAMPAIGN_KEYS := ["campaign_progress", "samurai_defeated", "guardian_defeated", "grandullon_defeated", "ronin_defeated", "kept_weapons", "boss_fights", "last_level",
 	"best_wave_foundry", "best_wave_test", "best_wave_bestias"]
 
 ## Parte del Maná que se recupera al reiniciar (UpgradeConfig.REFUND_SHARE; las pruebas la cambian).
@@ -572,17 +572,18 @@ func defeat_boss(boss: String) -> bool:
 		return false
 	var def: Dictionary = RewardConfig.bosses[boss]
 	var reward: Dictionary = def.get("reward", {})
-	var first := not boss_defeated(boss)
+	var weapon: String = def.get("weapon", "")
+	var new_weapon := weapon != "" and not weapon_unlocked(weapon)
 	Settings.set_value(boss + "_defeated", true)
 	# La marca es aparte de la derrota: quien lo venció antes de existir estas recompensas las gana al repetirlo.
 	var claimed := claim_reward("jefe/" + boss, reward)
 	Settings.save_settings()
 	var lines := RewardConfig.describe(reward) if claimed else PackedStringArray()
-	if first and def.get("weapon", "") != "":
-		lines.insert(0, "Arma desbloqueada: %s" % WeaponRegistry.create(def["weapon"]).display_name)
+	if new_weapon:
+		lines.insert(0, "Arma desbloqueada: %s" % WeaponRegistry.create(weapon).display_name)
 	if not lines.is_empty():
 		reward_granted.emit("JEFE DERROTADO", def["name"], lines)
-	return first
+	return new_weapon
 
 
 func _capital(text: String) -> String:

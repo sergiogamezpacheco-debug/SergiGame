@@ -715,7 +715,7 @@ func test_campaign() -> void:
 	await _sec(1.0)
 	SamuraiInfernal.current.apply_area_damage(99999.0, SamuraiInfernal.current.global_position)
 	await _samurai_dies()
-	check(bool(st.get_value("samurai_defeated")) and not WeaponRegistry.locked("katana"), "Nivel 5: vencer al Samurái sigue desbloqueando la Katana")
+	check(bool(st.get_value("samurai_defeated")) and WeaponRegistry.locked("katana"), "Nivel 5: vencer al Samurái no da la Katana")
 	var e: RoninCarmesi = null
 	await _until(func() -> bool: return RoninCarmesi.current != null and RoninCarmesi.current.intro != null)
 	e = RoninCarmesi.current
@@ -728,9 +728,10 @@ func test_campaign() -> void:
 		await _until(func() -> bool: return not e.invulnerable())
 		e.apply_area_damage(99999.0, e.global_position)
 	await _sec(1.0)
-	check(not e.alive and RoninCarmesi.defeated() and main.level.gate_open and Progression.mana() == mana, "Nivel 5: al vencerlo se abre la salida y no da ninguna recompensa inventada")
+	check(not e.alive and RoninCarmesi.defeated() and main.level.gate_open and not WeaponRegistry.locked("katana"), "Nivel 5: al vencerlo se abre la salida y da la Katana")
 	# Repetir el nivel: la entrada se ve en el sitio, sin quitarte la cámara.
 	await _sec(5.0)
+	check(Progression.mana() == mana + ManaConfig.enemy("ronin"), "Nivel 5: y suelta su Maná (%d)" % ManaConfig.enemy("ronin"), str(Progression.mana() - mana))
 	main.restart_level()
 	await _frames(10)
 	player.global_position = Vector3(122, 12.1, 0)
@@ -750,6 +751,7 @@ func test_campaign() -> void:
 	SamuraiInfernal.default_skip_intro = false
 	st.values["boss_fights"] = {}
 	st.values["samurai_defeated"] = false
+	st.values["ronin_defeated"] = false
 
 
 # ------------------------------------------------------------------ combate completo en su sala

@@ -680,11 +680,9 @@ func _record_start() -> void:
 	Settings.save_settings()
 
 
-## Solo al quedarse sin vida. No entrega nada: su recompensa sigue pendiente (RewardConfig).
+## Solo al quedarse sin vida y en la campaña: desbloquea la Minigun doble (RewardConfig).
 func _record_defeat() -> void:
-	if WeaponRegistry.in_campaign():
-		Settings.set_value("grandullon_defeated", true)
-		Settings.save_settings()
+	Progression.defeat_boss("grandullon")
 
 
 func _to_stalk() -> void:
