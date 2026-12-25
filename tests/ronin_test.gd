@@ -774,10 +774,14 @@ func test_arena() -> void:
 	var held := 0.0
 	var last := Vector3.ZERO
 	var secs := 0.0
+	# Reloj real entre paso y paso: TIME_PHYSICS_PROCESS da el pico del último segundo real (con --fixed-fps,
+	# el de cargar el nivel), no lo que cuesta la pelea.
 	var cost: Array[float] = []
+	var clock := Time.get_ticks_usec()
 	for i in 60 * 120:
 		await get_tree().physics_frame
-		cost.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+		cost.append((Time.get_ticks_usec() - clock) / 1000.0)
+		clock = Time.get_ticks_usec()
 		secs += 1.0 / 60.0
 		player.health = player.health_max
 		_dodge(e)
@@ -795,8 +799,8 @@ func test_arena() -> void:
 		last = p
 	player.move_input = Vector2.ZERO
 	cost.sort()
-	print("  física por paso con la pelea en marcha: mediana %.2f ms, peor 1 %% %.2f ms" % [cost[cost.size() / 2], cost[int(cost.size() * 0.99)]])
-	check(cost[cost.size() / 2] < 16.0, "Rendimiento: la física de la pelea cabe de sobra en un paso (%.1f ms de mediana)" % cost[cost.size() / 2])
+	print("  tiempo por paso con la pelea en marcha: mediana %.2f ms, peor 1 %% %.2f ms" % [cost[cost.size() / 2], cost[int(cost.size() * 0.99)]])
+	check(cost[cost.size() / 2] < 16.0, "Rendimiento: la pelea cabe de sobra en un paso (%.1f ms de mediana)" % cost[cost.size() / 2])
 	check(e.phase == 3 and e.used.size() == 8, "Combate en la sala: tres fases y los ocho ataques en 120 s", str(e.used))
 	check(out == "" and worst < 1.5 and e.relocations == 0, "Combate en la sala: no se sale ni se atasca", "%s %.1f %d" % [out, worst, e.relocations])
 	check(e.find_children("*", "", true, false).size() <= nodes + 2, "Combate en la sala: no crea nodos mientras lucha (%d)" % nodes, str(e.find_children("*", "", true, false).size()))
