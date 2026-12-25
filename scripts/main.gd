@@ -123,7 +123,7 @@ static var auto_start_combat := true
 ## o un nivel de campaña: "nivel1" Despertar, "nivel2" Fundición, "nivel3" La fábrica de guerra,
 ## "nivel4" El camino de los mil ninjas, "japon2" La capital caída, "nivel5" El templo
 ## del Samurái, "nivel6" La jungla maldita, "nivel7" La ciudadela de obsidiana, "mexico3" El templo
-## de la serpiente. El orden de juego está en Campaign.LEVEL_ORDER.
+## de la serpiente, "nivel10" El trono del Grandullón. El orden de juego está en Campaign.LEVEL_ORDER.
 static var level_kind := "foundry"
 ## Se abre directamente el editor de controles y al terminar se vuelve al menú.
 static var edit_layout_on_start := false
@@ -154,6 +154,12 @@ static func create_campaign_level(id: String) -> LevelBase:
 			# Zona de pruebas del Guardián Serpentino: solo el corazón del templo.
 			var lv := LevelSerpiente.new()
 			lv.arena_only = true
+			return lv
+		"nivel10":
+			# El trono del Grandullón: la nave de montaje con su galería de entrada.
+			var lv := LevelFabrica.new()
+			lv.arena_only = true
+			lv.final_level = true
 			return lv
 		"grandullon":
 			# Zona de pruebas del Grandullón: solo la nave de montaje de la fábrica.

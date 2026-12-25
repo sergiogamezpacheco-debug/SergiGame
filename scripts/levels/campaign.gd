@@ -10,7 +10,7 @@ signal encounter_cleared(index: int)
 
 ## Las pruebas del recorrido lo desactivan para recorrer el mapa sin combate.
 static var enemies_enabled := true
-const LEVEL_ORDER := ["nivel1", "nivel2", "nivel3", "nivel4", "japon2", "nivel5", "nivel6", "nivel7", "mexico3"]
+const LEVEL_ORDER := ["nivel1", "nivel2", "nivel3", "nivel4", "japon2", "nivel5", "nivel6", "nivel7", "mexico3", "nivel10"]
 
 var level: LevelBase
 var player: Player
@@ -172,7 +172,9 @@ func _start(i: int) -> void:
 		_finish(i)
 		return
 	var enc: Dictionary = level.encounters[i]
-	_banner(enc.get("name", "¡Enemigos!"))
+	# "quiet": el jefe tiene presentación y su nombre sale cuando empieza el combate.
+	if not enc.get("quiet", false):
+		_banner(enc.get("name", "¡Enemigos!"))
 	_spawn_wave(enc["waves"][0])
 
 
@@ -182,6 +184,8 @@ func _spawn_wave(wave: Array) -> void:
 		if e:
 			e.aware = true
 			e.last_seen_pos = player.global_position
+			if e is Grandullon and level.encounters[active].get("quiet", false):
+				(e as Grandullon).fight_started.connect(_banner.bind(level.encounters[active]["name"]))
 
 
 func _finish(i: int) -> void:

@@ -15,6 +15,7 @@ const LEVELS := [
 	{"id": "nivel6", "name": "7 · MÉXICO 1 · LA JUNGLA MALDITA", "text": "El infierno ha llegado a la superficie: jungla de árboles gigantes, ruinas aztecas cubiertas de raíces, cuevas, el barranco y la gran pirámide."},
 	{"id": "nivel7", "name": "8 · MÉXICO 2 · LA CIUDADELA DE OBSIDIANA", "text": "Fortaleza azteca de piedra volcánica: foso de lava, patio de torres, la gran escalinata, trampas de púas y los puentes sobre la sima."},
 	{"id": "mexico3", "name": "9 · MÉXICO 3 · EL TEMPLO DE LA SERPIENTE", "text": "Complejo ceremonial azteca: la gran plaza, pirámides unidas por puentes, el pozo de la serpiente y las cámaras que bajan hasta el corazón del templo. Al fondo espera el Guardián Serpentino."},
+	{"id": "nivel10", "name": "10 · EL TRONO DEL GRANDULLÓN", "text": "El final de la campaña: la nave de montaje donde la máquina de guerra espera sentada en su trono."},
 	{"id": "foundry", "name": "ENTRENAMIENTO · CENIZA-4", "text": "Mapa de entrenamiento: muelle de aprendizaje y nave de colada con oleadas sin fin."},
 	{"id": "bestias", "name": "ZONA DE PRUEBAS · BESTIAS", "text": "Enfréntate al Loupoli, al Depredador óseo, al Juggernaut y al Ninja infernal: primero por separado y luego juntos."},
 	{"id": "samurai", "name": "ZONA DE PRUEBAS · SAMURÁI", "text": "La sala del trono de Japón 3: combate directo contra el Samurái infernal. Vencerlo aquí no desbloquea la Katana en la campaña."},
@@ -379,7 +380,7 @@ func _refresh_levels() -> void:
 			elif lv["id"] == "guardian":
 				rec = "Vencido en la campaña" if WeaponRegistry.guardian_defeated() else "En pruebas: todavía no está en la campaña"
 			elif lv["id"] == "grandullon":
-				rec = "En pruebas: todavía no está en la campaña"
+				rec = "Vencido en la campaña" if Progression.boss_defeated("grandullon") else "Aún sin vencer en la campaña"
 			else:
 				rec = "Mejor oleada: %d" % w if w > 0 else "Sin récord todavía"
 		best.text = rec + ("   ·   último jugado" if last else "")

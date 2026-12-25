@@ -14,7 +14,7 @@ coleccionables son provisionales.
 | --- | --- | --- |
 | Samurái Infernal | Katana infernal | Funciona |
 | Guardián Serpentino | Brazales Serpiente | Funciona |
-| Grandullón | Minigun doble | Preparado (`pending`): el jefe no existe y la Minigun sigue disponible |
+| Grandullón | Minigun doble | Preparado (`pending`): el jefe está en el nivel 10 (v0.36.0), pero la Minigun sigue disponible hasta que Sergio decida |
 
 Ningún jefe tiene todavía recompensas secundarias.
 

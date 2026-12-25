@@ -1,7 +1,7 @@
 extends "res://tests/beasts_test.gd"
 ## Pruebas del jefe Grandullón.
 ## Ejecutar:  godot --headless --fixed-fps 60 --path . res://tests/grandullon_test.tscn
-## Variable ONLY=modelo,ataques,nuevos,esquiva,escudo,fases,ia,muerte,arena para probar solo algunas partes.
+## Variable ONLY=modelo,ataques,nuevos,esquiva,escudo,fases,ia,muerte,trono,campana,arena para probar solo algunas partes.
 
 const S := Grandullon.State
 const L := "Grandullón"
@@ -39,6 +39,10 @@ func _run() -> void:
 	if only == "" or "muerte" in only:
 		await test_death()
 	Grandullon.default_skip_intro = false
+	if only == "" or "trono" in only:
+		await test_intro()
+	if only == "" or "campana" in only:
+		await test_campaign()
 	if only == "" or "arena" in only:
 		await test_arena()
 	settings.reset_all()
@@ -560,6 +564,190 @@ func test_death() -> void:
 	check(not is_instance_valid(e), "%s: la animación de muerte termina" % L)
 
 
+# ------------------------------------------------------------------ presentación en el trono
+
+func _open(kind: String) -> void:
+	var M = load("res://scripts/main.gd")
+	main.queue_free()
+	await _frames(5)
+	M.level_kind = kind
+	main = load("res://main.tscn").instantiate()
+	get_tree().root.add_child(main)
+	await _frames(8)
+	player = main.player
+	player.invulnerable = true
+	if kind == "nivel10":
+		player.global_position = Vector3(80, 0.1, 10)      # el jefe aparece al empezar a avanzar
+
+
+func _boss_here() -> Grandullon:
+	for i in 240:
+		if Grandullon.current and Grandullon.current._presented:
+			return Grandullon.current
+		await get_tree().physics_frame
+	return null
+
+
+func test_intro() -> void:
+	const I := GrandullonIntro.Step
+	await _open("grandullon")
+	var room := AABB(Vector3(110, -2, -40), Vector3(66, 30, 80))      # desde cualquier sitio, para probar el escondite
+	var floor_y: float = Grandullon.stage["seat"].y
+	# Fuera de la sala no empieza.
+	Grandullon.stage["room"] = AABB(Vector3(500, 0, 0), Vector3.ONE)
+	var e := await _boss_here()
+	check(e != null and e.intro != null and e.model.seat_down == 1.0, "Presentación: el jefe está sentado al llegar")
+	if e == null or e.intro == null:
+		return
+	e.intro._stage = Grandullon.stage
+	e.intro._waiting = true
+	var seat := e.global_position
+	await _sec(6.0)
+	check(e.intro.step == I.SEATED and e.global_position == seat and e.presenting(), "Presentación: espera sentado e inmóvil hasta que entras en la sala")
+	check(e.apply_damage(500.0, e.global_position + Vector3(0, 2, 0), 0).get("blocked", false) and e.apply_area_damage(500.0, e.global_position).is_empty() and e.health == e.max_health,
+		"Presentación: no recibe daño")
+	Grandullon.stage["room"] = room
+	e.intro._stage = Grandullon.stage
+	# Escondido detrás de una cobertura, no te encuentra.
+	player.global_position = Vector3(128.4, 0.1, 24)
+	var order: Array[int] = []
+	var times := {}
+	var low := 9.0
+	var low_at := -1
+	var feet := 0.0
+	var on := 0
+	var lit := false
+	var sides := [0.0, 0.0]
+	var early := false
+	var ctrl := true
+	var jump := 0.0
+	var pos := e.global_position
+	var started := [0]
+	e.fight_started.connect(func() -> void: started[0] += 1)
+	for i in 60 * 40:
+		await get_tree().physics_frame
+		if e.intro == null:
+			break
+		var st: int = e.intro.step
+		if order.is_empty() or order[-1] != st:
+			order.append(st)
+		times[st] = float(times.get(st, 0.0)) + 1.0 / 60.0
+		var now := e.model.eyes.albedo_color.r > 0.5
+		if now and not lit:
+			on += 1
+		lit = now
+		sides[0] = minf(sides[0], e.model.look.y)
+		sides[1] = maxf(sides[1], e.model.look.y)
+		early = early or e.attacks_started > 0 or e.bullets > 0 or e.state != S.INTRO or started[0] > 0
+		# nada bajo el suelo: arma y pies
+		for q: Vector3 in [e.model.muzzle.global_position - Vector3(0, 0.37, 0), e.model.gun.to_global(Vector3(0, -0.61, -0.1))]:
+			if q.y - floor_y < low:
+				low = q.y - floor_y
+				low_at = st
+		for f: Node3D in e.model._feet:
+			feet = maxf(feet, floor_y - (f.global_position.y - 0.105 * e.model_scale))
+		jump = maxf(jump, e.global_position.distance_to(pos))
+		pos = e.global_position
+		if st == I.SEARCH and times[st] > 6.0:
+			if e.intro.found:
+				ctrl = false
+			player.global_position = Vector3(140, 0.1, 14)     # sales de la cobertura
+	check(order == [I.SEATED, I.RISE, I.WALK, I.EYES, I.SEARCH, I.LOCK, I.ROAR], "Presentación: sentado, se levanta, ojos, busca, te mira y ruge, en ese orden", str(order))
+	check(on == 2, "Presentación: los ojos se encienden, se apagan una vez y se quedan encendidos", str(on))
+	check(sides[0] < -0.8 and sides[1] > 0.8, "Presentación: mira hacia los dos lados", str(sides))
+	check(ctrl and times[I.SEARCH] >= 6.0 and times[I.SEARCH] < GrandullonIntro.SEARCH_MAX, "Presentación: detrás de una cobertura no te detecta; al salir, sí", str(times))
+	check(low > -0.05 and feet < 0.06 and jump < 0.06, "Presentación: ni el arma ni los pies atraviesan el suelo y no da saltos", "%.2f (paso %d) %.2f %.2f" % [low, low_at, feet, jump])
+	check(not early and started[0] == 1 and e.state == S.STALK and not e.presenting(), "Presentación: no ataca hasta acabar el rugido y entonces empieza el combate")
+	var body := PhysicsShapeQueryParameters3D.new()
+	body.shape = (e.shape_owner_get_owner(e.shape_find_owner(0)) as CollisionShape3D).shape
+	body.transform = e.global_transform * Transform3D(Basis(), Vector3(0, 2.1, 0))
+	body.collision_mask = 1
+	check(e.get_world_3d().direct_space_state.intersect_shape(body).is_empty(), "Presentación: al empezar está fuera del trono")
+	var wait := 0.0
+	while e.attacks_started == 0 and wait < 6.0:
+		await get_tree().physics_frame
+		wait += 1.0 / 60.0
+	check(e.attacks_started > 0 and e.apply_area_damage(50.0, e.global_position + Vector3(0, 1, -3)).size() > 0, "Presentación: después ataca (a los %.1f s) y recibe daño" % wait)
+	# Morir y volver: ya preparado, sin repetirla.
+	player.invulnerable = false
+	player.take_damage(9999.0, e.global_position)
+	player.invulnerable = true
+	await _frames(20)
+	e = await _boss_here()
+	check(e != null and e.intro == null and not e.presenting() and e.model.seat_down == 0.0 and e.health == e.max_health, "Reintento: aparece de pie, listo y con toda la vida, sin repetir la presentación")
+	# Reintento a media presentación (reiniciar el nivel) y tiempo límite si nadie aparece.
+	Grandullon.intro_seen_here = false
+	Grandullon.stage["room"] = room
+	main.restart_level()
+	await _frames(10)
+	e = await _boss_here()
+	check(e.intro != null, "Reiniciar sin haberla visto entera: se reproduce")
+	player.global_position = Vector3(128.4, 0.1, 24)
+	var total := 0.0
+	while e.intro != null and total < 40.0:
+		await get_tree().physics_frame
+		total += 1.0 / 60.0
+	check(e.intro == null and e.state != S.INTRO, "Si no te encuentra, el combate empieza igual (%.0f s)" % total)
+
+
+# ------------------------------------------------------------------ nivel 10 de la campaña
+
+func test_campaign() -> void:
+	var st = get_node("/root/Settings")
+	st.values["boss_fights"] = {}
+	st.values["grandullon_defeated"] = false
+	await _open("nivel10")
+	var e := await _boss_here()
+	check(e != null and e.intro != null and e.intro.step == GrandullonIntro.Step.SEATED, "Nivel 10: el jefe espera sentado antes de que llegues")
+	if e == null or e.intro == null:
+		return
+	check(not main.level.gate_open and main.campaign.active == 0, "Nivel 10: la salida está cerrada")
+	# Entra andando desde el principio del nivel.
+	player.yaw = -PI / 2.0
+	player.move_input = Vector2(0, 1)
+	var seated := true
+	for i in 60 * 8:
+		await get_tree().physics_frame
+		if player.global_position.x < 139.0:
+			seated = seated and e.intro.step == GrandullonIntro.Step.SEATED
+		if player.global_position.x > 142.0:
+			break
+	player.move_input = Vector2.ZERO
+	check(seated and player.global_position.x > 141.0, "Nivel 10: se llega andando hasta el trono y hasta entonces no se mueve", str(player.global_position))
+	check(not Grandullon.intro_seen() and st.get_value("boss_fights").is_empty(), "Nivel 10: la presentación no cuenta como vista hasta que acaba")
+	var secs := 0.0
+	while e.intro != null and secs < 40.0:
+		await get_tree().physics_frame
+		secs += 1.0 / 60.0
+	var log: Dictionary = st.get_value("boss_fights").get("grandullon", {})
+	check(log.get("intro", false) and int(log.get("attempts", 0)) == 1 and not st.get_value("grandullon_defeated"), "Nivel 10: al empezar el combate (%.0f s) se guarda la presentación vista y el intento, sin darlo por vencido" % secs, str(log))
+	# Muere, vuelve al punto de control y el jefe ya está listo.
+	player.invulnerable = false
+	player.take_damage(9999.0, e.global_position)
+	player.invulnerable = true
+	await _frames(20)
+	e = await _boss_here()
+	check(e != null and e.intro == null and player.global_position.x > 110.0 and int(st.get_value("boss_fights")["grandullon"]["attempts"]) == 2 and not st.get_value("grandullon_defeated"),
+		"Nivel 10: al morir vuelves a la entrada de la sala y peleas sin repetir la presentación", str(player.global_position))
+	# Guardar, cerrar y volver a abrir.
+	st.save_settings()
+	st.values["boss_fights"] = {}
+	st.load_settings()
+	await _open("nivel10")
+	e = await _boss_here()
+	check(e != null and e.intro == null and e.health == e.max_health, "Nivel 10: al cargar la partida guardada tampoco se repite")
+	for i in 3:
+		while e.invulnerable() or e.shield_up():
+			await get_tree().physics_frame
+		e.apply_area_damage(99999.0, e.global_position)
+		if e.phase < 3 or e.alive:
+			check(not st.get_value("grandullon_defeated"), "Nivel 10: en la fase %d aún no consta como vencido" % e.phase)
+	await _frames(60)
+	check(not e.alive and bool(st.get_value("grandullon_defeated")) and main.level.gate_open, "Nivel 10: al quedarse sin vida consta como vencido y se abre la salida")
+	st.values["grandullon_defeated"] = false
+	st.values["boss_fights"] = {}
+
+
 # ------------------------------------------------------------------ combate en su zona
 
 func test_arena() -> void:
@@ -580,7 +768,11 @@ func test_arena() -> void:
 	check(boss != null and boss.state == S.INTRO, "Zona de pruebas: al entrar aparece el Grandullón con su presentación")
 	if boss == null:
 		return
-	await _sec(boss.intro_time + 0.5)
+	player.global_position = Vector3(142, 0.1, 12)
+	for i in 60 * 40:
+		if boss.state != S.INTRO:
+			break
+		await get_tree().physics_frame
 	var pts := [Vector3(118, 0, 20), Vector3(136, 0, 34), Vector3(166, 0, 32), Vector3(168, 0, 8), Vector3(150, 0, -6), Vector3(166, 0, -30), Vector3(132, 0, -30), Vector3(116, 0, -30), Vector3(118, 0, 0)]
 	var pi := 0
 	var spent := 0
@@ -615,7 +807,8 @@ func test_arena() -> void:
 		last = boss.global_position
 		out = out or absf(last.y) > 1.6 or last.x < 109.0 or last.x > 177.0
 	player.move_input = Vector2.ZERO
-	check(boss.used.size() >= 6 and boss.phase == 3, "Combate: usa sus ataques en las 3 fases (%s)" % str(boss.used), "fase %d" % boss.phase)
+	# (el repertorio de cada fase lo comprueba test_ai, con más tiempo)
+	check(boss.used.size() >= 5 and boss.phase == 3, "Combate: usa sus ataques en las 3 fases (%s)" % str(boss.used), "fase %d" % boss.phase)
 	check(worst < 1.5 and boss.relocations == 0, "Combate: no se queda bloqueado (máximo %.1f s)" % worst, "en %s, recolocado %d" % [worst_at, boss.relocations])
 	check(not out, "Combate: no se sale de la nave ni se sube a la cuna")
 	for i in 300:

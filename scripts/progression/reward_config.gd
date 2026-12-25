@@ -80,6 +80,7 @@ static var secrets := {
 		{"id": "mexico3_cripta", "name": "el pasadizo de la cripta", "kind": "path", "pos": Vector3(0, -7, 32), "route": 1, "reward": {"collectibles": ["reliquia_mexico3"]}},
 		{"id": "mexico3_ofrendas", "name": "la cámara de las ofrendas", "kind": "destructible", "pos": Vector3(86.6, -20, 32.4), "route": 8, "reward": {"mana": HIDDEN_MANA}},
 	],
+	"nivel10": [],      # todavía sin secretos
 }
 
 

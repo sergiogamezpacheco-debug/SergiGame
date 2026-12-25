@@ -8,7 +8,7 @@
 
 El infierno ha llegado a la superficie. Los niveles 1-5 se quedan como estaban (decisión de
 Sergio); los niveles 6-8 abren la zona azteca y preparan la llegada del segundo jefe, el
-**Grandullón** (nivel 10), que todavía no está hecho. Tampoco los niveles 9 y 10.
+**Grandullón**. Desde la v0.36.0 es el jefe del nivel 10 (ver grandullon.md).
 
 ## Nivel 6 · La jungla maldita (`scripts/levels/level_jungla.gd`)
 - **A. Claro de llegada:** árboles gigantes, estelas, un ídolo derribado.

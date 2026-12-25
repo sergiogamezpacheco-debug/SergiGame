@@ -22,7 +22,7 @@ signal game_reset
 const SAVE_DELAY := 2.0
 const FOUND := ["rewards", "collectibles", "items", "secrets", "visuals"]
 ## Progreso que guarda Settings y que también se borra al empezar una partida nueva.
-const CAMPAIGN_KEYS := ["campaign_progress", "samurai_defeated", "guardian_defeated", "grandullon_defeated", "last_level",
+const CAMPAIGN_KEYS := ["campaign_progress", "samurai_defeated", "guardian_defeated", "grandullon_defeated", "boss_fights", "last_level",
 	"best_wave_foundry", "best_wave_test", "best_wave_bestias"]
 
 ## Parte del Maná que se recupera al reiniciar (UpgradeConfig.REFUND_SHARE; las pruebas la cambian).

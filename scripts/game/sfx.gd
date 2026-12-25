@@ -105,6 +105,8 @@ func _ready() -> void:
 	_make("katana_fire", 0.3, 200, 90, 0.85, 7.0, 0.4)      # rastro de fuego
 	_make("missile", 0.4, 160, 520, 0.7, 4.0, 0.75)          # salida del misil
 	_make("big_boom", 0.9, 90, 25, 0.85, 3.2, 1.0)           # explosión del misil
+	_make("grand_servo", 1.1, 60, 210, 0.3, 1.6, 0.6)        # Grandullón: servomotores al levantarse
+	_make("grand_roar", 1.8, 210, 42, 0.5, 1.0, 1.0)         # Grandullón: rugido de máquina de guerra
 	_make("titan_wake", 1.0, 40, 420, 0.3, 0.9, 0.95)        # Minigun: arranque mecánico enorme
 	_make("minigun_p", 0.05, 600, 260, 0.65, 50.0, 0.45)     # cada disparo de tu minigun
 	_make("cola_shot", 0.09, 420, 900, 0.3, 22.0, 0.45)      # bola de refresco

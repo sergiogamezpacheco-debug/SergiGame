@@ -217,7 +217,7 @@ func _draw_guardian(s: Vector2, u: float) -> void:
 ## Barra del Grandullón: vida con las marcas de fase y, debajo, lo que aguanta el escudo encendido.
 func _draw_grandullon(s: Vector2, u: float) -> void:
 	var boss := Grandullon.current
-	if boss == null or not is_instance_valid(boss) or not boss.alive:
+	if boss == null or not is_instance_valid(boss) or not boss.alive or boss.presenting():
 		return
 	var font := get_theme_default_font()
 	var w := minf(s.x * 0.6, u * 1.3)
