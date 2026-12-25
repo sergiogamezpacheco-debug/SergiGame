@@ -26,6 +26,9 @@ extends Enemy
 ## Fases: 1 Contención (un arma cada vez), 2 Asedio (combina dos armas y avanza con el escudo),
 ## 3 Sobrecarga (cerco, barrido triple y descarga; la minigun se recalienta y queda vendido).
 
+## Empieza el combate de verdad (acabada la presentación, si la hay).
+signal fight_started
+
 enum State { INTRO, STALK, GUARD, RAF_WIND, RAFAGA, BAR_WIND, BARRIDO, MIS_WIND, MISILES, PIS_WIND, PISOTON,
 	CORT_WIND, CORTINA, EMP_WIND, EMPUJON, DESC_WIND,
 	OVERHEAT, STUNNED, RECOVER, PHASE }
@@ -34,6 +37,10 @@ enum State { INTRO, STALK, GUARD, RAF_WIND, RAFAGA, BAR_WIND, BARRIDO, MIS_WIND,
 static var current: Grandullon
 ## Las pruebas automáticas se saltan la presentación.
 static var default_skip_intro := false
+## Trono del nivel: ver GrandullonIntro. Vacío = aparece de pie, con su presentación corta.
+static var stage := {}
+## Fuera de la campaña la presentación se ve una vez cada vez que se entra en el nivel.
+static var intro_seen_here := false
 
 # ------------------------------------------------------------------ valores ajustables
 ## Donde hay tres valores son los de [fase 1, fase 2, fase 3].
@@ -173,6 +180,8 @@ var _pressure := 0.0                  # daño recibido hace poco: pide escudo
 var _missiles: Array = []             # [{node, trail, ring, v, t, on}]
 var _spark_t := 0.0
 var _presented := false
+var _staged := false
+var intro: GrandullonIntro
 var _goal_point := Vector3.INF
 var _fan: MeshInstance3D
 var _fan_high: MeshInstance3D
@@ -442,6 +451,15 @@ func _ai(delta: float) -> void:
 	_pressure = maxf(_pressure - delta * 60.0, 0.0)
 	if phase < 3 or state in [State.STALK, State.GUARD, State.RECOVER]:
 		heat = maxf(heat - delta * 0.12, 0.0)
+	if not _staged:
+		_staged = true
+		_take_place()
+	if intro != null:
+		intro.advance(delta)
+		if intro.step == GrandullonIntro.Step.DONE:
+			intro = null
+			_start_fight()
+		return
 	var to_p := player.global_position - global_position
 	var dist := Vector2(to_p.x, to_p.z).length()
 	var dir := Vector3(to_p.x, 0, to_p.z).normalized() if dist > 0.05 else _fwd()
@@ -609,8 +627,64 @@ func _intro(dir: Vector3, tr: float) -> void:
 	face(dir, tr)
 	model.spin = 2.0 if timer < 1.6 else 0.0
 	if timer <= 0.0:
-		_to_stalk()
-		cooldown = maxf(cooldown, 0.8)
+		_start_fight()
+
+
+## Si el nivel tiene trono, ocupa su sitio: sentado la primera vez y, en los demás intentos, de pie
+## fuera del trono y listo.
+func _take_place() -> void:
+	if stage.is_empty():
+		return
+	if is_instance_valid(stage.get("sleeper")):
+		(stage["sleeper"] as Node).free()
+	if skip_intro or intro_seen():
+		global_position = stage["stand"]
+		rotation.y = stage["yaw"]
+		skip_intro = true
+	else:
+		_presented = true
+		intro = GrandullonIntro.new(self, stage)
+
+
+func _start_fight() -> void:
+	_to_stalk()
+	cooldown = maxf(cooldown, 0.8)
+	_record_start()
+	fight_started.emit()
+
+
+## Mientras dura la presentación no hay barra de vida ni combate.
+func presenting() -> bool:
+	return state == State.INTRO and not stage.is_empty()
+
+
+# ------------------------------------------------------------------ registro del enfrentamiento
+
+static func intro_seen() -> bool:
+	if WeaponRegistry.in_campaign():
+		return bool((Settings.get_value("boss_fights") as Dictionary).get("grandullon", {}).get("intro", false))
+	return intro_seen_here
+
+
+## En la campaña guarda que ya se ha visto la presentación y cuenta el intento.
+func _record_start() -> void:
+	intro_seen_here = true
+	if not WeaponRegistry.in_campaign():
+		return
+	var all: Dictionary = (Settings.get_value("boss_fights") as Dictionary).duplicate(true)
+	var mine: Dictionary = all.get("grandullon", {})
+	mine["intro"] = true
+	mine["attempts"] = int(mine.get("attempts", 0)) + 1
+	all["grandullon"] = mine
+	Settings.set_value("boss_fights", all)
+	Settings.save_settings()
+
+
+## Solo al quedarse sin vida. No entrega nada: su recompensa sigue pendiente (RewardConfig).
+func _record_defeat() -> void:
+	if WeaponRegistry.in_campaign():
+		Settings.set_value("grandullon_defeated", true)
+		Settings.save_settings()
 
 
 func _to_stalk() -> void:
@@ -1303,6 +1377,9 @@ func _animate(delta: float) -> void:
 	if k > 0.5 and floorf(before / PI) != floorf(model.stride / PI):
 		Sfx.play("stomp", 1.5, -13.0)
 	model.pose = _pose_name()
+	if model.look != Vector2.ZERO or model.twist != 0.0:
+		model.look = model.look.move_toward(Vector2.ZERO, delta * 2.0)
+		model.twist = move_toward(model.twist, 0.0, delta)
 	model.update(delta)
 
 
@@ -1336,6 +1413,7 @@ func _pose_name() -> String:
 
 
 func _on_death() -> void:
+	_record_defeat()
 	_clear_warnings()
 	model.set_shield(false)
 	shield_shape.disabled = true

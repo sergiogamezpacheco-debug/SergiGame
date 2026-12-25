@@ -1,12 +1,23 @@
-# Jefe Grandullón (v0.35.0)
+# Jefe Grandullón (v0.36.0)
 
-Robot pesado de 4,8 m. Se prueba en JUGAR → "Zona de pruebas · Grandullón" (la nave de montaje de la fábrica, con
-la cuna vacía y cuatro coberturas). Todavía no está en la campaña y no da recompensas.
+Robot pesado de 4,8 m. Jefe del final del **nivel 3** (`LevelFabrica._zone_nave`), tras las
+oleadas de su guardia, y de JUGAR → "Zona de pruebas · Grandullón" (`arena_only`: la misma nave, sin guardia). Mientras luchas contra
+la guardia se le ve apagado en el trono (`_put_sleeper`: solo una figura); el jefe de verdad la sustituye al aparecer. Su recompensa sigue pendiente (`RewardConfig`, `pending`).
 
 - `scripts/enemies/grandullon.gd`: IA, ataques, escudo, misiles y fases. Valores ajustables al principio; donde hay tres, son los de cada fase.
 - `scripts/enemies/grandullon_model.gd`: modelo, poses y sujeción de las armas. La minigun cuelga de la mano derecha y el brazo se coloca solo para llegar a ella.
 - `LevelFabrica.arena_only`: su zona. Usa el mapa de caminos de los jefes grandes (`GuardianSerpentino.bake_nav`).
 
+## Presentación (`scripts/enemies/grandullon_intro.gd`)
+Sentado y apagado → se levanta y se aparta del trono → parpadeo de los ojos → mira a los dos lados → te ve → ruge → combate.
+Unos 15 s; empieza al acercarte a unos 30 m del trono. El jugador no pierde el control ni la cámara. Te ve si estás dentro de lo que abarca su
+mirada, o a menos de 9 m, y sin nada en medio; si en 14 s no te encuentra, ruge igual. Mientras dura no ataca, no recibe daño y no
+hay barra de vida. El nivel prepara el sitio en `Grandullon.stage`.
+
+`Settings` guarda en `boss_fights` que ya se ha visto (al acabar entera) y los intentos; `grandullon_defeated`, solo al quedarse
+sin vida. Con la presentación vista aparece de pie y listo. En la zona de pruebas se ve cada vez que se entra, no al reintentar.
+
+## Combate
 | Ataque | Fases | Aviso | Cómo se esquiva | Daño |
 |---|---|---|---|---|
 | Ráfaga | 1-3 | arrancan los cañones y un láser marca el punto (0,9 s); tres tandas con 0,3 s entre ellas | cambiar de rumbo en cada tanda | 3 por bala |
@@ -34,5 +45,5 @@ lados y la espalda, no. Nunca dispara la minigun con él encendido. En la fase 1
 
 Aturdido o recalentado recibe un 35 % más. Los cambios de fase no se pueden saltar con un golpe grande.
 
-**Pruebas:** `godot --headless --fixed-fps 60 --path . res://tests/grandullon_test.tscn` (`ONLY=modelo,ataques,nuevos,esquiva,escudo,fases,ia,muerte,arena`).
+**Pruebas:** `godot --headless --fixed-fps 60 --path . res://tests/grandullon_test.tscn` (`ONLY=modelo,ataques,nuevos,esquiva,escudo,fases,ia,muerte,trono,campana,arena`).
 Capturas: `tests/capture_grandullon.tscn`.

@@ -8,7 +8,7 @@ const GAME_SCENE := "res://main.tscn"
 const LEVELS := [
 	{"id": "nivel1", "name": "1 · DESPERTAR", "text": "Complejo industrial infernal abandonado: calderas, turbinas, pasarelas y la gran compuerta."},
 	{"id": "nivel2", "name": "2 · FUNDICIÓN", "text": "Fábrica infernal en marcha: hornos, ríos de metal fundido, prensas y el abismo de colada."},
-	{"id": "nivel3", "name": "3 · LA FÁBRICA DE GUERRA", "text": "La fábrica subterránea de los demonios: cadenas de montaje, fundición con plataformas móviles, hornos y un secreto en construcción."},
+	{"id": "nivel3", "name": "3 · LA FÁBRICA DE GUERRA", "text": "La fábrica subterránea de los demonios: cadenas de montaje, fundición con plataformas móviles, hornos y, al fondo, el Grandullón en su trono."},
 	{"id": "nivel4", "name": "4 · JAPÓN 1 · EL CAMINO DE LOS MIL NINJAS", "text": "Templos japoneses de la montaña tomados por los ninjas: jardines, pagodas, puentes sobre el precipicio y la puerta de la fortaleza."},
 	{"id": "japon2", "name": "5 · JAPÓN 2 · LA CAPITAL CAÍDA", "text": "La gran capital japonesa conquistada por el infierno: calles, pagodas en ruinas, el canal de fuego, puentes y rutas por los tejados. Escenario para explorar, todavía sin enemigos."},
 	{"id": "nivel5", "name": "6 · JAPÓN 3 · EL TEMPLO DEL SAMURÁI", "text": "El templo fortificado del señor de la primera capa: patio de armas, pasillos, salón ceremonial, puentes sobre la lava y la sala del trono del Samurái infernal."},
@@ -379,7 +379,7 @@ func _refresh_levels() -> void:
 			elif lv["id"] == "guardian":
 				rec = "Vencido en la campaña" if WeaponRegistry.guardian_defeated() else "En pruebas: todavía no está en la campaña"
 			elif lv["id"] == "grandullon":
-				rec = "En pruebas: todavía no está en la campaña"
+				rec = "Vencido en la campaña" if Progression.boss_defeated("grandullon") else "Aún sin vencer en la campaña"
 			else:
 				rec = "Mejor oleada: %d" % w if w > 0 else "Sin récord todavía"
 		best.text = rec + ("   ·   último jugado" if last else "")

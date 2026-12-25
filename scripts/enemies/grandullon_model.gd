@@ -20,6 +20,7 @@ const RUST := Color(0.68, 0.32, 0.2)
 const YELLOW := Color(0.8, 0.68, 0.25)
 const STEEL := Color(0.36, 0.42, 0.48)
 const EYE_GLOW := Color(1.0, 0.25, 0.02)
+const EYE_OFF := Color(0.03, 0.02, 0.02)
 const HOT_GLOW := Color(1.0, 0.25, 0.05)
 const HOLO := Color(0.2, 0.8, 1.0)
 
@@ -35,6 +36,7 @@ const BELT_LINKS := 16
 ## rack: 0 plegado, 1 abierto y levantado.
 const POSES := {
 	"calma": {"hr": Vector3(0.84, 0.0, -0.3), "hl": Vector3(-0.92, -0.02, -0.12), "gun": Vector2(-0.3, 0.1), "lean": 0.1, "sink": 0.03, "rack": 0.0},
+	"sentado": {"hr": Vector3(0.98, 0.33, -0.34), "hl": Vector3(-0.94, 0.12, -0.32), "gun": Vector2(0.0, 0.0), "lean": 0.02, "sink": 0.0, "rack": 0.0},
 	"apuntar": {"hr": Vector3(0.74, 0.2, -0.5), "hl": Vector3(-0.86, 0.02, -0.25), "gun": Vector2(0.0, 0.0), "lean": 0.12, "sink": 0.1, "rack": 0.0},
 	"barrido": {"hr": Vector3(0.72, 0.02, -0.55), "hl": Vector3(-0.95, 0.12, -0.05), "gun": Vector2(0.0, 0.0), "lean": 0.2, "sink": 0.2, "rack": 0.0},
 	"misiles": {"hr": Vector3(0.88, 0.0, -0.22), "hl": Vector3(-0.92, 0.1, -0.2), "gun": Vector2(-0.45, -0.1), "lean": 0.24, "sink": 0.16, "rack": 1.0},
@@ -57,6 +59,14 @@ var stomp := 0.0                    # 0-1: pierna derecha levantada
 var spin := 0.0                     # vueltas por segundo de los cañones
 var recoil := 0.0
 var jerk := 0.0                     # sacudida al recibir daño, 0-1
+# Solo los usa la presentación (grandullon_intro.gd); en combate no cambian nada.
+var seat_down := 0.0                # 1 = sentado: cuánto baja la cadera...
+var seat_back := 0.0                # ...y cuánto queda por detrás de los pies
+var tilt := 0.0                     # inclinación de más hacia delante
+var look := Vector2.ZERO            # giro de la cabeza [arriba, izquierda], en radianes
+var twist := 0.0                    # giro del torso
+var power := 1.0                    # 0 = apagado: luces del cuerpo
+var ease_rate := 9.0                # lo deprisa que cambia de pose
 var shield_on := false
 var shield_power := 1.0             # brillo del escudo (baja cuando está dañado)
 var missiles_left := 5
@@ -522,7 +532,7 @@ func set_heat(k: float) -> void:
 # ------------------------------------------------------------------ poses
 
 func update(delta: float, snap := false) -> void:
-	var f := 1.0 if snap else 1.0 - exp(-delta * 9.0)
+	var f := 1.0 if snap else 1.0 - exp(-delta * ease_rate)
 	var goal: Dictionary = POSES[pose]
 	for k: String in goal:
 		_cur[k] = lerp(_cur[k], goal[k], f)
@@ -539,14 +549,18 @@ func update(delta: float, snap := false) -> void:
 		_shins[i].rotation.x = -bend * 2.0 - maxf(-s, 0.0) * 0.5 - up * 1.0
 		_feet[i].rotation.x = bend - s * 0.42 + maxf(-s, 0.0) * 0.5 - up * 0.1
 		_feet[i].rotation.z = -_legs[i].rotation.z
+	if seat_down > 0.0 or seat_back > 0.0:
+		_sit(sink)
+	else:
+		position.z = 0.0
 	jerk = move_toward(jerk, 0.0, delta * 4.0)
-	var level: float = _cur["lean"] - jerk * 0.16
-	torso.rotation = Vector3(-level, sw * 0.07, sw * 0.035)
-	head.rotation.x = level * 0.7 + jerk * 0.25
+	var level: float = _cur["lean"] + tilt - jerk * 0.16
+	torso.rotation = Vector3(-level, sw * 0.07 + twist, sw * 0.035)
+	head.rotation = Vector3(level * 0.7 + jerk * 0.25 + look.x, look.y, 0)
 	# Manos y armas. El arma y el escudo compensan la inclinación del torso.
 	recoil = move_toward(recoil, 0.0, delta * 0.6)
 	var g: Vector2 = _cur["gun"]
-	hand_r.position = _cur["hr"] + Vector3(0, sw * 0.02, recoil - sw * 0.05)
+	hand_r.position = _cur["hr"] + Vector3(0, sw * 0.02 + tilt * 0.4, recoil - sw * 0.05)      # (al echarse hacia delante, el arma no baja al suelo)
 	hand_r.rotation = Vector3(level + g.x + aim.x, g.y + aim.y, 0)
 	hand_l.position = _cur["hl"] + Vector3(0, 0, sw * 0.08)
 	hand_l.rotation = Vector3(level, 0, 0)
@@ -573,7 +587,36 @@ func update(delta: float, snap := false) -> void:
 		_shield_mat.set_shader_parameter("open", _shield_k)
 		_shield_mat.set_shader_parameter("power", shield_power)
 		_shield_mat.set_shader_parameter("hit_t", _hit_t)
-	_enemy.set_glow(emitter, HOLO * (0.5 + 2.5 * _shield_k))
+	emitter.albedo_color = HOLO * lerpf(0.12, 1.0, power)
+	_enemy.set_glow(emitter, HOLO * (0.5 + 2.5 * _shield_k) * power)
+
+
+## Sentado en el trono y apagado (los ojos aparte).
+func sit_down() -> void:
+	pose = "sentado"
+	seat_down = 1.0
+	seat_back = 1.0
+	power = 0.0
+	look = Vector2(-0.4, 0.0)
+	update(0.0, true)
+
+
+## Sentado o levantándose: la cadera baja y se va hacia atrás, y los pies no se mueven del sitio.
+func _sit(sink: float) -> void:
+	const THIGH := 0.48
+	const SHIN := 0.44
+	var down := sink + THIGH * seat_down
+	var back := THIGH * seat_back
+	position = Vector3(0, -down, back)
+	var h := THIGH + SHIN - down
+	var d := clampf(Vector2(back, h).length(), 0.1, (THIGH + SHIN) * 0.9999)
+	var knee := PI - acos(clampf((THIGH * THIGH + SHIN * SHIN - d * d) / (2.0 * THIGH * SHIN), -1.0, 1.0))
+	var hip := atan2(back, h) + acos(clampf((THIGH * THIGH + d * d - SHIN * SHIN) / (2.0 * THIGH * d), -1.0, 1.0))
+	for i in 2:
+		_legs[i].rotation = Vector3(hip, 0, (1.0 if i == 0 else -1.0) * (0.07 + sink * 0.35))
+		_shins[i].rotation.x = -knee
+		_feet[i].rotation.x = knee - hip
+		_feet[i].rotation.z = -_legs[i].rotation.z
 
 
 ## Coloca brazo y antebrazo para que la muñeca llegue a la mano (codo hacia atrás y fuera).

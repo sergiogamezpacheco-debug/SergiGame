@@ -172,7 +172,9 @@ func _start(i: int) -> void:
 		_finish(i)
 		return
 	var enc: Dictionary = level.encounters[i]
-	_banner(enc.get("name", "¡Enemigos!"))
+	# "quiet": el jefe tiene presentación y su nombre sale cuando empieza el combate.
+	if not enc.get("quiet", false):
+		_banner(enc.get("name", "¡Enemigos!"))
 	_spawn_wave(enc["waves"][0])
 
 
@@ -182,6 +184,8 @@ func _spawn_wave(wave: Array) -> void:
 		if e:
 			e.aware = true
 			e.last_seen_pos = player.global_position
+			if e is Grandullon and level.encounters[active].get("quiet", false):
+				(e as Grandullon).fight_started.connect(_banner.bind(level.encounters[active]["name"]))
 
 
 func _finish(i: int) -> void:

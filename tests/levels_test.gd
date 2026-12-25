@@ -342,6 +342,9 @@ func test_lava(id: String) -> void:
 
 func test_encounters(id: String) -> void:
 	Campaign.enemies_enabled = true
+	# El Grandullón espera sentado hasta que te acercas al trono (eso lo prueba grandullon_test). Aquí se
+	# comprueba que sabe llegar hasta el jugador, así que sale con la presentación ya vista.
+	Grandullon.default_skip_intro = true
 	var map := Enemy.nav_map
 	check(map.is_valid(), id + ": hay mapa de navegación para los enemigos")
 	for i in level.encounters.size():
@@ -412,6 +415,7 @@ func test_encounters(id: String) -> void:
 		check(fell == 0 and total > 0, id + ": " + enc["name"] + ": ningún enemigo se cae del mapa", "%d enemigos %s" % [total, ", ".join(fell_names)])
 		check(stuck.is_empty(), id + ": " + enc["name"] + ": ninguno se queda clavado lejos del jugador", ", ".join(stuck))
 	main.arena._clear()
+	Grandullon.default_skip_intro = false
 	Campaign.enemies_enabled = false
 
 

@@ -20,7 +20,7 @@ const PLAYER_PREFS := ["look_sensitivity", "invert_y", "look_mode", "floating_mo
 	"master_volume", "music_volume", "sfx_volume", "show_speed", "show_damage_dirs", "show_wave_info",
 	"vibration", "language", "equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test",
 	"best_wave_bestias", "last_level", "character_skin", "campaign_progress", "samurai_defeated", "guardian_defeated", "grandullon_defeated",
-	"progression"]
+	"boss_fights", "progression"]
 
 ## Presets de calidad gráfica: Baja, Media, Alta.
 const QUALITY_PRESETS := [
@@ -102,7 +102,8 @@ const DEFAULTS := {
 	"last_level": "foundry",
 	"samurai_defeated": false,    # vencido en la campaña: desbloquea la Katana infernal y su Tajo infernal
 	"guardian_defeated": false,   # vencido en la campaña: desbloquea los Brazales Serpiente
-	"grandullon_defeated": false, # preparado: el jefe aún no existe (RewardConfig)
+	"grandullon_defeated": false, # vencido en la campaña (su recompensa sigue pendiente en RewardConfig)
+	"boss_fights": {},            # {"grandullon": {"intro": presentación vista, "attempts": intentos}}
 	"campaign_progress": {},      # niveles de campaña: {"nivel1": {"done": true, "best_time": 123.4}, ...}
 	"progression": {},            # Maná, mejoras, habilidades, secretos...: lo gestiona Progression
 	"character_skin": "estandar",  # solo existe la apariencia estándar
@@ -234,7 +235,7 @@ func reset_all() -> void:
 ## Restablece solo la configuración: conserva equipamiento, progreso y tutorial.
 func reset_config() -> void:
 	var keep := {}
-	for k in ["equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test", "best_wave_bestias", "last_level", "tutorial_done", "character_skin", "campaign_progress", "samurai_defeated", "guardian_defeated", "grandullon_defeated", "progression"]:
+	for k in ["equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test", "best_wave_bestias", "last_level", "tutorial_done", "character_skin", "campaign_progress", "samurai_defeated", "guardian_defeated", "grandullon_defeated", "boss_fights", "progression"]:
 		keep[k] = values.get(k)
 	reset_all()
 	for k in keep.keys():
