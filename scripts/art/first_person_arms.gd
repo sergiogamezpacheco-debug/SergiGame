@@ -1,11 +1,13 @@
 class_name FirstPersonArms
 extends Node3D
-## Brazos y manos de Esquirla en primera persona, hijos de la cámara.
+## Brazos y manos del protagonista (soldado robot) en primera persona, hijos de la cámara.
 ## Solo visuales: nunca bloquean ni retrasan una acción. Reaccionan a todo lo que hace el
-## jugador: correr (balanceo), girar (inercia), saltar y caer (suben), aterrizar (golpe),
-## deslizar (la mano izquierda baja al suelo y saca chispas), wall-run (la mano apoya en la
-## pared), disparar (retroceso), cambiar de arma (bajada rápida de 0,14 s) e impulsos
-## (las placas del antebrazo se ponen ámbar). La muñeca izquierda muestra la estamina.
+## jugador: correr (balanceo), girar (inercia), saltar (la mano libre da el impulso), doble salto
+## (los dos brazos se recogen), caer (se abren y tiemblan con el viento), aterrizar (golpe),
+## deslizar (la mano izquierda baja abierta al suelo y saca chispas), wall-run (la mano apoya en la
+## pared), disparar (retroceso), cambiar de arma (bajada rápida de 0,14 s), recibir daño (sacudida
+## y aceite por el antebrazo) e impulsos (las luces verdes suben). La muñeca izquierda muestra la
+## estamina.
 
 const RIGHT_REST := Vector3(0.2, -0.22, -0.42)
 const LEFT_REST := Vector3(-0.25, -0.27, -0.4)
@@ -27,8 +29,16 @@ var swap_timer := 0.0
 var heat := 0.0
 var sparks_emitted := 0
 
-var _heat_l: StandardMaterial3D
-var _heat_r: StandardMaterial3D
+var oil_marks: Array[MeshInstance3D] = []   # etapas 1-3 del brazo derecho y del izquierdo
+
+var _light: StandardMaterial3D
+var _grip_l: MeshInstance3D
+var _open_l: MeshInstance3D
+var _flinch := 0.0
+var _flinch_side := 1.0
+var _tuck := 0.0
+var _wind := 0.0
+var _time := 0.0
 var _light_on: Material
 var _light_off: Material
 var _bob := 0.0
@@ -46,14 +56,13 @@ var _jump_kick := 0.0
 
 func setup(p: Player) -> void:
 	player = p
-	_heat_l = Art.heatable(Color(0.32, 0.22, 0.13), Art.FURNACE)
-	_heat_r = Art.heatable(Color(0.32, 0.22, 0.13), Art.FURNACE)
+	_light = ProtagonistMesh.light_material()
 	_light_on = Art.glow(Art.EMERGENCY, 1.3)
 	_light_off = Art.plate(Color(0.06, 0.12, 0.13), 0.2, 0.6)
-	right = _arm(1.0, _heat_r)
-	left = _arm(-1.0, _heat_l)
+	right = _arm(1.0)
+	left = _arm(-1.0)
 	for i in 3:
-		var l := Art.box(left, Vector3(0.014, 0.008, 0.018), Vector3(0.0, 0.04, 0.05 + i * 0.026), _light_off)
+		var l := Art.box(left, Vector3(0.013, 0.007, 0.013), Vector3(0.018, 0.034, 0.088 + i * 0.024), _light_off, Vector3(-0.12, -0.2, 0))
 		stamina_lights.append(l)
 	weapon_root = Node3D.new()
 	right.add_child(weapon_root)
@@ -63,30 +72,40 @@ func setup(p: Player) -> void:
 	player.weapons.fired.connect(_on_fired)
 	player.weapons.weapon_changed.connect(_on_weapon_changed)
 	Progression.upgrades_changed.connect(_on_upgrades_changed)
-	player.jumped.connect(func(_n): _jump_kick = 1.0)
+	player.jumped.connect(_on_jumped)
+	player.damaged.connect(_on_damaged)
 	_prev_yaw = player.yaw
 	_prev_pitch = player.pitch
 
 
-## Mano + guantelete + antebrazo. side = 1 derecha, -1 izquierda.
-func _arm(side: float, heat_mat: Material) -> Node3D:
+## Mano + antebrazo del soldado robot (mallas en ProtagonistMesh). side = 1 derecha, -1 izquierda.
+func _arm(side: float) -> Node3D:
 	var root := Node3D.new()
 	add_child(root)
-	var skin := Art.plate(Color(0.15, 0.16, 0.19), 0.45, 0.5)
-	var armor := Art.plate(Color(0.25, 0.27, 0.31), 0.55, 0.45)
-	var dark := Art.plate(Color(0.07, 0.075, 0.09), 0.3, 0.7)
-	# Antebrazo hacia atrás y hacia fuera, hasta salir de la pantalla.
-	Art.box(root, Vector3(0.085, 0.085, 0.5), Vector3(side * 0.05, -0.05, 0.26), skin, Vector3(0.12, side * -0.2, 0))
-	Art.box(root, Vector3(0.1, 0.035, 0.3), Vector3(side * 0.045, -0.005, 0.2), armor, Vector3(0.12, side * -0.2, 0))
-	Art.box(root, Vector3(0.07, 0.02, 0.16), Vector3(side * 0.04, 0.015, 0.22), heat_mat, Vector3(0.12, side * -0.2, 0))
-	# Guantelete: dorso con actuadores y dedos segmentados.
-	Art.box(root, Vector3(0.09, 0.07, 0.1), Vector3(0, 0, 0.02), armor)
-	for i in 4:
-		var x := side * (-0.03 + i * 0.02)
-		Art.box(root, Vector3(0.016, 0.022, 0.05), Vector3(x, 0.0, -0.05), dark, Vector3(0.6, 0, 0))
-		Art.box(root, Vector3(0.016, 0.006, 0.05), Vector3(x, 0.035, 0.01), Art.glow(Art.FURNACE, 0.5))
-	Art.box(root, Vector3(0.02, 0.022, 0.05), Vector3(side * -0.05, -0.01, -0.02), dark, Vector3(0.3, side * 0.5, 0))
+	var tag := "_r" if side > 0.0 else "_l"
+	ProtagonistMesh.instance(root, "fp_arm" + tag, _light)
+	var grip := ProtagonistMesh.instance(root, "fp_grip" + tag, _light)
+	if side < 0.0:
+		_grip_l = grip
+		_open_l = ProtagonistMesh.instance(root, "fp_open_l", _light)
+		_open_l.visible = false
+	# Aceite que chorrea por el brazo cuando queda poca vida.
+	for i in 3:
+		var o := MeshInstance3D.new()
+		o.mesh = ProtagonistMesh.part("fp_oil_%d" % (i + 1))
+		o.material_override = _oil_material()
+		o.scale.x = side
+		o.visible = false
+		o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(o)
+		oil_marks.append(o)
 	return root
+
+
+static func _oil_material() -> StandardMaterial3D:
+	var m := Art.plate(Color(0.018, 0.014, 0.018), 0.5, 0.12)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED   # las del brazo izquierdo van reflejadas
+	return m
 
 
 func _build_weapon() -> void:
@@ -115,6 +134,17 @@ func _on_fired(_i: int) -> void:
 	if player.weapons.weapon().looks:
 		player.weapons.weapon().looks.pulse()
 	recoil = minf(recoil + player.weapons.weapon().kick * 1.6 + 0.04, 0.5)
+
+
+func _on_jumped(n: int) -> void:
+	_jump_kick = 1.0
+	if n >= 2:
+		_tuck = 1.0
+
+
+func _on_damaged(amount: float, _from: Vector3) -> void:
+	_flinch = minf(_flinch + amount / 30.0, 1.0)
+	_flinch_side = 1.0 if randf() < 0.5 else -1.0
 
 
 func _on_weapon_changed(_i: int) -> void:
@@ -154,6 +184,12 @@ func _process(delta: float) -> void:
 	_air = lerpf(_air, air_target, k)
 	_land = move_toward(_land, 0.0, delta * 4.0)
 	_jump_kick = move_toward(_jump_kick, 0.0, delta * 5.0)
+	_tuck = move_toward(_tuck, 0.0, delta * 3.0)
+	_flinch = move_toward(_flinch, 0.0, delta * 3.5)
+	# Viento de una caída larga: los brazos tiemblan.
+	_wind = lerpf(_wind, clampf((-v.y - 7.0) / 14.0, 0.0, 1.0) if not on_floor and not player.is_wall_running else 0.0, minf(delta * 5.0, 1.0))
+	_time += delta
+	var shake := Vector3(sin(_time * 31.0), sin(_time * 37.0 + 1.0), 0.0) * 0.0035 * _wind
 	var vertical := Vector3(0, _air + _jump_kick * 0.04 - _land * 0.06, 0)
 
 	# Ladeo con el movimiento lateral.
@@ -180,6 +216,21 @@ func _process(delta: float) -> void:
 		else:  # pared a la derecha: el brazo del arma se abre hacia ella
 			r_target = RIGHT_REST + Vector3(0.1, 0.03, 0.02)
 			r_rot = Vector3(0, 0, -0.35)
+	elif not on_floor:
+		# La mano libre acompaña: tira hacia delante al subir y se abre a un lado al caer.
+		var free := 0.0 if w.two_handed or w.dual else 1.0
+		if v.y > 0.0:
+			l_target += Vector3(0.02, 0.05, -0.07) * free
+			l_rot = Vector3(0.35, 0, 0.1) * free
+		else:
+			l_target += Vector3(-0.05, 0.05, 0.0) * free * minf(-v.y / 8.0, 1.0) + Vector3(-0.05, 0.03, 0.0) * free * _wind
+			l_rot = Vector3(0.25, 0.15, 0.5) * free * maxf(_wind, minf(-v.y / 16.0, 1.0))
+			r_target += Vector3(0.02, 0.015, 0.0) * _wind
+			r_rot = Vector3(0.05, 0, -0.1) * _wind
+	var open := (player.is_sliding or (player.is_wall_running and l_rot.z > 1.0) or (_wind > 0.35 and not on_floor)) and left_weapon_root.get_child_count() <= 1 and not w.two_handed and not w.dual
+	if _open_l.visible != open:
+		_open_l.visible = open
+		_grip_l.visible = not open
 	left_offset = left_offset.lerp(l_target - LEFT_REST, k)
 	right_offset = right_offset.lerp(r_target - RIGHT_REST, k)
 
@@ -194,11 +245,12 @@ func _process(delta: float) -> void:
 			_build_weapon()
 			_swap_built = true
 
-	var common := bob + vertical + Vector3(_sway.x, _sway.y, 0)
-	right.position = RIGHT_REST + right_offset + common + Vector3(0, -swap_dip, recoil * 0.12)
-	right.rotation = right.rotation.lerp(r_rot + Vector3(recoil * 0.35, 0, roll), k)
-	left.position = LEFT_REST + left_offset + common + Vector3(0, -swap_dip * 0.5, 0)
-	left.rotation = left.rotation.lerp(l_rot + Vector3(0, 0, roll), k)
+	var hit := _flinch * _flinch
+	var common := bob + vertical + shake + Vector3(_sway.x + _flinch_side * hit * 0.03, _sway.y - hit * 0.035, hit * 0.05)
+	right.position = RIGHT_REST + right_offset + common + Vector3(-_tuck * 0.02, -swap_dip - _tuck * 0.03, recoil * 0.12 + _tuck * 0.04)
+	right.rotation = right.rotation.lerp(r_rot + Vector3(recoil * 0.35 + _tuck * 0.12, 0, roll + _flinch_side * hit * 0.12), k)
+	left.position = LEFT_REST + left_offset + common + Vector3(_tuck * 0.05, -swap_dip * 0.5 - _tuck * 0.02, _tuck * 0.05)
+	left.rotation = left.rotation.lerp(l_rot + Vector3(_tuck * 0.4, 0, roll + _flinch_side * hit * 0.2), k)
 
 	# Chispas de la mano en el suelo al deslizar.
 	if player.is_sliding and on_floor:
@@ -209,13 +261,17 @@ func _process(delta: float) -> void:
 			var p := left.global_position
 			Fx.instance.spark(Vector3(p.x, player.global_position.y + 0.05, p.z), Art.FURNACE, 0.5)
 
-	# Placas calientes con los impulsos; luces de estamina en la muñeca.
+	# Las luces verdes suben con los impulsos; luces de estamina en la muñeca.
 	var target_heat := clampf(player.bonus_speed / 12.0, 0.0, 1.0)
 	if player.is_sliding or player.is_wall_running:
 		target_heat = maxf(target_heat, 0.7)
 	heat = lerpf(heat, target_heat, minf(delta * 6.0, 1.0))
-	_heat_l.emission_energy_multiplier = heat * 2.5
-	_heat_r.emission_energy_multiplier = heat * 2.5
+	var glow := 0.75 + heat * 1.0
+	_light.albedo_color = Color(glow, glow, glow)
+	# Aceite por los antebrazos según la vida que queda.
+	var stage := player.oil_stage()
+	for i in oil_marks.size():
+		oil_marks[i].visible = i % 3 < stage
 	var lit := ceili(player.stamina / Player.STAMINA_MAX * 3.0 - 0.001)
 	for i in 3:
 		stamina_lights[i].material_override = _light_on if i < lit else _light_off

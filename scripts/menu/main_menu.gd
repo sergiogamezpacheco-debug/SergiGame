@@ -24,7 +24,8 @@ const LEVELS := [
 	{"id": "grandullon", "name": "ZONA DE PRUEBAS · GRANDULLÓN", "text": "La nave de montaje de la fábrica de guerra: combate directo contra el Grandullón. Vencerlo aquí no desbloquea la Minigun en la campaña."},
 	{"id": "test", "name": "SALA DE PRUEBAS", "text": "Sala sencilla para practicar. Los cinco enemigos aparecen primero de uno en uno y luego juntos."},
 ]
-const POSE_NAMES := {"idle": "Reposo", "run": "Carrera", "jump": "Salto", "fall": "Caída", "slide": "Deslizar", "wallrun": "Pared"}
+const POSE_NAMES := {"idle": "Reposo", "run": "Carrera", "jump": "Salto", "double_jump": "Doble salto", "fall": "Caída",
+	"land": "Aterrizaje", "slide": "Deslizar", "wallrun": "Pared", "hurt": "Impacto"}
 
 ## Pantalla que se abre al volver al menú (p. ej. "settings" tras editar los controles).
 static var open_screen := ""
@@ -499,11 +500,11 @@ func _build_character() -> void:
 	_header(v, "PERSONAJE")
 	_tabs(v, "character")
 	v.add_child(UiTheme.title("ESQUIRLA", int(u * 0.06), UiTheme.TEXT))
-	v.add_child(_dim("Unidad de asalto de la fundición. Armadura de grafito, visor cian y aletas de disipación que se ponen al rojo con los impulsos de velocidad."))
+	v.add_child(_dim("Soldado robot de asalto. Blindaje de grafito, visera negra con sensor verde y luces que se encienden con los impulsos de velocidad. Si le dan, pierde aceite."))
 	var poses := GridContainer.new()
 	poses.columns = 3
 	v.add_child(poses)
-	for p in EsquirlaModel.POSES:
+	for p in ProtagonistModel.POSES:
 		var b := UiTheme.button(POSE_NAMES[p], _pose.bind(p), Vector2(u * 0.2, u * 0.08))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		poses.add_child(b)
@@ -552,9 +553,8 @@ func _tabs(v: VBoxContainer, active: String) -> void:
 
 
 func _pose(p: String) -> void:
-	bg.model.pose = p
 	bg.model.heat = 1.0 if p in ["slide", "wallrun"] else 0.0
-	bg.model.set_pose(p, 0.3)
+	bg.model.set_pose(p, 0.0)
 
 
 func _refresh_equipment() -> void:

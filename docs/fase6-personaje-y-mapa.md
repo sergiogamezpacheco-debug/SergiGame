@@ -8,6 +8,8 @@ probar, no el arte final.
 
 ## Esquirla (protagonista) — `scripts/art/esquirla_model.gd`
 
+> Sustituida por el soldado robot: ver [protagonista.md](protagonista.md).
+
 Corredora en un exoarmazón de fundición reciclado: sin cara (visor de una ranura cian), hombros
 anchos, cintura estrecha, aletas de refrigeración en la espalda, placas de deslizamiento y
 espolones magnéticos en los talones. Piezas rígidas articuladas (caderas, torso, cabeza, brazos,

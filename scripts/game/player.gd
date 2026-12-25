@@ -103,6 +103,7 @@ var wallrun_count := 0
 var camera: Camera3D
 var weapons: WeaponController
 var arms: FirstPersonArms
+var body: FirstPersonBody
 var _shape: CollisionShape3D
 var _capsule: CapsuleShape3D
 var _want_stand := false
@@ -136,6 +137,9 @@ func _ready() -> void:
 	arms = FirstPersonArms.new()
 	camera.add_child(arms)
 	arms.setup(self)
+	body = FirstPersonBody.new()
+	add_child(body)
+	body.setup(self)
 	floor_snap_length = 0.3
 	Progression.upgrades_changed.connect(_apply_upgrades)
 	Progression.game_reset.connect(_apply_upgrades)
@@ -512,10 +516,58 @@ func take_damage(amount: float, from_position: Vector3) -> void:
 	add_shake(0.25)
 	Sfx.play("hurt")
 	damaged.emit(amount, from_position)
+	_bleed_oil(amount, from_position)
 	if health <= 0.0:
 		deaths += 1
 		died.emit()
 		respawn()
+
+
+# Aceite: el protagonista es un robot y sangra como los enemigos mecánicos. Solo visual.
+const OIL_STAGES := [0.7, 0.45, 0.22]     # parte de vida por debajo de la cual gotea más
+const OIL_DRIP := [0.0, 0.9, 0.42, 0.18]  # segundos entre goteos en cada etapa
+const OIL_SPRAY_GAP := 0.12               # el daño continuo se junta en un chorro cada poco
+var _oil_pending := 0.0
+var _oil_wait := 0.0
+var _drip_t := 0.0
+
+
+## 0 = entero, 1-3 = cada vez más tocado.
+func oil_stage() -> int:
+	var r := health / health_max
+	var stage := 0
+	for limit: float in OIL_STAGES:
+		if r < limit:
+			stage += 1
+	return stage
+
+
+func _bleed_oil(amount: float, from: Vector3) -> void:
+	if Gore.instance == null:
+		return
+	if health <= 0.0:
+		_oil_pending = 0.0
+		Gore.instance.player_wrecked(self)
+		return
+	_oil_pending += amount
+	if _oil_wait > 0.0:
+		return
+	Gore.instance.player_hit(self, _oil_pending, from)
+	_oil_pending = 0.0
+	_oil_wait = OIL_SPRAY_GAP
+
+
+## Malherido, deja un rastro de goteo hasta que se recupera.
+func _update_oil(delta: float) -> void:
+	_oil_wait = maxf(_oil_wait - delta, 0.0)
+	var stage := oil_stage()
+	if stage == 0 or Gore.instance == null:
+		_drip_t = 0.0
+		return
+	_drip_t += delta
+	if _drip_t >= OIL_DRIP[stage]:
+		_drip_t = 0.0
+		Gore.instance.player_drip(self, stage)
 
 
 ## Suma vida adicional hasta el tope. Devuelve cuánta ha entrado.
@@ -632,6 +684,7 @@ func _physics_process(delta: float) -> void:
 
 	_update_stamina(delta)
 	_update_health(delta)
+	_update_oil(delta)
 
 	var before := global_position
 	var intended := velocity

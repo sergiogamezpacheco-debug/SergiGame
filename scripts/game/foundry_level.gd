@@ -31,7 +31,7 @@ const STATIONS := [
 
 var targets: Array[PracticeTarget] = []
 var wallrun_walls: Array[StaticBody3D] = []
-var robot: RobotModel
+var robot: ProtagonistModel
 
 var _m_floor: Material
 var _m_wall: Material
@@ -229,14 +229,14 @@ func _build_dock() -> void:
 			for z in [2.6, 15.4]:
 				_solid([x0 - 0.3, x0 + 0.3, 0, 6, z - 0.3, z + 0.3], _m_struct)
 				Art.box(self, Vector3(0.62, 0.1, 0.62), Vector3(x0, 5.2, z), Art.glow(Art.EMERGENCY, 0.7))
-	# 1 · Correr: el robot en un pedestal, para verla entera.
+	# 1 · Correr: el protagonista en un pedestal, para verlo entero.
 	_solid([-44, -40, 0, 0.6, 12.5, 15], _m_struct)
-	robot = RobotModel.new()
+	robot = ProtagonistModel.new()
 	robot.position = Vector3(-42, 0.6, 13.7)
 	robot.rotation.y = PI * 0.15
 	robot.showcase = true
 	add_child(robot)
-	_sign(Vector3(-42, 3.4, 13.7), "ROBOT", "Unidad de demolición")
+	_sign(Vector3(-42, 3.4, 13.7), "ESQUIRLA", "Soldado robot de asalto")
 	# 2 · Saltos: zanja (hecha en el suelo) y repisa que pide doble salto.
 	_solid([-26, -20.5, 0, 2.6, 2, 16], Art.metal(Color(0.3, 0.31, 0.35), 2.0, 0.4, 0.0, 1.0, 2.3))
 	# 3 · Deslizar: persianas a medio bajar (hueco de 1,2 m).

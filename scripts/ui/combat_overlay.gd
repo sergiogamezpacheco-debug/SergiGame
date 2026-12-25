@@ -10,6 +10,11 @@ var arena: Arena
 ## Barras que hay justo encima de la de vida (la de energía, si se llevan habilidades).
 var rows_above := 0
 var _hurt := 0.0
+## Salpicaduras de tu aceite en la visera: [posición (0..1), tamaño, giro, celda, vida, caída].
+const OIL_LIFE := 2.4
+const OIL_MAX := [2, 4, 6]       # según "Efectos visuales"
+var _oil: Array = []
+var _oil_tex: Texture2D
 var _hurt_dirs: Array = []      # [ángulo, vida]
 var _banner := ""
 var _banner_time := 0.0
@@ -47,6 +52,7 @@ func _on_damaged(amount: float, from_pos: Vector3) -> void:
 	var local := player.global_transform.basis.inverse() * to
 	var ang := atan2(local.x, -local.z)
 	print("[juego] daño recibido: ", amount)
+	_splash_oil(amount)
 	Settings.vibrate(clampi(int(amount * 4.0), 30, 120))
 	if not bool(Settings.get_value("show_damage_dirs")):
 		return
@@ -55,7 +61,37 @@ func _on_damaged(amount: float, from_pos: Vector3) -> void:
 		_hurt_dirs.pop_front()
 
 
+## Aceite en la visera: siempre en los bordes, nunca en el centro.
+func _splash_oil(amount: float) -> void:
+	if amount < 4.0:
+		return   # el daño continuo (veneno, lava) no ensucia la pantalla
+	if _oil_tex == null:
+		_oil_tex = load(Gore.ATLAS)
+	for i in clampi(int(amount / 9.0), 1, 3):
+		if _oil.size() >= OIL_MAX[clampi(int(Settings.get_value("effects_level")), 0, 2)]:
+			_oil.pop_front()
+		var x := randf_range(0.02, 0.98)
+		var at := Vector2(x, randf_range(0.0, 0.08))
+		if randf() < 0.6:
+			at = Vector2(randf_range(0.0, 0.09) if randf() < 0.5 else randf_range(0.91, 1.0), randf_range(0.05, 0.6))
+		_oil.append([at, randf_range(0.13, 0.22) * clampf(0.75 + amount / 50.0, 0.8, 1.3), randf() * TAU, Gore.SPLATS.pick_random(), OIL_LIFE, randf_range(0.01, 0.035)])
+
+
+func _draw_oil(s: Vector2, u: float) -> void:
+	for o: Array in _oil:
+		var size: float = o[1] * u
+		var cell: int = o[3]
+		var k := clampf(float(o[4]) / 0.8, 0.0, 1.0)
+		draw_set_transform((o[0] as Vector2) * s, o[2], Vector2.ONE)
+		draw_texture_rect_region(_oil_tex, Rect2(-size * 0.5, -size * 0.5, size, size), Rect2(Vector2(cell % 4, cell / 4) * _oil_tex.get_size() * 0.25, _oil_tex.get_size() * 0.25), Color(0.035, 0.028, 0.035, 0.88 * k))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func _process(delta: float) -> void:
+	for o: Array in _oil:
+		o[4] -= delta
+		o[0] += Vector2(0, o[5] * delta)    # escurre despacio
+	_oil = _oil.filter(func(o: Array) -> bool: return o[4] > 0.0)
 	_hurt = maxf(_hurt - delta * 1.5, 0.0)
 	for d in _hurt_dirs:
 		d[1] -= delta * 1.2
@@ -70,6 +106,8 @@ func _draw() -> void:
 		return
 	var s := get_viewport_rect().size
 	var u := minf(s.x, s.y)
+	if not _oil.is_empty():
+		_draw_oil(s, u)
 	# Borde rojo al recibir daño (solo los bordes, el centro queda limpio).
 	if _hurt > 0.0:
 		var a := _hurt * 0.45

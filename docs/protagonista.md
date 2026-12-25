@@ -1,0 +1,35 @@
+# Protagonista: soldado robot
+
+Sustituye a la Esquirla de cajas (v0.6) y al robot FBX del pedestal (v0.23). Conserva el nombre Esquirla.
+Hecho por código a partir de la referencia de Sergio, sin letras ni firmas: solo galones, triángulos y rayas.
+
+| Archivo | Qué es |
+| --- | --- |
+| `scripts/art/facet_builder.gd` | Junta piezas facetadas en una malla con color por vértice y cantos más claros |
+| `scripts/art/protagonist_mesh.gd` | Las mallas: 16 partes del cuerpo, brazos de primera persona y manchas de aceite |
+| `scripts/art/protagonist_model.gd` | Cuerpo entero articulado y sus 9 animaciones |
+| `scripts/art/first_person_body.gd` | Tus piernas y tronco en partida, movidos por lo que haces |
+| `scripts/art/first_person_arms.gd` | Brazos en primera persona |
+
+## Animaciones
+
+Reposo, carrera, salto, doble salto (voltereta), caída, aterrizaje, deslizar, carrera por pared e impacto.
+Cada pose da los ángulos de las articulaciones y el cuerpo va hacia ellos con suavidad. Con los pies
+en el suelo, la altura de la cadera se calcula para que las suelas lo toquen.
+
+En primera persona no hay voltereta (marearía): el doble salto encoge las piernas. El cuerpo va 26 cm
+por detrás de la cámara, así que mirando al frente no tapa nada; al deslizar asoma la pierna estirada.
+Nada de esto bloquea ni retrasa una acción.
+
+## Aceite
+
+Igual que los enemigos mecánicos (`Gore.player_hit`, `player_drip`, `player_wrecked`):
+
+- **Golpe:** chorro de aceite y chispas hacia el lado del que viene, manchas en el suelo y alguna
+  salpicadura en los bordes de la visera (2, 4 o 6 como mucho, según "Efectos visuales").
+- **Malherido** (por debajo del 70, 45 y 22 % de vida): gotea cada vez más y se manchan los antebrazos.
+  Al recuperar la vida se detiene.
+- **Al caer:** reventón y charco donde estabas.
+
+Capturas: `tests/capture_protagonist.tscn` y `tests/capture_body.tscn` (HUD=1 deja la interfaz).
+Pruebas: en `foundry_test` (poses, cuerpo y brazos) y `gore_test` (aceite).
