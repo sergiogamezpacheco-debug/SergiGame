@@ -40,7 +40,7 @@ No repite habilidad dos veces seguidas; las más fuertes tienen tiempo de espera
 
 ## Dónde está
 
-- **Nivel 5**, sala del trono: el combate empieza al entrar.
+- **Nivel 5**, sala del trono: el combate empieza al entrar. Al caer aparece el verdadero jefe final (`docs/ronin-carmesi.md`, v0.37.0).
 - **Zona de pruebas · Samurái** (menú JUGAR): la misma sala del trono, directa contra el jefe. La Katana está disponible, pero vencerlo aquí no la desbloquea en la campaña.
 
 ## Pruebas

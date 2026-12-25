@@ -126,6 +126,7 @@ static func create_enemy(kind: String) -> Enemy:
 		"samurai": return SamuraiInfernal.new()
 		"guardian": return GuardianSerpentino.new()
 		"grandullon": return Grandullon.new()
+		"ronin": return RoninCarmesi.new()
 	return null
 
 

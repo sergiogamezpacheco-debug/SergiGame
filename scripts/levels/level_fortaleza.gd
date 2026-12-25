@@ -7,7 +7,8 @@ extends LevelJapan
 ##   C. Pasillos de madera cubiertos (emboscadas) entre dos jardines interiores.
 ##   D. Salón ceremonial de doble tejado y patios con pagodas.
 ##   E. Puentes elevados sobre el abismo de lava, entre islotes de roca.
-##   F. Sala del trono: la arena del Samurái infernal. Al vencerlo se abre la puerta norte.
+##   F. Sala del trono: la arena del Samurái infernal y, cuando cae, del Ronin carmesí. Al vencer al
+##      Ronin se abre la puerta norte.
 
 const T2 := 4.0     # terraza interior
 const T3 := 12.0    # puentes elevados y sala del trono
@@ -15,6 +16,11 @@ const THRONE := Vector3(166, T3, 0)
 
 ## Zona de pruebas del jefe: solo se construye la sala del trono y se empieza dentro.
 var arena_only := false
+## Zona de pruebas del Ronin carmesí: la misma sala, con el Samurái ya casi vencido para ver la entrada.
+var duel := false
+## Suelo despejado de la sala (x, z), entre las columnas y delante del estrado: por ahí corre la sangre.
+const DUEL_RECT := Rect2(118, -21, 42, 42)
+var _stage := {}
 
 
 func build() -> void:
@@ -43,7 +49,10 @@ func build() -> void:
 func _arena_only() -> void:
 	level_id = "samurai_arena"
 	title = "ZONA DE PRUEBAS · SAMURÁI INFERNAL"
-	subtitle = "Aquí puedes usar la Katana; vencerlo no la desbloquea en la campaña"
+	if duel:
+		level_id = "ronin_arena"
+		title = "ZONA DE PRUEBAS · RONIN CARMESÍ"
+	subtitle = "Aquí puedes usar la Katana; vencerlo no la desbloquea en la campaña" if not duel else "Remata al Samurái y prepárate: no da recompensas"
 	player_start = Vector3(122, T3 + 0.1, 0)
 	_islet(Vector3(101, T3, 0), Vector3(22, 0, 26))
 	lava_pool(56, 114, -60, 60, -30.0, false)
@@ -54,8 +63,38 @@ func _arena_only() -> void:
 		{"name": "EL SAMURÁI INFERNAL", "trigger": aabb(117, 130, 10, 24, -10, 10), "overlap": 0, "final": true, "boss": true,
 			"waves": [[["samurai", THRONE + Vector3(5.5, 1.1, 0)]]]},
 	]
+	if duel:
+		_add_ronin(encounters[0])
 	exit_area = aabb(160, 172, 10, 22, -57, -48)
 	nav_areas = [aabb(112, 183, 8, 30, -59, 34)]
+
+
+## El verdadero jefe final: segunda tanda del combate del Samurái. Si caes contra él, al volver no
+## tienes que repetir al Samurái.
+func _add_ronin(enc: Dictionary) -> void:
+	enc["waves"].append([["ronin", THRONE + Vector3(-16, 0.05, 0)]])
+	enc["retry_wave"] = 1
+	SamuraiInfernal.awaits_rival = true
+	RoninCarmesi.intro_seen_here = false
+	_stage = {"floor": T3, "rect": DUEL_RECT, "stand": THRONE + Vector3(-16, 0, 0)}
+	RoninCarmesi.stage = _stage
+
+
+func _exit_tree() -> void:
+	super()
+	if not _stage.is_empty() and is_same(RoninCarmesi.stage, _stage):
+		RoninCarmesi.stage = {}
+		SamuraiInfernal.awaits_rival = false
+
+
+func _physics_process(delta: float) -> void:
+	super(delta)
+	# En su zona de pruebas el Samurái sale ya en su última fase y con poca vida.
+	if duel and SamuraiInfernal.current and SamuraiInfernal.current.phase == 1 and SamuraiInfernal.current.alive:
+		var s := SamuraiInfernal.current
+		s.health = s.max_health * 0.06
+		s.skip_intro = true
+		s._start_transform()
 
 
 # ------------------------------------------------------------------ A · camino y foso
@@ -293,6 +332,7 @@ func _gameplay() -> void:
 		{"name": "EL SAMURÁI INFERNAL", "trigger": aabb(118, 128, 10, 24, -10, 10), "overlap": 0, "final": true, "boss": true,
 			"waves": [[["samurai", THRONE + Vector3(5.5, 1.1, 0)]]]},
 	]
+	_add_ronin(encounters[-1])
 	exit_area = aabb(160, 172, 10, 22, -57, -48)
 	nav_areas = [aabb(-164, 183, -3, 30, -59, 47)]
 	route = [

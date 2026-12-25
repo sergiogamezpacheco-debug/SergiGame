@@ -37,6 +37,10 @@ enum State { INTRO, STALK, DIM_TELL, DIM_GONE, DIM_WIND, DANZA_MOVE, DANZA_WIND,
 static var current: SamuraiInfernal
 ## Las pruebas automáticas se saltan la presentación.
 static var default_skip_intro := false
+## El nivel la activa cuando otro jefe viene detrás (Ronin carmesí): al morir se queda de rodillas en
+## vez de arder, y en `fallen` lo espera quien lo va a rematar. Si nadie viene, se va igualmente.
+static var awaits_rival := false
+static var fallen: SamuraiInfernal
 
 # ------------------------------------------------------------------ valores ajustables
 var health_value := 4500.0            # Juggernaut 650, Ninja 150
@@ -137,6 +141,8 @@ var ghost_hits_taken := 0
 var transforms := 0
 var fire_waves := 0
 var ground_waves := 0
+
+var hold_pose := false                 # ya lo están cortando: no mueve nada
 
 var _cds := {}
 var _recent_dmg := 0.0
@@ -367,6 +373,8 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if current == self:
 		current = null
+	if fallen == self:
+		fallen = null
 	for l: Array in [_waves, _rings, _burns, _trails]:
 		for d: Dictionary in l:
 			if is_instance_valid(d["node"]):
@@ -1410,12 +1418,48 @@ func _on_death() -> void:
 	Sfx.play("samurai_roar", 0.5, 4.0)
 	# Recompensa: solo al vencerlo en la campaña (no en la zona de pruebas).
 	unlocked_katana = Progression.defeat_boss("samurai")
+	if awaits_rival:
+		fallen = self
+		death_time = 10.0
+		_clear_effects()
 	if _env and not _env_from.is_empty():
 		var tw := create_tween()
 		tw.tween_property(_env, "fog_density", float(_env_from["dens"]), 3.0)
 
 
+## Olas, ondas, suelo ardiendo y estelas que quedaran en la sala.
+func _clear_effects() -> void:
+	for l: Array in [_waves, _rings, _burns, _trails]:
+		for d: Dictionary in l:
+			if is_instance_valid(d["node"]):
+				(d["node"] as Node).queue_free()
+		l.clear()
+
+
+## De rodillas, apoyado en la katana, a punto de morir.
+func _last_stand() -> void:
+	if hold_pose:
+		return
+	var kn := smoothstep(0.0, 0.9, _dying)
+	_torso.rotation.x = lerpf(_torso.rotation.x, -0.42 * kn, 0.2) + sin(anim_time + _dying * 5.0) * 0.006
+	_torso.position.y = 0.95 - 0.35 * kn
+	_legs[0].rotation.x = -1.2 * kn
+	_legs[1].rotation.x = 0.4 * kn
+	_arms[1].rotation = Vector3(1.0, 0, 0.1) * kn
+	_sword.rotation = Vector3(PI, 0, 0) * kn
+	_head.rotation.x = -0.35 * kn
+	visual.rotation.x = 0.0
+	visual.position.y = -0.2 * kn
+	for m: StandardMaterial3D in _mats:
+		m.emission = (_glow[m] as Color) * (1.0 - 0.6 * kn)
+	if is_instance_valid(_crow):
+		_crow.position += Vector3(0.0, 4.0, -3.0) * get_physics_process_delta_time()
+
+
 func _death_anim(k: float) -> void:
+	if fallen == self or hold_pose:
+		_last_stand()
+		return
 	# Se arrodilla, clava la katana y arde hasta estallar.
 	var kn := clampf(k / 0.35, 0.0, 1.0)
 	_torso.rotation.x = lerpf(_torso.rotation.x, -0.5 * kn, 0.2)

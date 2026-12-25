@@ -99,6 +99,18 @@ func _ready() -> void:
 	_make("guard_tail", 0.5, 180, 520, 0.9, 4.0, 0.75)       # Guardián: barrido de cola
 	_make("guard_dash", 0.6, 80, 240, 0.8, 3.5, 0.85)        # Guardián: embestida
 	_make("guard_bite", 0.25, 900, 260, 0.75, 9.0, 0.7)      # Guardián: el brazo sale disparado
+	_make("ronin_draw", 0.45, 2600, 5200, 0.35, 5.5, 0.4)    # Ronin: desenvaina (aviso del corte instantáneo)
+	_make("ronin_tick", 0.1, 2400, 3300, 0.1, 26.0, 0.5)     # Ronin: destello de aviso
+	_make("ronin_flash", 0.3, 5200, 380, 0.8, 9.0, 0.7)      # Ronin: se mueve más rápido que la vista
+	_make("ronin_cut", 0.4, 3400, 700, 0.75, 7.0, 0.8)       # Ronin: tajo
+	_make("ronin_burst", 0.26, 260, 70, 0.8, 11.0, 0.65)     # Ronin: el corte rojo explota
+	_make("ronin_blades", 0.5, 160, 1300, 0.7, 5.5, 0.75)    # Ronin: cuchillas que salen del suelo
+	_make("ronin_circle", 0.9, 320, 1050, 0.1, 1.6, 0.4)     # Ronin: círculo de ejecución
+	_make("ronin_ghost", 0.6, 1500, 420, 0.7, 4.5, 0.45)     # Ronin: aparecen los espectros
+	_make("ronin_river", 1.3, 70, 130, 0.92, 1.7, 0.8)       # Ronin: el río de sangre se mueve
+	_make("ronin_charge", 1.5, 110, 900, 0.18, 0.5, 0.55)    # Ronin: carga el Juicio carmesí
+	_make("ronin_judgement", 1.2, 150, 24, 0.82, 2.4, 1.0)   # Ronin: el Juicio carmesí cae
+	_make("ronin_bell", 1.8, 196, 194, 0.03, 1.7, 0.6)       # Ronin: campanada de entrada y de fase
 	_make("brazal", 0.09, 1300, 600, 0.75, 26.0, 0.45)       # Brazales Serpiente: mordisco
 	_make("brazal_life", 0.14, 700, 1300, 0.1, 14.0, 0.25)   # Brazales Serpiente: vida robada
 	_make("tajo_infernal", 0.5, 300, 900, 0.8, 5.0, 0.7)     # Katana: Tajo infernal (media luna de fuego)
