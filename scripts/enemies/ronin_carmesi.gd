@@ -36,7 +36,7 @@ const ATTACKS := {
 }
 ## Qué puede venir después de cada ataque y desde qué fase.
 const FOLLOW := {
-	"instante": {"luna": 1, "circulo": 2},
+	"instante": {"luna": 1, "circulo": 2, "sepultura": 3},
 	"luna": {"instante": 2, "danza": 3},
 	"sepultura": {"mil": 2, "instante": 3},
 	"circulo": {"instante": 2, "juicio": 3},
@@ -54,13 +54,13 @@ static var stage := {}
 static var intro_seen_here := false
 
 # ------------------------------------------------------------------ valores ajustables
-var health_value := 5000.0            # Samurái 4500, Guardián 5600, Grandullón 6500
+var health_value := 6000.0            # Samurái 4500, Guardián 5600, Grandullón 6500
 var phase_at := [0.65, 0.3]
 var model_scale := 1.5                # unos 3 m con el sombrero; el Samurái, 3,6
 var walk_speed := [5.0, 6.5, 7.0]
 var rest := [[1.1, 1.6], [0.7, 1.1], [0.55, 0.9]]
 var tell := [1.0, 0.9, 0.84]          # los avisos se acortan poco: lo que cambia es el tipo de peligro
-var follow_chance := [0.3, 0.55, 0.7]
+var follow_chance := [0.45, 0.55, 0.7]
 var max_follow := [1, 1, 2]
 var mercy := 0.35
 var crit_mult := 1.6
@@ -82,6 +82,7 @@ var luna_wind := 0.46
 var luna_speed := [25.0, 27.0, 29.0]
 var luna_near := 8.0                  # si estás más cerca, antes se aparta hasta luna_from: a quemarropa no se podrían esquivar
 var luna_from := 11.0
+var luna_rush := 5.0                  # si te le echas encima no la lanza: contesta con un corte o se queda sin terminar la serie
 var luna_flat := 0.68                 # las horizontales van más lentas: hay que verlas venir para saltarlas
 var luna_damage := [14.0, 15.0, 16.0]
 var luna_sets := [["h", "d", "v"], ["d", "h", "e", "h"], ["h", "x", "h", "x"]]   # d/e: diagonales, x: dos cruzadas
@@ -134,7 +135,7 @@ var jui_width := 7.0
 var jui_length := 46.0
 var jui_damage := 46.0
 # Tiempos de espera de cada ataque y descanso tras él
-var cooldowns := {"instante": 2.0, "luna": 4.0, "danza": 14.0, "sepultura": 7.0, "circulo": 6.0, "mil": 11.0, "rio": 13.0, "juicio": 12.0}
+var cooldowns := {"instante": 2.0, "luna": 4.0, "danza": 14.0, "sepultura": 7.0, "circulo": 6.0, "mil": 11.0, "rio": 18.0, "juicio": 12.0}
 var after := {"instante": 0.85, "luna": 0.7, "danza": 1.2, "sepultura": 1.0, "circulo": 0.7, "mil": 2.0, "rio": 0.3, "juicio": 2.1}
 var step_after := 170.0               # si le castigas tanto seguido mientras anda, se aparta de un paso
 var step_cd := 5.0
@@ -185,6 +186,7 @@ var _preview: MeshInstance3D
 var _arc: MeshInstance3D
 var _arc_t := 0.0
 var _env: Environment
+var _used_at := {}                    # ataque -> en qué número de ataque lo usó por última vez
 var _env_from := {}
 var _base_layer := 0
 var _headless := false
@@ -541,11 +543,16 @@ func _choose(dist: float, sees: bool) -> String:
 			"rio":
 				w *= 1.5
 		if not used.has(a):
-			w *= 1.6             # enseña pronto todo lo que sabe
-		w /= 1.0 + 0.4 * float(used.get(a, 0)) / maxf(attacks_started / 6.0, 1.0)
+			w *= 1.6
+		# Cuanto más hace que no lo usa, más pesa: ninguno se queda olvidado y no hay un orden fijo.
+		w *= clampf(float(attacks_started - int(_used_at.get(a, attacks_started - 6))) / 6.0, 0.4, 4.0)
 		if a == last_attack:
 			w *= 0.1
 		bag[a] = w
+	# Cada fase enseña primero lo que acaba de desbloquear.
+	var fresh := bag.keys().filter(func(a: String) -> bool: return ATTACKS[a] == phase and not used.has(a))
+	if not fresh.is_empty():
+		return fresh.pick_random()
 	if bag.is_empty():
 		return "luna" if last_attack == "instante" else "instante"
 	var total := 0.0
@@ -569,6 +576,7 @@ func _begin(a: String) -> void:
 	last_attack = a
 	attacks_started += 1
 	used[a] = int(used.get(a, 0)) + 1
+	_used_at[a] = attacks_started
 	_cds[a] = cooldowns[a]
 	_count = 0
 	_stage = 0
@@ -640,7 +648,11 @@ func _finish_attack(exposed := false) -> void:
 				opts.append(a)
 		if not opts.is_empty():
 			_chain_left -= 1
-			_next = opts.pick_random()
+			# casi siempre, el que lleva más tiempo sin usar
+			opts.shuffle()
+			if randf() < 0.7:
+				opts.sort_custom(func(a: String, b: String) -> bool: return int(_used_at.get(a, -1)) < int(_used_at.get(b, -1)))
+			_next = opts[0]
 			chains.append(_attack + ">" + _next)
 			state = State.GAP
 			timer = 0.22
@@ -766,6 +778,10 @@ func _inst_cut() -> void:
 
 # ------------------------------------------------------------------ 2 luna sangrienta
 
+func _planar(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
+
+
 ## Un paso instantáneo hacia atrás (o al lado, si no hay sitio) para lanzar desde lejos.
 func _step_away() -> void:
 	var p := player.global_position
@@ -801,6 +817,12 @@ func _luna(delta: float, dir: Vector3) -> void:
 		face(dir, delta * 8.0)
 		model.blade_mat.emission_energy_multiplier = 2.4 if fmod(timer, 0.14) < 0.07 else 1.2
 		if timer > 0.0:
+			return
+		if force_attack == "" and _planar(global_position, player.global_position) < luna_rush:
+			if _count == 0:
+				_begin("instante")
+			else:
+				_finish_attack()
 			return
 		var kind := _luna_kind()
 		var from := global_position + dir * 1.4
@@ -1194,7 +1216,17 @@ func _find_env() -> Environment:
 	return null
 
 
-## Luz y niebla de cada fase: la segunda apaga la sala; la tercera la tiñe de sangre.
+## Luz y niebla de cada fase: [ambiente, niebla, densidad]. Al llegar, el rojo del Samurái se apaga y
+## queda una luz fría: su túnica se ve blanca y todo lo rojo de la sala es peligro. Luego oscurece y,
+## en la tercera, se tiñe de sangre.
+const MOODS := [
+	[Color(0.6, 0.6, 0.7), Color(0.05, 0.05, 0.09), 0.009],
+	[Color(0.4, 0.34, 0.5), Color(0.05, 0.02, 0.06), 0.013],
+	[Color(0.58, 0.36, 0.38), Color(0.2, 0.01, 0.02), 0.013],
+]
+
+
+## Pasa a la luz de la fase actual desde la anterior (o desde la de la sala, al llegar).
 func _tint(k: float) -> void:
 	if _env == null:
 		_env = _find_env()
@@ -1202,12 +1234,8 @@ func _tint(k: float) -> void:
 			return
 	if _env_from.is_empty():
 		_env_from = {"amb": _env.ambient_light_color, "fog": _env.fog_light_color, "dens": _env.fog_density}
-	var amb: Color = _env_from["amb"]
-	var fog: Color = _env_from["fog"]
-	var dark := [amb.lerp(Color(0.36, 0.3, 0.42), 0.75), Color(0.05, 0.02, 0.05), 0.012]
-	var hell := [Color(0.85, 0.24, 0.2), Color(0.42, 0.02, 0.02), 0.017]
-	var a: Array = [amb, fog, _env_from["dens"]] if phase == 2 else dark
-	var b: Array = dark if phase == 2 else hell
+	var a: Array = [_env_from["amb"], _env_from["fog"], _env_from["dens"]] if phase == 1 else MOODS[phase - 2]
+	var b: Array = MOODS[phase - 1]
 	_env.ambient_light_color = (a[0] as Color).lerp(b[0], k)
 	_env.fog_light_color = (a[1] as Color).lerp(b[1], k)
 	_env.fog_density = lerpf(a[2], b[2], k)
@@ -1232,6 +1260,7 @@ func _take_place() -> void:
 	_seen = intro_seen()
 	if skip_intro:
 		hazards.spill(global_position, true)
+		_tint(1.0)
 		return
 	intro = RoninIntro.new(self, _seen)
 
@@ -1248,6 +1277,7 @@ func presenting() -> bool:
 
 func _start_fight() -> void:
 	intro = null
+	_tint(1.0)
 	_to_stalk(0.7)
 	_record({"intro": true, "attempts": 1})
 	intro_seen_here = true

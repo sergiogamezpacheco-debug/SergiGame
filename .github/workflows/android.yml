@@ -139,6 +139,12 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" grandullon_out.txt; then echo "Hay errores de script"; exit 1; fi
 
+      - name: Pruebas del Ronin carmesí, verdadero jefe final de Japón
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/ronin_test.tscn 2>&1 | tee ronin_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" ronin_out.txt; then echo "Hay errores de script"; exit 1; fi
+
       - name: Pruebas de sangre, impactos y manchas
         run: |
           godot --headless --fixed-fps 60 --path . res://tests/gore_test.tscn 2>&1 | tee gore_out.txt

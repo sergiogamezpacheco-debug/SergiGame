@@ -52,14 +52,17 @@ void fragment() {
 	streak *= sin(UV.x * 24.0 + sin(s * 0.8) * 2.0) * 0.5 + 0.5;
 	float foam = smoothstep(edge - 0.2, edge - 0.05, x);
 	float on = body * head;
-	vec3 blood = mix(vec3(0.2, 0.0, 0.006), vec3(0.62, 0.01, 0.02), streak * (0.35 + 0.65 * danger));
-	blood = mix(blood, vec3(1.0, 0.16, 0.12), foam * danger);
+	vec3 blood = mix(vec3(0.2, 0.0, 0.006), vec3(0.62 + 0.38 * danger, 0.01, 0.02), streak * (0.35 + 0.65 * danger));
+	blood = mix(blood, vec3(1.0, 0.45, 0.3), foam * danger);
+	// crestas claras que corren con la corriente: de lejos se ve que quema y hacia donde va
+	float crest = smoothstep(0.78, 0.95, fract((s + x * 1.4) * 0.3)) * step(x, 0.8);
+	blood = mix(blood, vec3(1.0, 0.5, 0.36), crest * danger * 0.8);
 	// aviso: bordes encendidos y flechas que corren hacia donde irá la corriente
 	float rim = smoothstep(0.84, 0.88, x) * (1.0 - smoothstep(0.96, 1.0, x));
 	float arrow = step(0.55, fract((d + x * 1.6) * 0.28 - clock * 1.7)) * step(x, 0.62);
 	float w = warn * max(rim, arrow * 0.45) * (1.0 - on);
 	ALBEDO = mix(vec3(1.0, 0.12, 0.05), blood, on);
-	EMISSION = ALBEDO * (w * 1.2 + on * danger * (0.35 + foam * 0.9 + streak * 0.3));
+	EMISSION = ALBEDO * (w * 1.2 + on * danger * (0.55 + foam * 0.9 + streak * 0.4 + crest * 0.5));
 	ROUGHNESS = mix(0.5, 0.12, on);
 	SPECULAR = 0.6;
 	ALPHA = max(on * 0.96, w * 0.75) * fade;

@@ -279,6 +279,7 @@ func _strike() -> void:
 	_screen()
 	_flash.color = Color(1, 0.94, 0.92, 0.95 if full else 0.5)
 	_e._appear(_spot, _spot + _front)
+	_e._tint(1.0)                      # el destello se lleva el rojo de la sala
 	_e.model.pose = "iai_fin"
 	_e.model.update(0.0, true)
 	Sfx.play("ronin_flash", 1.2, 5.0)

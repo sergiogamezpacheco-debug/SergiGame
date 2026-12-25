@@ -33,7 +33,7 @@ Recorrido de oeste a este, subiendo por la montaña hasta la puerta de la fortal
 | Sala del trono | Sala de 60 × 48 m con columnas, braseros, estatuas, estrado y trono: arena del jefe |
 
 - **30 ninjas** en 4 combates que van a más (patio, emboscada en los pasillos, salón, puentes), con Verdugo, Ejecutores, Calaveras, Loupoli, Depredadores y Juggernaut.
-- Al entrar en la sala del trono empieza el combate contra el **Samurái infernal** con su presentación (ver `docs/samurai.md`). Al vencerlo se abre la puerta norte del patio del trono y se sale del nivel.
+- Al entrar en la sala del trono empieza el combate contra el **Samurái infernal** con su presentación (ver `docs/samurai.md`). Al caer aparece el verdadero jefe final, el **Ronin carmesí** (ver `docs/ronin-carmesi.md`). Al vencerlo se abre la puerta norte del patio del trono y se sale del nivel.
 - Rutas alternativas: jardines interiores, islote norte por los puentes estrechos, camino de ronda de la muralla norte. 4 paredes de wall-run comprobadas y puntos de control antes de cada zona.
 
 ## Katana bloqueada hasta vencer al Samurái

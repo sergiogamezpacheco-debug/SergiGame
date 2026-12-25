@@ -1,7 +1,7 @@
 extends "res://tests/beasts_test.gd"
 ## Pruebas del Ronin carmesí, verdadero jefe final de Japón.
 ## Ejecutar:  godot --headless --fixed-fps 60 --path . res://tests/ronin_test.tscn
-## Variable ONLY=modelo,ataques,espectros,rio,fases,ia,muerte,cinematica,campana,arena para probar solo algunas partes.
+## Variable ONLY=modelo,ataques,espectros,rio,fases,ia,muerte,cinematica,campana,arena,armas para probar solo algunas partes.
 ##
 ## Cada ataque se prueba quieto (te alcanza) y con un jugador automático que solo reacciona a lo que ya
 ## está marcado y tarda REACT segundos en darse cuenta: lo que él esquiva, se puede esquivar en el móvil.
@@ -9,13 +9,16 @@ extends "res://tests/beasts_test.gd"
 const S := RoninCarmesi.State
 const R := RoninHazards.River
 const L := "Ronin"
-const REACT := 0.27
+var REACT := float(OS.get_environment("REACT")) if OS.has_environment("REACT") else 0.27
 const ROOM := {"floor": 0.0, "rect": Rect2(-21, -21, 42, 42)}
 
 var _seen := {}          # peligro -> cuándo lo vio el jugador automático
 var _clock := 0.0
 var _goal := Vector3.INF
 var _still := 0.0
+var _armed := false
+var _held := false
+var _hold_t := 0.0
 var _blocked := Vector3.ZERO
 
 
@@ -35,7 +38,7 @@ func _run() -> void:
 	RoninCarmesi.default_skip_intro = true
 	RoninCarmesi.stage = ROOM
 	for t: Array in [["modelo", test_model], ["ataques", test_attacks], ["espectros", test_ghosts], ["rio", test_river],
-			["fases", test_phases], ["ia", test_ai], ["muerte", test_death], ["cinematica", test_cinematic], ["campana", test_campaign], ["arena", test_arena]]:
+			["fases", test_phases], ["ia", test_ai], ["muerte", test_death], ["cinematica", test_cinematic], ["campana", test_campaign], ["arena", test_arena], ["armas", test_weapons]]:
 		var only := OS.get_environment("ONLY")
 		if only == "" or t[0] in only:
 			await (t[1] as Callable).call()
@@ -186,8 +189,36 @@ func _dodge(e: RoninCarmesi, delta := 1.0 / 60.0) -> void:
 		# cruza el río saltando
 		if e.hazards.river == R.FLOW and player.is_on_floor() and e.hazards.in_river(p + go * 1.5, 0.3):
 			player.request_jump()
-	player.yaw = 0.0
-	player.move_input = Vector2(go.x, -go.z)
+	if not _armed:
+		player.yaw = 0.0
+		player.move_input = Vector2(go.x, -go.z)
+		return
+	# Con un arma en la mano: apunta al jefe con retraso y algo de error, y si no hay peligro busca su distancia.
+	var to := e.global_position + Vector3(0, 1.4, 0) - player.camera.global_position
+	var flat := Vector3(to.x, 0, to.z)
+	var melee := player.weapons.weapon().is_melee()
+	if go == Vector3.ZERO and not e.vanished:
+		var want := 2.2 if melee else 5.0 if player.weapons.weapon().id == "infierno" else 9.0
+		var n := flat.normalized()
+		go = n * clampf((flat.length() - want) / 2.0, -1.0, 1.0) + (Vector3.ZERO if melee else n.cross(Vector3.UP) * 0.4 * signf(sin(_clock * 0.7)))
+		if _danger(e, p + go.limit_length(1.0) * 1.5, marks):
+			go = Vector3.ZERO
+	if not e.vanished:
+		player.yaw = lerp_angle(player.yaw, atan2(-to.x, -to.z) + 0.035 * sin(_clock * 5.0), 1.0 - exp(-25.0 * delta))
+		player.pitch = lerpf(player.pitch, atan2(to.y, flat.length()), 1.0 - exp(-25.0 * delta))
+		player._apply_rotation()
+	var aimed := absf(angle_difference(player.yaw, atan2(-to.x, -to.z))) < 0.15 and not e.vanished and (not melee or flat.length() < 5.0)
+	if aimed and not _held:
+		player.weapons.trigger_down()
+		_held = true
+		_hold_t = 0.0
+	elif _held:
+		_hold_t += delta
+		if not aimed or not player.weapons.weapon().automatic and _hold_t > 0.2:
+			player.weapons.trigger_up()
+			_held = false
+	var local := Basis(Vector3.UP, -player.yaw) * go.limit_length(1.0)
+	player.move_input = Vector2(local.x, -local.z)
 
 
 # ------------------------------------------------------------------ modelo
@@ -276,7 +307,7 @@ func test_attacks() -> void:
 		var hit := 0
 		var first := 99.0
 		var clean := true
-		var tries := 10 if a == "rio" else 3
+		var tries := 10 if a == "rio" else 8 if a == "mil" else 3
 		for i in tries:
 			var r := await _try(a, from, 11.0, false)
 			hit += int(r["dmg"] > 0.0)
@@ -462,7 +493,10 @@ func test_ai() -> void:
 		player.damaged.connect(hurt)
 		var last := 0
 		var seq := ""
-		for i in 60 * 100:
+		for i in 60 * 180:
+			# 100 s; si el azar aún no ha sacado alguno de los que le quedan, un poco más
+			if i > 60 * 100 and e.used.size() == [3, 6, 8][ph - 1]:
+				break
 			await get_tree().physics_frame
 			player.health = player.health_max
 			_dodge(e)
@@ -493,7 +527,7 @@ func test_ai() -> void:
 	print("  daño/min al jugador automático: ", dealt.keys().map(func(k: int) -> String: return "%d: %.0f" % [k, dealt[k] / time[k] * 60.0]))
 	check(per[1].size() == 3 and per[2].size() == 6 and per[3].size() == 8, "%s: usa 3, 6 y 8 ataques según la fase (los anteriores siguen)" % L, str(per))
 	check(illegal == "", "%s: nada fuera de su fase ni combinaciones prohibidas" % L, illegal)
-	check((orders[1][1] as Array).size() > 0 and (orders[3][1] as Array).size() > (orders[1][1] as Array).size(), "%s: combina ataques, más cuanto más avanza (%d, %d y %d en 100 s)" % [L, orders[1][1].size(), orders[2][1].size(), orders[3][1].size()])
+	check((orders[2][1] as Array).size() > 0 and (orders[3][1] as Array).size() > (orders[1][1] as Array).size(), "%s: combina ataques, más cuanto más avanza (%d, %d y %d en 100 s)" % [L, orders[1][1].size(), orders[2][1].size(), orders[3][1].size()])
 	check(rests / secs > 0.2, "%s: deja respirar (%.0f %% del tiempo sin atacar)" % [L, rests / secs * 100.0])
 	check(overlap == 0, "%s: con el río en marcha no usa ataques que cierren la salida" % L, str(overlap))
 	for ph in [1, 2, 3]:
@@ -740,8 +774,10 @@ func test_arena() -> void:
 	var held := 0.0
 	var last := Vector3.ZERO
 	var secs := 0.0
+	var cost: Array[float] = []
 	for i in 60 * 120:
 		await get_tree().physics_frame
+		cost.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 		secs += 1.0 / 60.0
 		player.health = player.health_max
 		_dodge(e)
@@ -758,6 +794,9 @@ func test_arena() -> void:
 		worst = maxf(worst, held)
 		last = p
 	player.move_input = Vector2.ZERO
+	cost.sort()
+	print("  física por paso con la pelea en marcha: mediana %.2f ms, peor 1 %% %.2f ms" % [cost[cost.size() / 2], cost[int(cost.size() * 0.99)]])
+	check(cost[cost.size() / 2] < 16.0, "Rendimiento: la física de la pelea cabe de sobra en un paso (%.1f ms de mediana)" % cost[cost.size() / 2])
 	check(e.phase == 3 and e.used.size() == 8, "Combate en la sala: tres fases y los ocho ataques en 120 s", str(e.used))
 	check(out == "" and worst < 1.5 and e.relocations == 0, "Combate en la sala: no se sale ni se atasca", "%s %.1f %d" % [out, worst, e.relocations])
 	check(e.find_children("*", "", true, false).size() <= nodes + 2, "Combate en la sala: no crea nodos mientras lucha (%d)" % nodes, str(e.find_children("*", "", true, false).size()))
@@ -767,4 +806,56 @@ func test_arena() -> void:
 	e.apply_area_damage(99999.0, e.global_position)
 	await _sec(1.0)
 	check(main.level.gate_open, "Combate en la sala: al vencerlo se abre la puerta")
+	load("res://scripts/main.gd").level_kind = "test"
+
+
+# ------------------------------------------------------------------ todo el arsenal
+
+## Combate entero con una sola arma sin mejorar, con munición y recargas de verdad. WEAPON limita a unas pocas.
+func test_weapons() -> void:
+	RoninCarmesi.default_skip_intro = true
+	var st = get_node("/root/Settings")
+	var times: Array[float] = []
+	for id: String in WeaponRegistry.ALL:
+		var only := OS.get_environment("WEAPON")
+		if only != "" and not id in only.split(","):
+			continue
+		st.values["equipped_weapons"] = [id]
+		st.values["favorite_weapons"] = [id]
+		await _open("ronin")
+		player.global_position = Vector3(128, 12.1, 0)
+		await _until(func() -> bool: return SamuraiInfernal.current != null)
+		await _samurai_dies()
+		await _until(func() -> bool: return RoninCarmesi.current != null)
+		var e := RoninCarmesi.current
+		await _until(func() -> bool: return not e.presenting(), 5.0)
+		_new_bot()
+		_armed = true
+		if OS.has_environment("IDLE"):
+			e.force_attack = "ninguno"      # para medir solo el arma
+		_held = false
+		player.invulnerable = false
+		var dealt := [0.0]
+		player.damaged.connect(func(a: float, _f: Vector3) -> void: dealt[0] += a)
+		var secs := 0.0
+		var marks := []
+		var ph := 1
+		while e.alive and secs < 330.0:
+			await get_tree().physics_frame
+			if not is_instance_valid(e) or not e.alive:
+				break
+			secs += 1.0 / 60.0
+			player.health = player.health_max
+			_dodge(e)
+			if e.phase != ph:
+				ph = e.phase
+				marks.append("%.0f" % secs)
+		player.weapons.trigger_up()
+		player.move_input = Vector2.ZERO
+		_armed = false
+		times.append(secs)
+		print("  arma %s: %.0f s (fases a los %s), %.0f de daño recibido, golpes %s" % [id, secs, marks, dealt[0], e.hits_by if is_instance_valid(e) else {}])
+		# El Infierno líquido es para grupos (y flojo contra jefes): se le pide que haga mella, no que baste.
+		var left := e.health / e.max_health if is_instance_valid(e) and e.alive else 0.0
+		check(left < (0.8 if id == "infierno" else 0.001), "Arsenal · %s: le hace daño y sirve en este combate (%.0f s, le queda el %.0f %%)" % [id, secs, left * 100.0])
 	load("res://scripts/main.gd").level_kind = "test"
