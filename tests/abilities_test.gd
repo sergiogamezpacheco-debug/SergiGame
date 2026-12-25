@@ -293,6 +293,7 @@ func test_cooldowns() -> void:
 func test_particles() -> void:
 	await _equip("test_heal")
 	player.invulnerable = true
+	check(ManaConfig.BOSSES.keys().all(func(boss: String) -> bool: return AbilityConfig.DROPS.get(boss, 0) == 50), "Todos los jefes sueltan la misma energía")
 	for kind in ["condenado", "verdugo"]:
 		run._since_use = -1000.0   # sin regeneración: solo cuentan las partículas
 		Progression.use_energy(Progression.energy())

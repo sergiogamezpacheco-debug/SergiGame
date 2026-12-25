@@ -109,6 +109,12 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" progression_menus_out.txt; then echo "Hay errores de script"; exit 1; fi
 
+      - name: Pruebas de la progresión de principio a fin (fase 8)
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/integration_test.tscn 2>&1 | tee integration_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" integration_out.txt; then echo "Hay errores de script"; exit 1; fi
+
       - name: Pruebas de las armas de fuego y cuerpo a cuerpo
         run: |
           godot --headless --path . res://tests/weapons_test.tscn 2>&1 | tee weapons_out.txt
