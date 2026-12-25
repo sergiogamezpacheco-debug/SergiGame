@@ -124,18 +124,18 @@ func _visible(name: String) -> bool:
 
 func test_home() -> void:
 	check(_visible("home"), "M-1: al arrancar aparece la portada del menú")
-	var names := ["JUGAR", "PERSONAJE_Y_ARSENAL", "CONFIGURACIÓN", "SALIR"]
+	var names := ["CONTINUAR", "NUEVA_PARTIDA", "MEJORAS", "ARMAMENTO", "COLECCIÓN", "OPCIONES", "ELEGIR_NIVEL", "PERSONAJE", "SALIR"]
 	var found := 0
 	for n in names:
 		if _btn(menu.screens["home"], n):
 			found += 1
-	check(found == 4, "M-2: la portada tiene JUGAR, PERSONAJE Y ARSENAL, CONFIGURACIÓN y SALIR", "encontrados %d" % found)
+	check(found == names.size(), "M-2: la portada tiene sus seis secciones, elegir nivel, personaje y salir", "encontrados %d" % found)
 	check(menu.bg.camera.current and menu.bg._particles.size() >= 3, "M-3: fondo 3D con cámara y partículas (ascuas, fuego y humo)")
 	var p0: Vector3 = menu.bg.camera.global_position
 	await _frames(60)
 	check(menu.bg.camera.global_position.distance_to(p0) > 0.001, "M-4: la cámara del fondo se mueve despacio")
-	await tap(_btn(menu.screens["home"], "JUGAR"))
-	check(_visible("levels") and not _visible("home"), "M-5: JUGAR (con el dedo) abre la selección de nivel")
+	await tap(_btn(menu.screens["home"], "ELEGIR_NIVEL"))
+	check(_visible("levels") and not _visible("home"), "M-5: ELEGIR NIVEL (con el dedo) abre la selección de nivel")
 	var lv := _btn(menu.screens["levels"], "level_foundry")
 	check(lv != null and _btn(menu.screens["levels"], "level_test") != null, "M-6: se puede elegir Fundición Ceniza-4 o Sala de pruebas")
 	await tap(_btn_text(menu.screens["levels"], "‹ VOLVER"))
@@ -145,7 +145,7 @@ func test_home() -> void:
 # ------------------------------------------------------------------ personaje
 
 func test_character() -> void:
-	_btn(menu.screens["home"], "PERSONAJE_Y_ARSENAL").pressed.emit()
+	_btn(menu.screens["home"], "PERSONAJE").pressed.emit()
 	await _frames(40)
 	check(_visible("character") and menu.bg.mode == "character", "M-8: PERSONAJE Y ARSENAL abre el personaje y la cámara va al pedestal")
 	var dist: float = menu.bg.camera.global_position.distance_to(MenuBackground.PEDESTAL)
@@ -273,10 +273,10 @@ func _find_key(root: Node, key: String) -> Control:
 
 
 func test_settings() -> void:
-	_btn(menu.screens["home"], "CONFIGURACIÓN").pressed.emit()
+	_btn(menu.screens["home"], "OPCIONES").pressed.emit()
 	await _frames(3)
 	var ss: SettingsScreen = menu.settings_screen
-	check(_visible("settings") and ss.visible, "M-27: CONFIGURACIÓN abre los ajustes")
+	check(_visible("settings") and ss.visible, "M-27: OPCIONES abre los ajustes")
 	check(ss._pages.size() == 5, "M-28: pestañas Gráficos, Controles, Audio, Juego y Avanzado")
 	var needed := ["quality", "render_scale", "effects_level", "shadows", "fps_limit", "look_sensitivity", "aim_sensitivity",
 		"controls_scale", "global_opacity", "master_volume", "music_volume", "sfx_volume", "show_fps", "show_speed",
@@ -333,6 +333,9 @@ func test_settings() -> void:
 	# Restablecer: vuelve la configuración pero se conserva el equipamiento.
 	var eq_before: Array = (settings.get_value("equipped_weapons") as Array).duplicate()
 	_btn_text(ss, "Restablecer").pressed.emit()
+	check(ConfirmDialog.close_in(ss) and is_equal_approx(sens.value, float(settings.get_value("look_sensitivity"))), "M-40b: Restablecer pide confirmación y cancelar no cambia nada")
+	_btn_text(ss, "Restablecer").pressed.emit()
+	_btn(ss, "confirm_yes").pressed.emit()
 	await _frames(2)
 	check(is_equal_approx(float(settings.get_value("look_sensitivity")), float(settings.DEFAULTS["look_sensitivity"])) and settings.get_value("equipped_weapons") == eq_before,
 		"M-41: Restablecer vuelve a los valores por defecto sin perder el equipamiento")

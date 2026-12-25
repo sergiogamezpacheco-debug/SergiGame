@@ -92,12 +92,18 @@ func open() -> void:
 
 
 func close() -> void:
+	ConfirmDialog.close_in(self)
 	Settings.save_settings()
 	visible = false
 	closed.emit()
 
 
 func _reset() -> void:
+	ConfirmDialog.open(self, u, "¿RESTABLECER LA CONFIGURACIÓN?", [],
+		"Gráficos, controles, audio y juego vuelven a sus valores de serie. El equipamiento y el progreso se conservan.", "RESTABLECER", _do_reset)
+
+
+func _do_reset() -> void:
 	Settings.reset_config()
 	_note.text = "Configuración restablecida. El equipamiento y el progreso se conservan."
 

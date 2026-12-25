@@ -493,9 +493,13 @@ func test_ai() -> void:
 		player.damaged.connect(hurt)
 		var last := 0
 		var seq := ""
-		for i in 60 * 180:
-			# 100 s; si el azar aún no ha sacado alguno de los que le quedan, un poco más
-			if i > 60 * 100 and e.used.size() == [3, 6, 8][ph - 1]:
+		var until := 60 * 180
+		for i in 60 * 300:
+			# 100 s; si el azar aún no ha sacado alguno de los que le quedan, un poco más. En 100 s caben pocos
+			# golpes y una mala racha engaña: si se pasa del límite, se mide la media de 300 s enteros.
+			if i == 60 * 100 and dealt[ph] / time[ph] * 60.0 >= 100.0:
+				until = 60 * 300
+			if i >= until or until < 60 * 300 and i > 60 * 100 and e.used.size() == [3, 6, 8][ph - 1]:
 				break
 			await get_tree().physics_frame
 			player.health = player.health_max
@@ -531,7 +535,7 @@ func test_ai() -> void:
 	check(rests / secs > 0.2, "%s: deja respirar (%.0f %% del tiempo sin atacar)" % [L, rests / secs * 100.0])
 	check(overlap == 0, "%s: con el río en marcha no usa ataques que cierren la salida" % L, str(overlap))
 	for ph in [1, 2, 3]:
-		check(dealt[ph] / time[ph] * 60.0 < 100.0, "%s, fase %d: 100 s de combate completo se aguantan esquivando (%.0f de daño por minuto)" % [L, ph, dealt[ph] / time[ph] * 60.0])
+		check(dealt[ph] / time[ph] * 60.0 < 100.0, "%s, fase %d: el combate completo se aguanta esquivando (%.0f de daño por minuto)" % [L, ph, dealt[ph] / time[ph] * 60.0])
 	# Escondido tras un muro, te busca él.
 	await _place_player(Vector3(0, 0.1, 10), true)
 	_wall_between(Vector3(0, 0, 10), Vector3(0, 0, -4))

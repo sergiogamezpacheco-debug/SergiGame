@@ -29,6 +29,7 @@ static func blank() -> Dictionary:
 		"items": {},               # objetos especiales
 		"secrets": {},
 		"visuals": {},             # modificaciones visuales desbloqueadas
+		"visuals_on": {},          # modificación visual equipada en cada parte: {parte: id}
 	}
 
 
@@ -57,6 +58,10 @@ static func clean(raw: Dictionary) -> Dictionary:
 		if raw.get(key) is Dictionary:
 			for id in raw[key]:
 				out[key][id] = true
+	if raw.get("visuals_on") is Dictionary:
+		for part in raw["visuals_on"]:
+			if raw["visuals_on"][part] is String:
+				out["visuals_on"][part] = raw["visuals_on"][part]
 	if raw.get("active_slots") is Array:
 		for i in mini(ACTIVE_SLOTS, raw["active_slots"].size()):
 			var id = raw["active_slots"][i]

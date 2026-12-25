@@ -41,7 +41,7 @@ Añadir una mejora es una línea en el catálogo; añadir un dato guardado, una 
 
 ## Pendiente
 
-- `new_game()` no tiene botón: no hay "Partida nueva" en el menú, que no se toca en esta fase.
+- `new_game()` lo usa NUEVA PARTIDA desde la fase 7 (docs/progresion-interfaz.md).
 
 ## Pruebas
 

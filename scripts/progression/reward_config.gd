@@ -19,21 +19,23 @@ const COLLECTIBLES := {
 	"reliquia_nivel7": "Reliquia de la ciudadela",
 	"reliquia_mexico3": "Reliquia de la Serpiente",
 }
-## Sin definir todavía: se añaden aquí cuando se decidan.
+## Sin definir todavía: se añaden aquí cuando se decidan. Las visuales van por partes del robot:
+##   {id: {"name": nombre, "part": una de UpgradeConfig.VISUAL_PARTS}}
 const ITEMS := {}
-const VISUALS := {}
+static var VISUALS := {}
 
 ## Jefes. La primera victoria en la campaña da su arma, si tiene, y, además, "reward". El Maná que
 ## suelta el jefe al morir es aparte (ManaConfig.BOSSES).
+##   level     nivel de la campaña donde está.
 ##   weapon    arma exclusiva: está bloqueada en la campaña hasta vencerlo. Es opcional.
 ##   pending   el jefe aún no existe en el juego: su arma no se bloquea, porque no se podría ganar.
 ## JEFE NUEVO: una línea aquí, su ajuste "<id>_defeated" en Settings.DEFAULTS y en
 ## Progression.CAMPAIGN_KEYS, y Progression.defeat_boss("<id>") cuando muera.
 static var bosses := {
-	"samurai": {"name": "Samurái Infernal", "reward": {}},   # no da nada: la recompensa de Japón es del Ronin
-	"ronin": {"name": "Ronin carmesí", "weapon": "katana", "reward": {}},
-	"guardian": {"name": "Guardián Serpentino", "weapon": "brazales", "reward": {}},
-	"grandullon": {"name": "Grandullón", "weapon": "minigun", "reward": {}},
+	"samurai": {"name": "Samurái Infernal", "level": "nivel5", "reward": {}},   # no da nada: la recompensa de Japón es del Ronin
+	"ronin": {"name": "Ronin carmesí", "level": "nivel5", "weapon": "katana", "reward": {}},
+	"guardian": {"name": "Guardián Serpentino", "level": "mexico3", "weapon": "brazales", "reward": {}},
+	"grandullon": {"name": "Grandullón", "level": "nivel3", "weapon": "minigun", "reward": {}},
 }
 
 ## Maná de un objeto destructible que esconde un secreto: lo mismo que un contenedor grande.
@@ -110,5 +112,5 @@ static func describe(reward: Dictionary) -> PackedStringArray:
 	for id in reward.get("items", []):
 		out.append("Objeto especial: %s" % ITEMS.get(id, id))
 	for id in reward.get("visuals", []):
-		out.append("Modificación visual: %s" % VISUALS.get(id, id))
+		out.append("Modificación visual: %s" % VISUALS.get(id, {"name": id})["name"])
 	return out
