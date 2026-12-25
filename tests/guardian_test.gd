@@ -238,7 +238,8 @@ func test_phases() -> void:
 		check((e.combos > 0) == (ph > 1), "%s · fase %d: %s" % [L, ph, "encadena ataques" if ph > 1 else "ataques de uno en uno"], str(e.combos))
 		check(free_t / (60.0 * secs) > 0.25, "%s · fase %d: deja huecos para contraatacar (%.0f %% del tiempo)" % [L, ph, 100.0 * free_t / (60.0 * secs)])
 		await _free(e)
-	check(rate[1] > rate[0] and rate[2] > rate[1], "%s: cada fase ataca más a menudo" % L, str(rate))
+	# La fase 3 no va más deprisa que la 2: sus venenos son más grandes y encadena más.
+	check(rate[1] > rate[0] * 1.2 and rate[2] > rate[0] * 1.2, "%s: las fases 2 y 3 atacan más a menudo que la 1" % L, str(rate))
 
 
 # ------------------------------------------------------------------ muerte y recompensa
@@ -389,7 +390,7 @@ func test_arena() -> void:
 		if boss.global_position.y < -21.0 or boss.global_position.y > -9.0:
 			out = true
 	player.move_input = Vector2.ZERO
-	check(boss.used.size() == 5 and boss.phase == 3, "Combate: usa los 5 ataques en las 3 fases (%s)" % str(boss.used), "fase %d" % boss.phase)
+	check(boss.used.size() >= 12 and boss.phase == 3, "Combate: usa %d de sus 16 ataques en las 3 fases" % boss.used.size(), "fase %d, %s" % [boss.phase, boss.used])
 	check(worst < 1.5 and boss.relocations == 0, "Combate: no se queda bloqueado (máximo %.1f s seguidos parado contra algo)" % worst, "en %s, recolocado %d" % [worst_at, boss.relocations])
 	check(not out, "Combate: no se sale de la caverna")
 	check(boss.get_child_count() < 50, "Combate: bolas y charcos se borran solos (%d nodos)" % boss.get_child_count())

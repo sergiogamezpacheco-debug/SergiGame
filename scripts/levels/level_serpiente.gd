@@ -22,6 +22,14 @@ const D3 := -20.0
 ## Zona de pruebas del jefe: solo la caverna final, cerrada (la pone main.gd).
 var arena_only := false
 
+## Los ocho desagües del corazón del templo: por ahí sale el veneno en la presentación del jefe.
+const DRAINS := [Vector3(91, D3, -9), Vector3(91, D3, 9), Vector3(111, D3, -20), Vector3(107, D3, 7),
+	Vector3(125, D3, -18), Vector3(121, D3, 19), Vector3(141, D3, -10), Vector3(141, D3, 10)]
+## Lo que necesita el Guardián para su cinemática y sus venenos (GuardianSerpentino.stage).
+var _stage := {}
+var _canals: Array = []            # venenos de los canales del corazón: [zona de daño]
+var _canal_mat: Material
+
 
 func build() -> void:
 	level_id = "mexico3"
@@ -86,6 +94,8 @@ func _bake_navigation() -> void:
 func _exit_tree() -> void:
 	super()
 	GuardianSerpentino.free_nav()
+	if is_same(GuardianSerpentino.stage, _stage):
+		GuardianSerpentino.stage = {}
 
 
 # ------------------------------------------------------------------ fondo, suelo y límites
@@ -402,9 +412,21 @@ func _zone_corazon() -> void:
 	stone_bridge(Vector3(100, D2, -12.6), Vector3(100, D2, 12.6), 3.4)
 	stone_steps(Vector3(113.2, D3, 16), D2 - D3, 4.0, 90.0, "aztec")
 	# canales de veneno con pasos de piedra
+	# (con su propio material: hasta que empieza la presentación del jefe están secos)
+	var venom: Material = M["venom"]
+	_canal_mat = ShaderMaterial.new()
+	(_canal_mat as ShaderMaterial).shader = (venom as ShaderMaterial).shader
+	for k: String in ["hot", "core", "crust", "flow"]:
+		(_canal_mat as ShaderMaterial).set_shader_parameter(k, (venom as ShaderMaterial).get_shader_parameter(k))
+	M["venom"] = _canal_mat
+	var first := hazards.size()
 	venom_pool(92, 110, 23, 28, D3)
 	venom_pool(116, 142, 23, 28, D3)
 	venom_pool(92, 134, -27.6, -23.6, D3)
+	_canals = hazards.slice(first)
+	M["venom"] = venom
+	for d: Vector3 in DRAINS:
+		_drain(d)
 	# altar bajo el cenote
 	altar(Vector3(122, D3, 0), 6.0, VENOM)
 	add(Kit.cyl(5.5, 3.8, 17.0, 8, false), Kit.at(Vector3(117, D3 + 9.0, 0)), _beam(), 0)
@@ -431,6 +453,38 @@ func _zone_corazon() -> void:
 	# paso tras la puerta
 	chamber(150.5, 166, -8, 8, D3, 11.0, {}, {"skip": ["w"], "wall": "glyph_big", "band": "", "light": BLOOD})
 	chamber(150.5, 152.0, -8, 8, D3, 11.0, {}, {"skip": ["w", "n", "s", "e"], "floor": "", "roof": "", "light": VENOM})
+
+
+## Desagüe de piedra a ras de suelo con reja de bronce. Sin colisión: no estorba a nadie.
+func _drain(p: Vector3) -> void:
+	add(Kit.cyl(1.35, 1.25, 0.07, 10), Kit.at(p + Vector3(0, 0.035, 0)), M["greca_jade"], 0)
+	add(Kit.cyl(1.0, 1.0, 0.03, 10), Kit.at(p + Vector3(0, 0.075, 0)), M["dark"], 0)
+	for k in 4:
+		var x := (k - 1.5) * 0.46
+		add(Kit.bbox(Vector3(0.14, 0.05, 2.0 * sqrt(1.0 - x * x)), 0.0), Kit.at(p + Vector3(x, 0.1, 0)), M["gold"], 0)
+
+
+func _ready() -> void:
+	super()
+	_stage = {"floor": D3, "rect": Rect2(86, -22, 58, 44), "room": Rect2(84, -36, 66, 72), "drains": DRAINS,
+		"hide": Vector3(100.5, D3, -21.7), "out": Vector3(112, D3, -17), "front": Vector3(0.9, 0, 0.5),
+		"hide_far": Vector3(143.5, D3, 0), "out_far": Vector3(135, D3, 0), "front_far": Vector3(-1, 0, 0.35),
+		"wide": Vector3(146, D3 + 13, 27), "wide_at": Vector3(113, D3, -1), "flood": _fill_canals}
+	GuardianSerpentino.stage = _stage
+	if not GuardianSerpentino.intro_seen():
+		_fill_canals(false)
+
+
+## Canales del corazón llenos o secos. Secos no queman.
+func _fill_canals(full: bool) -> void:
+	for n in get_children():
+		var mi := n as MeshInstance3D
+		if mi and mi.material_override == _canal_mat:
+			mi.visible = full
+	for hz: Dictionary in _canals:
+		hazards.erase(hz)
+		if full:
+			hazards.append(hz)
 
 
 ## Haz de luz del cenote (aditivo, sin sombras, dos caras).
