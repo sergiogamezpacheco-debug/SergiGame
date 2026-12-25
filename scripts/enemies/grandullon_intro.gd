@@ -8,6 +8,7 @@ extends RefCounted
 ## El nivel prepara el escenario en Grandullon.stage:
 ##   seat   dónde tiene los pies sentado      stand  adónde llega al levantarse
 ##   yaw    hacia dónde mira                  room   la secuencia empieza al entrar aquí
+##   sleeper  (si hay) la figura apagada que ocupaba su sitio: la retira al aparecer
 
 enum Step { SEATED, RISE, WALK, EYES, SEARCH, LOCK, ROAR, DONE }
 
@@ -49,19 +50,14 @@ func _init(boss: Grandullon, stage: Dictionary) -> void:
 	boss.global_position = stage["seat"]
 	boss.rotation.y = stage["yaw"]
 	_eye_color = _m.eyes.albedo_color
-	_m.pose = "sentado"
-	_m.seat_down = 1.0
-	_m.seat_back = 1.0
-	_m.power = 0.0
-	_m.look = Vector2(-0.4, 0.0)
-	_m.update(0.0, true)
+	_m.sit_down()
 	_m.ease_rate = 2.2
 	_eyes(0.0)
 
 
 func _eyes(k: float) -> void:
 	_e.set_glow(_m.eyes, GrandullonModel.EYE_GLOW * 1.3 * k)
-	_m.eyes.albedo_color = Color(0.03, 0.02, 0.02).lerp(_eye_color, minf(k, 1.0))
+	_m.eyes.albedo_color = GrandullonModel.EYE_OFF.lerp(_eye_color, minf(k, 1.0))
 
 
 func _go(next: Step) -> void:

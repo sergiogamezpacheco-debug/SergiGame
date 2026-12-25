@@ -20,6 +20,7 @@ const RUST := Color(0.68, 0.32, 0.2)
 const YELLOW := Color(0.8, 0.68, 0.25)
 const STEEL := Color(0.36, 0.42, 0.48)
 const EYE_GLOW := Color(1.0, 0.25, 0.02)
+const EYE_OFF := Color(0.03, 0.02, 0.02)
 const HOT_GLOW := Color(1.0, 0.25, 0.05)
 const HOLO := Color(0.2, 0.8, 1.0)
 
@@ -588,6 +589,16 @@ func update(delta: float, snap := false) -> void:
 		_shield_mat.set_shader_parameter("hit_t", _hit_t)
 	emitter.albedo_color = HOLO * lerpf(0.12, 1.0, power)
 	_enemy.set_glow(emitter, HOLO * (0.5 + 2.5 * _shield_k) * power)
+
+
+## Sentado en el trono y apagado (los ojos aparte).
+func sit_down() -> void:
+	pose = "sentado"
+	seat_down = 1.0
+	seat_back = 1.0
+	power = 0.0
+	look = Vector2(-0.4, 0.0)
+	update(0.0, true)
 
 
 ## Sentado o levantándose: la cadera baja y se va hacia atrás, y los pies no se mueven del sitio.

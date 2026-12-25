@@ -8,8 +8,8 @@ extends LevelAztec
 ##   C. La fundición: suelo de lava, pasarela fija junto al muro norte y, como atajo, islotes
 ##      unidos por plataformas móviles.
 ##   D. Los hornos: hornos gigantes, canal de metal fundido, calderas y prensas.
-##   E. El Proyecto Grandullón: en una cuna de montaje, el Grandullón a tamaño gigante,
-##      todavía sin vida, y la puerta de salida.
+##   E. La nave de montaje: la guardia y, al fondo, el jefe Grandullón sentado en su trono. Detrás
+##      de él está la puerta de salida.
 
 const H_B := 22.0
 
@@ -20,8 +20,11 @@ const THRONE_OUT := Vector3(-2.8, 0, 0)
 
 ## Solo la nave de montaje, como zona de pruebas del jefe Grandullón.
 var arena_only := false
-## NIVEL 10 · la misma nave, con una galería de entrada: el final de la campaña (con arena_only).
-var final_level := false
+## Dónde espera el jefe (Grandullon.stage).
+var _stage := {}
+## El Grandullón apagado que se ve en la nave mientras luchas contra su guardia.
+var _sleeper: Node3D
+var _sleeper_wait := 0.0
 
 
 func build() -> void:
@@ -41,75 +44,85 @@ func build() -> void:
 	_zone_ensamblaje()
 	_zone_fundicion()
 	_zone_hornos()
-	_zone_grandullon()
+	_zone_nave()
 	_gameplay()
 
 
-## Zona de pruebas: la misma nave, con la cuna vacía y unas coberturas contra el barrido.
+## Zona de pruebas: solo la nave.
 func _arena() -> void:
 	level_id = "grandullon_arena"
 	title = "ZONA DE PRUEBAS · GRANDULLÓN"
 	subtitle = "La nave de montaje de la fábrica de guerra"
 	player_start = Vector3(116, 0.1, 10)
-	if final_level:
-		level_id = "nivel10"
-		title = "NIVEL 10 · EL TRONO DEL GRANDULLÓN"
-		subtitle = "La máquina de guerra espera en la nave de montaje"
-		player_start = Vector3(74, 0.1, 10)
-		_entrance()
-	_zone_grandullon()
-	for p: Vector3 in [Vector3(130, 0, 24), Vector3(130, 0, -1), Vector3(156, 0, 27), Vector3(158, 0, 0)]:
-		add(Kit.bbox(Vector3(4.5, 2.6, 1.8), 0.08), Kit.at(p + Vector3(0, 1.3, 0), 90.0), M["trim"], 0)
-		add(Kit.bbox(Vector3(4.6, 0.25, 1.9), 0.0), Kit.at(p + Vector3(0, 2.45, 0), 90.0), M["hazard"], 1)
-		col_box(p + Vector3(0, 1.3, 0), Vector3(1.8, 2.6, 4.5))
-	_throne(THRONE)
-	Grandullon.intro_seen_here = false
-	Grandullon.stage = {"seat": THRONE, "stand": THRONE + THRONE_OUT + Vector3(0, 0.02, 0), "yaw": PI / 2.0, "room": aabb(140, 176, -2, 30, -40, 40)}      # a unos 30 m del trono: desde la puerta casi no se le vería
+	_zone_nave()
 	encounters = [
-		{"name": "EL GRANDULLÓN", "trigger": aabb(78 if final_level else 110, 176, -2, 12, -40, 40), "overlap": 0, "final": true, "boss": true, "quiet": true,
-			"waves": [[["grandullon", THRONE + THRONE_OUT]]]},
+		_boss_encounter(),
 	]
 	exit_area = aabb(177, 190, -2, 10, -7, 7)
-	nav_areas = [aabb(66 if final_level else 110, 190, -6, 30, -40, 40)]
-	if final_level:
-		checkpoints = [{"area": aabb(112, 120, -2, 10, 3, 17), "pos": Vector3(115, 0.1, 10), "yaw": -PI / 2.0}]
-		route = [{"p": Vector3(90, 0, 10)}, {"p": Vector3(116, 0, 10)}, {"p": Vector3(145, 0, 12)}, {"p": Vector3(168, 0, 2), "wait": 3.0}, {"p": Vector3(184, 0, 0)}]
-		alt_routes = [{"name": "pasarela sobre la nave", "start": Vector3(122, 0.1, -24), "yaw": PI, "points": [
-			{"p": Vector3(122, 0, -21)}, {"p": Vector3(122, 0, -8)}, {"p": Vector3(150, 0, -8)}], "min_y": 7.5}]
-		wallrun_checks = []
+	nav_areas = [aabb(110, 190, -6, 30, -40, 40)]
 
 
-## Galería que lleva a la nave. La puerta deja ver el trono del fondo desde lejos.
-func _entrance() -> void:
-	floor_slab(66, 110, 3, 17, 0.0, 1.0, "floor")
-	room(66, 110, 3, 17, 11.0, 1.0, {}, _room_opts(), ["e"])
-	roof(66, 110, 3, 17, 11.5, true, 0.0, 85)
-	for s: float in [-1.0, 1.0]:
-		pipe([Vector3(67, 9.0, 10 + s * 6.2), Vector3(109, 9.0, 10 + s * 6.2)], 0.4, "paint", 1)
-		pipe([Vector3(67, 1.0, 10 + s * 6.3), Vector3(109, 1.0, 10 + s * 6.3)], 0.25, "steel", 1)
-		for x: float in [78.0, 90.0, 102.0]:
-			ibeam(Vector3(x, 0, 10 + s * 6.4), Vector3(x, 10.8, 10 + s * 6.4), 0.5, 0.4, "trim", 1)
-		# cuerpos sin terminar, a los lados
-		for x: float in [84.0, 96.0]:
-			machine_display("condenado", Vector3(x, 0.0, 10 + s * 5.0), 180.0 if s > 0 else 0.0, 1.25)
-			col_box(Vector3(x, 1.3, 10 + s * 5.0), Vector3(1.4, 2.6, 1.2))
-	for x: float in [74.0, 88.0, 102.0]:
-		lamp(Vector3(x, 9.5, 10), Color(1.0, 0.45, 0.22), true, Basis(), 14.0)
-	sparks(Vector3(96, 1.8, 14.2), Color(0.6, 0.85, 1.0), 2.0)
+## El jefe: cierra el nivel. Su nombre sale cuando acaba la presentación.
+func _boss_encounter() -> Dictionary:
+	return {"name": "EL GRANDULLÓN", "trigger": aabb(110, 176, -2, 12, -40, 40), "overlap": 0, "final": true, "boss": true, "quiet": true,
+		"waves": [[["grandullon", THRONE + THRONE_OUT]]]}
 
 
 func _bake_navigation() -> void:
 	super()
-	if arena_only:
-		# Rodea la cuna, las coberturas y la escalera de la pasarela (que no sube).
-		GuardianSerpentino.bake_nav(self, aabb(111, 175, -1, 7, -39, 39), [], [aabb(120, 124, -0.5, 8, -21, -8), aabb(139, 161, -0.5, 8, -31, -17), aabb(172, 176, -0.5, 8, 16.5, 23.5)])
+	# El jefe es grande y tiene su propio mapa: rodea la cuna, las coberturas y la escalera de la
+	# pasarela (que no sube).
+	GuardianSerpentino.bake_nav(self, aabb(111, 175, -1, 7, -39, 39), [], [aabb(120, 124, -0.5, 8, -21, -8), aabb(139, 161, -0.5, 8, -31, -17), aabb(172, 176, -0.5, 8, 16.5, 23.5)])
 
 
 func _exit_tree() -> void:
 	super()
-	if arena_only:
-		GuardianSerpentino.free_nav()
+	GuardianSerpentino.free_nav()
+	if is_same(Grandullon.stage, _stage):
 		Grandullon.stage = {}
+
+
+func _physics_process(delta: float) -> void:
+	super(delta)
+	if arena_only:
+		return
+	# Mientras el jefe no ha aparecido se le ve en su sitio. Él mismo retira la figura al aparecer.
+	if gate_open:
+		if is_instance_valid(_sleeper):
+			_sleeper.free()
+	elif Grandullon.current or is_instance_valid(_sleeper):
+		_sleeper_wait = 0.3
+	else:
+		_sleeper_wait -= delta      # (al reintentar el combate vuelve enseguida: que no asome un instante)
+		if _sleeper_wait <= 0.0:
+			_put_sleeper()
+
+
+## El jefe apagado: sentado, o de pie si ya se ha visto su presentación.
+func _put_sleeper() -> void:
+	var seen := Grandullon.intro_seen()
+	var e := Arena.create_enemy("grandullon") as Grandullon
+	e.visual = Node3D.new()
+	e._build()
+	if not seen:
+		e.model.sit_down()
+		e.set_glow(e.model.eyes, Color.BLACK)
+		e.model.eyes.albedo_color = GrandullonModel.EYE_OFF
+	_sleeper = Node3D.new()
+	_sleeper.add_child(e.visual)
+	e.free()
+	_sleeper.position = _stage["stand"] if seen else _stage["seat"]
+	_sleeper.rotation.y = _stage["yaw"]
+	add_child(_sleeper)
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = Vector3(2.2, 4.0, 1.5)
+	cs.shape = b
+	cs.position = Vector3(0, 2.0, 0.0 if seen else 1.0)
+	body.add_child(cs)
+	_sleeper.add_child(body)
+	_stage["sleeper"] = _sleeper
 
 
 ## Trono de carga del Grandullón, contra la pared del este y mirando a la entrada. Las medidas van
@@ -248,41 +261,26 @@ func _zone_hornos() -> void:
 		lamp(Vector3(x, 18.0, 0), Color(1.0, 0.5, 0.25), true, Basis(), 18.0)
 
 
-# ------------------------------------------------------------------ E · Proyecto Grandullón
+# ------------------------------------------------------------------ E · nave de montaje y trono
 
-func _zone_grandullon() -> void:
+func _zone_nave() -> void:
 	floor_slab(110, 176, -40, 40, 0.0, 1.0, "floor")
-	var doors := {"e": [[40.0, 14.0, 12.0]]}
-	if final_level:
-		doors["w"] = [[50.0, 10.0, 9.0]]
-	room(110, 176, -40, 40, 36.0, 1.5, doors, _room_opts(), [] if arena_only else ["w"])
+	room(110, 176, -40, 40, 36.0, 1.5, {"e": [[40.0, 14.0, 12.0]]}, _room_opts(), [] if arena_only else ["w"])
 	roof(110, 176, -40, 40, 36.5, true, 0.0, 84)
-	# cuna de montaje con la máquina de guerra gigante (sin vida todavía)
+	# la cuna donde lo montaron, vacía
 	var c := Vector3(150, 0, -24)
 	add(Kit.bbox(Vector3(22, 1.2, 14), 0.1), Kit.at(c + Vector3(0, 0.6, 0)), M["trim"], 0)
 	add(Kit.bbox(Vector3(22.1, 0.2, 14.1), 0.0), Kit.at(c + Vector3(0, 1.1, 0)), M["hazard"], 1)
 	col_box(c + Vector3(0, 0.6, 0), Vector3(22, 1.2, 14))
-	# (algo echada hacia atrás: la minigun, en su mano derecha, llega casi al borde de la cuna)
-	if not arena_only:
-		machine_display("grandullon", c + Vector3(0, 1.2, -4), 180.0, 7.0, true)
-	# panel de montaje encendido detrás (recorta su silueta) y focos de verdad sobre él:
-	# su blindaje es oscuro y sin luz no se distinguiría
 	add(Kit.bbox(Vector3(20, 18, 0.2), 0.0), Kit.at(Vector3(150, 9.5, -38.9)), Art.glow(Color(0.5, 0.12, 0.04), 0.9), 0)
+	# focos de verdad en el centro de la nave, donde se pelea
 	for sx: float in [-1.0, 1.0]:
 		var fl := OmniLight3D.new()
 		fl.light_color = Color(1.0, 0.75, 0.55)
-		fl.light_energy = 2.2
-		fl.omni_range = 22.0
-		fl.position = c + Vector3(sx * 7.0, 10.0, 9.0)
-		if arena_only:
-			# en la zona de pruebas alumbran el centro de la nave, donde se pelea
-			fl.light_energy = 3.0
-			fl.omni_range = 34.0
-			fl.position = Vector3(143 + sx * 15.0, 13.0, 12.0)
+		fl.light_energy = 3.0
+		fl.omni_range = 34.0
+		fl.position = Vector3(143 + sx * 15.0, 13.0, 12.0)
 		add_child(fl)
-	if not arena_only:
-		col_box(c + Vector3(0, 8.0, -4), Vector3(12, 14, 6))
-		col_box(c + Vector3(-5.9, 4.0, 1.0), Vector3(3.6, 5.6, 11))   # la minigun
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			var cp := c + Vector3(sx * 10.0, 0, sz * 6.0)
@@ -303,6 +301,16 @@ func _zone_grandullon() -> void:
 	gate(Vector3(176, 0, 0), 14.0, 12.0, 90.0)
 	floor_slab(176, 190, -8, 8, 0.0, 1.0, "floor")
 	room(176, 190, -8, 8, 14.0, 1.0, {}, _room_opts(), ["w"])
+	# coberturas contra los barridos del jefe
+	for p: Vector3 in [Vector3(130, 0, 24), Vector3(130, 0, -1), Vector3(156, 0, 27), Vector3(158, 0, 0)]:
+		add(Kit.bbox(Vector3(4.5, 2.6, 1.8), 0.08), Kit.at(p + Vector3(0, 1.3, 0), 90.0), M["trim"], 0)
+		add(Kit.bbox(Vector3(4.6, 0.25, 1.9), 0.0), Kit.at(p + Vector3(0, 2.45, 0), 90.0), M["hazard"], 1)
+		col_box(p + Vector3(0, 1.3, 0), Vector3(1.8, 2.6, 4.5))
+	_throne(THRONE)
+	Grandullon.intro_seen_here = false
+	# La presentación empieza a unos 30 m del trono: desde la entrada casi no se le vería.
+	_stage = {"seat": THRONE, "stand": THRONE + THRONE_OUT + Vector3(0, 0.02, 0), "yaw": PI / 2.0, "room": aabb(140, 176, -2, 30, -40, 40)}
+	Grandullon.stage = _stage
 
 
 # ------------------------------------------------------------------ jugabilidad
@@ -335,26 +343,27 @@ func _gameplay() -> void:
 			[["loupoli", Vector3(98, 0.1, -16)], ["loupoli", Vector3(98, 0.1, 10)], ["depredador", Vector3(78, 0.1, 10)],
 				["depredador", Vector3(60, 0.1, 8)], ["ejecutor", Vector3(104, 0.1, -30)]],
 		]},
-		{"name": "El Proyecto Grandullón", "trigger": aabb(110, 122, -2, 12, -10, 10), "overlap": 2, "final": true, "waves": [
+		{"name": "La guardia del trono", "trigger": aabb(110, 122, -2, 12, -10, 10), "overlap": 2, "waves": [
 			[["verdugo", Vector3(160, 0.1, 10)], ["verdugo", Vector3(140, 0.1, 20)], ["condenado", Vector3(136, 0.1, 0)],
 				["condenado", Vector3(150, 0.1, 4)], ["condenado", Vector3(164, 0.1, -2)], ["condenado", Vector3(146, 0.1, 30)]],
-			[["loupoli", Vector3(166, 0.1, 24)], ["loupoli", Vector3(132, 0.1, 30)], ["desgarrador", Vector3(156, 0.1, 30)],
+			[["loupoli", Vector3(166, 0.1, 24)], ["loupoli", Vector3(132, 0.1, 30)], ["desgarrador", Vector3(156, 0.1, 33)],
 				["desgarrador", Vector3(168, 0.1, -12)], ["calavera", Vector3(140, 12.0, 0)], ["calavera", Vector3(160, 12.0, 10)],
 				["ejecutor", Vector3(150, 8.1, -8)]],
 			[["verdugo", Vector3(166, 0.1, 0)], ["depredador", Vector3(130, 0.1, 16)], ["depredador", Vector3(158, 0.1, 24)],
 				["calavera", Vector3(130, 10.0, -6)], ["calavera", Vector3(166, 10.0, 14)], ["condenado", Vector3(140, 0.1, -13)],
 				["condenado", Vector3(124, 0.1, 22)]],
 		]},
+		_boss_encounter(),
 	]
 	exit_area = aabb(177, 190, -2, 10, -7, 7)
 	nav_areas = [aabb(-174, 190, -6, 30, -40, 40)]
 	route = [
 		{"p": Vector3(-155, 0, 0)}, {"p": Vector3(-130, 0, 0)}, {"p": Vector3(-112, 0, 0)}, {"p": Vector3(-62, 0, 0)},
 		{"p": Vector3(-46, 0, -28)}, {"p": Vector3(34, 0, -28)}, {"p": Vector3(46, 0, -28)}, {"p": Vector3(60, 0, 0)},
-		{"p": Vector3(104, 0, 0)}, {"p": Vector3(130, 0, 6)}, {"p": Vector3(168, 0, 0), "wait": 3.0}, {"p": Vector3(184, 0, 0)},
+		{"p": Vector3(104, 0, 0)}, {"p": Vector3(130, 0, 6)}, {"p": Vector3(148, 0, 7)}, {"p": Vector3(168, 0, 2), "wait": 3.0}, {"p": Vector3(184, 0, 0)},
 	]
 	alt_routes = [
-		{"name": "pasarela de observación del Grandullón", "start": Vector3(122, 0.1, -24), "yaw": PI, "points": [
+		{"name": "pasarela de observación de la nave", "start": Vector3(122, 0.1, -24), "yaw": PI, "points": [
 			{"p": Vector3(122, 0, -21)}, {"p": Vector3(122, 0, -8)}, {"p": Vector3(150, 0, -8)}], "min_y": 7.5},
 		{"name": "puente sobre el canal de los hornos", "start": Vector3(68, 0.1, 10), "yaw": 0.0, "points": [
 			{"p": Vector3(68, 0, 14)}, {"p": Vector3(68, 0, 27)}], "min_y": -0.5},

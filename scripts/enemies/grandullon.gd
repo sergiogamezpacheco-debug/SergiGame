@@ -635,6 +635,8 @@ func _intro(dir: Vector3, tr: float) -> void:
 func _take_place() -> void:
 	if stage.is_empty():
 		return
+	if is_instance_valid(stage.get("sleeper")):
+		(stage["sleeper"] as Node).free()
 	if skip_intro or intro_seen():
 		global_position = stage["stand"]
 		rotation.y = stage["yaw"]

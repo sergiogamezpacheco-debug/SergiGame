@@ -1,7 +1,8 @@
 # Jefe Grandullón (v0.36.0)
 
-Robot pesado de 4,8 m. Jefe del **nivel 10** (`LevelFabrica.final_level`: una galería y la nave de montaje con su trono) y de
-JUGAR → "Zona de pruebas · Grandullón" (solo la nave). Su recompensa sigue pendiente (`RewardConfig`, `pending`).
+Robot pesado de 4,8 m. Jefe del final del **nivel 3** (`LevelFabrica._zone_nave`), tras las
+oleadas de su guardia, y de JUGAR → "Zona de pruebas · Grandullón" (`arena_only`: la misma nave, sin guardia). Mientras luchas contra
+la guardia se le ve apagado en el trono (`_put_sleeper`: solo una figura); el jefe de verdad la sustituye al aparecer. Su recompensa sigue pendiente (`RewardConfig`, `pending`).
 
 - `scripts/enemies/grandullon.gd`: IA, ataques, escudo, misiles y fases. Valores ajustables al principio; donde hay tres, son los de cada fase.
 - `scripts/enemies/grandullon_model.gd`: modelo, poses y sujeción de las armas. La minigun cuelga de la mano derecha y el brazo se coloca solo para llegar a ella.

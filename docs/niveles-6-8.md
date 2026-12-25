@@ -8,7 +8,7 @@
 
 El infierno ha llegado a la superficie. Los niveles 1-5 se quedan como estaban (decisión de
 Sergio); los niveles 6-8 abren la zona azteca y preparan la llegada del segundo jefe, el
-**Grandullón**. Desde la v0.36.0 es el jefe del nivel 10 (ver grandullon.md).
+**Grandullón**. Desde la v0.36.0 es el jefe del final de la Fábrica (nivel 3 del juego; ver grandullon.md).
 
 ## Nivel 6 · La jungla maldita (`scripts/levels/level_jungla.gd`)
 - **A. Claro de llegada:** árboles gigantes, estelas, un ídolo derribado.
@@ -30,13 +30,13 @@ Sergio); los niveles 6-8 abren la zona azteca y preparan la llegada del segundo 
 - **B. La línea de ensamblaje:** cadenas con cuerpos de Condenados a medio montar (el ejército de máquinas), prensas, grúa y cintas.
 - **C. La fundición:** suelo de lava con una pasarela fija y, como atajo, islotes unidos por **4 plataformas móviles**.
 - **D. Los hornos:** hornos gigantes, canal de metal fundido con puentes, calderas y prensas.
-- **E. El Proyecto Grandullón:** en una cuna de montaje, el modelo del jefe Grandullón a tamaño gigante (×7), quieto, sin vida ni colisión de enemigo. Desde la v0.33.1 el nivel no tiene rótulos con texto.
+- **E. La nave de montaje:** la guardia y, al vencerla, el jefe Grandullón, que espera sentado en su trono (v0.36.0; antes había uno gigante y quieto). Desde la v0.33.1 el nivel no tiene rótulos con texto.
 
 ## Piezas nuevas (`scripts/levels/aztec_props.gd`, LevelAztec)
 - **Arquitectura:** pirámides escalonadas (la pendiente de los cuerpos coincide con la escalera, así que no hay escalones que bloqueen), templos de cima, muros tallados con glifos y almenas, cabezas de serpiente, columnas, estelas e ídolos.
 - **Ciudadela:** torres de obsidiana, puentes de piedra y la puerta de losas que se hunden.
 - **Jungla:** árboles gigantes con raíces y lianas, helechos, raíces sobre ruinas, templos derruidos y cuevas.
-- **Fábrica:** trampas de púas con aviso rojo, plataformas móviles que llevan al jugador, máquinas expuestas (cuerpos de enemigos sin IA; el Grandullón, con sus colores).
+- **Fábrica:** trampas de púas con aviso rojo, plataformas móviles que llevan al jugador, máquinas expuestas (cuerpos de enemigos sin IA).
 
 ## Enemigos
 Solo los que ya existían. No hay ninjas (Sergio los quiere solo en los niveles 3-5) ni
@@ -49,4 +49,4 @@ Juggernauts como enemigo normal, para no gastar al futuro jefe.
 - el reinicio;
 - en el nivel 8, que cada plataforma móvil lleva al jugador (ONLY=move).
 
-Pendiente: probar los FPS en el A53. El nivel 8 es el más pesado: unos 136.000 triángulos y 58 luces falsas, más 2 luces reales sobre el Grandullón.
+Pendiente: probar los FPS en el A53. El nivel 8 es el más pesado: unos 136.000 triángulos y 58 luces falsas, más 3 luces reales en la nave del Grandullón.

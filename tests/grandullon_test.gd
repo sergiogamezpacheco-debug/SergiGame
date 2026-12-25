@@ -576,8 +576,6 @@ func _open(kind: String) -> void:
 	await _frames(8)
 	player = main.player
 	player.invulnerable = true
-	if kind == "nivel10":
-		player.global_position = Vector3(80, 0.1, 10)      # el jefe aparece al empezar a avanzar
 
 
 func _boss_here() -> Grandullon:
@@ -690,19 +688,40 @@ func test_intro() -> void:
 	check(e.intro == null and e.state != S.INTRO, "Si no te encuentra, el combate empieza igual (%.0f s)" % total)
 
 
-# ------------------------------------------------------------------ nivel 10 de la campaña
+# ------------------------------------------------------------------ final del nivel 3 de la campaña
+
+## Lleva al jugador a la nave y vence a la guardia. Devuelve cuántos enemigos han caído.
+func _beat_guard() -> int:
+	player.global_position = Vector3(116, 0.1, 0)
+	var fallen := 0
+	for i in 600:
+		await get_tree().physics_frame
+		for g: Enemy in main.arena.alive_enemies.duplicate():
+			if g is Grandullon:
+				return fallen
+			if g.alive:
+				g.apply_damage(99999.0, g.global_position, -1)
+				fallen += 1
+	return fallen
+
 
 func test_campaign() -> void:
 	var st = get_node("/root/Settings")
 	st.values["boss_fights"] = {}
 	st.values["grandullon_defeated"] = false
-	await _open("nivel10")
+	await _open("nivel3")
+	var doll: Node3D = main.level._sleeper
+	check(is_instance_valid(doll) and doll.global_position.distance_to(LevelFabrica.THRONE) < 0.01 and Grandullon.current == null, "Nivel 3: se le ve sentado en el trono desde antes de llegar")
+	var fallen := await _beat_guard()
+	check(fallen >= 15, "Nivel 3: primero hay que vencer a su guardia", str(fallen))
 	var e := await _boss_here()
-	check(e != null and e.intro != null and e.intro.step == GrandullonIntro.Step.SEATED, "Nivel 10: el jefe espera sentado antes de que llegues")
+	check(e != null and not is_instance_valid(doll) and e.global_position.distance_to(LevelFabrica.THRONE) < 0.01, "Nivel 3: el jefe ocupa el sitio exacto de la figura")
+	player.global_position = Vector3(116, 0.1, 10)
+	check(e != null and e.intro != null and e.intro.step == GrandullonIntro.Step.SEATED, "Nivel 3: el jefe espera sentado hasta que te acercas")
 	if e == null or e.intro == null:
 		return
-	check(not main.level.gate_open and main.campaign.active == 0, "Nivel 10: la salida está cerrada")
-	# Entra andando desde el principio del nivel.
+	check(not main.level.gate_open and main.campaign.active == main.level.encounters.size() - 1, "Nivel 3: la salida está cerrada")
+	# Se acerca andando desde la entrada de la nave.
 	player.yaw = -PI / 2.0
 	player.move_input = Vector2(0, 1)
 	var seated := true
@@ -713,14 +732,14 @@ func test_campaign() -> void:
 		if player.global_position.x > 142.0:
 			break
 	player.move_input = Vector2.ZERO
-	check(seated and player.global_position.x > 141.0, "Nivel 10: se llega andando hasta el trono y hasta entonces no se mueve", str(player.global_position))
-	check(not Grandullon.intro_seen() and st.get_value("boss_fights").is_empty(), "Nivel 10: la presentación no cuenta como vista hasta que acaba")
+	check(seated and player.global_position.x > 141.0, "Nivel 3: se llega andando hasta el trono y hasta entonces no se mueve", str(player.global_position))
+	check(not Grandullon.intro_seen() and st.get_value("boss_fights").is_empty(), "Nivel 3: la presentación no cuenta como vista hasta que acaba")
 	var secs := 0.0
 	while e.intro != null and secs < 40.0:
 		await get_tree().physics_frame
 		secs += 1.0 / 60.0
 	var log: Dictionary = st.get_value("boss_fights").get("grandullon", {})
-	check(log.get("intro", false) and int(log.get("attempts", 0)) == 1 and not st.get_value("grandullon_defeated"), "Nivel 10: al empezar el combate (%.0f s) se guarda la presentación vista y el intento, sin darlo por vencido" % secs, str(log))
+	check(log.get("intro", false) and int(log.get("attempts", 0)) == 1 and not st.get_value("grandullon_defeated"), "Nivel 3: al empezar el combate (%.0f s) se guarda la presentación vista y el intento, sin darlo por vencido" % secs, str(log))
 	# Muere, vuelve al punto de control y el jefe ya está listo.
 	player.invulnerable = false
 	player.take_damage(9999.0, e.global_position)
@@ -728,22 +747,30 @@ func test_campaign() -> void:
 	await _frames(20)
 	e = await _boss_here()
 	check(e != null and e.intro == null and player.global_position.x > 110.0 and int(st.get_value("boss_fights")["grandullon"]["attempts"]) == 2 and not st.get_value("grandullon_defeated"),
-		"Nivel 10: al morir vuelves a la entrada de la sala y peleas sin repetir la presentación", str(player.global_position))
+		"Nivel 3: al morir vuelves a la entrada de la sala y peleas sin repetir la presentación", str(player.global_position))
 	# Guardar, cerrar y volver a abrir.
 	st.save_settings()
 	st.values["boss_fights"] = {}
 	st.load_settings()
-	await _open("nivel10")
+	await _open("nivel3")
+	doll = main.level._sleeper
+	check(is_instance_valid(doll) and doll.global_position.distance_to(Grandullon.stage["stand"]) < 0.01, "Nivel 3: con la presentación ya vista, espera de pie")
+	await _beat_guard()
 	e = await _boss_here()
-	check(e != null and e.intro == null and e.health == e.max_health, "Nivel 10: al cargar la partida guardada tampoco se repite")
+	check(e != null and e.intro == null and e.health == e.max_health, "Nivel 3: al cargar la partida guardada tampoco se repite")
 	for i in 3:
 		while e.invulnerable() or e.shield_up():
 			await get_tree().physics_frame
 		e.apply_area_damage(99999.0, e.global_position)
 		if e.phase < 3 or e.alive:
-			check(not st.get_value("grandullon_defeated"), "Nivel 10: en la fase %d aún no consta como vencido" % e.phase)
+			check(not st.get_value("grandullon_defeated"), "Nivel 3: en la fase %d aún no consta como vencido" % e.phase)
 	await _frames(60)
-	check(not e.alive and bool(st.get_value("grandullon_defeated")) and main.level.gate_open, "Nivel 10: al quedarse sin vida consta como vencido y se abre la salida")
+	check(not e.alive and bool(st.get_value("grandullon_defeated")) and main.level.gate_open, "Nivel 3: al quedarse sin vida consta como vencido y se abre la salida")
+	await _sec(5.0)
+	check(not is_instance_valid(main.level._sleeper), "Nivel 3: vencido, no vuelve a aparecer en la nave")
+	main.restart_level()
+	await _sec(1.0)
+	check(is_instance_valid(main.level._sleeper) and Grandullon.current == null and not main.level.gate_open, "Nivel 3: al reiniciar el nivel vuelve a su sitio")
 	st.values["grandullon_defeated"] = false
 	st.values["boss_fights"] = {}
 
