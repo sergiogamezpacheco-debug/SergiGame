@@ -10,12 +10,14 @@ signal picked(id: String)
 const NODE := Vector2(0.29, 0.125)   # tamaños en partes del lado corto de la pantalla
 const GAP := Vector2(0.12, 0.03)
 const HEAD := 0.055                  # alto del nombre de cada categoría
+const SUBHEAD := 0.045               # y del de cada subdivisión
 
 var u := 720.0
 var selected := ""
 var nodes := {}                      # {id: Button}
 var paths := []                      # [{"from", "to", "level", "any", "points"}]
 var _heads := {}                     # {categoría: y}
+var _groups := {}                    # {subdivisión: y}
 var _boxes := {}
 
 
@@ -27,22 +29,28 @@ func build() -> void:
 		c.queue_free()
 	nodes.clear()
 	_heads.clear()
+	_groups.clear()
 	var y := 0.0
 	var wide := 0.0
 	for cat: String in UpgradeConfig.CATEGORIES:
 		_heads[cat] = y
 		y += HEAD * u
 		var rows := 0
+		var extra := 0.0   # lo que bajan las filas por los títulos de subdivisión
 		for id: String in ProgressionCatalog.upgrades:
 			var def := ProgressionCatalog.upgrade(id)
 			if def.get("category", "") != cat:
 				continue
 			var row := int(def.get("row", 0))
 			rows = maxi(rows, row + 1)
+			var group: String = def.get("group", "")
+			if group != "" and not _groups.has(group):
+				_groups[group] = y + row * (NODE.y + GAP.y) * u + extra
+				extra += SUBHEAD * u
 			var b := _node(id)
-			b.position = Vector2(column(id) * (NODE.x + GAP.x), 0) * u + Vector2(0, y + row * (NODE.y + GAP.y) * u)
+			b.position = Vector2(column(id) * (NODE.x + GAP.x), 0) * u + Vector2(0, y + row * (NODE.y + GAP.y) * u + extra)
 			wide = maxf(wide, b.position.x + b.size.x)
-		y += maxf(rows * (NODE.y + GAP.y), HEAD) * u + GAP.y * u
+		y += maxf(rows * (NODE.y + GAP.y), HEAD) * u + extra + GAP.y * u
 	custom_minimum_size = Vector2(wide + u * 0.01, y)
 	_make_paths()
 	refresh()
@@ -165,6 +173,8 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, y), UpgradeConfig.CATEGORIES[cat].to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UiTheme.ORANGE)
 		if not ProgressionCatalog.upgrades.values().any(func(d: Dictionary) -> bool: return d.get("category", "") == cat):
 			draw_string(UiTheme.body_font(), Vector2(0, y + HEAD * u * 0.8), "Reservado para mejoras futuras.", HORIZONTAL_ALIGNMENT_LEFT, -1, int(u * 0.03), UiTheme.DIM)
+	for group: String in _groups:
+		draw_string(font, Vector2(0, _groups[group] + font.get_ascent(int(u * 0.028))), UpgradeConfig.GROUPS[group][1], HORIZONTAL_ALIGNMENT_LEFT, NODE.x * u, int(u * 0.028), UiTheme.AMBER)
 	# Primero las que faltan, para que las cumplidas queden encima.
 	for done: bool in [false, true]:
 		for p: Dictionary in paths:

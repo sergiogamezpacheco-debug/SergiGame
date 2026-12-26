@@ -22,6 +22,18 @@ var _regen := 0.0
 # Valores con las mejoras: se leen al empezar y al cambiar una mejora, no en cada fotograma.
 var _cost: Array[float] = []
 var _cooldown: Array[float] = []
+var _power: Array[float] = []
+# Rama Energía del árbol. Los frenos (topes y esperas) están en AbilityConfig.
+var _extra_uses := 0
+var _reserve := 0.0
+var _on_kill := 0.0
+var _recycle := 0.0
+var _overload := 0.0
+var _reserve_wait := 0.0
+var _overload_wait := 0.0
+var _kill_budget := 0.0          # energía por bajas que todavía se puede dar
+var _streak := 0
+var _since_kill := 100.0
 
 
 func setup(p: Player, arena: Arena) -> void:
@@ -52,6 +64,10 @@ func any_equipped() -> bool:
 func restart() -> void:
 	_end_boosts()
 	_read_values()
+	_reserve_wait = 0.0
+	_overload_wait = 0.0
+	_kill_budget = AbilityConfig.KILL_ENERGY_CAP
+	_streak = 0
 	_uses.clear()
 	_wait.clear()
 	for i in slots.size():
@@ -65,9 +81,21 @@ func _read_values() -> void:
 	_regen = AbilityConfig.ENERGY_REGEN * Progression.stat("energy_regen", 1.0)
 	_cost.clear()
 	_cooldown.clear()
+	_power.clear()
 	for id: String in slots:
 		_cost.append(Progression.ability_value(id, "cost") if id != "" else 0.0)
 		_cooldown.append(Progression.ability_value(id, "cooldown") if id != "" else 0.0)
+		_power.append(Progression.ability_value(id, "power") if id != "" else 0.0)
+	_extra_uses = int(Progression.stat("ability_charges", 0.0))
+	_on_kill = Progression.stat("energy_on_kill", 0.0)
+	_recycle = Progression.stat("energy_recycle", 0.0)
+	_overload = Progression.stat("ability_overload", 0.0)
+	_reserve = Progression.stat("energy_reserve", 0.0)
+	for i in slots.size():
+		if slots[i] != "":
+			_reserve = minf(_reserve, _cost[i] * AbilityConfig.RESERVE_SHARE)
+	if orbs:
+		orbs.gain = Progression.stat("energy_pickup", 1.0)
 
 
 func definition(slot: int) -> Dictionary:
@@ -75,15 +103,26 @@ func definition(slot: int) -> Dictionary:
 
 
 func max_uses(slot: int) -> int:
-	return maxi(int(definition(slot).get("charges", 1)), 1)
+	return maxi(int(definition(slot).get("charges", 1)), 1) + _extra_uses
 
 
 func uses(slot: int) -> int:
 	return _uses[slot]
 
 
+## Lo que gastaría ahora mismo.
 func cost(slot: int) -> float:
-	return _cost[slot]
+	return _cost[slot] * (AbilityConfig.OVERLOAD_COST if overloaded(slot) else 1.0)
+
+
+## ¿Saldría sobrecargada? Con la barra llena, energía de sobra y solo si la potencia extra sirve de algo.
+func overloaded(slot: int) -> bool:
+	if _overload <= 0.0 or _overload_wait > 0.0 or slots[slot] == "":
+		return false
+	var now := Progression.energy()
+	if now < Progression.energy_max() * AbilityConfig.OVERLOAD_FROM or now < _cost[slot] * AbilityConfig.OVERLOAD_COST:
+		return false
+	return definition(slot).get("effect", "") != "heal" or player.health_max - player.health > _power[slot]
 
 
 ## Segundos hasta recuperar un uso (0 si están todos).
@@ -118,13 +157,19 @@ func use(slot: int) -> bool:
 			denied.emit(slot, why)
 			Sfx.play("empty")
 		return false
-	Progression.use_energy(_cost[slot])
+	var extra := _overload if overloaded(slot) else 0.0
+	Progression.use_energy(cost(slot))
+	if extra > 0.0:
+		_overload_wait = AbilityConfig.OVERLOAD_WAIT
+	if _reserve_wait <= 0.0 and Progression.energy() < _reserve:
+		Progression.add_energy(_reserve - Progression.energy())
+		_reserve_wait = AbilityConfig.RESERVE_WAIT
 	_since_use = 0.0
 	if _cooldown[slot] > 0.0:
 		_uses[slot] -= 1
 		if _wait[slot] <= 0.0:
 			_wait[slot] = _cooldown[slot]
-	_apply(slots[slot])
+	_apply(slots[slot], extra)
 	used.emit(slot)
 	return true
 
@@ -133,6 +178,10 @@ func _physics_process(delta: float) -> void:
 	_since_use += delta
 	if _since_use >= AbilityConfig.ENERGY_REGEN_DELAY:
 		Progression.add_energy(_regen * delta)
+	_reserve_wait -= delta
+	_overload_wait -= delta
+	_since_kill += delta
+	_kill_budget = minf(_kill_budget + AbilityConfig.KILL_ENERGY_CAP / AbilityConfig.KILL_WINDOW * delta, AbilityConfig.KILL_ENERGY_CAP)
 	for i in slots.size():
 		if _wait[i] > 0.0:
 			_wait[i] -= delta
@@ -161,9 +210,10 @@ func _useful(id: String) -> bool:
 	return true
 
 
-func _apply(id: String) -> void:
+## `extra`: potencia de más si sale sobrecargada. Solo en este uso y sin pasar del tope de la habilidad.
+func _apply(id: String, extra := 0.0) -> void:
 	var def := ProgressionCatalog.ability(id)
-	var power := Progression.ability_value(id, "power")
+	var power := AbilityConfig.bound("power", float(def.get("power", 0.0)), Progression.ability_value(id, "power") * (1.0 + extra))
 	var at := player.global_position + Vector3(0, 0.9, 0)
 	match def.get("effect", ""):
 		"heal":
@@ -186,10 +236,23 @@ func _apply(id: String) -> void:
 			push_warning("Habilidad sin efecto conocido: " + id)
 
 
-# ------------------------------------------------------------------ partículas de energía
+# ------------------------------------------------------------------ energía de los enemigos
 
 func _on_enemy_killed(e: Enemy, kind: String) -> void:
 	if e.has_meta("energy_dropped"):
 		return
 	e.set_meta("energy_dropped", true)
 	orbs.burst(e.global_position + Vector3(0, e.radius, 0), AbilityConfig.drop(kind), ManaConfig.is_boss(kind))
+	_kill_energy(_on_kill)
+	_streak = _streak + 1 if _since_kill <= AbilityConfig.RECYCLE_WINDOW else 1
+	_since_kill = 0.0
+	if _streak >= AbilityConfig.RECYCLE_KILLS:
+		_streak = 0
+		_kill_energy(_recycle)
+
+
+## Energía directa por bajas, sin pasar del tope por tiempo.
+func _kill_energy(amount: float) -> void:
+	amount = minf(amount, _kill_budget)
+	_kill_budget -= amount
+	Progression.add_energy(amount)

@@ -461,12 +461,15 @@ func ability_max_level(id: String) -> int:
 
 
 ## Valor de un campo de una habilidad ("power", "cost", "cooldown", "duration", "radius") con sus mejoras,
-## sin pasar de AbilityConfig.BOUNDS. La potencia general ("ability_power") cuenta en las activas.
+## sin pasar de AbilityConfig.BOUNDS. Potencia, ahorro y espera generales (rama Energía) cuentan en las activas.
 func ability_value(id: String, field: String, levels: Dictionary = _d()["upgrades"]) -> float:
 	var base := float(ProgressionCatalog.ability(id).get(field, 0.0))
 	var value := ProgressionCatalog.apply(ProgressionCatalog.ability_upgrades(id), levels, field, base)
-	if field == "power" and ProgressionCatalog.is_active(id):
-		value *= stat("ability_power", 1.0)
+	if ProgressionCatalog.is_active(id):
+		match field:
+			"power": value *= stat("ability_power", 1.0, levels)
+			"cost": value *= 1.0 - stat("ability_saving", 0.0, levels)
+			"cooldown": value *= 1.0 - stat("ability_haste", 0.0, levels)
 	return AbilityConfig.bound(field, base, value)
 
 

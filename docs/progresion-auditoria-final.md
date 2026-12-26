@@ -16,7 +16,7 @@ entrenamientos dejen de dar Maná (`TRAINING_GIVES_MANA`).
 |---|---|
 | Campaña, primera pasada con todos los secretos | 4.123 |
 | Campaña repetida (sin secretos ni recompensas de encuentro) | 3.658 |
-| Árbol general | 16.110 |
+| Árbol general | 16.110 (21.370 desde la v0.43.0, con la rama Energía completa) |
 | Las nueve armas | 22.600 |
 
 ## Pendiente de decidir

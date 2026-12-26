@@ -8,7 +8,8 @@ class_name ProgressionCatalog
 
 ## Estadísticas mejorables (documento maestro, punto 4).
 const STATS := ["health_max", "armor", "damage_reduction", "move_speed", "slide_speed", "wallrun_speed", "melee_damage",
-	"energy_max", "energy_regen", "ability_power"]
+	"energy_max", "energy_regen", "ability_power",
+	"ability_charges", "energy_reserve", "energy_pickup", "energy_on_kill", "energy_recycle", "ability_saving", "ability_haste", "ability_overload"]
 
 ## Árbol general: {mejora: definición}.
 static var upgrades: Dictionary = UpgradeConfig.UPGRADES.merged(AbilityConfig.test_upgrades())

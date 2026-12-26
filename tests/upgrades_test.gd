@@ -105,7 +105,7 @@ func test_config() -> void:
 				if not ProgressionCatalog.upgrades.has(other):
 					bad.append(id)
 	check(bad.is_empty(), "Configuración: todas las mejoras están completas, con precios crecientes y tope", str(bad))
-	check(stats.size() == ProgressionCatalog.STATS.size(), "Configuración: están las diez estadísticas pedidas")
+	check(stats.size() == ProgressionCatalog.STATS.size(), "Configuración: están todas las estadísticas")
 
 
 func test_requirements() -> void:
@@ -116,7 +116,7 @@ func test_requirements() -> void:
 		match Progression.upgrade_state(id):
 			"available": open.append(id)
 			"locked": locked.append(id)
-	check(open == ["health", "move_speed", "melee_damage", "energy_max"], "Al empezar solo está abierta la raíz de cuatro ramas", str(open))
+	check(open == ["health", "move_speed", "melee_damage", "energy_max", "energy_pickup"], "Al empezar solo están abiertas las raíces de cada rama", str(open))
 	var refused := true
 	for id in locked:
 		refused = refused and not Progression.buy_upgrade(id)
@@ -294,16 +294,14 @@ func test_limits() -> void:
 	_fresh()
 	# Con las cantidades del juego, ningún nivel se desperdicia contra el tope.
 	var wasted := []
-	var bases := {"health_max": Player.HEALTH_MAX, "move_speed": 1.0, "melee_damage": 1.0,
-		"energy_max": AbilityConfig.ENERGY_MAX, "energy_regen": 1.0, "ability_power": 1.0}
 	for id in ProgressionCatalog.upgrades:
 		var d := ProgressionCatalog.upgrade(id)
 		if d.get("ready", true):
 			for i in ProgressionCatalog.max_level(d):
 				Progression.set_upgrade_level(id, i)
-				var before := Progression.stat(d["stat"], bases.get(d["stat"], 0.0))
+				var before := Progression.stat(d["stat"], UpgradeConfig.STAT_INFO[d["stat"]]["base"])
 				Progression.set_upgrade_level(id, i + 1)
-				if Progression.stat(d["stat"], bases.get(d["stat"], 0.0)) <= before:
+				if Progression.stat(d["stat"], UpgradeConfig.STAT_INFO[d["stat"]]["base"]) <= before:
 					wasted.append(id)
 	check(wasted.is_empty(), "Límites: ningún nivel que se cobre se queda sin efecto", str(wasted))
 	# Con una mejora exagerada, solo de esta prueba, cada estadística se para en su tope.

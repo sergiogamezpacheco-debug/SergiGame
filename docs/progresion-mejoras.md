@@ -44,13 +44,10 @@ El nivel máximo es el número de precios. Con uno solo, la mejora es única.
 | Velocidad de movimiento avanzada | Única | Guardián y (Deslizamiento 2 **o** Pared 2) |
 | Daño cuerpo a cuerpo | 5 | Ninguno |
 | Daño cuerpo a cuerpo avanzado | Única | Samurái, Cuerpo a cuerpo 3 y (Armadura 1 **o** Movimiento 2) |
-| Capacidad de energía | 3 | Ninguno |
-| Recuperación de energía | 3 | Capacidad 1 |
-| Potencia de las habilidades | 3 | Capacidad 1 |
 
 Ninguna excluye a otra: se pueden tener todas en la misma partida.
 
-Las de Energía y la categoría Habilidades se explican en [progresion-habilidades.md](progresion-habilidades.md).
+Las de Energía se explican en [progresion-energia.md](progresion-energia.md); la categoría Habilidades, en [progresion-habilidades.md](progresion-habilidades.md).
 
 **Solo preparado:** la categoría Sistemas especiales (vacía) y el requisito de secreto (ninguna mejora lo usa hasta la fase 6).
 

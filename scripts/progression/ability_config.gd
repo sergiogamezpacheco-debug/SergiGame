@@ -36,6 +36,21 @@ const ENERGY_CHARGE := 25.0
 const DROPS := {"verdugo": 10, "juggernaut": 20, "samurai": 50, "guardian": 50, "grandullon": 50, "ronin": 50}
 const DROP_DEFAULT := 5
 
+## --- Rama Energía del árbol: los frenos que evitan usar habilidades sin parar. PROVISIONALES.
+## Reserva de emergencia: nunca más de esta parte de la habilidad equipada más barata, y una vez cada tantos segundos.
+const RESERVE_SHARE := 0.5
+const RESERVE_WAIT := 20.0
+## Reciclaje: bajas seguidas que hacen falta y segundos como mucho entre una y otra.
+const RECYCLE_KILLS := 3
+const RECYCLE_WINDOW := 4.0
+## Conversión y Reciclaje juntos: tope de energía por bajas, que se rellena poco a poco en KILL_WINDOW segundos.
+const KILL_ENERGY_CAP := 8.0
+const KILL_WINDOW := 10.0
+## Sobrecarga: parte de la barra que hace falta, cuánto más gasta y segundos hasta la siguiente.
+const OVERLOAD_FROM := 0.95
+const OVERLOAD_COST := 1.5
+const OVERLOAD_WAIT := 20.0
+
 ## Pasivas equipables a la vez. 0 = sin tope. SIN DECIDIR.
 const PASSIVE_LIMIT := 0
 
