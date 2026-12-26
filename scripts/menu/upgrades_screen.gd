@@ -147,9 +147,15 @@ func refresh() -> void:
 	for id in _tabs:
 		(_tabs[id] as Button).set_pressed_no_signal(id == category)
 	_clear(_list)
+	var group := ""
 	for id: String in ProgressionCatalog.upgrades:
-		if ProgressionCatalog.upgrade(id).get("category", "") == category:
-			_list.add_child(_card(id))
+		var def := ProgressionCatalog.upgrade(id)
+		if def.get("category", "") != category:
+			continue
+		if def.get("group", "") != group:
+			group = def.get("group", "")
+			_list.add_child(_label(UpgradeConfig.GROUPS[group][0].to_upper(), 0.032, UiTheme.ORANGE))
+		_list.add_child(_card(id))
 	if _list.get_child_count() == 0:
 		_list.add_child(_label("Reservado para mejoras futuras.", 0.034, UiTheme.DIM))
 

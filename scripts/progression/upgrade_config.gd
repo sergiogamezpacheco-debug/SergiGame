@@ -14,6 +14,7 @@ class_name UpgradeConfig
 ##   ability      opcional: habilidad que mejora; "stat" es entonces uno de sus campos (AbilityConfig)
 ##   ready        false = preparada, pero no se puede comprar porque aún no tendría efecto
 ##   visual       opcional: parte del robot que la refleja (VISUAL_PARTS)
+##   group        opcional: subdivisión de su categoría (GROUPS). Las de un grupo van en filas seguidas
 ##   row          fila dentro de su categoría en el árbol dibujado (la columna sale de los requisitos)
 ## El orden de aquí es el que se ve en la pantalla. Los identificadores no se cambian: se guardan.
 
@@ -24,6 +25,13 @@ const CATEGORIES := {
 	"energy": "Energía",
 	"abilities": "Habilidades",
 	"special": "Sistemas especiales",   # reservada: todavía sin mejoras definidas
+}
+
+## Subdivisiones de una categoría: título en la lista y, más corto, en el árbol dibujado.
+const GROUPS := {
+	"energy_capacity": ["Capacidad energética", "Capacidad"],
+	"energy_recovery": ["Recuperación energética", "Recuperación"],
+	"energy_abilities": ["Potencia de habilidades", "Potencia"],
 }
 
 ## Partes del robot que podrán cambiar de aspecto (documento maestro, punto 9).
@@ -101,20 +109,59 @@ const UPGRADES := {
 		"prices": [1200], "visual": "arms",
 		"requires": {"boss": "samurai", "upgrades": {"melee_damage": 3}, "any": [{"armor": 1}, {"move_speed": 2}]},
 	},
-	# --- Energía
+	# --- Energía. Cómo funciona cada una y sus frenos están en AbilityConfig (Rama Energía).
 	"energy_max": {
-		"name": "Capacidad de energía", "text": "Más energía para las habilidades.",
-		"category": "energy", "stat": "energy_max", "add": 20.0, "prices": [150, 260, 420], "visual": "chest",
+		"name": "Reservorio ampliado", "text": "Más energía máxima para las habilidades.",
+		"category": "energy", "group": "energy_capacity", "stat": "energy_max", "add": 20.0, "prices": [150, 260, 420], "visual": "chest",
+	},
+	"energy_core": {
+		"name": "Núcleo reforzado", "text": "Cada habilidad activa guarda un uso más. Gasta la misma energía.",
+		"category": "energy", "group": "energy_capacity", "stat": "ability_charges", "add": 1.0, "prices": [600], "visual": "chest",
+		"requires": {"upgrades": {"energy_max": 3}},
+	},
+	"energy_reserve": {
+		"name": "Reserva de emergencia", "text": "Al quedarte casi sin energía conservas un poco. Nunca basta para usar una habilidad.",
+		"category": "energy", "group": "energy_capacity", "stat": "energy_reserve", "add": 5.0, "prices": [120, 200], "visual": "chest", "row": 1,
+		"requires": {"upgrades": {"energy_max": 1}},
 	},
 	"energy_regen": {
-		"name": "Recuperación de energía", "text": "La energía vuelve antes.",
-		"category": "energy", "stat": "energy_regen", "mult": 0.15, "prices": [200, 340, 540], "visual": "energy_fx",
+		"name": "Regeneración acelerada", "text": "La energía vuelve antes.",
+		"category": "energy", "group": "energy_recovery", "stat": "energy_regen", "mult": 0.15, "prices": [200, 340, 540], "visual": "energy_fx", "row": 2,
 		"requires": {"upgrades": {"energy_max": 1}},
 	},
+	"energy_pickup": {
+		"name": "Absorción energética", "text": "Las partículas de energía llenan más.",
+		"category": "energy", "group": "energy_recovery", "stat": "energy_pickup", "mult": 0.1, "prices": [100, 170, 280], "visual": "energy_fx", "row": 3,
+	},
+	"energy_on_kill": {
+		"name": "Conversión de combate", "text": "Cada enemigo derrotado te da energía al momento.",
+		"category": "energy", "group": "energy_recovery", "stat": "energy_on_kill", "add": 1.0, "prices": [180, 320], "visual": "energy_fx", "row": 3,
+		"requires": {"upgrades": {"melee_damage": 1}, "any": [{"energy_regen": 2}, {"energy_pickup": 2}]},
+	},
+	"energy_recycle": {
+		"name": "Reciclaje energético", "text": "Tres bajas seguidas te dan energía extra.",
+		"category": "energy", "group": "energy_recovery", "stat": "energy_recycle", "add": 2.0, "prices": [250, 400], "visual": "energy_fx", "row": 3,
+		"requires": {"upgrades": {"energy_on_kill": 1}},
+	},
 	"ability_power": {
-		"name": "Potencia de las habilidades", "text": "Las habilidades son más potentes.",
-		"category": "energy", "stat": "ability_power", "mult": 0.08, "prices": [250, 420, 650], "visual": "head", "row": 1,
+		"name": "Amplificación", "text": "Las habilidades activas son más potentes.",
+		"category": "energy", "group": "energy_abilities", "stat": "ability_power", "mult": 0.08, "prices": [250, 420, 650], "visual": "head", "row": 4,
 		"requires": {"upgrades": {"energy_max": 1}},
+	},
+	"ability_saving": {
+		"name": "Eficiencia energética", "text": "Las habilidades gastan menos energía.",
+		"category": "energy", "group": "energy_abilities", "stat": "ability_saving", "add": 0.04, "prices": [170, 290, 460], "visual": "head", "row": 4,
+		"requires": {"upgrades": {"ability_power": 1}},
+	},
+	"ability_haste": {
+		"name": "Reutilización optimizada", "text": "Las habilidades se recuperan antes.",
+		"category": "energy", "group": "energy_abilities", "stat": "ability_haste", "add": 0.05, "prices": [170, 290, 460], "visual": "head", "row": 5,
+		"requires": {"upgrades": {"ability_power": 1}},
+	},
+	"ability_overload": {
+		"name": "Sobrecarga", "text": "Con la barra llena, la siguiente habilidad gasta un 50 % más y es más potente. Cada 20 s como mucho.",
+		"category": "energy", "group": "energy_abilities", "stat": "ability_overload", "add": 0.25, "prices": [800], "visual": "energy_fx", "row": 5,
+		"requires": {"upgrades": {"ability_saving": 2, "ability_haste": 1}},
 	},
 }
 
@@ -130,6 +177,14 @@ const STAT_INFO := {
 	"energy_max": {"name": "Capacidad de energía", "base": AbilityConfig.ENERGY_MAX},
 	"energy_regen": {"name": "Recuperación de energía", "base": 1.0, "percent": true},
 	"ability_power": {"name": "Potencia de las habilidades", "base": 1.0, "percent": true},
+	"ability_charges": {"name": "Usos guardados de más", "base": 0.0},
+	"energy_reserve": {"name": "Energía de reserva", "base": 0.0},
+	"energy_pickup": {"name": "Energía de las partículas", "base": 1.0, "percent": true},
+	"energy_on_kill": {"name": "Energía por enemigo", "base": 0.0},
+	"energy_recycle": {"name": "Energía por tres bajas seguidas", "base": 0.0},
+	"ability_saving": {"name": "Ahorro de energía", "base": 0.0, "percent": true},
+	"ability_haste": {"name": "Reducción de la espera", "base": 0.0, "percent": true},
+	"ability_overload": {"name": "Potencia extra en sobrecarga", "base": 0.0, "percent": true},
 }
 
 ## Tope de cada estadística, se sumen las mejoras que se sumen. "max" = valor final;
@@ -145,6 +200,14 @@ const LIMITS := {
 	"energy_max": {"max": 200.0},
 	"energy_regen": {"ratio": 2.0},
 	"ability_power": {"ratio": 1.5},
+	"ability_charges": {"max": 1.0},
+	"energy_reserve": {"max": 15.0},
+	"energy_pickup": {"ratio": 1.6},
+	"energy_on_kill": {"max": 4.0},
+	"energy_recycle": {"max": 10.0},
+	"ability_saving": {"max": 0.25},   # y nunca por debajo de AbilityConfig.BOUNDS
+	"ability_haste": {"max": 0.25},
+	"ability_overload": {"max": 0.3},
 }
 
 ## La armadura nunca quita más de esta parte de un golpe: ningún daño queda en nada.

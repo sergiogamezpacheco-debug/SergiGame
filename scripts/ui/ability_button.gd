@@ -59,7 +59,7 @@ func _process(delta: float) -> void:
 	if not filled():
 		return
 	_flash = maxf(_flash - delta, 0.0)
-	var now := [abilities.uses(slot), snappedf(abilities.wait_left(slot), 0.05), abilities.has_energy(slot), _flash > 0.0]
+	var now := [abilities.uses(slot), snappedf(abilities.wait_left(slot), 0.05), abilities.has_energy(slot), _flash > 0.0, abilities.overloaded(slot)]
 	if now != _shown:
 		_shown = now
 		queue_redraw()
@@ -81,6 +81,8 @@ func _draw() -> void:
 	var ready := uses > 0 and energy
 	draw_circle(center, r, Color(0.06, 0.03, 0.03, 0.8 if is_active() else 0.6))
 	draw_arc(center, r, 0, TAU, 32, Color(1, 0.2, 0.15) if _flash > 0.0 else (UiTheme.ORANGE if ready else Color(0.4, 0.4, 0.4)), line)
+	if ready and abilities.overloaded(slot):
+		draw_arc(center, r * 1.12, 0, TAU, 32, EnergyOrbs.ENERGY_COLOR, line)   # saldrá sobrecargada
 	if abilities.wait_left(slot) > 0.0:
 		draw_arc(center, r * 0.86, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - abilities.wait_ratio(slot)), 32, UiTheme.ORANGE, line)
 	_text(abilities.definition(slot).get("label", abilities.definition(slot)["name"]), -0.12, 0.024, Color(1, 1, 1, 0.95 if ready else 0.5))

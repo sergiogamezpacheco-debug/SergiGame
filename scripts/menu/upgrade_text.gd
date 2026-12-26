@@ -44,6 +44,8 @@ static func effect(id: String) -> String:
 		step = "%+d %%" % roundi(float(def["mult"]) * 100.0)
 	elif def.has("add"):
 		match def["stat"]:
+			"ability_saving", "ability_haste": step = "-%d %%" % roundi(float(def["add"]) * 100.0)
+			"ability_overload": step = "+%d %%" % roundi(float(def["add"]) * 100.0)
 			"damage_reduction": step = "-%d %%" % roundi(float(def["add"]) * 100.0)
 			"slide_speed", "wallrun_speed": step = "+%s m/s" % str(def["add"]).replace(".", ",")
 			"armor": step = "-%d por golpe" % roundi(def["add"])
