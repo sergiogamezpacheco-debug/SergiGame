@@ -1,5 +1,8 @@
 # Personaje robot (v0.23.1)
 
+> Ya no se usa: el pedestal muestra al [protagonista](protagonista.md) nuevo. El FBX sigue en
+> `assets/models/robot/`; el código que lo animaba (`robot_model.gd`) está en el historial de git.
+
 El robot de Sergio (`assets/models/robot/robot.fbx`, esqueleto de Mixamo) sustituye a Esquirla en
 el pedestal del mapa de entrenamiento Ceniza-4. La campaña y el menú siguen con Esquirla.
 

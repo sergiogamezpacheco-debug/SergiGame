@@ -9,7 +9,7 @@ const PEDESTAL := Vector3(7.0, 0.0, 2.0)
 const STAND := Vector3(-7.0, 1.25, 2.0)
 
 var camera: Camera3D
-var model: EsquirlaModel
+var model: ProtagonistModel
 var weapon_root: Node3D
 var _shown: Weapon
 var mode := "home"        # home / character / arsenal
@@ -210,7 +210,7 @@ func _build_pedestal() -> void:
 		var off := Vector3(sin(a), 0, cos(a)) * 1.3
 		var sz := Vector3(2.62, 0.05, 0.06) if k % 2 == 0 else Vector3(0.06, 0.05, 2.62)
 		Art.box(self, sz, PEDESTAL + off + Vector3(0, 0.29, 0), rim)
-	model = EsquirlaModel.new()
+	model = ProtagonistModel.new()
 	model.position = PEDESTAL + Vector3(0, 0.31, 0)
 	add_child(model)
 	model.set_pose("idle")

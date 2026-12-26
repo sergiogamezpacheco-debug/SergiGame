@@ -106,7 +106,7 @@ var _placed := 0
 var _warm := 4
 
 # Estadísticas para pruebas.
-var stats := {"blood": 0, "mech": 0, "stains": 0}
+var stats := {"blood": 0, "mech": 0, "stains": 0, "player_oil": 0}
 
 
 func _ready() -> void:
@@ -553,6 +553,60 @@ func _kill(e: Enemy, p: Dictionary, into: Vector3) -> void:
 		for i in _some(8.0 * k):
 			drop(c, _cone(Vector3.UP, 0.9) * randf_range(3.0, 8.0), Color(0.45, 0.47, 0.5).darkened(randf() * 0.5), randf_range(0.12, 0.24), randf_range(0.5, 0.8))
 		fling("oil", c, Vector3.DOWN, 1.2 * big, 4.0)
+
+
+const OIL_COLOR := Color(0.05, 0.04, 0.05)
+
+
+## Gota que sale de tu propio cuerpo: algo más grande, porque de cerca las gotas se encogen.
+func _own_drop(pos: Vector3, vel: Vector3, size: float, life: float) -> void:
+	drop(pos, vel, OIL_COLOR.lightened(randf_range(0.0, 0.05)), size, life)
+
+
+## El jugador recibe un golpe: chorro de aceite hacia delante y a los lados, chispas y manchas.
+func player_hit(p: Player, amount: float, from: Vector3) -> void:
+	stats["player_oil"] += 1
+	var k := Settings.effects_factor()
+	var power := clampf(amount / 20.0, 0.25, 1.8)
+	var fwd := -p.global_transform.basis.z
+	var side := p.global_transform.basis.x
+	var chest := p.global_position + Vector3(0, p.camera.position.y * 0.78, 0) + fwd * 0.4
+	# Sale por el lado del golpe.
+	var to := from - p.global_position
+	var lean := clampf(to.normalized().dot(side), -1.0, 1.0) if to.length() > 0.1 else 0.0
+	for i in _some(16.0 * power * k):
+		var d := (fwd * randf_range(0.5, 1.3) + side * (lean * 0.8 + randf_range(-0.8, 0.8)) + Vector3.UP * randf_range(0.0, 0.7)).normalized()
+		_own_drop(chest + side * lean * 0.2, p.velocity * 0.6 + d * randf_range(2.5, 6.5), randf_range(0.09, 0.2), randf_range(0.45, 0.8))
+	for i in _some(6.0 * power * k):
+		drop(chest + side * lean * 0.25, p.velocity * 0.6 + _cone(fwd + side * lean + Vector3.UP * 0.3, 0.8) * randf_range(4.0, 9.0), Color(1.0, randf_range(0.6, 0.95), 0.35), randf_range(0.04, 0.07), randf_range(0.2, 0.4), true)
+	for i in _some(2.4 * power * k):
+		fling("oil", chest, _cone(fwd * 0.9 + side * lean * 0.7 + Vector3.DOWN * 0.9, 0.5), randf_range(0.45, 0.95) * (0.8 + power * 0.3), 6.0)
+
+
+## Goteo cuando queda poca vida.
+func player_drip(p: Player, stage: int) -> void:
+	stats["player_oil"] += 1
+	var fwd := -p.global_transform.basis.z
+	var side := p.global_transform.basis.x * (0.28 if randf() < 0.5 else -0.28)
+	var at := p.global_position + Vector3(0, p.camera.position.y * 0.62, 0) + fwd * 0.45 + side
+	for i in stage:
+		_own_drop(at, p.velocity * 0.9 + Vector3(randf_range(-0.4, 0.4), randf_range(-0.6, 0.3), randf_range(-0.4, 0.4)), randf_range(0.1, 0.16), 0.55)
+	if randf() < 0.35 + stage * 0.15:
+		fling("oil", at, Vector3.DOWN, randf_range(0.22, 0.32) + stage * 0.07, 3.0)
+
+
+## Destrucción del jugador: reventón de aceite, chispas y charco donde ha caído.
+func player_wrecked(p: Player) -> void:
+	stats["player_oil"] += 1
+	var k := Settings.effects_factor()
+	var c := p.global_position + Vector3.UP
+	flash("spark", BOLTS, c, Vector3.UP, 1.6, 0.16)
+	_sparks(c, Vector3.UP, _some(16.0 * k), 10.0)
+	for i in _some(34.0 * k):
+		_own_drop(c, _cone(Vector3.UP * 0.7, 0.9) * randf_range(3.0, 8.0), randf_range(0.1, 0.22), randf_range(0.5, 0.9))
+	fling("oil", c, Vector3.DOWN, 2.0, 4.0)
+	for i in _some(4.0 * k):
+		fling("oil", c, _cone(Vector3.DOWN * 0.4, 0.9), randf_range(0.7, 1.3), 6.0)
 
 
 ## Explosiones de Lanzamisiles y Burst Cola: lo que se ve aunque no alcancen a nadie.

@@ -66,7 +66,8 @@ func _run() -> void:
 	await test_ledge_needs_double_jump()
 	await test_trench_escape()
 	await test_arms_react()
-	await test_robot()
+	await test_protagonist()
+	await test_body_reacts()
 	await test_enemies_not_stuck()
 	await test_performance()
 
@@ -227,18 +228,59 @@ func test_trench_escape() -> void:
 	check(player.global_position.y > -0.2, "F: si caes a la zanja de 1,5 m puedes salir saltando")
 
 
-func test_robot() -> void:
-	var r: RobotModel = main.level.robot
+func test_protagonist() -> void:
+	var r: ProtagonistModel = main.level.robot
 	r.showcase = false
-	for p in ["idle", "run", "slide"]:
-		r.set_pose(p)
-		await _frames(60)
-		var low := INF
-		for f in ["foot_l", "foot_r"]:
-			var o := r.skeleton.get_bone_global_pose(r._bones[f]).origin
-			low = minf(low, r.to_local(r.skeleton.global_transform * o).y)
-		check(absf(low - 0.095) < 0.06, "Robot: un pie toca el suelo en la pose %s (tobillo a %.2f m)" % [p, low])
+	r.set_process(false)
+	for p: String in ProtagonistModel.POSES:
+		r.set_pose(p, 0.0)
+		for i in 20:
+			r.advance(1.0 / 60.0)
+		var low := r._lowest_sole()
+		if p in ["jump", "double_jump", "fall"]:
+			check(low > 0.05, "Protagonista: en la pose %s los pies están en el aire (%.2f m)" % [p, low])
+		else:
+			check(low > -0.02 and low < 0.08, "Protagonista: en la pose %s la suela toca el suelo (%.2f m)" % [p, low])
+	r.set_process(true)
 	r.showcase = true
+
+
+func test_body_reacts() -> void:
+	var m := player.body.model
+	check(m.find_child("head", true, false) == null and m.find_child("fore_l", true, false) == null, "Cuerpo: en primera persona no hay cabeza ni brazos que tapen la vista")
+	await _reset(Vector3(-50, 0.1, 6), -PI / 2.0)
+	await _frames(20)
+	check(m.pose == "idle", "Cuerpo: quieto, en reposo", m.pose)
+	player.move_input = Vector2(0, 1)
+	await _frames(20)
+	var a := m.phase
+	await _frames(4)
+	check(m.pose == "run" and m.phase != a, "Cuerpo: las piernas corren", m.pose)
+	player.start_slide()
+	await _frames(15)
+	var foot := m.joints["foot_r"] as Node3D
+	var ahead := -(player.global_transform.affine_inverse() * foot.global_position).z
+	check(m.pose == "slide" and ahead > 0.5, "Cuerpo: al deslizar la pierna va por delante (%.2f m)" % ahead, m.pose)
+	player.stop_slide()
+	player.move_input = Vector2.ZERO
+	await _reset(Vector3(-50, 0.1, 6), -PI / 2.0)
+	await _frames(20)
+	player.request_jump()
+	await _frames(6)
+	var up := m.pose
+	var down := ""
+	for i in 60:
+		await get_tree().physics_frame
+		if player.velocity.y < -3.0:
+			down = m.pose
+	check(up == "jump" and down == "fall", "Cuerpo: salta y cae", "%s, %s" % [up, down])
+	await _frames(40)
+	player.global_position.y += 5.0
+	var landed := false
+	for i in 90:
+		await get_tree().physics_frame
+		landed = landed or m.pose == "land"
+	check(landed, "Cuerpo: encaja la caída desde 5 m")
 
 
 func test_arms_react() -> void:

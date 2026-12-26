@@ -64,3 +64,5 @@ la galería norte. No sube a los pilares: si estás arriba, ataca con lluvia y m
 `guardian_combat_test.tscn`: ataques nuevos con un jugador automático que esquiva, fases, límites, cinemática y
 reintentos (`ONLY`, `ATTACK`). `guardian_audit.tscn`: tiempo y daño de cada arma (`WEAPON`, `RUNS`).
 `capture_guardian_fight.tscn`: capturas (`ONLY=cine` o `ataques`).
+
+Si se queda subido a un altar o a un puente contigo abajo, baja de un salto con su aviso, en cualquier fase (v0.42.0): desde ahí no tiene camino de vuelta y antes repetía lluvia y erupción el resto del combate.

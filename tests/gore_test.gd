@@ -51,6 +51,7 @@ func _run() -> void:
 	await _test_stains()
 	await _test_limits()
 	_test_restart()
+	await _test_player_oil()
 
 	print("\n==== RESULTADOS SANGRE E IMPACTOS ====")
 	for r in results:
@@ -81,7 +82,7 @@ func _equip(id: String) -> Weapon:
 
 func _reset() -> void:
 	gore.clear()
-	gore.stats = {"blood": 0, "mech": 0, "stains": 0}
+	gore.stats = {"blood": 0, "mech": 0, "stains": 0, "player_oil": 0}
 
 
 func _kinds() -> Dictionary:
@@ -226,3 +227,35 @@ func _test_limits() -> void:
 func _test_restart() -> void:
 	main.restart_level()
 	check(gore.active_stains() == 0 and gore.active_drops() == 0, "Reiniciar el nivel limpia la sangre")
+
+
+## El protagonista es un robot: pierde aceite, no sangre.
+func _test_player_oil() -> void:
+	gore.clear()
+	player.invulnerable = false
+	player.respawn()
+	await _frames(10)
+	var blood: int = gore.stats["blood"]
+	var oil: int = gore.stats["player_oil"]
+	player.take_damage(25.0, player.global_position + Vector3(2, 0, -2))
+	check(gore.stats["player_oil"] == oil + 1 and gore.active_drops() > 0 and gore.stats["blood"] == blood, "Jugador: un golpe suelta aceite y nada de sangre")
+	check(player.oil_stage() == 0, "Jugador: con el 75 % de la vida todavía no gotea")
+	oil = gore.stats["player_oil"]
+	for i in 6:
+		player.take_damage(0.5, player.global_position)
+	check(gore.stats["player_oil"] <= oil + 1, "Jugador: el daño continuo se junta en un solo chorro")
+	player.health = player.health_max * 0.15
+	oil = gore.stats["player_oil"]
+	await _frames(45)
+	check(player.oil_stage() == 3 and gore.stats["player_oil"] >= oil + 3, "Jugador: malherido va goteando")
+	await get_tree().process_frame
+	check(player.arms.oil_marks.all(func(m: MeshInstance3D) -> bool: return m.visible), "Jugador: malherido tiene los antebrazos manchados")
+	player.health = player.health_max
+	await _frames(20)
+	oil = gore.stats["player_oil"]
+	await _frames(60)
+	check(gore.stats["player_oil"] == oil, "Jugador: recuperado deja de gotear")
+	gore.clear()
+	player.take_damage(9999.0, player.global_position + Vector3(2, 0, 0))
+	check(gore.active_drops() > 10 and player.health == player.health_max, "Jugador: al caer revienta en aceite y reaparece")
+	player.invulnerable = true

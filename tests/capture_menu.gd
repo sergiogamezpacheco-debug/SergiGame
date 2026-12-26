@@ -27,6 +27,14 @@ func _run() -> void:
 	MainMenu.scene_changer = func(_p: String) -> void: pass
 	menu = load("res://menu.tscn").instantiate()
 	get_tree().root.add_child(menu)
+	if OS.get_environment("ONLY") == "personaje":
+		menu.show_screen("character")
+		await _shot("m9_personaje", 90)
+		for p in ["slide", "hurt"]:
+			menu._pose(p)
+			await _shot("m9_personaje_" + p, 14)
+		get_tree().quit()
+		return
 	await _shot("m9_portada", 90)
 	menu.show_screen("levels")
 	await _shot("m9_niveles")

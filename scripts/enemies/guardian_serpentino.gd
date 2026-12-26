@@ -1017,6 +1017,14 @@ func _stalk(delta: float, dir: Vector3, dist: float, dy: float, tr: float) -> vo
 	# Atascado contra algo: en vez de empujar, ataca desde donde está.
 	if stuck_time > 0.8 and sees:
 		cooldown = minf(cooldown, 0.0)
+	if cooldown <= 0.0 and force_attack == "" and dy < -3.0 and is_on_floor() and global_position.y > venom.floor_y + 3.0 \
+			and venom.hard_left() <= float(LEAD["salto"]) and _jump_spot() != Vector3.INF:
+		# Subido a un altar o a un puente contigo abajo: desde ahí no tiene camino de vuelta y repetiría
+		# siempre los mismos ataques. Baja de un salto, con su aviso, en cualquier fase.
+		state = State.SALTO_WIND
+		timer = salto_wind
+		Sfx.play("guard_roar", 1.25, -3.0)
+		return
 	if cooldown <= 0.0 and (sees or dist < 9.0 or not _reach):
 		_pick(dist, dy)
 

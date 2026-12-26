@@ -22,7 +22,7 @@ func _run() -> void:
 	await _frames(10)
 	player = main.player
 	var only := OS.get_environment("ONLY")
-	for t: Array in [["ataques", test_new_attacks], ["limites", test_limits], ["fases", test_unlocks], ["combate", test_fight], ["cinematica", test_cinematic], ["reintento", test_retry]]:
+	for t: Array in [["ataques", test_new_attacks], ["limites", test_limits], ["altar", test_perched], ["fases", test_unlocks], ["combate", test_fight], ["cinematica", test_cinematic], ["reintento", test_retry]]:
 		if only == "" or t[0] in only.split(","):
 			await (t[1] as Callable).call()
 	st.reset_all()
@@ -162,6 +162,26 @@ func test_limits() -> void:
 	e.venom.clear()
 	check(e.venom.active() == 0, "%s: al vencerlo o reiniciar se limpia todo" % L)
 	await _free(e)
+
+
+# ------------------------------------------------------------------ subido a un altar
+
+## Encima de un altar no tiene camino de bajada: antes se quedaba allí el resto del combate.
+func test_perched() -> void:
+	await _open("guardian")
+	for ph: int in [1, 3]:
+		main.arena._clear()
+		await _frames(3)
+		player.global_position = Vector3(95, -19.9, 0)
+		player.move_input = Vector2.ZERO
+		player.invulnerable = true
+		var e := await _boss(Vector3(98.6, -13.95, 15.0), ph)
+		e.force_attack = ""
+		var t := 0
+		while e.global_position.y > -17.0 and t < 60 * 12:
+			await get_tree().physics_frame
+			t += 1
+		check(t < 60 * 12, "%s · fase %d: si se queda subido a un altar, baja de un salto (%.1f s)" % [L, ph, t / 60.0])
 
 
 # ------------------------------------------------------------------ qué se desbloquea en cada fase
