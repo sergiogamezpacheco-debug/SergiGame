@@ -12,7 +12,7 @@ Todo está en `scripts/progression/mana_config.gd`. **Los valores son provisiona
 | `OBJECTS` | Maná de cada tipo de contenedor |
 | `CONTAINERS` | En qué nivel, dónde y de qué tipo hay contenedores |
 | `ENCOUNTERS` | Encuentros con recompensa adicional, una vez por partida |
-| `TRAINING_GIVES_MANA` | Si se gana Maná fuera de la campaña |
+| `TRAINING_GIVES_MANA` | Si se gana Maná fuera de la campaña (no desde la v0.41.0: decisión de Sergio). Sin él, Ceniza-4 no tiene contenedores |
 
 ## Cómo funciona
 

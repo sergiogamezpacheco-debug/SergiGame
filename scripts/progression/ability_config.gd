@@ -33,7 +33,7 @@ const ENERGY_REGEN_DELAY := 1.0
 const ENERGY_CHARGE := 25.0
 
 ## Energía en partículas que suelta cada enemigo (los que no estén, DROP_DEFAULT). 0 = nada.
-const DROPS := {"verdugo": 10, "juggernaut": 20, "samurai": 50, "guardian": 50}
+const DROPS := {"verdugo": 10, "juggernaut": 20, "samurai": 50, "guardian": 50, "grandullon": 50, "ronin": 50}
 const DROP_DEFAULT := 5
 
 ## Pasivas equipables a la vez. 0 = sin tope. SIN DECIDIR.
