@@ -49,6 +49,12 @@ jobs:
           # Cualquier error de script durante las pruebas también hace fallar la compilación.
           if grep -q "SCRIPT ERROR" test_out.txt; then echo "Hay errores de script"; exit 1; fi
 
+      - name: Pruebas de la esquiva lateral
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/dodge_test.tscn 2>&1 | tee dodge_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" dodge_out.txt; then echo "Hay errores de script"; exit 1; fi
+
       - name: Pruebas del mapa Fundición y de los brazos
         run: |
           godot --headless --path . res://tests/foundry_test.tscn 2>&1 | tee foundry_out.txt

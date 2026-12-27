@@ -32,6 +32,9 @@ const QUALITY_PRESETS := [
 const DEFAULT_LAYOUT := {
 	"move": {"pos": Vector2(0.16, 0.72), "scale": 1.0, "opacity": 1.0},
 	"jump": {"pos": Vector2(0.50, 0.90), "scale": 1.0, "opacity": 1.0},
+	# (0, 0) = automático: pegados al botón de salto (ver DodgeButton).
+	"dodge_left": {"pos": Vector2.ZERO, "scale": 1.0, "opacity": 1.0},
+	"dodge_right": {"pos": Vector2.ZERO, "scale": 1.0, "opacity": 1.0},
 	"wheel": {"pos": Vector2(0.92, 0.16), "scale": 1.0, "opacity": 1.0},
 	"special": {"pos": Vector2(0.86, 0.58), "scale": 1.0, "opacity": 1.0},
 	"ability1": {"pos": Vector2(0.95, 0.74), "scale": 1.0, "opacity": 1.0},
@@ -70,6 +73,8 @@ const DEFAULTS := {
 	"jump_keep": 0.9,              # parte de la velocidad sobrante que se conserva al saltar, hasta aterrizar
 	"wallrun_end_fade": 0.5,       # segundos en volver a correr normal al terminar el wall-run (0 = de golpe)
 	"slide_end_fade": 0.5,         # segundos en volver a correr normal al terminar de deslizar (0 = de golpe)
+	"dodge_distance": 4.5,         # metros que recorre una esquiva lateral
+	"dodge_time": 0.12,            # segundos que tarda en recorrerlos
 	"wallrun_boost": 8.0,          # m/s que se suman al engancharse a una pared
 	"bonus_hold": 2.5,             # segundos que se conserva la velocidad extra completa
 	"bonus_fade": 2.0,             # segundos en volver a la velocidad normal

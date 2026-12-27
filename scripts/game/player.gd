@@ -10,6 +10,7 @@ signal wallrun_started
 signal wallrun_ended(reason: String)
 signal damaged(amount: float, from_position: Vector3)
 signal died
+signal dodged(side: int)   # -1 izquierda, 1 derecha
 
 const JUMP_VELOCITY := 10.5
 const GRAVITY := 30.0
@@ -332,6 +333,104 @@ func _try_stand() -> void:
 	if get_world_3d().direct_space_state.intersect_shape(params, 1).is_empty():
 		_set_height(STAND_HEIGHT, EYE_STAND)
 		_want_stand = false
+
+
+# ------------------------------------------------------------------ esquiva lateral
+
+const DODGE_COST := STAMINA_MAX * 0.25   # decidido por Sergio: cuatro esquivas con la barra llena
+var dodge_count := 0
+var _dodges: Array[Dictionary] = []      # esquivas en marcha: {"dir": Vector3, "t": segundos}
+
+
+func can_dodge() -> bool:
+	return stamina >= DODGE_COST
+
+
+## Esquiva hacia un lado (-1 izquierda, 1 derecha) según hacia dónde se mira. Sin tiempo de
+## reutilización ni invulnerabilidad: el único límite es la estamina. Es un desplazamiento
+## aparte que se suma al movimiento: no toca la velocidad, así que salto, deslizamiento,
+## carrera por paredes e inercia siguen exactamente igual.
+func dodge(side: int) -> bool:
+	if side == 0 or not can_dodge():
+		return false
+	stamina -= DODGE_COST
+	_dodges.append({"dir": Basis(Vector3.UP, yaw).x * signi(side), "t": 0.0})
+	dodge_count += 1
+	dodged.emit(signi(side))
+	return true
+
+
+func is_dodging() -> bool:
+	return not _dodges.is_empty()
+
+
+func cancel_dodge() -> void:
+	_dodges.clear()
+
+
+## Avanza las esquivas en marcha. Si se pulsan varias seguidas, sus recorridos se suman.
+func _update_dodge(delta: float) -> void:
+	if _dodges.is_empty():
+		return
+	var length := _cost("dodge_distance")
+	var time := maxf(_cost("dodge_time"), 0.02)
+	var motion := Vector3.ZERO
+	for d in _dodges:
+		# Salida rápida: la mayor parte del recorrido se hace al principio.
+		var from := pow(1.0 - minf(d["t"] / time, 1.0), 2.0)
+		d["t"] += delta
+		var to := pow(1.0 - minf(d["t"] / time, 1.0), 2.0)
+		motion += (d["dir"] as Vector3) * length * (from - to)
+	_dodges = _dodges.filter(func(d: Dictionary) -> bool: return d["t"] < time - 0.0001)
+	_dodge_move(motion, delta)
+
+
+## Mueve al jugador barriendo todo el recorrido: por rápido que sea no atraviesa paredes ni
+## enemigos sólidos. Contra una pared en ángulo resbala por ella, y sube bordillos bajos.
+func _dodge_move(motion: Vector3, delta: float) -> void:
+	for i in 4:
+		motion *= _free_of_enemies(motion)
+		if motion.length() < 0.001:
+			return
+		var start := global_position
+		var col := move_and_collide(motion)
+		if col == null:
+			return
+		if is_on_floor():
+			var v := velocity
+			var steps := steps_climbed
+			_try_step_up(motion / delta, start, delta)
+			velocity = v
+			if steps_climbed > steps:
+				return
+		var n := col.get_normal()
+		if n.y < 0.7:
+			# Pared: solo se resbala en horizontal, sin trepar ni hundirse.
+			n.y = 0.0
+			if n.length() < 0.01:
+				return
+			n = n.normalized()
+		motion = col.get_remainder().slide(n)
+
+
+## Parte del recorrido (0..1) libre de enemigos sólidos. Los que ya se tocan no cuentan (no te
+## dejan atascado) ni los que en ese momento se dejan atravesar (blocks_player = false).
+func _free_of_enemies(motion: Vector3) -> float:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _capsule
+	q.transform = _shape.global_transform
+	q.collision_mask = WeaponController.LAYER_ENEMY
+	var skip: Array[RID] = [get_rid()]
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e is Enemy and not (e as Enemy).blocks_player:
+			skip.append((e as Enemy).get_rid())
+	q.exclude = skip
+	var space := get_world_3d().direct_space_state
+	for hit in space.intersect_shape(q, 8):
+		skip.append(hit["rid"])
+	q.exclude = skip
+	q.motion = motion
+	return space.cast_motion(q)[0]
 
 
 # ------------------------------------------------------------------ carrera por paredes
@@ -685,6 +784,7 @@ func _physics_process(delta: float) -> void:
 	_update_stamina(delta)
 	_update_health(delta)
 	_update_oil(delta)
+	_update_dodge(delta)
 
 	var before := global_position
 	var intended := velocity
@@ -825,5 +925,6 @@ func respawn() -> void:
 	bonus_speed = 0.0
 	_exhausted_lock = false
 	stamina = STAMINA_MAX
+	cancel_dodge()
 	_tilt = 0.0
 	_apply_rotation()

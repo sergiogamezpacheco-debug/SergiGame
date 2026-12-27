@@ -119,6 +119,7 @@ func _physics_process(delta: float) -> void:
 	if p.y < level.kill_y:
 		falls += 1
 		player.velocity = Vector3.ZERO
+		player.cancel_dodge()
 		player.global_position = player.spawn_point if active < 0 else _safe_respawn_point()
 		player.take_damage(25.0, player.global_position + Vector3(0, -2, 0))
 		_banner("Has caído al vacío")
