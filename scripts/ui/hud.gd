@@ -14,6 +14,8 @@ var router: TouchRouter
 var move_stick: MoveStick
 var look_zone: LookFireZone
 var jump_button: JumpSlideButton
+var dodge_left: DodgeButton
+var dodge_right: DodgeButton
 var special_button: SpecialButton
 var wheel: WeaponWheelControl
 var crosshair: Crosshair
@@ -62,13 +64,17 @@ func setup(p: Player) -> void:
 
 	router = TouchRouter.new()
 	root.add_child(router)
-	# Prioridad: rueda > salto > joystick > cámara/disparo.
+	# Prioridad: rueda > salto > esquivas > especial y habilidades > joystick > cámara/disparo.
 	wheel = WeaponWheelControl.new()
 	wheel.weapons = player.weapons
 	router.add_touch_control(wheel)
 	jump_button = JumpSlideButton.new()
 	jump_button.player = player
 	router.add_touch_control(jump_button)
+	dodge_left = DodgeButton.new(-1, player, jump_button)
+	router.add_touch_control(dodge_left)
+	dodge_right = DodgeButton.new(1, player, jump_button)
+	router.add_touch_control(dodge_right)
 	special_button = SpecialButton.new()
 	special_button.weapons = player.weapons
 	router.add_touch_control(special_button)
@@ -495,6 +501,7 @@ func _edit_set(key: String, val: float) -> void:
 func _on_edit_selected(c: TouchControl) -> void:
 	_syncing = true
 	var names := {"move": "Joystick de movimiento", "jump": "Botón de salto / deslizamiento", "wheel": "Rueda de armas", "special": "Botón especial del arma",
+		"dodge_left": "Esquiva izquierda", "dodge_right": "Esquiva derecha",
 		"ability1": "Habilidad 1", "ability2": "Habilidad 2"}
 	if c == null:
 		edit_title.text = "Toca un control para elegirlo y arrástralo para moverlo"

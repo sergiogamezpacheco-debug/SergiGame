@@ -269,6 +269,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_SPACE:
 				if not player.request_double_jump():
 					player.request_jump()
+			KEY_Q:
+				player.dodge(-1)
+			KEY_E:
+				player.dodge(1)
 
 
 func _physics_process(_delta: float) -> void:

@@ -202,6 +202,8 @@ func _build_advanced(v: VBoxContainer) -> void:
 	_row(v, "Parte del golpe que se mantiene", _slider(0.0, 1.0, 0.05, "slide_sustain", "%d %%", 100.0))
 	_row(v, "Frenada al terminar de deslizar", _slider(0.0, 2.0, 0.05, "slide_end_fade", "%.2f s"))
 	_row(v, "Frenada al terminar el wall-run", _slider(0.0, 3.0, 0.05, "wallrun_end_fade", "%.2f s"))
+	_row(v, "Distancia de la esquiva", _slider(2, 8, 0.25, "dodge_distance", "%.2f m"))
+	_row(v, "Duración de la esquiva", _slider(0.05, 0.3, 0.01, "dodge_time", "%.2f s"))
 	_row(v, "Impulso en pared", _slider(0, 30, 1, "wallrun_boost", "%d m/s"))
 	_row(v, "Velocidad extra se mantiene", _slider(0, 6, 0.1, "bonus_hold", "%.1f s"))
 	_row(v, "Velocidad extra se pierde en", _slider(0.2, 5, 0.1, "bonus_fade", "%.1f s"))

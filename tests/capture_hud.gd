@@ -1,6 +1,6 @@
 extends Node
 ## Captura el HUD en combate a la resolución de la ventana (para revisar distintas pantallas).
-## xvfb-run godot --resolution 2400x1080 --path . res://tests/capture_hud.tscn -- nombre
+## xvfb-run godot --resolution 2400x1080 --path . res://tests/capture_hud.tscn -- nombre [estamina]
 
 func _ready() -> void:
 	_run.call_deferred()
@@ -9,6 +9,7 @@ func _ready() -> void:
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var name: String = args[0] if args.size() > 0 else "hud"
+	var stamina := float(args[1]) if args.size() > 1 else 45.0
 	get_node("/root/Settings").reset_all()
 	get_node("/root/Settings").values["tutorial_done"] = true
 	load("res://scripts/main.gd").auto_start_combat = false
@@ -33,12 +34,12 @@ func _run() -> void:
 	m.position = main.hud.move_stick.center
 	m.pressed = true
 	get_tree().root.push_input(m)
-	player.stamina = 45.0
+	player.stamina = stamina
 	for i in 40:
 		await get_tree().physics_frame
 	player.invulnerable = false
 	player.take_damage(30.0, player.global_position + Vector3(3, 0, -2))
-	player.stamina = 45.0
+	player.stamina = stamina
 	for i in 3:
 		await get_tree().physics_frame
 	await RenderingServer.frame_post_draw
