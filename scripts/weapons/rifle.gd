@@ -1,0 +1,234 @@
+class_name Rifle
+extends Weapon
+## Base de los fusiles de asalto convencionales. AK-47 y M16 solo ponen su nombre, silueta y mano: los
+## números están en RifleConfig y las piezas, animaciones y fogonazo en RifleModel.
+##
+## Son de disparo instantáneo (un rayo por bala): no crean proyectiles. Gatillo, cadencia, munición,
+## contador y recarga son los del sistema de armas de siempre.
+
+const BULLET := Color(1.0, 0.85, 0.5)
+
+var rifle := ""
+var mode := "auto"
+var modes: Array = ["auto"]
+## Accesorios puestos: {hueco de RifleConfig.SLOTS: accesorio}. Todavía no existe ninguno.
+var attachments := {}
+
+var bloom := 0.0              # dispersión acumulada por los disparos seguidos (grados)
+var burst_left := 0           # balas que le quedan a la ráfaga en curso
+var climb := 0.0              # grados que ha subido la mira y aún no ha vuelto
+var empty_reload := false     # la recarga en curso empezó sin balas: hay que montar el arma
+var model: RifleModel
+var casings: ShellCasings
+
+var _pending := Vector2.ZERO  # retroceso por aplicar (lado, arriba), en grados
+var _drift := 0.0
+var _last_pitch := 0.0
+var _since_shot := 9.0
+var _step := 0                # sonidos de la recarga que ya han sonado
+
+
+func _init(p_rifle := "ak47") -> void:
+	rifle = p_rifle
+	modes = (RifleConfig.RIFLES[rifle]["modes"] as Dictionary).keys()
+	two_handed = true
+	holds_left = true
+	show_scale = 0.8
+	show_offset = Vector3(0, 0.2, 0)
+	sound = rifle + "_shot"
+	mag_size = int(stat("mag_size"))
+	kick = stat("kick")
+	set_mode(modes[-1])
+
+
+func stat(key: String) -> float:
+	return RifleConfig.value(rifle, key, mode, attachments)
+
+
+# ------------------------------------------------------------------ modos de tiro
+
+func set_mode(m: String) -> void:
+	mode = m
+	automatic = mode == "auto"
+	fire_rate = stat("fire_rate")
+
+
+func special_pressed(ctrl: WeaponController) -> void:
+	set_mode(modes[(modes.find(mode) + 1) % modes.size()])
+	Sfx.play("rifle_selector", 1.0, -4.0)
+	ctrl.mode_changed.emit(ctrl.current)
+
+
+func special_label() -> String:
+	return RifleConfig.MODE_NAMES[mode]
+
+
+func mode_text() -> String:
+	return (RifleConfig.MODE_NAMES[mode] as String).to_lower()
+
+
+# ------------------------------------------------------------------ disparo
+
+## Espera hasta el siguiente disparo. Lo que sobra de un paso de física lo descuenta el controlador, así
+## que la cadencia media es la de RifleConfig aunque no sea divisor de 60.
+func fire_interval() -> float:
+	var count := int(RifleConfig.value(rifle, "burst", mode, attachments))
+	var left := burst_left - 1 if burst_left > 0 else count - 1
+	return stat("burst_pause") if left == 0 and count > 1 else 1.0 / fire_rate
+
+
+func can_fire() -> bool:
+	return super.can_fire() and burst_left == 0
+
+
+func spread_now() -> float:
+	return stat("spread") + bloom
+
+
+## Parte del daño que conserva la bala a esa distancia.
+func falloff(distance: float) -> float:
+	return lerpf(1.0, stat("falloff_min"), clampf(inverse_lerp(stat("falloff_from"), stat("falloff_to"), distance), 0.0, 1.0))
+
+
+func fire(ctrl: WeaponController) -> void:
+	if burst_left > 0:
+		burst_left -= 1
+	else:
+		burst_left = maxi(int(stat("burst")) - 1, 0)
+	var hit := ctrl.hitscan(ctrl.aim_dir(spread_now()), stat("range"))
+	if hit.has("position"):
+		ctrl.damage_hit(hit, stat("damage") * falloff(ctrl.camera.global_position.distance_to(hit["position"])), rifle)
+	if mag % 2 == 0:
+		ctrl.tracer(hit, BULLET)
+	bloom = minf(bloom + stat("spread_shot"), maxf(stat("spread_max") - stat("spread"), 0.0))
+	_since_shot = 0.0
+	# Sube menos cuanto más ha subido: aprieta pero nunca se descontrola.
+	var room := 1.0 - climb / stat("recoil_max")
+	var side := randf_range(-1.0, 1.0) * stat("recoil_side") - _drift * 0.3
+	_drift += side
+	_pending += Vector2(side, stat("recoil_up") * maxf(room, 0.0))
+	if model:
+		model.shoot(stat("flash"), stat("push"))
+	if casings:
+		casings.eject(ctrl, model.eject_point() if model and model.in_view() else Transform3D(Basis(), ctrl.camera.global_transform * Vector3(0.2, -0.15, -0.5)))
+
+
+func consume() -> void:
+	super.consume()
+	if mag <= 0:
+		burst_left = 0
+
+
+func tick(ctrl: WeaponController, delta: float, _held: bool, cur: bool) -> void:
+	bloom = maxf(bloom - stat("spread_recover") * delta, 0.0) if _since_shot > 1.5 / fire_rate else bloom
+	_since_shot += delta
+	if not cur:
+		return
+	_recoil(ctrl.player, delta)
+	_reload_sounds()
+	# La ráfaga sigue sola hasta el final aunque se haya soltado el dedo.
+	if burst_left > 0 and ctrl.cooldown <= 0.0:
+		if has_ammo() and reload_left <= 0.0:
+			ctrl._fire()
+		else:
+			burst_left = 0
+
+
+## Retroceso de verdad: mueve la mira. Sube en unos pocos pasos y, al parar, vuelve sola. Lo que el
+## jugador ya ha bajado con el dedo no se descuenta otra vez.
+func _recoil(p: Player, delta: float) -> void:
+	if p == null:
+		return
+	climb = clampf(climb - maxf(rad_to_deg(_last_pitch - p.pitch), 0.0), 0.0, stat("recoil_max"))
+	if _pending != Vector2.ZERO:
+		var now := _pending * 0.5 if _pending.length() > 0.02 else _pending
+		_pending -= now
+		var before := p.pitch
+		p.add_recoil(deg_to_rad(now.x), deg_to_rad(now.y))
+		climb += rad_to_deg(p.pitch - before)
+	elif climb > 0.0 and _since_shot > maxf(1.2 / fire_rate, 0.12):
+		var back := minf(climb, stat("recoil_return") * delta)
+		climb -= back
+		p.add_recoil(0.0, -deg_to_rad(back))
+	if climb <= 0.0:
+		_drift = move_toward(_drift, 0.0, delta * 4.0)
+	_last_pitch = p.pitch
+
+
+func on_unequip(_ctrl: WeaponController) -> void:
+	burst_left = 0
+	climb = 0.0
+	_pending = Vector2.ZERO
+
+
+# ------------------------------------------------------------------ munición y recarga
+
+func refill() -> void:
+	super.refill()
+	burst_left = 0
+	climb = 0.0
+	_pending = Vector2.ZERO
+
+
+func start_reload() -> bool:
+	if not can_reload():
+		return false
+	empty_reload = mag <= 0
+	reload_time = stat("reload_empty") if empty_reload else stat("reload")
+	reload_left = reload_time
+	burst_left = 0
+	_step = 0
+	return true
+
+
+## Cada golpe de la recarga suena cuando se ve: fuera el cargador, dentro el nuevo y montar.
+func _reload_sounds() -> void:
+	if reload_left <= 0.0:
+		return
+	var steps := [[RifleModel.MAG_OUT, "rifle_mag_out"], [RifleModel.MAG_IN, "rifle_mag_in"]]
+	if empty_reload:
+		steps.append([RifleModel.RACK, "rifle_bolt"])
+	var t := RifleModel.phase(reload_progress(), empty_reload)
+	if _step < steps.size() and t >= steps[_step][0]:
+		Sfx.play(steps[_step][1], 1.0 if rifle == "ak47" else 1.12, -3.0)
+		_step += 1
+
+
+func ammo_text() -> String:
+	return "%d / %d" % [mag, mag_size]
+
+
+# ------------------------------------------------------------------ aspecto
+
+func prepare(ctrl: WeaponController) -> void:
+	RifleModel.material(rifle)
+	RifleModel.flash_material()
+	casings = ShellCasings.of(ctrl)
+
+
+func build_view_model(root: Node3D) -> void:
+	vm = root
+	model = RifleModel.new(rifle, root)
+	left_grip = model.left_hand
+	grip_shift = model.hand_shift
+
+
+func view_model_tick(delta: float, _firing: bool) -> void:
+	if model == null or not model.in_view():
+		return
+	model.tick(delta, reload_progress(), empty_reload, mag <= 0)
+	left_grip = model.left_hand
+	grip_shift = model.hand_shift
+	grip_turn = model.hand_turn
+
+
+func stats() -> Array:
+	var d := stat("damage")
+	var names := modes.map(func(m: String) -> String: return (RifleConfig.MODE_NAMES[m] as String).to_lower())
+	return [["Daño", d / 30.0, "%s por bala" % num(d)],
+		["Cadencia", RifleConfig.value(rifle, "fire_rate", "auto") / 20.0, "%s disparos/s en automático" % num(RifleConfig.value(rifle, "fire_rate", "auto"))],
+		["Precisión", clampf(1.0 - RifleConfig.value(rifle, "spread_max", "auto") / 4.0, 0.05, 1.0), "de %.2f° a %.1f° en fuego seguido" % [RifleConfig.value(rifle, "spread", "auto"), RifleConfig.value(rifle, "spread_max", "auto")]],
+		["Control", clampf(1.0 - RifleConfig.value(rifle, "recoil_up", "auto") / 1.2, 0.05, 1.0), "sube %.2f° por disparo" % RifleConfig.value(rifle, "recoil_up", "auto")],
+		["Alcance", stat("falloff_from") / 80.0, "daño completo hasta %d m" % int(stat("falloff_from"))],
+		["Cargador", mag_size / 60.0, "%d balas, %s s de recarga" % [mag_size, num(stat("reload"))]],
+		["Modos de tiro", modes.size() / 3.0, ", ".join(PackedStringArray(names))]]

@@ -117,6 +117,7 @@ func setup(p: Player) -> void:
 	player.weapons.fired.connect(func(_i): crosshair.flash_fire())
 	player.weapons.target_hit.connect(func(_t): crosshair.flash_hit())
 	player.weapons.weapon_changed.connect(func(_i): _update_weapon_label(); wheel.queue_redraw())
+	player.weapons.mode_changed.connect(func(_i): _update_weapon_label())
 
 	print("[juego] HUD: controles creados")
 	_build_top_bar()
@@ -196,8 +197,7 @@ func _process(_delta: float) -> void:
 
 func _update_weapon_label() -> void:
 	var w := player.weapons.weapon()
-	var mode := "cuerpo a cuerpo" if w.is_melee() else ("auto" if w.automatic else "semi")
-	weapon_label.text = "%s (%s)" % [w.display_name, mode]
+	weapon_label.text = "%s (%s)" % [w.display_name, w.mode_text()]
 	weapon_label.add_theme_color_override("font_color", w.color)
 
 

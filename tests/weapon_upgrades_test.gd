@@ -71,9 +71,11 @@ func _run() -> void:
 
 func test_config() -> void:
 	_fresh()
-	check(ProgressionCatalog.weapon_upgrades.keys().all(func(id: String) -> bool: return id in WeaponRegistry.ids())
-		and WeaponRegistry.ids().all(func(id: String) -> bool: return ProgressionCatalog.weapon_upgrades.has(id) and WeaponLooks.PIECES.has(id)),
-		"Todas las armas del juego tienen sus mejoras y su aspecto")
+	# Las convencionales (AK-47 y M16) no tienen mejoras: sus accesorios llegarán en otra fase.
+	var legendary := WeaponRegistry.ids().filter(func(id: String) -> bool: return not id in WeaponRegistry.CONVENTIONAL)
+	check(ProgressionCatalog.weapon_upgrades.keys().all(func(id: String) -> bool: return id in legendary)
+		and legendary.all(func(id: String) -> bool: return ProgressionCatalog.weapon_upgrades.has(id) and WeaponLooks.PIECES.has(id)),
+		"Todas las armas legendarias tienen sus mejoras y su aspecto")
 	var bad := []
 	var sizes := {}
 	var specials := []
@@ -95,7 +97,7 @@ func test_config() -> void:
 				if not _defs(weapon).has(other) or int(def["requires"]["upgrades"][other]) > ProgressionCatalog.max_level(_defs(weapon)[other]):
 					bad.append(weapon + "/" + id + " (requisito)")
 	check(bad.is_empty(), "Cada mejora cambia una variable real, sube de precio y pide cosas que existen", str(bad))
-	check(specials.size() == WeaponRegistry.ids().size() and sizes.size() >= 3, "Cada arma tiene su modificación especial y no todas tienen los mismos niveles", str(sizes.keys()))
+	check(specials.size() == legendary.size() and sizes.size() >= 3, "Cada arma tiene su modificación especial y no todas tienen los mismos niveles", str(sizes.keys()))
 
 
 # ------------------------------------------------------------------ precios
@@ -312,6 +314,8 @@ func test_menu() -> void:
 	var bad := []
 	for i in menu._weapons.size():
 		var w := menu._weapons[i]
+		if w.id in WeaponRegistry.CONVENTIONAL:
+			continue
 		menu._cat = w.category
 		menu.select_weapon(i)
 		await _frames(2)
@@ -573,7 +577,7 @@ func test_game() -> void:
 
 	# Cada arma hace más daño real con todas sus mejoras que sin ellas, y no se dispara de más.
 	var times := {"voltaico": 0.1, "misiles": 1.0, "infierno": 0.1, "matadora": 2.0, "cola": 1.2, "minigun": 2.0, "katana": 1.0, "hojas": 1.5, "brazales": 1.5}
-	for id: String in WeaponRegistry.ids():
+	for id: String in times:
 		_fresh()
 		var before := await _burst(id, times[id])
 		_buy_all(id)
@@ -608,7 +612,7 @@ func test_game() -> void:
 		await _frames(2)
 
 	# Coste: aplicar las mejoras y los detalles visuales.
-	for id: String in WeaponRegistry.ids():
+	for id: String in WeaponUpgradeConfig.UPGRADES:
 		_buy_all(id)
 	var t := Time.get_ticks_usec()
 	for i in 100:

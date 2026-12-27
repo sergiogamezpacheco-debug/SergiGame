@@ -1,5 +1,6 @@
 class_name WeaponRegistry
-## Arsenal oficial del juego (8 armas y los Brazales Serpiente, recompensa de un jefe). Para añadir un arma, crea su archivo (ver weapon.gd)
+## Arsenal del juego: las 8 armas oficiales, los Brazales Serpiente (recompensa de un jefe) y los fusiles
+## convencionales (CONVENTIONAL), que no tienen mejoras todavía. Para añadir un arma, crea su archivo (ver weapon.gd)
 ## y añádela aquí con un identificador corto (se usa para guardar el equipamiento).
 ##
 ## En partida solo aparecen en la rueda las armas EQUIPADAS en "Personaje y arsenal",
@@ -15,7 +16,12 @@ const ALL := {
 	"infierno": preload("res://scripts/weapons/infierno_liquido.gd"),
 	"hojas": preload("res://scripts/weapons/hojas_gemelas.gd"),
 	"brazales": preload("res://scripts/weapons/brazales_serpiente.gd"),
+	"ak47": preload("res://scripts/weapons/ak47.gd"),
+	"m16": preload("res://scripts/weapons/m16.gd"),
 }
+
+## Armas convencionales: disponibles desde el principio y sin las mejoras de las legendarias.
+const CONVENTIONAL := ["ak47", "m16"]
 
 const MAX_EQUIPPED := 4
 ## Armas bloqueadas en la campaña hasta vencer a un jefe: la Minigun doble (Grandullón,

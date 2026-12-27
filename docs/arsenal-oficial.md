@@ -8,6 +8,8 @@ Minigun y Matadora.
 Todos los valores son **iniciales de prueba** y están al principio de cada archivo
 (`scripts/weapons/*.gd`), como `var`, para ajustarlos fácilmente.
 
+Desde la v0.47.0 hay además dos fusiles convencionales, AK-47 y M16: ver [fusiles.md](fusiles.md).
+
 | Arma | Archivo | Cómo funciona | Límite |
 |---|---|---|---|
 | Cañón voltaico | `canon_voltaico.gd` | Rayo instantáneo de 220 que atraviesa al primero y salta al enemigo más cercano (hasta 14 m, con línea de visión): 100 / 50 / 25 / 12,5 %... mientras haya enemigos | Batería: 1 disparo cada 3 s |

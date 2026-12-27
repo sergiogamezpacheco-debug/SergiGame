@@ -48,6 +48,8 @@ const VENOM := Color(0.3, 1.0, 0.08)
 ## que tarda en apagarse. cut = alineada con el tajo. spread = apertura de las marcas extra.
 const PROFILES := {
 	"minigun": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.19},
+	"ak47": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.22},
+	"m16": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.18},
 	"matadora": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.23},
 	"voltaico": {"flesh": [9], "metal": [24], "size": 0.55, "glow": VOLT, "cool": 2.6},
 	"misiles": {"flesh": [6, 7], "metal": [21, 22], "size": 0.62, "extra": 3, "spread": 0.5, "small": [[0, 1, 2], [18, 16, 27]], "glow": HEAT, "cool": 2.2},

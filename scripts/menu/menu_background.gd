@@ -239,8 +239,8 @@ func show_weapon(w: Weapon) -> void:
 	if w == null:
 		return
 	var holder := Node3D.new()
-	holder.scale = Vector3.ONE * 2.3
-	holder.position = Vector3(0, 0, 0.25)
+	holder.scale = Vector3.ONE * 2.3 * w.show_scale
+	holder.position = Vector3(0, 0, 0.25) + w.show_offset
 	weapon_root.add_child(holder)
 	w.build_model(holder)
 

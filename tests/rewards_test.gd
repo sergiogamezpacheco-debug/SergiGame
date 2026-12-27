@@ -229,7 +229,7 @@ func test_reopen() -> void:
 	check(var_to_str(Progression.collection()) == was and Progression.mana() == mana and mana > 0, "Guardado: colección, armas y Maná vuelven iguales al reabrir")
 	var c := Progression.collection()
 	check(c["secrets"].size() == 18 and not false in c["secrets"].values() and not false in c["collectibles"].values()
-		and c["bosses"] == {"samurai": true, "ronin": true, "guardian": true, "grandullon": true} and c["weapons"].size() == 9, "Colección: jefes, armas, coleccionables y secretos listos para la fase 7")
+		and c["bosses"] == {"samurai": true, "ronin": true, "guardian": true, "grandullon": true} and c["weapons"].size() == 11, "Colección: jefes, armas, coleccionables y secretos listos para la fase 7")
 	Settings.reset_config()
 	check(Progression.boss_defeated("samurai") and Progression.has("secrets", "nivel1_almacen"), "Restablecer la configuración conserva las recompensas")
 	Progression.new_game()

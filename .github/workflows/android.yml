@@ -133,6 +133,12 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" weapons_out.txt; then echo "Hay errores de script"; exit 1; fi
 
+      - name: Pruebas de los fusiles AK-47 y M16
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/rifles_test.tscn 2>&1 | tee rifles_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" rifles_out.txt; then echo "Hay errores de script"; exit 1; fi
+
       - name: Pruebas de los niveles de campaña (recorridos, rutas, paredes, combates)
         run: |
           godot --headless --path . res://tests/levels_test.tscn 2>&1 | tee levels_out.txt
