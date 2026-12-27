@@ -46,6 +46,15 @@ var _push := 0.0
 var _side := 0.0
 var _bolt := 0.0
 var _equip := 0.0
+var eye := Vector3.ZERO           # centro de la lente de la mira puesta, en coordenadas del modelo
+var eye_basis := Basis()          # giro de la mano que deja el cañón recto con la cámara
+var eye_distance := 0.2           # del ojo a la lente, apuntando
+
+var _added: Array[Node] = []      # piezas de los accesorios puestos
+var _factory := {}                # pieza sustituida -> su malla de fábrica
+var _scope: Array[Node3D] = []    # lo que se esconde al mirar por el ocular
+var _lens: MeshInstance3D         # retícula
+var _dark: MeshInstance3D         # lente oscura del ocular cuando no se apunta
 var _poses: Array = []            # manos: apoyo, cargador, cargador abajo, montar, montar atrás
 
 
@@ -70,7 +79,7 @@ static func material(p_rifle: String) -> StandardMaterial3D:
 		m.emission_enabled = true
 		m.emission = Color.BLACK
 		m.emission_texture = m.albedo_texture
-		m.emission_energy_multiplier = OWN_LIGHT[p_rifle]
+		m.emission_energy_multiplier = OWN_LIGHT[p_rifle.trim_prefix("accesorios_")]
 		Art._cache[key] = m
 	return Art._cache[key]
 
@@ -85,6 +94,146 @@ static func flash_material() -> StandardMaterial3D:
 		m.albedo_texture = load("res://assets/models/rifles/fogonazo.png")
 		Art._cache["rifle|flash"] = m
 	return Art._cache["rifle|flash"]
+
+
+# ------------------------------------------------------------------ accesorios
+
+## Centro y tamaño (m) de la lente, trozo de reticulas.png y distancia del ojo, por mira.
+const LENS := {
+	"punto_rojo": {"size": Vector2(0.0296, 0.0296), "cell": 0, "eye": 0.17},
+	"holografica": {"size": Vector2(0.0375, 0.0345), "cell": 1, "eye": 0.19},
+	"telescopica": {"size": Vector2(0.0346, 0.0346), "cell": 2, "eye": 0.106},
+}
+const RETICLES := "res://assets/models/rifles/reticulas.png"
+
+static var _library := {}         # arma -> {"mesh": {nombre: malla}, "points": {nombre: sitio}}
+
+
+static func accessories(p_rifle: String) -> Dictionary:
+	if not _library.has(p_rifle):
+		var root: Node3D = (load("res://assets/models/rifles/accesorios_%s.glb" % p_rifle) as PackedScene).instantiate()
+		var lib := {"mesh": {}, "points": {}}
+		for c in root.get_children():
+			if c is MeshInstance3D:
+				lib["mesh"][String(c.name)] = (c as MeshInstance3D).mesh
+			else:
+				lib["points"][String(c.name).trim_prefix("ancla_")] = (c as Node3D).position
+		root.free()
+		_library[p_rifle] = lib
+	return _library[p_rifle]
+
+
+## Carga modelos y materiales antes de jugar, para que ponerlos no dé un tirón.
+static func prepare_accessories(p_rifle: String) -> void:
+	accessories(p_rifle)
+	material("accesorios_" + p_rifle)
+	for cell in 4:
+		lens_material(cell)
+
+
+static func lens_material(cell: int) -> StandardMaterial3D:
+	var key := "rifle|lente%d" % cell
+	if not Art._cache.has(key):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_texture = load(RETICLES)
+		m.uv1_scale = Vector3(0.25, 1, 1)
+		m.uv1_offset = Vector3(0.25 * cell, 0, 0)
+		Art._cache[key] = m
+	return Art._cache[key]
+
+
+func _attach_mesh(mesh: Mesh, mat: Material, parent: Node3D, at: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = at
+	parent.add_child(mi)
+	_added.append(mi)
+	return mi
+
+
+## Monta los accesorios ({hueco: accesorio}) y devuelve a su sitio las piezas de fábrica que ya no se
+## sustituyen. Vacío = el fusil original.
+func fit(attached: Dictionary) -> void:
+	for n in _scope:
+		n.visible = true
+	for n in _added:
+		n.free()
+	_added.clear()
+	_scope.clear()
+	_lens = null
+	_dark = null
+	for part: String in _factory:
+		(parts[part] as MeshInstance3D).mesh = _factory[part]
+	_factory.clear()
+	eye = Vector3.ZERO
+	_flash.position = (anchors["boca"] as Node3D).position
+	_build_poses()
+	for slot: String in attached:
+		var id: String = attached[slot]
+		var a: Dictionary = AccessoryConfig.LIST[id]
+		if a.get("factory", false):
+			continue
+		var lib := accessories(rifle)
+		var mat := material("accesorios_" + rifle)
+		var at := (anchors[a["anchor"]] as Node3D).position
+		var parent := body
+		for part: String in (a["hides"] as Dictionary).get(rifle, []):
+			_factory[part] = (parts[part] as MeshInstance3D).mesh
+			(parts[part] as MeshInstance3D).mesh = null
+			if part == "cargador":      # se mueve con la recarga: va colgado de la pieza de fábrica
+				parent = parts[part]
+				at -= _home[part]
+		var mi := _attach_mesh(lib["mesh"][id], mat, parent, at)
+		if slot == "canon":
+			_scope.append(mi)
+		var points: Dictionary = lib["points"]
+		if points.has("boca_" + id):
+			_flash.position = at + points["boca_" + id]
+		if points.has("mano_" + id):
+			_poses[0] = _grip_pose(a["effects"]["hand"], _rest * (at + points["mano_" + id]))
+		if points.has("ojo_" + id):
+			_fit_sight(id, mi, at + points["ojo_" + id], mat, lib)
+	left_hand = _poses[0]
+
+
+func _fit_sight(id: String, mi: MeshInstance3D, at: Vector3, mat: Material, lib: Dictionary) -> void:
+	var def: Dictionary = LENS[id]
+	eye = _rest * at
+	eye_basis = _rest.basis.inverse()
+	eye_distance = def["eye"]
+	var quad := QuadMesh.new()
+	quad.size = def["size"]
+	_lens = _attach_mesh(quad, lens_material(def["cell"]), body, at)
+	if (lib["mesh"] as Dictionary).has(id + "_ocular"):
+		_attach_mesh(lib["mesh"][id + "_ocular"], mat, body, mi.position)
+		_dark = _attach_mesh(quad, lens_material(3), body, at)
+		_lens.visible = false
+		_scope.append_array([mi, parts["canon"], parts["guardamanos"], parts["mira"]])
+
+
+## La mano izquierda en una empuñadura delantera.
+static func _grip_pose(kind: String, at: Vector3) -> Transform3D:
+	if kind == "vertical":
+		return _hand(at + Vector3(-0.046, 0.0, -0.004), Vector3(-0.55, -0.62, 0.56), Vector3(-1, -0.1, -0.2))
+	return _hand(at + Vector3(-0.014, -0.026, 0.0), Vector3(-0.72, -0.50, 0.48), Vector3(-0.25, -1, 0.15))
+
+
+## Al mirar por el ocular solo se dibuja él: el resto de la mira y la parte de delante del fusil quedan
+## detrás de la lente y taparían el blanco.
+func look(aim: float) -> void:
+	if _dark == null:
+		return
+	var through := aim > 0.7
+	if through == _lens.visible:
+		return
+	_lens.visible = through
+	_dark.visible = not through
+	for n in _scope:
+		n.visible = not through
 
 
 func _init(p_rifle: String, root: Node3D) -> void:
@@ -175,7 +324,7 @@ func shoot(flash_size: float, push: float) -> void:
 	_equip = EQUIP_TIME
 	_flash_t = FLASH_TIME
 	if is_instance_valid(_flash):
-		_flash.visible = true
+		_flash.visible = _dark == null or _dark.visible   # por el ocular taparía el blanco
 		_flash.rotation.z = randf() * TAU
 		_flash.scale = Vector3.ONE * flash_size * randf_range(0.8, 1.15)
 

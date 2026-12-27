@@ -181,7 +181,7 @@ func _fire() -> void:
 		w.fire(self)
 	w.consume()
 	if w.sound != "":
-		Sfx.play(w.sound)
+		Sfx.play(w.sound, 1.0, w.sound_volume)
 	if player:
 		player.add_shake(w.kick)
 	fired.emit(current)

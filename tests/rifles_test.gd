@@ -45,7 +45,7 @@ func _run() -> void:
 	player = main.player
 	ctrl = player.weapons
 	var only := OS.get_environment("ONLY")
-	for t in ["registry", "models", "ak", "semi", "burst", "auto", "mode_button", "reload", "switching", "damage", "recoil", "spread", "identity", "attachments", "movement", "animation", "sounds", "casings", "performance"]:
+	for t in ["registry", "models", "ak", "semi", "burst", "auto", "mode_button", "reload", "switching", "damage", "recoil", "spread", "identity", "movement", "animation", "sounds", "casings", "performance"]:
 		if only == "" or t in only.split(","):
 			await call("test_" + t)
 	print("Pasadas: %d  Fallidas: %d" % [passed, failures])
@@ -146,7 +146,7 @@ func test_models() -> void:
 			for s in p.mesh.get_surface_count():
 				tris += p.mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX].size() / 3
 		check(PARTS.all(func(n: String) -> bool: return w.model.parts.has(n)), "%s: cada pieza en su nodo" % w.display_name, str(w.model.parts.keys()))
-		check(RifleConfig.SLOTS.keys().all(func(n: String) -> bool: return w.model.anchors.has(n)) and w.model.anchors.has("boca") and w.model.anchors.has("expulsion"), "%s: puntos de anclaje para todos los accesorios" % w.display_name)
+		check(["mira", "canon", "culata", "cargador", "empunadura", "guardamanos"].all(func(n: String) -> bool: return w.model.anchors.has(n)) and w.model.anchors.has("boca") and w.model.anchors.has("expulsion"), "%s: puntos de anclaje para todos los accesorios" % w.display_name)
 		check(tris > 4000 and tris < 13000, "%s: modelo detallado y apto para móvil" % w.display_name, "%d triángulos" % tris)
 		check(w.shape.size() > 10 and Geometry2D.triangulate_polygon(PackedVector2Array(w.shape)).size() > 0, "%s: silueta propia para la rueda" % w.display_name)
 
@@ -394,18 +394,6 @@ func test_identity() -> void:
 	check(v.call("ak47", "damage") > v.call("m16", "damage") and v.call("ak47", "fire_rate") < v.call("m16", "fire_rate"), "Identidad: el AK-47 pega más y el M16 dispara más rápido")
 	check(v.call("m16", "falloff_from") > v.call("ak47", "falloff_from") * 1.5, "Identidad: el M16 llega más lejos con todo su daño")
 	check(RifleConfig.value("m16", "spread", "semi") < RifleConfig.value("m16", "spread", "rafaga") and RifleConfig.value("m16", "spread", "rafaga") < v.call("m16", "spread"), "Identidad: cada modo del M16 tiene su precisión")
-
-
-func test_attachments() -> void:
-	check(RifleConfig.ATTACHMENTS.is_empty(), "Accesorios: todavía no hay ninguno")
-	var w := WeaponRegistry.create("ak47") as Rifle
-	var before := w.stat("recoil_up")
-	RifleConfig.ATTACHMENTS["prueba"] = {"slot": "canon", "rifles": ["ak47"], "mult": {"recoil_up": -0.5}}
-	check(RifleConfig.fits("prueba", "ak47", "canon") and not RifleConfig.fits("prueba", "m16", "canon") and not RifleConfig.fits("prueba", "ak47", "mira"), "Accesorios: la compatibilidad se define por arma y hueco")
-	w.attachments["canon"] = "prueba"
-	check(is_equal_approx(w.stat("recoil_up"), before * 0.5), "Accesorios: uno de prueba cambia el valor sin tocar el código")
-	RifleConfig.ATTACHMENTS.clear()
-	check(is_equal_approx(w.stat("recoil_up"), before), "Accesorios: al quitarlo todo queda igual")
 
 
 func test_movement() -> void:

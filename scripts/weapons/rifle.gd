@@ -7,12 +7,17 @@ extends Weapon
 ## contador y recarga son los del sistema de armas de siempre.
 
 const BULLET := Color(1.0, 0.85, 0.5)
+## Con una mira puesta, el arma sigue en el ojo este tiempo después del último disparo (s).
+const AIM_HOLD := 0.7
 
 var rifle := ""
 var mode := "auto"
 var modes: Array = ["auto"]
-## Accesorios puestos: {hueco de RifleConfig.SLOTS: accesorio}. Todavía no existe ninguno.
+## Accesorios puestos: {hueco de RifleConfig.SLOTS: accesorio}. Se cambian con attach() y detach().
 var attachments := {}
+var _values := {}             # stat() ya calculados con el modo y los accesorios de ahora
+var _tracers := true
+var _raised := 0.0            # tiempo que el arma seguirá en el ojo sin disparar
 
 var bloom := 0.0              # dispersión acumulada por los disparos seguidos (grados)
 var burst_left := 0           # balas que le quedan a la ráfaga en curso
@@ -35,14 +40,79 @@ func _init(p_rifle := "ak47") -> void:
 	holds_left = true
 	show_scale = 0.8
 	show_offset = Vector3(0, 0.2, 0)
-	sound = rifle + "_shot"
-	mag_size = int(stat("mag_size"))
-	kick = stat("kick")
 	set_mode(modes[-1])
+	_refit()
 
 
 func stat(key: String) -> float:
-	return RifleConfig.value(rifle, key, mode, attachments)
+	if not _values.has(key):
+		_values[key] = RifleConfig.value(rifle, key, mode, attachments)
+	return _values[key]
+
+
+# ------------------------------------------------------------------ accesorios
+
+## Pone un accesorio en su hueco (y quita el que hubiera). Falso si no existe o no le vale a esta arma.
+func attach(accessory: String) -> bool:
+	if not AccessoryConfig.fits(accessory, rifle):
+		return false
+	attachments[AccessoryConfig.slot_of(accessory)] = accessory
+	_refit()
+	return true
+
+
+## Vacía un hueco: vuelve la pieza de fábrica. Falso si ya estaba vacío.
+func detach(slot: String) -> bool:
+	if not attachments.erase(slot):
+		return false
+	_refit()
+	return true
+
+
+func detach_all() -> void:
+	attachments.clear()
+	_refit()
+
+
+## Recalcula lo que depende de los accesorios y rehace el modelo si está a la vista. Parte siempre de los
+## valores de fábrica, así que al quitarlos todo queda como estaba.
+func _refit() -> void:
+	_values.clear()
+	var full := mag >= mag_size
+	mag_size = roundi(stat("mag_size"))
+	mag = mag_size if full and mag > 0 else mini(mag, mag_size)
+	reload_left = 0.0
+	burst_left = 0
+	kick = stat("kick")
+	fire_rate = stat("fire_rate")
+	move_mult = stat("move")
+	sound_volume = stat("volume")
+	var own: Variant = AccessoryConfig.effect("sound", attachments)
+	sound = rifle + "_shot" + ("_" + str(own) if own else "")
+	_tracers = AccessoryConfig.effect("no_tracer", attachments) == null
+	aim = 0.0
+	zoom = 1.0
+	if model and model.in_view():
+		_dress()
+
+
+func _dress() -> void:
+	model.fit(attachments)
+	left_grip = model.left_hand
+	aim_eye = model.eye
+	aim_basis = model.eye_basis
+	aim_distance = model.eye_distance
+
+
+## Con una mira, el arma sube al ojo mientras se dispara y baja sola un momento después.
+func _aim(ctrl: WeaponController, delta: float, cur: bool) -> void:
+	if not attachments.has("mira"):
+		return
+	_raised = maxf(_raised - delta, 0.0)
+	var up := cur and reload_left <= 0.0 and (ctrl.trigger_held or _raised > 0.0)
+	aim = move_toward(aim, 1.0 if up else 0.0, delta / stat("aim_time")) if cur else 0.0
+	zoom = lerpf(1.0, stat("zoom"), smoothstep(0.0, 1.0, aim))
+	move_mult = stat("move") * lerpf(1.0, stat("aim_move"), aim)
 
 
 # ------------------------------------------------------------------ modos de tiro
@@ -50,6 +120,7 @@ func stat(key: String) -> float:
 func set_mode(m: String) -> void:
 	mode = m
 	automatic = mode == "auto"
+	_values.clear()
 	fire_rate = stat("fire_rate")
 
 
@@ -72,7 +143,7 @@ func mode_text() -> String:
 ## Espera hasta el siguiente disparo. Lo que sobra de un paso de física lo descuenta el controlador, así
 ## que la cadencia media es la de RifleConfig aunque no sea divisor de 60.
 func fire_interval() -> float:
-	var count := int(RifleConfig.value(rifle, "burst", mode, attachments))
+	var count := int(stat("burst"))
 	var left := burst_left - 1 if burst_left > 0 else count - 1
 	return stat("burst_pause") if left == 0 and count > 1 else 1.0 / fire_rate
 
@@ -82,7 +153,7 @@ func can_fire() -> bool:
 
 
 func spread_now() -> float:
-	return stat("spread") + bloom
+	return stat("spread") + bloom + stat("hip_spread") * (1.0 - aim)
 
 
 ## Parte del daño que conserva la bala a esa distancia.
@@ -98,10 +169,11 @@ func fire(ctrl: WeaponController) -> void:
 	var hit := ctrl.hitscan(ctrl.aim_dir(spread_now()), stat("range"))
 	if hit.has("position"):
 		ctrl.damage_hit(hit, stat("damage") * falloff(ctrl.camera.global_position.distance_to(hit["position"])), rifle)
-	if mag % 2 == 0:
+	if mag % 2 == 0 and _tracers:
 		ctrl.tracer(hit, BULLET)
 	bloom = minf(bloom + stat("spread_shot"), maxf(stat("spread_max") - stat("spread"), 0.0))
 	_since_shot = 0.0
+	_raised = AIM_HOLD
 	# Sube menos cuanto más ha subido: aprieta pero nunca se descontrola.
 	var room := 1.0 - climb / stat("recoil_max")
 	var side := randf_range(-1.0, 1.0) * stat("recoil_side") - _drift * 0.3
@@ -122,6 +194,7 @@ func consume() -> void:
 func tick(ctrl: WeaponController, delta: float, _held: bool, cur: bool) -> void:
 	bloom = maxf(bloom - stat("spread_recover") * delta, 0.0) if _since_shot > 1.5 / fire_rate else bloom
 	_since_shot += delta
+	_aim(ctrl, delta, cur)
 	if not cur:
 		return
 	_recoil(ctrl.player, delta)
@@ -156,6 +229,7 @@ func _recoil(p: Player, delta: float) -> void:
 
 
 func on_unequip(_ctrl: WeaponController) -> void:
+	_raised = 0.0
 	burst_left = 0
 	climb = 0.0
 	_pending = Vector2.ZERO
@@ -203,20 +277,23 @@ func ammo_text() -> String:
 func prepare(ctrl: WeaponController) -> void:
 	RifleModel.material(rifle)
 	RifleModel.flash_material()
+	if not attachments.is_empty():
+		RifleModel.prepare_accessories(rifle)
 	casings = ShellCasings.of(ctrl)
 
 
 func build_view_model(root: Node3D) -> void:
 	vm = root
 	model = RifleModel.new(rifle, root)
-	left_grip = model.left_hand
 	grip_shift = model.hand_shift
+	_dress()
 
 
 func view_model_tick(delta: float, _firing: bool) -> void:
 	if model == null or not model.in_view():
 		return
 	model.tick(delta, reload_progress(), empty_reload, mag <= 0)
+	model.look(aim)
 	left_grip = model.left_hand
 	grip_shift = model.hand_shift
 	grip_turn = model.hand_turn

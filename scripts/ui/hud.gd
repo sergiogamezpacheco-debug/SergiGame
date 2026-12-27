@@ -189,6 +189,7 @@ func _process(_delta: float) -> void:
 	if fps_label.visible:
 		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
 	var w := player.weapons.weapon()
+	crosshair.sight = clampf(w.aim * 2.0 - 1.0, 0.0, 1.0)
 	reload_button.visible = w.mag_size > 0
 	if reload_button.visible:
 		reload_button.text = "%s  ⟳" % w.ammo_text()

@@ -29,6 +29,7 @@ var shape: Array = []
 var automatic := false
 var fire_rate := 4.0          # disparos por segundo
 var sound := "shot_light"
+var sound_volume := 0.0       # decibelios
 var kick := 0.05              # sacudida visual de cámara por disparo (no mueve la mira)
 ## Se sujeta con las dos manos (la mano izquierda va al cañón en primera persona).
 var two_handed := false
@@ -38,6 +39,14 @@ var holds_left := false
 var left_grip := Transform3D()
 var grip_shift := Vector3.ZERO
 var grip_turn := Vector3.ZERO
+## Mira (accesorio de los fusiles): 0 = arma en la cadera, 1 = en el ojo. zoom es lo que acerca la cámara
+## ahora mismo; aim_eye, el centro de la lente en coordenadas del modelo, y aim_basis, el giro que la pone
+## recta. Sin mira, aim es siempre 0.
+var aim := 0.0
+var zoom := 1.0
+var aim_eye := Vector3.ZERO
+var aim_basis := Basis()
+var aim_distance := 0.2
 ## Tamaño y centro del modelo en el expositor del menú (los fusiles son más largos).
 var show_scale := 1.0
 var show_offset := Vector3.ZERO

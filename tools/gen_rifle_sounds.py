@@ -66,11 +66,23 @@ def shot(a, near, length, bass, drive):
     return np.tanh((s + low(s, 180) * bass) * drive) + thump * bass * 0.5
 
 
+def silenced(s, length):
+    """El mismo disparo con silenciador: sin el estampido agudo, corto y con un soplido de gas."""
+    s = s[:int(length * RATE)] / np.abs(s).max()
+    t = np.arange(len(s)) / RATE
+    air = np.random.default_rng(3).standard_normal(len(s))
+    air = (low(air, 5200) - low(air, 900)) * np.exp(-t * 34) * np.minimum(t / 0.004, 1)
+    return (low(s, 620) * np.exp(-t * 9) + 0.30 * air) * np.linspace(1, 0, len(s)) ** 0.7
+
+
 if __name__ == "__main__":
     src = sys.argv[1]
     os.makedirs(OUT, exist_ok=True)
-    save("ak47_shot", shot(read(src, "C_28P.wav"), 0.61, 0.42, 0.9, 2.2), 0.9)
-    save("m16_shot", shot(read(src, "D_32P.wav"), 0.70, 0.34, 0.35, 1.8), 0.72)
+    ak, m16 = shot(read(src, "C_28P.wav"), 0.61, 0.42, 0.9, 2.2), shot(read(src, "D_32P.wav"), 0.70, 0.34, 0.35, 1.8)
+    save("ak47_shot", ak, 0.9)
+    save("m16_shot", m16, 0.72)
+    save("ak47_shot_sil", silenced(ak, 0.24), 0.8)
+    save("m16_shot_sil", silenced(m16, 0.20), 0.7)
     r = read(src, "assaultriflereload1_0.wav")
     save("rifle_mag_out", cut(r, onset(r, 0.27), 0.22), 0.55)
     save("rifle_mag_in", cut(r, onset(r, 1.04), 0.30), 0.65)

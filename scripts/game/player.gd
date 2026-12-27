@@ -165,6 +165,10 @@ func _apply_upgrades() -> void:
 
 ## Rotación de cámara en radianes. Se aplica al instante, sin suavizado.
 func add_look(d_yaw: float, d_pitch: float) -> void:
+	# Con una mira de aumento, el mismo gesto mueve la imagen lo mismo que sin ella.
+	var k := 1.0 / weapon_zoom()
+	d_yaw *= k
+	d_pitch *= k
 	yaw = wrapf(yaw - d_yaw, -PI, PI)
 	pitch = clampf(pitch - d_pitch, -PITCH_LIMIT, PITCH_LIMIT)
 	total_look += absf(d_yaw) + absf(d_pitch)
@@ -564,6 +568,10 @@ func walk_speed() -> float:
 
 
 ## Las armas pesadas (Minigun) frenan un poco, impiden la pared y acortan el deslizamiento.
+func weapon_zoom() -> float:
+	return weapons.weapon().zoom if weapons and weapons.count() > 0 else 1.0
+
+
 func weapon_move_mult() -> float:
 	return weapons.weapon().move_mult if weapons and weapons.count() > 0 else 1.0
 
@@ -745,6 +753,7 @@ func _wish_dir() -> Vector3:
 
 
 const FOV_BASE := 90.0
+var _fov := FOV_BASE              # sin contar la mira del arma
 const FOV_BOOST := 12.0
 const FOV_START_OVER_RUN := 1.0  # empieza a abrirse 1 m/s por encima de correr
 const FOV_SPAN := 15.0           # y llega al máximo 15 m/s más arriba
@@ -761,7 +770,9 @@ func _process(delta: float) -> void:
 		# tope. Se suaviza despacio para que no dé tirones ni maree.
 		var t := clampf((hs - move_speed() - FOV_START_OVER_RUN) / FOV_SPAN, 0.0, 1.0)
 		target += FOV_BOOST * t * t * (3.0 - 2.0 * t)
-	camera.fov = lerpf(camera.fov, target, minf(delta * 4.0, 1.0))
+	_fov = lerpf(_fov, target, minf(delta * 4.0, 1.0))
+	var zoom := weapon_zoom()
+	camera.fov = _fov if zoom == 1.0 else rad_to_deg(2.0 * atan(tan(deg_to_rad(_fov) * 0.5) / zoom))
 
 
 func _physics_process(delta: float) -> void:

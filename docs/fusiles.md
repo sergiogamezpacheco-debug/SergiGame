@@ -27,13 +27,9 @@ Todos están en `scripts/weapons/rifle_config.gd` (`RIFLES`), explicados uno a u
 - `assets/sounds/`: recortados con `tools/gen_rifle_sounds.py` de grabaciones reales CC0 de OpenGameArt
   ([disparos](https://opengameart.org/content/the-free-firearm-sound-library), [recarga](https://opengameart.org/content/gun-reload-sounds)).
 
-## Preparado para accesorios (todavía no hay ninguno)
-- `RifleConfig.SLOTS`: mira, cañón, culata, cargador, empuñadura y otros. Cada hueco tiene su pieza suelta
-  en el modelo (menos "otros") y un punto de anclaje `ancla_<hueco>`.
-- `RifleConfig.ATTACHMENTS` está vacío. Un accesorio será una entrada con su hueco, sus fusiles compatibles y
-  lo que suma o multiplica; `Rifle.stat()` ya lo aplica a cualquier valor.
-- Falta para la fase que lo pida: los modelos de los accesorios, cambiarlos en el arma, guardarlos y su menú.
+## Accesorios
+Desde la v0.48.0: ver [accesorios.md](accesorios.md).
 
 ## Pruebas
-`tests/rifles_test.tscn` (108 comprobaciones, en CI; `ONLY=ak,burst,...` para algunas).
+`tests/rifles_test.tscn` (104 comprobaciones, en CI; `ONLY=ak,burst,...` para algunas).
 Capturas: `tests/capture_rifles.tscn` (`ONLY=ak47|m16|menu`, `LEVEL=foundry|nivel1...`).

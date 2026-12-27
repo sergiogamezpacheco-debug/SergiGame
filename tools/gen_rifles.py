@@ -32,6 +32,7 @@ MATS = {
     "anodizado": ((0.062, 0.060, 0.060), (0.085, 0.082, 0.080), 0.52, 0.35, 0.45),
     "polimero": ((0.022, 0.022, 0.024), (0.034, 0.034, 0.036), 0.62, 0.0, 0.12),
     "goma": ((0.014, 0.014, 0.015), (0.022, 0.022, 0.022), 0.85, 0.0, 0.0),
+    "cristal": ((0.020, 0.040, 0.075), (0.050, 0.030, 0.085), 0.08, 0.6, 0.0),
     "hueco": ((0.006, 0.006, 0.007), (0.008, 0.008, 0.008), 0.9, 0.0, 0.0),
 }
 
@@ -618,7 +619,9 @@ def m16():
 
 # ---------------------------------------------------------------- unir, texturizar y exportar
 
-def finish(g):
+def finish(g, origins=None):
+    """origins: {nodo: punto} para piezas que comparten sitio (accesorios). Se separan mientras se hornean, para
+    que no se den sombra entre sí, y cada una se exporta con ese punto como origen."""
     objs, tris = [], 0
     for node, parts in g.parts.items():
         if node == "_anclas":
@@ -634,6 +637,9 @@ def finish(g):
         m = ob.modifiers.new("tri", "TRIANGULATE")
         bpy.ops.object.modifier_apply(modifier="tri")
         tris += len(ob.data.polygons)
+        if origins is not None:
+            ob.data.transform(Matrix.Translation(-origins.get(node, Vector())))
+            ob.location = (len(objs) * 2.0, 0, 0)
         objs.append(ob)
     # UV compartidas: una sola textura por arma
     bpy.ops.object.select_all(action="DESELECT")
@@ -673,6 +679,8 @@ def finish(g):
     # El juego pone su propio material: el .glb solo lleva mallas y anclas
     for o in objs:
         o.data.materials.clear()
+        if origins is not None:
+            o.location = (0, 0, 0)
     for o in g.parts["_anclas"]:
         o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(ROOT, g.name + ".glb"), export_format="GLB", use_selection=True, export_materials="NONE", export_animations=False, export_yup=True)

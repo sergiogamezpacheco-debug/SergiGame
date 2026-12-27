@@ -145,7 +145,7 @@ func _ready() -> void:
 	_make("blade_return", 0.3, 2200, 700, 0.5, 7.0, 0.5)     # vuelven las púas
 	_make("casing", 0.09, 5200, 4300, 0.05, 45.0, 0.3)       # casquillo contra el suelo
 	_make("rifle_selector", 0.05, 2600, 1500, 0.45, 70.0, 0.5)   # M16: cambio de modo de tiro
-	for f in ["ak47_shot", "m16_shot", "rifle_mag_out", "rifle_mag_in", "rifle_bolt"]:
+	for f in ["ak47_shot", "m16_shot", "ak47_shot_sil", "m16_shot_sil", "rifle_mag_out", "rifle_mag_in", "rifle_bolt"]:
 		_streams[f] = load("res://assets/sounds/%s.wav" % f)
 
 
