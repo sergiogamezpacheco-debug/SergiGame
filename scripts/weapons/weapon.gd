@@ -250,6 +250,12 @@ func build_view_model(root: Node3D) -> void:
 	Art.box(root, Vector3(0.02, 0.012, 0.28), Vector3(0, 0.111, -0.16), Art.glow(color, 1.0))
 
 
+## Se llama una vez al entrar en la partida: crea aquí mallas y luces para que el primer disparo no
+## dé un tirón.
+func prepare(_ctrl: WeaponController) -> void:
+	pass
+
+
 ## Ejecuta UN disparo. ctrl da acceso a cámara, jugador, física y efectos.
 func fire(_ctrl: WeaponController) -> void:
 	pass

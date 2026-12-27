@@ -74,7 +74,7 @@ const DEFAULTS := {
 	"wallrun_end_fade": 0.5,       # segundos en volver a correr normal al terminar el wall-run (0 = de golpe)
 	"slide_end_fade": 0.5,         # segundos en volver a correr normal al terminar de deslizar (0 = de golpe)
 	"dodge_distance": 4.5,         # metros que recorre una esquiva lateral
-	"dodge_time": 0.12,            # segundos que tarda en recorrerlos
+	"dodge_duration": 0.2,         # segundos que tarda en recorrerlos
 	"wallrun_boost": 8.0,          # m/s que se suman al engancharse a una pared
 	"bonus_hold": 2.5,             # segundos que se conserva la velocidad extra completa
 	"bonus_fade": 2.0,             # segundos en volver a la velocidad normal

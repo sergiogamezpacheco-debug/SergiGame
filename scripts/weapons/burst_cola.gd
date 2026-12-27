@@ -82,11 +82,15 @@ func threshold(e: Enemy) -> float:
 	return clampf(5.0 + e.max_health / 35.0, 6.0, 24.0)
 
 
-func fire(ctrl: WeaponController) -> void:
-	_ctrl = ctrl
+func prepare(ctrl: WeaponController) -> void:
 	if not pool.ready():
 		pool.setup(ctrl, ProjectilePool.glow_mesh(Color(1.0, 0.5, 0.05), Vector3(0.09, 0, 0), true), POOL)
 		pool.gravity = 5.0
+
+
+func fire(ctrl: WeaponController) -> void:
+	_ctrl = ctrl
+	prepare(ctrl)
 	var dir := ctrl.aim_dir(1.2)
 	var from := ctrl.camera.global_position + ctrl.camera.global_transform.basis * Vector3(0.12, -0.1, -0.7)
 	var aim := ctrl.hitscan(dir, 150.0)

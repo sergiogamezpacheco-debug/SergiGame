@@ -1,8 +1,8 @@
 # Esquiva lateral (v0.45.0)
 
-Dos botones, uno a cada lado del salto. Un toque es una esquiva de **4,5 m en 0,12 s** hacia ese lado, según hacia dónde
+Dos botones, uno a cada lado del salto. Un toque es una esquiva de **4,5 m en 0,2 s** hacia ese lado, según hacia dónde
 se mira. Gasta el **25 % de la estamina máxima** (decidido por Sergio). Distancia y duración son **provisionales** y se
-ajustan en Configuración, Avanzado (`dodge_distance`, `dodge_time`).
+ajustan en Configuración, Avanzado (`dodge_distance`, `dodge_duration`).
 
 ## Funcionamiento
 
@@ -15,6 +15,12 @@ ajustan en Configuración, Avanzado (`dodge_distance`, `dodge_time`).
 - **Enemigos:** andando, el jugador sigue pudiendo cruzarlos, como antes. La esquiva se para contra ellos, salvo si ya
   están tocando al jugador (para no dejarlo atascado) o si en ese momento embisten y se dejan atravesar.
 - **Carrera por paredes:** esquivar hacia fuera suelta de la pared; contra la pared no mueve, pero gasta estamina.
+
+## Animación (v0.46.0, pedida por Sergio)
+
+`Player.dodge_lean` (-1 izquierda, 1 derecha) la mueve toda: la cámara se ladea 5° sin mover la mira, los brazos se quedan
+atrás, la mano libre se abre, las piernas dan una zancada lateral (pose `dodge`) y pasan líneas de velocidad en horizontal.
+El ladeo de la cámara y las líneas se quitan con "Efectos de velocidad" en Configuración. Suena un golpe de aire.
 
 ## Botones (`scripts/ui/dodge_button.gd`)
 

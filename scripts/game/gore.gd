@@ -656,6 +656,7 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	if _warm > 0:
 		_prewarm()
+		delta = 0.0   # compilar alarga el fotograma: si pasara el tiempo, caducarían sin dibujarse
 	for l in 2:
 		if _n[l] > 0:
 			_step_drops(l, delta)
@@ -748,6 +749,11 @@ func _step_drops(l: int, delta: float) -> void:
 	if n > 0:
 		# Caja ajustada: así cada nube recibe las luces que tiene cerca.
 		mm.custom_aabb = AABB(lo - Vector3.ONE, hi - lo + Vector3.ONE * 2.0)
+
+
+## Repite la preparación con la luz de ShaderWarmup encendida.
+func warm_again() -> void:
+	_warm = maxi(_warm, 4)
 
 
 ## Dibuja una vez cada tipo de material, minúsculo, durante el fundido de entrada: los

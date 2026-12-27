@@ -37,6 +37,7 @@ var heat := 0.0              # 0..1: las luces suben con los impulsos
 var stride_speed := 1.6      # ciclos por segundo al correr
 var stride_scale := 1.0      # amplitud del paso (caminar < correr)
 var wall_side := -1.0        # -1 = pared a su izquierda, 1 = a su derecha
+var dodge_side := 1.0        # -1 = esquiva a su izquierda, 1 = a su derecha
 var phase := 0.0             # ciclo de carrera (0..1)
 var pose_time := 0.0         # segundos en la pose actual
 var hips: Node3D
@@ -267,6 +268,17 @@ func _targets() -> Dictionary:
 			}
 			_run_legs(g)
 			return g
+		"dodge":
+			# Zancada lateral: una pierna se lanza al lado y la otra empuja estirada. Solo en partida.
+			var lead := "r" if dodge_side > 0.0 else "l"
+			var push := "l" if dodge_side > 0.0 else "r"
+			return {
+				"rate": 34.0,
+				"hips": Vector3(-0.12, 0, dodge_side * -0.22), "torso": Vector3(-0.12, 0, dodge_side * -0.12), "head": Vector3(0.1, 0, dodge_side * 0.2),
+				"arm_l": Vector3(0.3, 0, -0.8), "fore_l": Vector3(0.8, 0, 0), "arm_r": Vector3(0.3, 0, 0.8), "fore_r": Vector3(0.8, 0, 0),
+				"leg_" + lead: Vector3(0.75, 0, dodge_side * 0.75), "shin_" + lead: Vector3(-0.95, 0, 0), "foot_" + lead: Vector3(0.1, 0, dodge_side * -0.3),
+				"leg_" + push: Vector3(0.1, 0, dodge_side * -0.5), "shin_" + push: Vector3(-0.2, 0, 0), "foot_" + push: Vector3(-0.3, 0, dodge_side * 0.3),
+			}
 		"hurt":
 			if pose_time < HURT_TIME * 0.5:
 				return {

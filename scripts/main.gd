@@ -109,7 +109,7 @@ func _ready() -> void:
 		tutorial.start()
 	elif auto_start_combat:
 		_start_combat_soon()
-	_fade_from_black()
+	_finish_loading()
 	print("[juego] partida en marcha")
 	_log_first_frames()
 
@@ -255,11 +255,19 @@ func _fader() -> ColorRect:
 	return r
 
 
-func _fade_from_black() -> void:
-	var r := _fader()
-	var tw := create_tween()
-	tw.tween_property(r, "color:a", 0.0, 0.5)
-	tw.tween_callback(r.get_parent().queue_free)
+## Con la pantalla de carga puesta se preparan los sombreadores, y luego se desvanece.
+func _finish_loading() -> void:
+	var screen := LoadingScreen.instance
+	if not is_instance_valid(screen):
+		screen = LoadingScreen.new()   # se ha entrado sin pasar por el menú
+		add_child(screen)
+	var t0 := Time.get_ticks_msec()
+	var warm := ShaderWarmup.new()
+	add_child(warm)
+	await warm.run(self, screen.progress)
+	print("[juego] %d materiales preparados en %d ms" % [warm.materials, Time.get_ticks_msec() - t0])
+	warm.queue_free()
+	screen.finish()
 
 
 ## Teclado y ratón solo para probar en ordenador; en Android se usan los controles táctiles.

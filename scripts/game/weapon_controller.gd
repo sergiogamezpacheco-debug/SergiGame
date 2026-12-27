@@ -60,6 +60,8 @@ func setup(cam: Camera3D, p: Player) -> void:
 		add_child(mi)
 		_tracers.append(mi)
 		_tracer_life.append(0.0)
+	for w in weapons:
+		w.prepare(self)
 
 
 func _upgrades_changed() -> void:

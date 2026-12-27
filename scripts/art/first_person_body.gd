@@ -55,6 +55,9 @@ func _process(delta: float) -> void:
 		pose = "wallrun"
 		model.wall_side = -1.0 if player.wall_normal.dot(player.global_transform.basis.x) > 0.0 else 1.0
 		model.stride_speed = clampf(speed / 5.5, 1.8, 3.2)
+	elif absf(player.dodge_lean) > 0.3:
+		pose = "dodge"
+		model.dodge_side = signf(player.dodge_lean)
 	elif not on_floor and player.time_since_floor > 0.06:
 		pose = "jump" if v.y > 1.0 or _tuck > 0.0 else "fall"
 	elif speed > 0.6:

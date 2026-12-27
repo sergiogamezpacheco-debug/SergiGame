@@ -109,7 +109,7 @@ func _ignite(e: Enemy) -> void:
 	burning.append([e, burn_time, 0.0])
 
 
-func _start_blast(ctrl: WeaponController) -> void:
+func prepare(ctrl: WeaponController) -> void:
 	if _puffs.is_empty() or not is_instance_valid(_puffs[0]):
 		_puffs.clear()
 		_puff_dir.clear()
@@ -139,7 +139,12 @@ func _start_blast(ctrl: WeaponController) -> void:
 		_light.omni_range = 12.0
 		_light.shadow_enabled = false
 		_light.top_level = true
+		_light.visible = false
 		ctrl.add_child(_light)
+
+
+func _start_blast(ctrl: WeaponController) -> void:
+	prepare(ctrl)
 	_blast_t = BLAST_TIME
 	_blast_from = ctrl.camera.global_position + ctrl.camera.global_transform.basis * Vector3(0.1, -0.15, -0.9)
 	_blast_basis = ctrl.camera.global_transform.basis
