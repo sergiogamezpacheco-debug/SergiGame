@@ -1,6 +1,6 @@
 class_name MainMenu
 extends Node3D
-## Menú principal, sobre el fondo 3D: CONTINUAR, NUEVA PARTIDA, MEJORAS, ARMAMENTO, COLECCIÓN y OPCIONES.
+## Menú principal, sobre el fondo 3D: CONTINUAR, NUEVA PARTIDA, TIENDA, ARMAMENTO, MEJORAS, COLECCIÓN y OPCIONES.
 ## Debajo, más pequeños, elegir nivel (también las zonas de pruebas), el personaje y salir.
 ## Todo lo que se elige aquí se guarda solo (Settings) y se usa al entrar en la partida.
 
@@ -62,6 +62,7 @@ var upgrades_screen: UpgradesScreen
 var abilities_screen: AbilitiesScreen
 var collection_screen: CollectionScreen
 var customize_screen: CustomizeScreen
+var shop_screen: ShopScreen
 var mana_counter: ManaCounter
 var _busy := false
 var _next_label: Label
@@ -108,6 +109,7 @@ func _ready() -> void:
 	_build_character()
 	_build_arsenal()
 	_build_customize()
+	_build_shop()
 	_build_upgrades()
 	_build_abilities()
 	_build_collection()
@@ -137,6 +139,8 @@ func _ready() -> void:
 # ------------------------------------------------------------------ navegación
 
 func show_screen(name: String) -> void:
+	if current == "shop":
+		shop_screen.close()
 	if current == "customize":
 		customize_screen.close()
 		_selected = _weapons.find(customize_screen.rifle)
@@ -145,7 +149,7 @@ func show_screen(name: String) -> void:
 	current = name
 	ConfirmDialog.close_in(ui)
 	mana_counter.visible = not name in ["settings", "quit", "report", "customize"]
-	mana_counter.offset_top = u * (0.02 if name == "home" else 0.095)   # en la portada, por encima del título
+	mana_counter.offset_top = u * ({"home": 0.02, "shop": 0.05}.get(name, 0.095) as float)   # en la portada, por encima del título
 	print("[menu] pantalla: ", name)
 	var s: Control = screens[name]
 	UiTheme.fade_in(s)
@@ -159,6 +163,9 @@ func show_screen(name: String) -> void:
 		"customize":
 			bg.set_mode("customize")
 			customize_screen.open(_weapons[_selected] as Rifle)
+		"shop":
+			bg.set_mode("shop")
+			shop_screen.open()
 		"upgrades":
 			bg.set_mode("character")
 			upgrades_screen.refresh()
@@ -188,7 +195,7 @@ func go_back() -> void:
 			show_screen("quit")
 		"customize":
 			show_screen("arsenal")
-		"character", "arsenal", "upgrades", "abilities", "collection", "levels", "settings", "quit", "report":
+		"character", "arsenal", "shop", "upgrades", "abilities", "collection", "levels", "settings", "quit", "report":
 			show_screen("home")
 
 
@@ -345,7 +352,7 @@ func _build_home() -> void:
 	tw.tween_property(t, "modulate", Color(1.15, 1.0, 0.95), 1.6).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(t, "modulate", Color(0.85, 0.8, 0.8), 1.6).set_trans(Tween.TRANS_SINE)
 
-	# Seis botones grandes en dos columnas: caben en un móvil apaisado sin encogerlos.
+	# Siete botones grandes en tres filas: caben en un móvil apaisado sin encogerlos.
 	var col := VBoxContainer.new()
 	col.anchor_left = 0.05
 	col.anchor_right = 0.05
@@ -353,20 +360,20 @@ func _build_home() -> void:
 	col.anchor_bottom = 0.94
 	var width := minf(u * 1.26, get_viewport().get_visible_rect().size.x * 0.9)   # en una tableta 4:3 se estrechan
 	col.offset_right = width
-	col.add_theme_constant_override("separation", int(u * 0.03))
+	col.add_theme_constant_override("separation", int(u * 0.025))
 	s.add_child(col)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", int(u * 0.03))
-	grid.add_theme_constant_override("v_separation", int(u * 0.025))
-	col.add_child(grid)
-	for def: Array in [["CONTINUAR", continue_game], ["NUEVA PARTIDA", ask_new_game],
-			["MEJORAS", show_screen.bind("upgrades")], ["ARMAMENTO", show_screen.bind("arsenal")],
-			["COLECCIÓN", show_screen.bind("collection")], ["OPCIONES", show_screen.bind("settings")]]:
-		var b := UiTheme.button(def[0], def[1], Vector2((width - u * 0.03) * 0.5, u * 0.13))
-		b.name = (def[0] as String).replace(" ", "_")
-		b.add_theme_font_size_override("font_size", int(u * 0.046))
-		grid.add_child(b)
+	for defs: Array in [[["CONTINUAR", continue_game], ["NUEVA PARTIDA", ask_new_game]],
+			[["TIENDA", show_screen.bind("shop")], ["ARMAMENTO", show_screen.bind("arsenal")], ["MEJORAS", show_screen.bind("upgrades")]],
+			[["COLECCIÓN", show_screen.bind("collection")], ["OPCIONES", show_screen.bind("settings")]]]:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", int(u * 0.03))
+		col.add_child(line)
+		for def: Array in defs:
+			var b := UiTheme.button(def[0], def[1], Vector2(0, u * 0.13))
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.name = (def[0] as String).replace(" ", "_")
+			b.add_theme_font_size_override("font_size", int(u * 0.046))
+			line.add_child(b)
 	_next_label = _dim("", 0.032)
 	_next_label.modulate = UiTheme.AMBER
 	col.add_child(_next_label)
@@ -438,7 +445,7 @@ func ask_new_game() -> void:
 		["Maná que pierdes", str(Progression.mana()), UiTheme.ORANGE],
 		["Maná gastado en mejoras que pierdes", str(Progression.spent_on_upgrades() + WeaponRegistry.ids().reduce(func(sum: int, id: String) -> int: return sum + Progression.spent_on_weapon(id), 0)), UiTheme.ORANGE],
 		["Secretos y jefes que pierdes", str(c["secrets"].values().count(true) + c["bosses"].values().count(true)), UiTheme.ORANGE]],
-		"No se puede deshacer. Se conservan las opciones, los controles y las armas equipadas.", "BORRAR Y EMPEZAR", start_new_game)
+		"No se puede deshacer. Se conservan las opciones, los controles, las armas equipadas y las compras de la tienda.", "BORRAR Y EMPEZAR", start_new_game)
 
 
 func start_new_game() -> void:
@@ -743,6 +750,9 @@ func _refresh_arsenal() -> void:
 		var st := Label.new()
 		st.text = "EQUIPADA" if w.id in eq else "sin equipar"
 		st.modulate = UiTheme.AMBER if w.id in eq else UiTheme.DIM
+		if WeaponRegistry.unbought(w.id):
+			st.text = "EN LA TIENDA"
+			st.modulate = Color(1, 0.3, 0.25)
 		if WeaponRegistry.locked(w.id):
 			st.text = "BLOQUEADA EN CAMPAÑA" + (" · equipada" if w.id in eq else "")
 			st.modulate = Color(1, 0.3, 0.25)
@@ -780,34 +790,21 @@ func _refresh_arsenal() -> void:
 			"minigun": "vence al Grandullón al final de la Fábrica de Guerra para usarla en la campaña.",
 			"brazales": "vence al Guardián Serpentino en México 3 para usarla en la campaña.",
 		}.get(w.id, "vence a su jefe para usarla en la campaña.")
-		var lk := _dim("BLOQUEADA: " + how + " En los niveles de pruebas ya puedes usarla.", 0.03)
+		var lk := _dim("BLOQUEADA: " + how + " También se vende en la tienda. En los niveles de pruebas ya puedes usarla.", 0.03)
 		lk.name = "locked_note"
 		lk.modulate = Color(1, 0.4, 0.3)
 		_detail.add_child(lk)
 	if w is Rifle:
 		_add_customize(w)
+	# Se vende y aún no se tiene: directo a su ficha de la tienda.
+	if Progression.item_state("weapons", w.id) in ["available", "no_mana"]:
+		var sb := UiTheme.button("COMPRAR EN LA TIENDA · %d" % ShopConfig.price("weapons", w.id), open_shop.bind(w.id), Vector2(0, u * 0.09))
+		sb.name = "to_shop"
+		_detail.add_child(sb)
 	for st in w.stats():
-		var row := VBoxContainer.new()
-		row.add_theme_constant_override("separation", 0)
-		var top := HBoxContainer.new()
-		var n := Label.new()
-		n.text = st[0]
-		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		top.add_child(n)
-		var val := Label.new()
-		val.text = st[2]
-		val.modulate = UiTheme.DIM
-		val.add_theme_font_size_override("font_size", int(u * 0.028))
-		top.add_child(val)
-		row.add_child(top)
-		if float(st[1]) > 0.0:
-			var bar := ProgressBar.new()
-			bar.max_value = 1.0
-			bar.value = clampf(float(st[1]), 0.0, 1.0)
-			bar.show_percentage = false
-			bar.custom_minimum_size.y = u * 0.018
-			row.add_child(bar)
-		_detail.add_child(row)
+		_detail.add_child(stat_row(st, u))
+	if WeaponRegistry.unbought(w.id):
+		return
 	var on := w.id in eq
 	var eb := UiTheme.button("DESEQUIPAR" if on else "EQUIPAR", toggle_equipped.bind(w.id), Vector2(0, u * 0.09))
 	eb.name = "equip"
@@ -824,12 +821,43 @@ func _refresh_arsenal() -> void:
 	_detail.add_child(_dim("Equipadas: %d de %d (de fuego o cuerpo a cuerpo). En partida la rueda muestra solo las equipadas; las favoritas van primero y la primera es la que llevas al empezar." % [eq.size(), WeaponRegistry.MAX_EQUIPPED], 0.028))
 
 
+## Fila de la ficha de un arma: nombre, valor y barra. st: [nombre, parte de la barra (0 = sin barra), valor].
+static func stat_row(st: Array, unit: float) -> Control:
+	var row := VBoxContainer.new()
+	row.add_theme_constant_override("separation", 0)
+	var top := HBoxContainer.new()
+	row.add_child(top)
+	var n := Label.new()
+	n.text = st[0]
+	n.add_theme_font_size_override("font_size", int(maxf(15.0, unit * 0.042)))
+	top.add_child(n)
+	var val := Label.new()
+	val.text = st[2]
+	val.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	val.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	val.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART     # los textos largos (Tajo infernal) bajan de línea
+	val.modulate = UiTheme.DIM
+	val.add_theme_font_size_override("font_size", int(unit * 0.028))
+	top.add_child(val)
+	if float(st[1]) > 0.0:
+		var bar := ProgressBar.new()
+		bar.max_value = 1.0
+		bar.value = clampf(float(st[1]), 0.0, 1.0)
+		bar.show_percentage = false
+		bar.custom_minimum_size.y = unit * 0.018
+		row.add_child(bar)
+	return row
+
+
 ## Accesorios que lleva el fusil y la entrada a su personalización.
 func _add_customize(w: Rifle) -> void:
 	var names := w.attachments.values().map(func(id: String) -> String: return AccessoryConfig.LIST[id]["name"])
 	var l := _dim("Accesorios: " + (", ".join(PackedStringArray(names)) if not names.is_empty() else "ninguno"), 0.03)
 	l.name = "accessories"
 	_detail.add_child(l)
+	if w.skin != "":
+		_detail.add_child(_dim("Cosmético: " + str(ShopConfig.cosmetic(w.skin)["name"]), 0.03))
 	var b := UiTheme.button("PERSONALIZAR", show_screen.bind("customize"), Vector2(0, u * 0.09))
 	b.name = "customize"
 	_detail.add_child(b)
@@ -842,6 +870,25 @@ func _build_customize() -> void:
 	customize_screen.back_requested.connect(go_back)
 
 
+func _build_shop() -> void:
+	shop_screen = ShopScreen.new()
+	shop_screen.setup(u, bg, _weapons)
+	_screen("shop").add_child(shop_screen)
+	shop_screen.back_requested.connect(go_back)
+	shop_screen.weapon_requested.connect(func(id: String) -> void:
+		for k in _weapons.size():
+			if _weapons[k].id == id:
+				_cat = _weapons[k].category
+				_selected = k
+		show_screen("arsenal"))
+
+
+## Abre la tienda en un artículo.
+func open_shop(id: String) -> void:
+	shop_screen.focus(id)
+	show_screen("shop")
+
+
 func toggle_equipped(id: String) -> void:
 	var eq: Array = (Settings.get_value("equipped_weapons") as Array).duplicate()
 	if id in eq:
@@ -849,7 +896,7 @@ func toggle_equipped(id: String) -> void:
 			return
 		eq.erase(id)
 	else:
-		if eq.size() >= WeaponRegistry.MAX_EQUIPPED:
+		if eq.size() >= WeaponRegistry.MAX_EQUIPPED or WeaponRegistry.unbought(id):
 			return
 		eq.append(id)
 	Settings.set_value("equipped_weapons", eq)
@@ -857,6 +904,8 @@ func toggle_equipped(id: String) -> void:
 
 
 func toggle_favorite(id: String) -> void:
+	if WeaponRegistry.unbought(id):
+		return
 	var fav: Array = (Settings.get_value("favorite_weapons") as Array).duplicate()
 	if id in fav:
 		fav.erase(id)
@@ -1025,8 +1074,9 @@ func quit_game() -> void:
 ## Icono de arma: su silueta a color (la misma que en la rueda de armas).
 class WeaponIcon extends Control:
 	var weapon: Weapon
+	var fill := 0.45
 
 	func _draw() -> void:
 		if weapon:
-			var hs := minf(size.x, size.y * 2.0) * 0.45
+			var hs := minf(size.x, size.y * 2.0) * fill
 			WeaponWheelControl.draw_silhouette(self, weapon.shape, weapon.color, size * 0.5, hs)

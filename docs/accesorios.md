@@ -1,7 +1,7 @@
 # Accesorios del AK-47 y el M16 (v0.48.0)
 
 Quince accesorios en cinco categorías, compatibles con los dos fusiles. Se eligen desde la v0.49.0 en el menú de
-personalización: ver [personalizacion.md](personalizacion.md). No hay tienda ni compra. Sin accesorios, los fusiles son los de la v0.47.0.
+personalización: ver [personalizacion.md](personalizacion.md). Los accesorios no se compran. Sin accesorios, los fusiles son los de la v0.47.0.
 
 ## Ficha
 Todo está en `scripts/weapons/accessory_config.gd` (`AccessoryConfig.LIST`): nombre, categoría, armas, punto de

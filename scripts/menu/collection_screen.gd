@@ -95,6 +95,8 @@ func _weapons(have: Dictionary) -> void:
 		var from := "Disponible desde el principio."
 		if boss != "":
 			from = "Recompensa de %s." % RewardConfig.bosses[boss]["name"]
+		if ShopConfig.price("weapons", id) >= 0:
+			from = "A la venta en la tienda." if boss == "" else from.trim_suffix(".") + " o en la tienda."
 		var icon := MainMenu.WeaponIcon.new()
 		icon.weapon = w
 		icon.custom_minimum_size = Vector2(u * 0.16, u * 0.08)
@@ -102,7 +104,7 @@ func _weapons(have: Dictionary) -> void:
 		var level := "Nivel %d de %d" % [Progression.weapon_level(id), Progression.weapon_max_level(id)]
 		if id in WeaponRegistry.CONVENTIONAL:
 			level = "Convencional"
-		_card(grid, "weapon_" + id, have[id], w.display_name, level if have[id] else "BLOQUEADA EN CAMPAÑA", from, icon)
+		_card(grid, "weapon_" + id, have[id], w.display_name, level if have[id] else ("BLOQUEADA · EN LA TIENDA" if WeaponRegistry.unbought(id) else "BLOQUEADA EN CAMPAÑA"), from, icon)
 
 
 func _bosses(have: Dictionary) -> void:

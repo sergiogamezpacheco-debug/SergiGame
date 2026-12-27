@@ -19,7 +19,7 @@ var camera: Camera3D
 var model: ProtagonistModel
 var weapon_root: Node3D
 var _shown: Weapon
-var mode := "home"        # home / character / arsenal / customize
+var mode := "home"        # home / character / arsenal / customize / shop
 var model_yaw := PI + 0.5  # el visor mira a -z: así se ve de frente y algo de lado
 var zoom := 0.5            # 0 = lejos (cuerpo entero), 1 = cerca (torso)
 var weapon_yaw := BENCH_YAW     # giro del arma en la personalización
@@ -28,8 +28,12 @@ var weapon_zoom := FIT_ZOOM         # 0 = entera y con aire, 1 = un detalle
 var _bench: Node3D              # luces y fondo oscuro, solo a la vista en la personalización
 var _stand: Array[Node3D] = []  # expositor y sus luces, que ahí se esconden
 var _env: Environment
-var _length := 1.6              # largo del arma en la personalización y dónde hay que ponerla para centrarla
-var _length_goal := 1.6
+## Hueco de la pantalla donde se enseña el arma en esos dos modos.
+var view := CustomizeScreen.VIEW
+var accent := UiTheme.ORANGE    # color del fondo (la tienda pone el del arma)
+var _back_mat: StandardMaterial3D
+var _size := Vector2(1.6, 0.4)  # largo y alto del arma y dónde hay que ponerla para centrarla
+var _size_goal := Vector2(1.6, 0.4)
 var _center_goal := Vector3.ZERO
 var _holder: Node3D
 var _t := 0.0
@@ -275,6 +279,7 @@ func _build_stand() -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.disable_fog = true
 	m.albedo_texture = gt
+	_back_mat = m
 	var q := QuadMesh.new()
 	q.size = Vector2(34, 20)
 	q.material = m
@@ -297,10 +302,18 @@ func show_weapon(w: Weapon) -> void:
 	holder.position = Vector3(0, 0, 0.25) + w.show_offset
 	weapon_root.add_child(holder)
 	w.build_model(holder)
-	if mode == "customize":
+	if on_bench():
 		fit_weapon()
 		_holder.position = _center_goal
-		_length = _length_goal
+		_size = _size_goal
+
+
+func on_bench() -> bool:
+	return mode in ["customize", "shop"]
+
+
+func shown() -> Weapon:
+	return _shown if is_instance_valid(_holder) and not _holder.is_queued_for_deletion() else null
 
 
 ## Mide el arma con lo que lleva puesto: gira alrededor de su centro y cabe entera en el hueco. Al cambiar
@@ -315,7 +328,8 @@ func fit_weapon() -> void:
 		var b := weapon_root.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
 		box = b if box.size == Vector3.ZERO else box.merge(b)
 	_center_goal = _holder.position - box.get_center()
-	_length_goal = box.size.z
+	# Lo que tiene de fondo también cuenta: girada, ocupa sitio a lo ancho.
+	_size_goal = Vector2(maxf(box.size.z, box.size.x) + minf(box.size.z, box.size.x) * 0.3, box.size.y)
 
 
 func reset_view() -> void:
@@ -336,7 +350,10 @@ func zoom_weapon(z: float) -> void:
 
 func set_mode(m: String) -> void:
 	mode = m
-	var bench := m == "customize"
+	var bench := on_bench()
+	view = ShopScreen.VIEW if m == "shop" else CustomizeScreen.VIEW
+	if m == "customize":
+		accent = UiTheme.ORANGE
 	_bench.visible = bench
 	for n in _stand:
 		n.visible = not bench
@@ -362,11 +379,13 @@ func _process(delta: float) -> void:
 		_flicker[i].light_energy = _base_energy[i] * (0.85 + 0.15 * n)
 	model.rotation.y = model_yaw
 	# El arma se ve de lado y se balancea despacio.
-	if mode == "customize":
+	if on_bench():
 		var k := minf(delta * 8.0, 1.0)
 		if is_instance_valid(_holder):
 			_holder.position = _holder.position.lerp(_center_goal, k)
-		_length = lerpf(_length, _length_goal, k)
+		_size = _size.lerp(_size_goal, k)
+		var glow := Color.WHITE.lerp(accent.lerp(Color.WHITE, 0.35) * 1.6, 0.0 if mode == "customize" else 0.8)
+		_back_mat.albedo_color = _back_mat.albedo_color.lerp(glow, k)
 		weapon_root.basis = Basis(Vector3.RIGHT, weapon_tilt) * Basis(Vector3.UP, weapon_yaw)
 	else:
 		weapon_root.rotation = Vector3(0, PI * 0.5 + sin(_t * 0.6) * 0.7, 0)
@@ -387,14 +406,15 @@ func _update_camera(k: float) -> void:
 		"arsenal":
 			look = STAND + Vector3(-1.5, 0.15, 0)
 			pos = look + Vector3(0, 0.5, 2.4)
-		"customize":
-			# De frente, con el arma en el hueco que dejan los paneles: la distancia sale de lo que mide el
-			# arma y de lo ancha que es la pantalla.
+		"customize", "shop":
+			# De frente, con el arma en su hueco (view): la distancia sale de lo que mide el arma con lo que lleva
+			# puesto y de lo ancha que es la pantalla.
 			var vs := get_viewport().get_visible_rect().size
 			var high := 2.0 * tan(deg_to_rad(camera.fov * 0.5))      # alto que se ve a 1 m
-			var fit := _length * 1.22 / (high * vs.x / vs.y * (CustomizeScreen.SPLIT - CustomizeScreen.VIEW_LEFT))
-			var d := fit * lerpf(1.2, 0.35, weapon_zoom)
-			look = BENCH + Vector3((0.5 - (CustomizeScreen.SPLIT + CustomizeScreen.VIEW_LEFT) * 0.5) * vs.x / vs.y, -0.04, 0) * high * d
+			var fit := maxf(_size.x * 1.22 / (vs.x / vs.y * view.size.x), _size.y * 1.15 / view.size.y) / high
+			var d := fit * lerpf(1.2, 0.35, weapon_zoom) + _size.x * 0.2      # la punta girada hacia la cámara queda más cerca
+			var mid := view.get_center()
+			look = BENCH + Vector3((0.5 - mid.x) * vs.x / vs.y, mid.y - 0.5, 0) * high * d
 			pos = look + Vector3(0, 0, d)
 		_:
 			var a := _t * 0.05

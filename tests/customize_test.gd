@@ -24,6 +24,7 @@ func _run() -> void:
 	else:
 		Settings.reset_all()
 		Settings.values["tutorial_done"] = true
+		Settings.values["progression"] = {"format": 1}      # partida anterior a la tienda: ya tiene los fusiles
 		MainMenu.scene_changer = func(_p: String) -> void: pass
 		CrashReport.previous_unclean = false
 		await _open_menu()

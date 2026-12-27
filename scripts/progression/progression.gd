@@ -18,6 +18,8 @@ signal visuals_changed
 signal unlocked(kind: String, id: String)
 ## Para avisar al jugador: jefe vencido por primera vez o secreto descubierto, y qué ha ganado.
 signal reward_granted(title: String, subject: String, lines: PackedStringArray)
+## Se ha comprado algo en la tienda o se ha puesto o quitado un cosmético.
+signal shop_changed
 ## Se ha empezado una partida nueva: hay que volver a leerlo todo.
 signal game_reset
 
@@ -69,10 +71,13 @@ func _save_soon() -> void:
 	Settings.request_save()
 
 
-## Borra todo el progreso (también campaña y jefes) y conserva la configuración, los controles y
-## el equipamiento. Va en una sola escritura: no puede quedar mezclado con la partida anterior.
+## Borra todo el progreso (también campaña y jefes) y conserva la configuración, los controles, el
+## equipamiento y las compras de la tienda. Va en una sola escritura: no puede quedar mezclado con la partida anterior.
 func new_game() -> void:
-	_data = ProgressionData.blank()
+	var bought := {}
+	for key: String in ProgressionData.SHOP_KEYS:
+		bought[key] = _d()[key]
+	_data = ProgressionData.blank().merged(bought, true)
 	Settings.values["progression"] = _data
 	for key in CAMPAIGN_KEYS:
 		var value = Settings.DEFAULTS[key]
@@ -85,7 +90,7 @@ func new_game() -> void:
 func has_progress() -> bool:
 	var blank := ProgressionData.blank()
 	for key: String in blank:
-		if not key in ["format", "game_id"] and _d()[key] != blank[key]:
+		if not key in ["format", "game_id"] + ProgressionData.SHOP_KEYS and _d()[key] != blank[key]:
 			return true
 	for key in CAMPAIGN_KEYS:
 		if key != "last_level" and Settings.get_value(key) != Settings.DEFAULTS[key]:
@@ -585,6 +590,72 @@ func equip_visual(part: String, id: String) -> bool:
 	return true
 
 
+# ------------------------------------------------------------------ tienda
+
+## ¿Se ha comprado? kind: "weapons" o "cosmetics".
+func bought(kind: String, id: String) -> bool:
+	return kind in ["weapons", "cosmetics"] and _d()[kind].has(id)
+
+
+## Maná que se pagó por un artículo (0 si no se compró o ya se tenía antes de existir la tienda).
+func paid(kind: String, id: String) -> int:
+	return int(_d()[kind].get(id, 0)) if bought(kind, id) else 0
+
+
+## ¿Se tiene ya, comprado o no? (un arma puede ser de serie o haberse ganado a un jefe)
+func item_owned(kind: String, id: String) -> bool:
+	return weapon_unlocked(id) if kind == "weapons" else bought(kind, id)
+
+
+## Estado de un artículo: "owned", "available", "no_mana" o "not_sold".
+func item_state(kind: String, id: String) -> String:
+	if item_owned(kind, id):
+		return "owned"
+	var price := ShopConfig.price(kind, id)
+	if price < 0:
+		return "not_sold"
+	return "available" if mana() >= price else "no_mana"
+
+
+## Compra un artículo. Devuelve false, sin tocar nada, si ya se tiene, no se vende o no llega el Maná. El
+## cobro y el artículo van en la misma escritura, que se hace ya: un cierre no cobra sin darlo.
+func buy_item(kind: String, id: String) -> bool:
+	if item_state(kind, id) != "available":
+		return false
+	var price := ShopConfig.price(kind, id)
+	_d()[kind][id] = price
+	spend_mana(price)
+	Settings.save_settings()
+	shop_changed.emit()
+	return true
+
+
+## Maná gastado en la tienda.
+func spent_in_shop() -> int:
+	return _total(_d()["weapons"]) + _total(_d()["cosmetics"])
+
+
+## Cosmético puesto en un arma ("" si ninguno).
+func cosmetic_on(target: String) -> String:
+	var id: String = _d()["cosmetics_on"].get(target, "")
+	return id if bought("cosmetics", id) and ShopConfig.cosmetic(id).get("target", "") == target else ""
+
+
+## Pone un cosmético comprado en su arma ("" lo quita).
+func equip_cosmetic(target: String, id: String) -> bool:
+	if id == "":
+		_d()["cosmetics_on"].erase(target)
+	elif bought("cosmetics", id) and ShopConfig.cosmetic(id).get("target", "") == target:
+		_d()["cosmetics_on"][target] = id
+	else:
+		return false
+	_save_now()
+	shop_changed.emit()
+	return true
+
+
+# ------------------------------------------------------------------ jefes y secretos
+
 ## Entrega una recompensa una sola vez por partida (jefe, secreto, encuentro...). contents:
 ## {"mana": cantidad, "collectibles": [ids], "items": [ids], "visuals": [ids]}, todo opcional. La marca de
 ## "ya entregada" y el contenido se guardan juntos, así que un cierre no la duplica ni la pierde.
@@ -668,6 +739,6 @@ func campaign_done() -> bool:
 	return Campaign.LEVEL_ORDER.all(level_done)
 
 
-## ¿Está ganada el arma en la campaña? Las que no dependen de un jefe lo están siempre.
+## ¿Se tiene el arma? De serie, ganada a su jefe o comprada en la tienda.
 func weapon_unlocked(id: String) -> bool:
-	return WeaponRegistry.ALL.has(id) and not WeaponRegistry.locked(id)
+	return WeaponRegistry.ALL.has(id) and not WeaponRegistry.locked(id) and not WeaponRegistry.unbought(id)

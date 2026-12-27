@@ -1,6 +1,6 @@
 # Personalización del AK-47 y el M16 (v0.49.0)
 
-Se entra desde ARMAMENTO, con el botón PERSONALIZAR de cada fusil. No hay tienda, precios ni desbloqueos.
+Se entra desde ARMAMENTO, con el botón PERSONALIZAR de cada fusil. Las piezas no se compran: son gratis. Los fusiles sí, desde la v0.50.0 (ver [tienda.md](tienda.md)).
 
 ## Pantalla (`scripts/menu/customize_screen.gd`)
 - **Centro:** el arma en 3D, con lo que lleva puesto. Un dedo la gira y la inclina; dos dedos, la rueda o los botones

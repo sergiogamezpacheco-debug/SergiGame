@@ -12,6 +12,7 @@ const BAD := Color(1.0, 0.36, 0.28)
 const ICON := "res://assets/ui/accesorios/%s_%s.png"
 const SPLIT := 0.655          # donde acaba la zona del arma y empieza el panel de la derecha
 const VIEW_LEFT := 0.275
+const VIEW := Rect2(VIEW_LEFT, 0.14, SPLIT - VIEW_LEFT, 0.57)
 const ZOOM_STEP := 0.2
 
 signal back_requested
@@ -37,9 +38,7 @@ var _detail_scroll: ScrollContainer
 var _equip: Button
 var _rows := {}               # filas del resumen: valor -> StatRow
 var _cards_of := ""           # arma y categoría de las fichas a la vista, para no rehacerlas en cada cambio
-var _touches := {}
-var _pinch_start := 0.0
-var _zoom_start := 0.0
+var _gestures: WeaponGestures
 
 
 ## weapons: las armas del menú. Se queda con los fusiles.
@@ -53,6 +52,8 @@ func setup(p_u: float, p_bg: MenuBackground, weapons: Array[Weapon]) -> void:
 	rifle = rifles[0]
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gestures = WeaponGestures.new(bg, VIEW)
+	add_child(_gestures)
 	_build_top()
 	_build_summary()
 	_build_view_buttons()
@@ -203,7 +204,7 @@ func open(r: Rifle) -> void:
 	for each in rifles:
 		RifleModel.prepare_accessories(each.rifle)   # se carga una vez: después cambiar piezas no da tirones
 	rifle = r
-	_touches.clear()
+	_gestures.reset()
 	bg.reset_view()
 	_show_rifle()
 
@@ -211,7 +212,7 @@ func open(r: Rifle) -> void:
 ## Al salir se guarda lo pendiente.
 func close() -> void:
 	save()
-	_touches.clear()
+	_gestures.reset()
 
 
 func select_rifle(r: Rifle) -> void:
@@ -422,44 +423,8 @@ func _empty(box: Node) -> void:
 		c.queue_free()
 
 
-# ------------------------------------------------------------------ girar y acercar
-
 func _zoom_by(step: float) -> void:
 	bg.zoom_weapon(bg.weapon_zoom + step)
-
-
-func _in_view(p: Vector2) -> bool:
-	var vs := get_viewport_rect().size
-	return Rect2(vs.x * VIEW_LEFT, vs.y * 0.14, vs.x * (SPLIT - VIEW_LEFT), vs.y * 0.57).has_point(p)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not is_visible_in_tree():
-		return
-	if event is InputEventScreenTouch:
-		if event.pressed and _in_view(event.position):
-			_touches[event.index] = event.position
-		elif not event.pressed:
-			_touches.erase(event.index)
-		if _touches.size() == 2:
-			_pinch_start = _finger_gap()
-			_zoom_start = bg.weapon_zoom
-	elif event is InputEventScreenDrag and _touches.has(event.index):
-		_touches[event.index] = event.position
-		if _touches.size() == 1:
-			bg.turn_weapon(event.relative / u)
-		elif _touches.size() == 2 and _pinch_start > 1.0:
-			bg.zoom_weapon(_zoom_start + (_finger_gap() - _pinch_start) / (u * 0.6))
-	elif event is InputEventMouseButton and event.pressed and _in_view(event.position):
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_zoom_by(0.08)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_zoom_by(-0.08)
-
-
-func _finger_gap() -> float:
-	var p := _touches.values()
-	return (p[0] as Vector2).distance_to(p[1])
 
 
 ## Un valor: nombre, "antes › ahora" en verde o rojo, y su barra.

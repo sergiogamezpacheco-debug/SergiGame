@@ -1,6 +1,6 @@
 class_name WeaponRegistry
 ## Arsenal del juego: las 8 armas oficiales, los Brazales Serpiente (recompensa de un jefe) y los fusiles
-## convencionales (CONVENTIONAL), que no tienen mejoras todavía. Para añadir un arma, crea su archivo (ver weapon.gd)
+## convencionales (CONVENTIONAL), que se compran en la tienda y no tienen mejoras todavía. Para añadir un arma, crea su archivo (ver weapon.gd)
 ## y añádela aquí con un identificador corto (se usa para guardar el equipamiento).
 ##
 ## En partida solo aparecen en la rueda las armas EQUIPADAS en "Personaje y arsenal",
@@ -20,14 +20,14 @@ const ALL := {
 	"m16": preload("res://scripts/weapons/m16.gd"),
 }
 
-## Armas convencionales: disponibles desde el principio y sin las mejoras de las legendarias.
+## Armas convencionales ("normales" en la tienda), sin las mejoras de las legendarias. Las demás son legendarias.
 const CONVENTIONAL := ["ak47", "m16"]
 
 const MAX_EQUIPPED := 4
 ## Armas bloqueadas en la campaña hasta vencer a un jefe: la Minigun doble (Grandullón,
 ## nivel 3), la Katana infernal (Ronin carmesí, Japón 3) y los Brazales Serpiente (Guardián, México 3). Las reparte RewardConfig.bosses.
 ## En los niveles de pruebas (sala de pruebas, Fundición, zonas de bestias y del jefe) se puede
-## usar siempre, pero eso no las desbloquea en la campaña.
+## usar siempre, pero eso no las desbloquea en la campaña. También se pueden comprar en la tienda (ShopConfig).
 
 
 static func _settings() -> Node:
@@ -46,10 +46,15 @@ static func guardian_defeated() -> bool:
 	return st != null and bool(st.get_value("guardian_defeated"))
 
 
-## Bloqueada en la campaña (todavía no se ha vencido a su jefe).
+## Bloqueada en la campaña (todavía no se ha vencido a su jefe ni se ha comprado).
 static func locked(id: String) -> bool:
 	var boss := RewardConfig.boss_of_weapon(id)
-	return boss != "" and not Progression.boss_defeated(boss) and not id in _settings().get_value("kept_weapons")
+	return boss != "" and not Progression.boss_defeated(boss) and not id in _settings().get_value("kept_weapons") and not Progression.bought("weapons", id)
+
+
+## Convencional a la venta y sin comprar: no se puede equipar ni usar en ningún nivel.
+static func unbought(id: String) -> bool:
+	return id in CONVENTIONAL and ShopConfig.price("weapons", id) >= 0 and not Progression.bought("weapons", id)
 
 
 ## ¿Estamos en un nivel de campaña? (las reglas de bloqueo solo se aplican ahí)
@@ -58,9 +63,9 @@ static func in_campaign() -> bool:
 	return main_script != null and String(main_script.get("level_kind")) in Campaign.LEVEL_ORDER
 
 
-## ¿Se puede usar aquí? Bloqueada solo en la campaña.
+## ¿Se puede usar aquí? Las de jefe solo se bloquean en la campaña.
 static func usable_here(id: String) -> bool:
-	return not (locked(id) and in_campaign())
+	return not unbought(id) and not (locked(id) and in_campaign())
 
 
 static func ids() -> Array:
@@ -73,6 +78,7 @@ static func create(id: String) -> Weapon:
 	w.apply_upgrades()
 	if w is Rifle and _settings():
 		(w as Rifle).set_attachments(_settings().loadout(id))
+		(w as Rifle).set_skin(Progression.cosmetic_on(id))
 	return w
 
 
