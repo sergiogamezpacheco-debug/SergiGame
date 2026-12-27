@@ -1,7 +1,7 @@
 # Accesorios del AK-47 y el M16 (v0.48.0)
 
-Quince accesorios en cinco categorías, compatibles con los dos fusiles. Todavía no se pueden elegir dentro del
-juego: no hay menú, tienda, compra ni guardado. Sin accesorios, los fusiles son los de la v0.47.0.
+Quince accesorios en cinco categorías, compatibles con los dos fusiles. Se eligen desde la v0.49.0 en el menú de
+personalización: ver [personalizacion.md](personalizacion.md). No hay tienda ni compra. Sin accesorios, los fusiles son los de la v0.47.0.
 
 ## Ficha
 Todo está en `scripts/weapons/accessory_config.gd` (`AccessoryConfig.LIST`): nombre, categoría, armas, punto de
@@ -19,7 +19,8 @@ No hay botón de apuntar. Con una mira puesta, el arma sube al ojo mientras se m
 después del último. La cámara se acerca y el gesto de girar se reduce en la misma proporción. Al recargar, baja.
 
 ## Añadir
-- **Un accesorio:** su línea en `LIST` y su modelo, con el mismo nombre, en `tools/gen_accessories.py`.
+- **Un accesorio:** su línea en `LIST` y su modelo, con el mismo nombre, en `tools/gen_accessories.py`. Su imagen
+  del menú sale de `tools/render_accessory_icons.tscn`.
 - **Un arma:** su ficha en `RifleConfig.RIFLES`, sus medidas en `FIT` y su nombre en `rifles`.
 
 Modelos y texturas: `tools/gen_accessories.py`. Retículas: `tools/gen_reticles.py`. Disparos con silenciador:

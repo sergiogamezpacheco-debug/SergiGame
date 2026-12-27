@@ -71,6 +71,8 @@ static func create(id: String) -> Weapon:
 	var w: Weapon = (ALL[id] as GDScript).new()
 	w.id = id
 	w.apply_upgrades()
+	if w is Rifle and _settings():
+		(w as Rifle).set_attachments(_settings().loadout(id))
 	return w
 
 

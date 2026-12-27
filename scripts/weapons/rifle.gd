@@ -70,7 +70,12 @@ func detach(slot: String) -> bool:
 
 
 func detach_all() -> void:
-	attachments.clear()
+	set_attachments({})
+
+
+## Cambia todos los accesorios de una vez. Lo que no exista o no le valga a esta arma se ignora.
+func set_attachments(attached: Variant) -> void:
+	attachments = AccessoryConfig.clean(rifle, attached)
 	_refit()
 
 
@@ -303,9 +308,9 @@ func stats() -> Array:
 	var d := stat("damage")
 	var names := modes.map(func(m: String) -> String: return (RifleConfig.MODE_NAMES[m] as String).to_lower())
 	return [["Daño", d / 30.0, "%s por bala" % num(d)],
-		["Cadencia", RifleConfig.value(rifle, "fire_rate", "auto") / 20.0, "%s disparos/s en automático" % num(RifleConfig.value(rifle, "fire_rate", "auto"))],
-		["Precisión", clampf(1.0 - RifleConfig.value(rifle, "spread_max", "auto") / 4.0, 0.05, 1.0), "de %.2f° a %.1f° en fuego seguido" % [RifleConfig.value(rifle, "spread", "auto"), RifleConfig.value(rifle, "spread_max", "auto")]],
-		["Control", clampf(1.0 - RifleConfig.value(rifle, "recoil_up", "auto") / 1.2, 0.05, 1.0), "sube %.2f° por disparo" % RifleConfig.value(rifle, "recoil_up", "auto")],
+		["Cadencia", RifleConfig.value(rifle, "fire_rate", "auto", attachments) / 20.0, "%s disparos/s en automático" % num(RifleConfig.value(rifle, "fire_rate", "auto", attachments))],
+		["Precisión", clampf(1.0 - RifleConfig.value(rifle, "spread_max", "auto", attachments) / 4.0, 0.05, 1.0), "de %.2f° a %.1f° en fuego seguido" % [RifleConfig.value(rifle, "spread", "auto", attachments), RifleConfig.value(rifle, "spread_max", "auto", attachments)]],
+		["Control", clampf(1.0 - RifleConfig.value(rifle, "recoil_up", "auto", attachments) / 1.2, 0.05, 1.0), "sube %.2f° por disparo" % RifleConfig.value(rifle, "recoil_up", "auto", attachments)],
 		["Alcance", stat("falloff_from") / 80.0, "daño completo hasta %d m" % int(stat("falloff_from"))],
 		["Cargador", mag_size / 60.0, "%d balas, %s s de recarga" % [mag_size, num(stat("reload"))]],
 		["Modos de tiro", modes.size() / 3.0, ", ".join(PackedStringArray(names))]]

@@ -28,7 +28,7 @@ Todos están en `scripts/weapons/rifle_config.gd` (`RIFLES`), explicados uno a u
   ([disparos](https://opengameart.org/content/the-free-firearm-sound-library), [recarga](https://opengameart.org/content/gun-reload-sounds)).
 
 ## Accesorios
-Desde la v0.48.0: ver [accesorios.md](accesorios.md).
+Desde la v0.48.0: ver [accesorios.md](accesorios.md) y, para ponerlos, [personalizacion.md](personalizacion.md).
 
 ## Pruebas
 `tests/rifles_test.tscn` (104 comprobaciones, en CI; `ONLY=ak,burst,...` para algunas).
