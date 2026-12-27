@@ -52,6 +52,9 @@ var _was_floor := true
 var _spark_t := 0.0
 var _swap_built := true
 var _jump_kick := 0.0
+var _left_rot := Vector3.ZERO     # giro del brazo izquierdo sin contar el agarre al arma
+var _hold := 0.0                  # 0..1: mano izquierda sujeta al arma (Weapon.holds_left)
+var _hold_grip := Transform3D()
 
 
 func setup(p: Player) -> void:
@@ -128,6 +131,17 @@ func _on_upgrades_changed() -> void:
 	var w := player.weapons.weapon()
 	if not is_equal_approx(w.looks.progress if w.looks else 0.0, Progression.weapon_progress(w.id)):
 		_build_weapon()
+
+
+## La mano izquierda se pega al arma que lo pide y la acompaña. La suelta para apoyarse en el suelo o en
+## la pared, salvo si está recargando.
+func _hold_weapon(w: Weapon, delta: float) -> void:
+	var busy := (player.is_sliding or (player.is_wall_running and _left_rot.z > 0.3)) and w.reload_left <= 0.0
+	_hold = move_toward(_hold, 1.0 if w.holds_left and not busy else 0.0, delta * 9.0)
+	if w.holds_left:
+		_hold_grip = w.left_grip
+	if _hold > 0.0:
+		left.transform = left.transform.interpolate_with(right.transform * _hold_grip, smoothstep(0.0, 1.0, _hold))
 
 
 func _on_fired(_i: int) -> void:
@@ -237,6 +251,8 @@ func _process(delta: float) -> void:
 	if _open_l.visible != open:
 		_open_l.visible = open
 		_grip_l.visible = not open
+	r_target += w.grip_shift
+	r_rot += w.grip_turn
 	left_offset = left_offset.lerp(l_target - LEFT_REST, k)
 	right_offset = right_offset.lerp(r_target - RIGHT_REST, k)
 
@@ -256,7 +272,9 @@ func _process(delta: float) -> void:
 	right.position = RIGHT_REST + right_offset + common + Vector3(-_tuck * 0.02, -swap_dip - _tuck * 0.03, recoil * 0.12 + _tuck * 0.04)
 	right.rotation = right.rotation.lerp(r_rot + Vector3(recoil * 0.35 + _tuck * 0.12, 0, roll + _flinch_side * hit * 0.12), k)
 	left.position = LEFT_REST + left_offset + common + Vector3(_tuck * 0.05, -swap_dip * 0.5 - _tuck * 0.02, _tuck * 0.05)
-	left.rotation = left.rotation.lerp(l_rot + Vector3(_tuck * 0.4, 0, roll + _flinch_side * hit * 0.2), k)
+	_left_rot = _left_rot.lerp(l_rot + Vector3(_tuck * 0.4, 0, roll + _flinch_side * hit * 0.2), k)
+	left.rotation = _left_rot
+	_hold_weapon(w, delta)
 
 	# Chispas de la mano en el suelo al deslizar.
 	if player.is_sliding and on_floor:

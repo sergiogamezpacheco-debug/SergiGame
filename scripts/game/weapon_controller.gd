@@ -12,6 +12,8 @@ signal target_hit(target: Node)
 signal enemy_hit(enemy: Node, damage: float, crit: bool)
 signal enemy_killed(enemy: Node)
 signal reload_started(weapon_index: int)
+## El arma en la mano ha cambiado de modo de tiro.
+signal mode_changed(weapon_index: int)
 signal empty_click(weapon_index: int)
 
 const PRESS_BUFFER := 0.15

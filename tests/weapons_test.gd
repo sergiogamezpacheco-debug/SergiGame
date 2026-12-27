@@ -147,7 +147,7 @@ func _hp_lost(e: Enemy, before: float) -> float:
 
 func test_registry() -> void:
 	var ids := WeaponRegistry.ids()
-	check(ids == ["voltaico", "katana", "misiles", "minigun", "cola", "matadora", "infierno", "hojas", "brazales"], "Registro: las 8 armas oficiales y los Brazales Serpiente", str(ids))
+	check(ids == ["voltaico", "katana", "misiles", "minigun", "cola", "matadora", "infierno", "hojas", "brazales", "ak47", "m16"], "Registro: las 8 armas oficiales, los Brazales Serpiente y los dos fusiles convencionales", str(ids))
 	var bad := []
 	var boxy := []
 	var melee := 0

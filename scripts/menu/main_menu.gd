@@ -748,7 +748,10 @@ func _refresh_arsenal() -> void:
 	var w := _weapons[_selected]
 	bg.show_weapon(w)
 	_detail.add_child(UiTheme.title(w.display_name.to_upper(), int(u * 0.048), w.color))
+	# Las armas convencionales no tienen mejoras: solo su ficha.
+	var upgradable: bool = not ProgressionCatalog.weapon_upgrades.get(w.id, {}).is_empty()
 	var views := HBoxContainer.new()
+	views.visible = upgradable
 	_detail.add_child(views)
 	for t in [[false, "FICHA", "view_stats"], [true, "MEJORAS · NIVEL %d" % Progression.weapon_level(w.id), "view_upgrades"]]:
 		var tb := UiTheme.button(t[1], show_weapon_upgrades.bind(t[0]), Vector2(0, u * 0.085))
@@ -757,7 +760,7 @@ func _refresh_arsenal() -> void:
 		tb.set_pressed_no_signal(t[0] == _weapon_upgrades)
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		views.add_child(tb)
-	if _weapon_upgrades:
+	if _weapon_upgrades and upgradable:
 		_detail.add_child(WeaponUpgradesView.new(w, u))
 		return
 	_detail.add_child(_dim(("Arma de fuego" if w.category == "fuego" else "Cuerpo a cuerpo") + "  ·  " + w.description))

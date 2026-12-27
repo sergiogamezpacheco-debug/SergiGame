@@ -59,6 +59,8 @@ const KINDS := {
 ##   cut                 longitud del corte                   volt, venom, fire, foam: efecto propio
 const PROFILES := {
 	"minigun": {"drops": 3, "speed": 4.5, "spread": 0.5, "splash": 0.8, "stains": 0.45, "size": 0.55, "through": 0.25},
+	"ak47": {"drops": 6, "speed": 6.0, "spread": 0.45, "splash": 1.1, "stains": 0.8, "size": 0.75, "through": 0.45},
+	"m16": {"drops": 4, "speed": 6.5, "spread": 0.3, "splash": 0.8, "stains": 0.55, "size": 0.6, "through": 0.5},
 	"voltaico": {"drops": 6, "speed": 6.0, "spread": 0.6, "splash": 1.0, "stains": 1.6, "size": 0.8, "through": 0.5, "volt": 1.8},
 	"misiles": {"drops": 16, "speed": 9.0, "spread": 1.2, "splash": 2.4, "stains": 4.5, "size": 1.7, "through": 0.4, "fire": 6},
 	"matadora": {"drops": 3, "speed": 7.0, "spread": 0.6, "splash": 1.2, "stains": 0.9, "size": 1.0, "through": 0.45},

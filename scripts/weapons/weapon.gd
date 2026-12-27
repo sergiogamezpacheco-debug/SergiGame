@@ -32,6 +32,15 @@ var sound := "shot_light"
 var kick := 0.05              # sacudida visual de cámara por disparo (no mueve la mira)
 ## Se sujeta con las dos manos (la mano izquierda va al cañón en primera persona).
 var two_handed := false
+## La mano izquierda va sujeta al modelo (fusiles): left_grip es su sitio, en coordenadas del modelo, y
+## el arma puede moverlo para recargar. grip_shift y grip_turn mueven la mano derecha con el arma.
+var holds_left := false
+var left_grip := Transform3D()
+var grip_shift := Vector3.ZERO
+var grip_turn := Vector3.ZERO
+## Tamaño y centro del modelo en el expositor del menú (los fusiles son más largos).
+var show_scale := 1.0
+var show_offset := Vector3.ZERO
 ## Un arma en cada brazo (Hojas gemelas): la mano izquierda sube igual que la derecha.
 var dual := false
 
@@ -287,6 +296,11 @@ func special_label() -> String:
 
 func special_ready() -> bool:
 	return true
+
+
+## Tipo de disparo que enseña el HUD junto al nombre.
+func mode_text() -> String:
+	return "cuerpo a cuerpo" if is_melee() else ("auto" if automatic else "semi")
 
 
 ## Al guardar el arma (cambio de arma): apaga motores, sueltas el gatillo, etc.

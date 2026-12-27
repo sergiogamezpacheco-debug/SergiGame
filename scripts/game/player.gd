@@ -171,6 +171,13 @@ func add_look(d_yaw: float, d_pitch: float) -> void:
 	_apply_rotation()
 
 
+## Retroceso de un arma: mueve la mira (radianes; positivo = derecha y arriba). No cuenta como giro del jugador.
+func add_recoil(d_yaw: float, d_pitch: float) -> void:
+	yaw = wrapf(yaw - d_yaw, -PI, PI)
+	pitch = clampf(pitch + d_pitch, -PITCH_LIMIT, PITCH_LIMIT)
+	_apply_rotation()
+
+
 func _apply_rotation() -> void:
 	rotation.y = yaw
 	if camera:

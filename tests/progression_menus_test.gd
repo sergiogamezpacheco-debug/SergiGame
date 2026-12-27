@@ -255,7 +255,7 @@ func test_weapons() -> void:
 	check("ASPECTO" in text and "al llegar al nivel" in text, "Armamento: enseña los aspectos y cuándo llegan")
 	# Los niveles anunciados, contra el sistema real.
 	var bad := []
-	for w: String in WeaponRegistry.ids():
+	for w: String in WeaponUpgradeConfig.UPGRADES:
 		Progression.new_game()
 		Progression.add_mana(1000000)
 		var stage := 0
@@ -272,7 +272,7 @@ func test_weapons() -> void:
 						var at := maxi(1 + ceili(WeaponUpgradeConfig.LOOK_STAGES[now - 1] * most - 0.0001), 2)
 						if Progression.weapon_level(w) != at:
 							bad.append("%s aspecto %d: nivel %d, anunciado %d" % [w, now, Progression.weapon_level(w), at])
-	check(bad.is_empty(), "Armamento: el aspecto llega en el nivel que se anuncia, en las %d armas" % WeaponRegistry.ids().size(), str(bad))
+	check(bad.is_empty(), "Armamento: el aspecto llega en el nivel que se anuncia, en las %d armas" % WeaponUpgradeConfig.UPGRADES.size(), str(bad))
 	# Compra cara de arma: confirmación.
 	Progression.new_game()
 	for boss: String in RewardConfig.bosses:   # algunas mejoras especiales piden un jefe
@@ -327,7 +327,7 @@ func test_collection() -> void:
 	s.show_tab("collectibles")
 	await _frames()
 	var text := _texts(s)
-	check(RewardConfig.COLLECTIBLES.values().all(func(n: String) -> bool: return n in text) and not "Desconocido" in text and "Coleccionables 9/9" in text and "Secretos 18/18" in text and "Jefes 4/4" in text and "Armas 9/9" in text,
+	check(RewardConfig.COLLECTIBLES.values().all(func(n: String) -> bool: return n in text) and not "Desconocido" in text and "Coleccionables 9/9" in text and "Secretos 18/18" in text and "Jefes 4/4" in text and "Armas 11/11" in text,
 		"Colección: al conseguirlo todo, todo aparece con su nombre", s._total.text)
 	s.show_tab("bosses")
 	await _frames()
