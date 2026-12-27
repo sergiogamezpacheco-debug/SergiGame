@@ -15,8 +15,9 @@ const H_B := 22.0
 
 ## Donde el Grandullón tiene los pies cuando está sentado (mira a la entrada, a -X), y los
 ## metros que se aparta al levantarse.
-const THRONE := Vector3(171.2, 0, 20)
-const THRONE_OUT := Vector3(-2.8, 0, 0)
+const THRONE := Vector3(169.5, 0, 20)
+const THRONE_OUT := Vector3(-3.8, 0, 0)
+const THRONE_SCALE := 1.366      # el trono se hizo para su tamaño anterior (2,05 → 2,8)
 
 ## Solo la nave de montaje, como zona de pruebas del jefe Grandullón.
 var arena_only := false
@@ -72,7 +73,7 @@ func _bake_navigation() -> void:
 	super()
 	# El jefe es grande y tiene su propio mapa: rodea la cuna, las coberturas y la escalera de la
 	# pasarela (que no sube).
-	GuardianSerpentino.bake_nav(self, aabb(111, 175, -1, 7, -39, 39), [], [aabb(120, 124, -0.5, 8, -21, -8), aabb(139, 161, -0.5, 8, -31, -17), aabb(172, 176, -0.5, 8, 16.5, 23.5)])
+	GuardianSerpentino.bake_nav(self, aabb(111, 175, -1, 7, -39, 39), [], [aabb(120, 124, -0.5, 8, -21, -8), aabb(139, 161, -0.5, 8, -31, -17), aabb(170, 176, -0.5, 8, 15.4, 24.6)], 2.0, 6.0)
 
 
 func _exit_tree() -> void:
@@ -117,9 +118,9 @@ func _put_sleeper() -> void:
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var b := BoxShape3D.new()
-	b.size = Vector3(2.2, 4.0, 1.5)
+	b.size = Vector3(3.0, 5.4, 2.0)
 	cs.shape = b
-	cs.position = Vector3(0, 2.0, 0.0 if seen else 1.0)
+	cs.position = Vector3(0, 2.7, 0.0 if seen else 1.4)
 	body.add_child(cs)
 	_sleeper.add_child(body)
 	_stage["sleeper"] = _sleeper
@@ -130,7 +131,10 @@ func _put_sleeper() -> void:
 ## Coordenadas: x = su izquierda, z = hacia delante, con el origen entre sus pies.
 func _throne(p: Vector3) -> void:
 	var xf := Transform3D(Basis(Vector3.UP, -PI / 2.0), p)
+	var k := THRONE_SCALE
 	var put := func(size: Vector3, at: Vector3, mat: Material, bevel := 0.08, solid := false) -> void:
+		size *= k
+		at *= k
 		add(Kit.bbox(size, bevel), xf * Transform3D(Basis(), at), mat, 0)
 		if solid:
 			col_box(xf * at, Vector3(size.z, size.y, size.x))
@@ -142,15 +146,15 @@ func _throne(p: Vector3) -> void:
 		put.call(Vector3(0.7, 7.6, 1.0), Vector3(sx * 2.5, 3.8, -3.3), M["steel"], 0.15, true)
 		put.call(Vector3(0.8, 0.25, 1.1), Vector3(sx * 2.5, 5.6, -3.3), M["hazard"], 0.0)
 		put.call(Vector3(0.12, 5.0, 0.06), Vector3(sx * 1.95, 3.6, -2.97), Art.glow(Color(0.8, 0.12, 0.03), 1.4), 0.0)
-		pipe([xf * Vector3(sx * 2.5, 7.4, -3.4), xf * Vector3(sx * 3.4, 9.0, -3.7), xf * Vector3(sx * 3.4, 0.4, -3.7)], 0.16, "steel", 1)
+		pipe([xf * (Vector3(sx * 2.5, 7.4, -3.4) * k), xf * (Vector3(sx * 3.4, 9.0, -3.7) * k), xf * (Vector3(sx * 3.4, 0.4, -3.7) * k)], 0.2, "steel", 1)
 	put.call(Vector3(0.9, 0.9, 2.3), Vector3(1.95, 0.45, -1.7), M["steel"], 0.08, true)        # reposabrazos
 	put.call(Vector3(1.2, 0.4, 1.5), Vector3(-2.0, 0.2, -1.9), M["steel"], 0.08, true)         # apoyo de la minigun
 	# foco sobre él: su blindaje es oscuro y sin luz no se le vería sentado
 	var fl := OmniLight3D.new()
 	fl.light_color = Color(1.0, 0.72, 0.5)
 	fl.light_energy = 6.0
-	fl.omni_range = 20.0
-	fl.position = xf * Vector3(1.5, 8.5, 6.5)
+	fl.omni_range = 24.0
+	fl.position = xf * Vector3(2.0, 11.0, 8.5)
 	add_child(fl)
 
 

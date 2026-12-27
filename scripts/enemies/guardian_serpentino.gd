@@ -1054,13 +1054,13 @@ func _circle(delta: float, dir: Vector3, dist: float, k: float) -> void:
 ## Calcula su mapa de caminos con las colisiones del nivel.
 ## "blocks" = [centro, radio] de lo que tiene que rodear aunque tenga escalones (altares).
 ## "shut" = zonas donde no entra (techo demasiado bajo para él).
-static func bake_nav(level: Node, area: AABB, blocks: Array = [], shut: Array[AABB] = []) -> void:
+static func bake_nav(level: Node, area: AABB, blocks: Array = [], shut: Array[AABB] = [], width := NAV_RADIUS, tall := NAV_HEIGHT) -> void:
 	free_nav()
 	var nm := NavigationMesh.new()
 	nm.cell_size = 0.4
 	nm.cell_height = 0.2
-	nm.agent_radius = NAV_RADIUS
-	nm.agent_height = NAV_HEIGHT
+	nm.agent_radius = width
+	nm.agent_height = tall
 	nm.agent_max_climb = 0.4
 	nm.agent_max_slope = 42.0
 	nm.region_min_size = 4.0

@@ -1,7 +1,7 @@
 extends "res://tests/beasts_test.gd"
 ## Pruebas del jefe Grandullón.
 ## Ejecutar:  godot --headless --fixed-fps 60 --path . res://tests/grandullon_test.tscn
-## Variable ONLY=modelo,ataques,nuevos,esquiva,escudo,fases,ia,muerte,trono,campana,arena para probar solo algunas partes.
+## Variable ONLY=modelo,ataques,nuevos,doce,esquiva,escudo,fases,impulsos,ia,muerte,trono,campana,arena para probar solo algunas partes.
 
 const S := Grandullon.State
 const L := "Grandullón"
@@ -28,12 +28,16 @@ func _run() -> void:
 		await test_attacks()
 	if only == "" or "nuevos" in only:
 		await test_new_attacks()
+	if only == "" or "doce" in only:
+		await test_moves()
 	if only == "" or "esquiva" in only:
 		await test_dodging()
 	if only == "" or "escudo" in only:
 		await test_shield()
 	if only == "" or "fases" in only:
 		await test_phases()
+	if only == "" or "impulsos" in only:
+		await test_thrust()
 	if only == "" or "ia" in only:
 		await test_ai()
 	if only == "" or "muerte" in only:
@@ -73,7 +77,7 @@ func test_model() -> void:
 	for n in e.visual.find_children("*", "MeshInstance3D", true, false):
 		parts += 1
 		tris += ((n as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
-	check(parts <= 45 and tris <= 14000 and e.is_on_floor(), "%s: modelo optimizado (%d mallas, %d triángulos) sobre el suelo" % [L, parts, tris])
+	check(parts <= 56 and tris <= 14000 and e.is_on_floor(), "%s: modelo optimizado (%d mallas, %d triángulos) sobre el suelo" % [L, parts, tris])
 	check(e.state == S.INTRO and e.apply_damage(50.0, e.global_position + Vector3(0, 1.5, 0), 0).get("blocked", false), "%s: presentación sin recibir daño" % L)
 	check(Grandullon.current == e, "%s: aparece su barra de vida" % L)
 	await _sec(e.intro_time + 0.3)
@@ -282,6 +286,8 @@ func _dodge(e: Grandullon) -> void:
 	var dist := flat.length()
 	var go := Vector3.ZERO
 	var right := Vector3(-flat.z, 0, flat.x).normalized()
+	_dodge_moves(e, flat, dist, right)
+	go += _bot_go
 	# círculos de los misiles
 	for m: Dictionary in e._missiles:
 		if not m["on"]:
@@ -325,9 +331,9 @@ func _dodge(e: Grandullon) -> void:
 				player.request_jump()
 	if e.state != S.BARRIDO and player.is_sliding:
 		player.stop_slide()
-	if e._wave_r > 0.0 and dist - e._wave_r < e.desc_speed * 0.2 and dist > e._wave_r and player.is_on_floor():
+	if e._wave_r > 0.0 and dist - e._wave_r < (e._wave_speed + 6.0) * 0.17 and dist > e._wave_r and player.is_on_floor():
 		player.request_jump()
-	if go == Vector3.ZERO and dist < 9.0 and e.state != S.BARRIDO:
+	if go == Vector3.ZERO and dist < 9.0 and e.state not in [S.BARRIDO, S.VENT]:
 		go = flat.normalized()
 	go = go.limit_length(1.0)
 	# hacia el centro de la sala si se sale
@@ -337,6 +343,49 @@ func _dodge(e: Grandullon) -> void:
 	player.move_input = Vector2(go.x, -go.z)
 
 
+var _bot_go := Vector3.ZERO
+var _bot_lock := 0.0
+
+
+## Los ataques de GrandullonMoves: solo mira lo que se ve (franja, círculo, láser) y tarda en reaccionar.
+func _dodge_moves(e: Grandullon, flat: Vector3, dist: float, right: Vector3) -> void:
+	_bot_go = Vector3.ZERO
+	if e.state != S.MOVE:
+		_bot_lock = 0.0
+		return
+	var m := e.moves
+	var p := player.global_position
+	if e._strip.visible:
+		var d := -e._strip.global_basis.z.normalized()
+		var rel := p - e._strip.global_position
+		rel.y = 0.0
+		var off := rel - d * rel.dot(d)
+		var wide := e._strip.global_basis.x.length() * 0.5 + (2.2 if m.kind in ["plomo", "cruzado"] else 1.4)
+		if off.length() < wide:
+			_bot_go += (off.normalized() if off.length() > 0.15 else d.cross(Vector3.UP) * _bot_side)
+	if m.disc.visible and m.step != "baja":
+		var c := p - m.disc.global_position
+		c.y = 0.0
+		if c.length() < m.disc.global_basis.x.length() + 1.2:
+			_bot_go += c.normalized() if c.length() > 0.3 else right * _bot_side
+	if m.laser.visible:
+		# corre de lado y, cuando el láser se queda fijo, cambia de sentido
+		_bot_lock = _bot_lock + 1.0 / 60.0 if m._locked else 0.0
+		if _bot_lock > 0.1 and _bot_lock < 0.118:
+			_bot_side = -_bot_side
+		if m.kind in ["precision", "bombardeo"]:
+			_bot_go += right * _bot_side
+		elif m._locked and _bot_lock > 0.1:
+			# por el lado que deja libre la minigun
+			var line := m._spot - p
+			line.y = 0.0
+			_bot_go = -line.normalized()
+	elif m.kind == "retro" and dist > 6.0:
+		_bot_go += right * (1.0 if int(m.t * 3.0) % 2 == 0 else -1.0)
+
+
+## Fotogramas de retraso con que se mueve el jugador automático (LAG=15: un cuarto de segundo).
+var LAG := int(OS.get_environment("LAG"))
 var _bot_tanda := 0
 var _bot_side := 1.0
 
@@ -355,13 +404,17 @@ func _try(kind: String, ph: int, dist: float, dodging: bool) -> Dictionary:
 	var passes := 0
 	var high := 0
 	var was := false
-	for i in 900:
+	var seen := {"cue": false, "air": 0.0}
+	for i in 1500:
 		await get_tree().physics_frame
 		lost += player.health_max - player.health
 		player.health = player.health_max
 		if e.attacks_started > 0:
 			e.force_attack = "ninguno"
-		wind += float(e.state in [S.BAR_WIND, S.MIS_WIND, S.CORT_WIND, S.EMP_WIND, S.DESC_WIND]) / 60.0
+		wind += float(e.state in [S.BAR_WIND, S.MIS_WIND, S.CORT_WIND, S.EMP_WIND, S.DESC_WIND] \
+			or e.state == S.MOVE and e.moves.step in ["aviso", "apunta", "arranque", "marca", "busca", "fija"]) / 60.0
+		seen["cue"] = seen["cue"] or e.state == S.MOVE and (e._strip.visible or e.moves.disc.visible or e.moves.laser.visible or e._wave.visible or e.missiles_flying() > 0)
+		seen["air"] = maxf(seen["air"], e.global_position.y)
 		var on := e.state == S.BARRIDO and e.timer <= float(e._ph(e.bar_time))
 		if on and not was:
 			passes += 1
@@ -369,13 +422,15 @@ func _try(kind: String, ph: int, dist: float, dodging: bool) -> Dictionary:
 		was = on
 		if dodging:
 			_dodge(e)
-		if e.attacks_started > 0 and e.state in [S.STALK, S.OVERHEAT] and e.missiles_flying() == 0 and e._wave_r < 0.0:
+		if e.attacks_started > 0 and e.state in [S.STALK, S.OVERHEAT, S.VENT] and e.missiles_flying() == 0 and e._wave_r < 0.0:
 			break
 	player.move_input = Vector2.ZERO
 	player.stop_slide()
 	player.invulnerable = true
+	var hits := e.hits_by.duplicate()
+	var end := e.state
 	await _free(e)
-	return {"lost": lost, "wind": wind, "passes": passes, "high": high}
+	return {"lost": lost, "wind": wind, "passes": passes, "high": high, "cue": seen["cue"], "air": seen["air"], "hits": hits, "end": end}
 
 
 func test_new_attacks() -> void:
@@ -414,17 +469,39 @@ func test_new_attacks() -> void:
 	await _free(e)
 
 
-## Un minuto de combate por fase: quien lee los avisos aguanta; quien corre siempre igual, no.
+## Los doce de GrandullonMoves: avisan, alcanzan a quien se queda quieto y se esquivan.
+func test_moves() -> void:
+	# [ataque, fase, distancia, quieto te quita al menos, avisa al menos]
+	for t: Array in [["plomo", 1, 13.0, 15.0, 0.95], ["salva", 1, 15.0, 12.0, 0.9], ["sismico", 1, 11.0, 15.0, 1.0], ["blindada", 1, 15.0, 20.0, 1.0],
+			["precision", 2, 18.0, 45.0, 2.0], ["retro", 2, 5.0, 12.0, 0.5], ["carga", 2, 17.0, 20.0, 0.85], ["cruzado", 2, 15.0, 20.0, 0.9],
+			["bombardeo", 3, 15.0, 10.0, 0.55], ["lluvia", 3, 13.0, 20.0, 1.3], ["descenso", 3, 15.0, 25.0, 1.4], ["caza", 3, 15.0, 30.0, 1.4]]:
+		var still := await _try(t[0], t[1], t[2], false)
+		var sum := 0.0
+		var top := 0.0
+		for n in 4:
+			var d: float = (await _try(t[0], t[1], t[2], true))["lost"]
+			sum += d
+			top = maxf(top, d)
+		var tag := "%s · %s (fase %d)" % [L, t[0], t[1]]
+		check(still["lost"] >= t[3] and still["wind"] >= t[4] and still["cue"], "%s: avisa %.1f s y quieto pierdes %.0f" % [tag, still["wind"], still["lost"]], str(still))
+		check(sum / 4.0 <= 6.0, "%s: leyendo el aviso se esquiva (%.0f de media)" % [tag, sum / 4.0], "máximo %.0f" % top)
+		check(still["lost"] <= 80.0, "%s: no te mata de una vez" % tag, str(still["lost"]))
+		if t[0] in GrandullonMoves.AIR:
+			check(still["air"] > 5.0 and still["end"] == S.VENT, "%s: vuela a %.0f m, aterriza y queda expuesto" % [tag, still["air"]], str(still))
+
+
+## Dos minutos de combate por fase: quien lee los avisos aguanta; quien corre siempre igual, no.
 func test_dodging() -> void:
-	for ph: int in [1, 2, 3]:
+	for ph: int in ([1, 2, 3] if OS.get_environment("PHASE") == "" else [int(OS.get_environment("PHASE"))]):
 		var got := []
-		for how: String in ["esquivando", "corriendo"]:
+		for how: String in ["esquivando", "corriendo", "esquivando", "corriendo"]:
 			await _place_player(Vector3(0, 0.1, 12), true)
 			var e := _boss(Vector3(0, 0.1, -2), "")
 			e.phase = ph
 			player.invulnerable = false
 			var lost := 0.0
 			var by := {}
+			var late: Array[Vector2] = []
 			for i in 60 * 60:
 				await get_tree().physics_frame
 				if player.health < player.health_max:
@@ -433,6 +510,9 @@ func test_dodging() -> void:
 				player.health = player.health_max
 				if how == "esquivando":
 					_dodge(e)
+					if LAG > 0:
+						late.append(player.move_input)
+						player.move_input = late.pop_front() if late.size() > LAG else Vector2.ZERO
 				else:
 					# vueltas a la sala sin parar ni leer nada
 					player.move_input = _circle()
@@ -442,6 +522,8 @@ func test_dodging() -> void:
 			player.stop_slide()
 			player.invulnerable = true
 			await _free(e)
+		# dos minutos de cada: uno solo depende demasiado de qué ataques le toquen
+		got = [(got[0] + got[2]) * 0.5, (got[1] + got[3]) * 0.5]
 		check(got[0] < got[1] * 0.75, "%s · fase %d: esquivando pierdes %.0f de vida por minuto; corriendo sin mirar, %.0f" % [L, ph, got[0], got[1]])
 
 
@@ -482,11 +564,20 @@ func test_phases() -> void:
 	await _place_player(Vector3(0, 0.1, 14), true)
 	var e := _boss(Vector3(0, 0.1, 0))
 	await _frames(5)
+	var gear := e.model.gear
+	check(gear.deploy == 0.0 and not gear.mast.visible and gear.flames.all(func(n: Node3D) -> bool: return not n.visible), "%s · Contención: francotirador plegado y oculto, propulsores apagados" % L)
 	e.apply_area_damage(5000.0, e.global_position)
 	check(e.phase == 2 and absf(e.health - e.max_health * 0.65) < 0.5 and e.state == S.PHASE, "%s: al 65 %% empieza Asedio (un golpe enorme no se la salta)" % L)
 	check(e.model.cables[2].visible and not e.model.cables[0].visible, "%s · Asedio: pierde la hombrera y asoman los cables" % L)
 	check((e.apply_area_damage(50.0, e.global_position) as Dictionary).is_empty(), "%s: no recibe daño en el cambio de fase" % L)
-	await _sec(e.phase_time[0] + 0.2)
+	var steps := 0
+	var was := 0.0
+	while e.state == S.PHASE:
+		await get_tree().physics_frame
+		steps += int(gear.deploy > was)
+		was = gear.deploy
+	check(steps > 60 and gear.ready_to_fire() and gear.mast.visible and gear.tip.global_position.y > 5.0, "%s · Asedio: el francotirador se despliega poco a poco (%.1f s) y queda listo" % [L, steps / 60.0])
+	await _frames(12)
 	e.force_attack = "ninguno"
 	e._start_guard()
 	var left := e.model.missiles_left
@@ -495,7 +586,9 @@ func test_phases() -> void:
 	await _sec(1.0)
 	e.apply_area_damage(9000.0, e.global_position)
 	check(e.phase == 3 and e.alive and absf(e.health - e.max_health * 0.3) < 0.5, "%s: al 30 %% entra en Sobrecarga" % L)
-	await _sec(e.phase_time[1] + 0.2)
+	await _sec(e.phase_time[1] - 0.2)
+	check(gear.flames.all(func(n: Node3D) -> bool: return n.visible) and gear.thrust > 0.9, "%s · Sobrecarga: se encienden los propulsores de la espalda y las piernas" % L)
+	await _sec(0.4)
 	e.force_attack = "barrido"
 	e.cooldown = 0.0
 	check(await _wait_state(e, S.BARRIDO, 300), "%s · Sobrecarga: barrido" % L)
@@ -503,6 +596,70 @@ func test_phases() -> void:
 	check(e._passes.size() == 2, "%s · Sobrecarga: el barrido son tres pasadas" % L)
 	check(await _wait_state(e, S.OVERHEAT, 500) and e.timer > 2.8 and e.vulnerable_multiplier() > 1.0, "%s · Sobrecarga: la minigun se recalienta y queda %.0f s expuesto" % [L, e.overheat_time])
 	await _free(e)
+
+
+# ------------------------------------------------------------------ propulsores, choques y rendimiento
+
+func test_thrust() -> void:
+	# Impulsos: hacia atrás y hacia delante.
+	for t: Array in [["retro", 6.0, -8.0], ["carga", 22.0, 10.0]]:
+		await _place_player(Vector3(0, 0.1, 14), true)
+		var e := _boss(Vector3(0, 0.1, 14 - t[1]))
+		await _frames(3)
+		e.phase = 2
+		e.model.gear.deploy = 1.0
+		var z := e.global_position.z
+		e.force_attack = t[0]
+		e.cooldown = 0.0
+		var top := 0.0
+		var lit := false
+		for i in 200:
+			await get_tree().physics_frame
+			if e.attacks_started > 0:
+				e.force_attack = "ninguno"
+			top = maxf(top, Vector2(e.velocity.x, e.velocity.z).length())
+			lit = lit or e.model.gear.thrust > 0.8
+		var moved := e.global_position.z - z
+		check(moved * signf(t[2]) >= absf(t[2]) and top > 20.0 and lit, "%s · %s: impulso de %.0f m a %.0f m/s con los propulsores encendidos" % [L, t[0], moved, top])
+		await _free(e)
+	# Cargar contra una pared lo deja aturdido.
+	await _place_player(Vector3(0, 0.1, 12), true)
+	var e := _boss(Vector3(0, 0.1, -4))
+	await _frames(3)
+	e.force_attack = "blindada"
+	e.cooldown = 0.0
+	await _wait_state(e, S.MOVE, 200)
+	e.force_attack = "ninguno"
+	await _sec(e.moves.bli_wind - 0.2)
+	_wall_between(player.global_position, e.global_position)
+	check(await _wait_state(e, S.VENT, 200) and e.moves.crashes == 1 and e.vulnerable_multiplier() > 1.0 and not e.shield_up(), "%s · blindada: si choca contra una cobertura queda expuesto" % L)
+	_remove_wall()
+	await _free(e)
+	# En el aire no se queda: despega, ataca, aterriza y no puede volver a volar enseguida.
+	await _place_player(Vector3(0, 0.1, 12), true)
+	e = _boss(Vector3(0, 0.1, -4))
+	await _frames(3)
+	e.phase = 3
+	e._queue.assign(["descenso"])
+	e._begin("bombardeo")
+	e.force_attack = "ninguno"
+	var air := 0.0
+	for i in 60 * 25:
+		await get_tree().physics_frame
+		air += float(e.moves.flying) / 60.0
+		if e.state == S.STALK:
+			break
+	check(e.moves.flights == 1 and e.moves.landings == 1 and e.used.get("descenso", 0) == 1 and air < e.moves.fly_max + 3.0 and e.is_on_floor(), "%s · vuelo: bombardeo y descenso seguidos, %.1f s en el aire, y aterriza" % [L, air])
+	check(not e.moves.can_fly() and e.moves.fly_ready > 2.0 and e.uses_gravity, "%s · vuelo: necesita descansar antes de otro" % L)
+	# Muere volando: cae y no deja nada encendido.
+	e.moves.fly_ready = 0.0
+	e._begin("lluvia")
+	while not e.moves.flying or e.moves.step != "fuego":
+		await get_tree().physics_frame
+	e.apply_area_damage(99999.0, e.global_position)
+	await _sec(2.0)
+	check(not e.alive and e.is_on_floor() and not e.moves.disc.visible and not e.moves.laser.visible and e.model.gear.thrust == 0.0, "%s · vuelo: si muere en el aire, cae y se apaga todo" % L)
+	await _sec(e.death_time)
 
 
 # ------------------------------------------------------------------ IA
@@ -515,6 +672,7 @@ func test_ai() -> void:
 		var seq: Array[String] = []
 		var n := 0
 		var busy := 0
+		var open := 0
 		var turn := 0.0
 		var yaw := e.rotation.y
 		var both := false
@@ -528,7 +686,8 @@ func test_ai() -> void:
 			if e.attacks_started > n:
 				n = e.attacks_started
 				seq.append(e.last_attack)
-			busy += int(e.state not in [S.STALK, S.RECOVER, S.GUARD, S.OVERHEAT])
+			busy += int(e.state not in [S.STALK, S.RECOVER, S.GUARD, S.OVERHEAT, S.VENT])
+			open += int(e.exposed())
 			both = both or e.shield_up() and e.state in [S.RAF_WIND, S.RAFAGA, S.BAR_WIND, S.BARRIDO, S.CORT_WIND, S.CORTINA]
 			turn = maxf(turn, absf(angle_difference(yaw, e.rotation.y)) * 60.0)
 			yaw = e.rotation.y
@@ -537,11 +696,17 @@ func test_ai() -> void:
 			rep += int(seq[i] == seq[i - 1])
 		check(seq.size() >= 12 and rep <= 2 and e.used.size() >= 3, "%s · fase %d: %d ataques en 90 s, variados (%s)" % [L, ph, seq.size(), str(e.used)], "repetidos %d" % rep)
 		check(not both and turn < 3.5, "%s · fase %d: gira sin brusquedad y nunca dispara con el escudo" % [L, ph], "%.1f rad/s" % turn)
-		check(busy < 60 * 90 * 0.72, "%s · fase %d: deja respirar (%d %% del tiempo atacando)" % [L, ph, busy * 100 / 5400])
-		var only: Array = {1: ["rafaga", "barrido", "misiles", "pisoton"], 2: ["cortina"], 3: ["cerco", "descarga"]}[ph]
-		check(only.any(func(k: String) -> bool: return e.used.has(k)) and (ph > 1 or e.used.keys().all(func(k: String) -> bool: return k in only)) \
-			and (ph == 3 or not e.used.has("cerco") and not e.used.has("descarga")), "%s · fase %d: tiene sus propios ataques" % [L, ph], str(e.used))
-		check((e.combos == 0) == (ph == 1) and (e.overheats > 0) == (ph == 3), "%s · fase %d: combinaciones %d, recalentones %d" % [L, ph, e.combos, e.overheats])
+		check(busy < 60 * 90 * (0.78 if ph < 3 else 0.85) and (ph < 3 or open > 60 * 6), "%s · fase %d: deja respirar (%d %% del tiempo atacando y %.0f s expuesto)" % [L, ph, busy * 100 / 5400, open / 60.0])
+		# cada fase conserva lo anterior y estrena lo suyo
+		var own: Dictionary = {1: ["rafaga", "barrido", "misiles", "pisoton", "plomo", "salva", "sismico", "blindada"],
+			2: ["precision", "retro", "carga", "cruzado", "cortina", "empujon"], 3: ["cerco", "descarga", "bombardeo", "lluvia", "descenso", "caza"]}
+		var early := []
+		for k: String in e.used:
+			for p: int in own:
+				if p > ph and k in own[p]:
+					early.append(k)
+		check(own[ph].any(func(k: String) -> bool: return e.used.has(k)) and early.is_empty(), "%s · fase %d: estrena sus ataques y ninguno sale antes de tiempo" % [L, ph], str(e.used))
+		check((e.combos == 0) == (ph == 1) and (ph == 3 or e.overheats == 0) and (e.moves.flights > 0) == (ph == 3), "%s · fase %d: combinaciones %d, recalentones %d, vuelos %d" % [L, ph, e.combos, e.overheats, e.moves.flights])
 		await _free(e)
 
 
@@ -658,7 +823,7 @@ func test_intro() -> void:
 	check(not early and started[0] == 1 and e.state == S.STALK and not e.presenting(), "Presentación: no ataca hasta acabar el rugido y entonces empieza el combate")
 	var body := PhysicsShapeQueryParameters3D.new()
 	body.shape = (e.shape_owner_get_owner(e.shape_find_owner(0)) as CollisionShape3D).shape
-	body.transform = e.global_transform * Transform3D(Basis(), Vector3(0, 2.1, 0))
+	body.transform = e.global_transform * Transform3D(Basis(), Vector3(0, e.body_size.y * 0.5 + 0.1, 0))
 	body.collision_mask = 1
 	check(e.get_world_3d().direct_space_state.intersect_shape(body).is_empty(), "Presentación: al empezar está fuera del trono")
 	var wait := 0.0
@@ -800,6 +965,18 @@ func test_arena() -> void:
 		if boss.state != S.INTRO:
 			break
 		await get_tree().physics_frame
+	# Subido a la pasarela, baja volando por su cuenta.
+	while boss.state != S.STALK:
+		await get_tree().physics_frame
+	boss.force_attack = "ninguno"
+	boss.global_position = Vector3(145, 8.1, -8)
+	var low := 99.0
+	for i in 60 * 10:
+		await get_tree().physics_frame
+		if boss.is_on_floor():
+			low = minf(low, boss.global_position.y)
+	check(low < 0.5 and boss.global_position.y < 1.0 and not boss.moves.flying, "Combate: si acaba subido a la pasarela, baja solo", "%s mínimo %.2f volando %s %s/%s estado %d" % [boss.global_position, low, boss.moves.flying, boss.moves.kind, boss.moves.step, boss.state])
+	boss.force_attack = ""
 	var pts := [Vector3(118, 0, 20), Vector3(136, 0, 34), Vector3(166, 0, 32), Vector3(168, 0, 8), Vector3(150, 0, -6), Vector3(166, 0, -30), Vector3(132, 0, -30), Vector3(116, 0, -30), Vector3(118, 0, 0)]
 	var pi := 0
 	var spent := 0
@@ -808,8 +985,12 @@ func test_arena() -> void:
 	var worst_at := Vector3.ZERO
 	var last := boss.global_position
 	var out := false
+	var nodes := boss.find_children("*", "", true, false).size()
+	var cost: Array[float] = []
 	for i in 60 * 100:
+		var clock := Time.get_ticks_usec()
 		await get_tree().physics_frame
+		cost.append((Time.get_ticks_usec() - clock) / 1000.0)
 		if i == 60 * 35 or i == 60 * 65:
 			while boss.invulnerable() or boss.shield_up():
 				await get_tree().physics_frame
@@ -832,8 +1013,15 @@ func test_arena() -> void:
 		else:
 			held = 0.0
 		last = boss.global_position
-		out = out or absf(last.y) > 1.6 or last.x < 109.0 or last.x > 177.0
+		if absf(last.y) > 1.6 and boss.is_on_floor() and not boss.moves.flying or last.x < 109.0 or last.x > 177.0:
+			if not out:
+				print("  fuera: ", last, " ", boss.moves.kind, "/", boss.moves.step, " ", boss.last_attack, " en el suelo ", boss.is_on_floor())
+			out = true
 	player.move_input = Vector2.ZERO
+	cost.sort()
+	print("  tiempo por paso con la pelea en marcha: mediana %.2f ms, peor 1 %% %.2f ms" % [cost[cost.size() / 2], cost[int(cost.size() * 0.99)]])
+	check(cost[cost.size() / 2] < 16.0, "Rendimiento: la pelea cabe de sobra en un paso (%.1f ms de mediana)" % cost[cost.size() / 2])
+	check(boss.find_children("*", "", true, false).size() <= nodes, "Rendimiento: no crea nodos mientras lucha (%d)" % nodes)
 	# (el repertorio de cada fase lo comprueba test_ai, con más tiempo)
 	check(boss.used.size() >= 5 and boss.phase == 3, "Combate: usa sus ataques en las 3 fases (%s)" % str(boss.used), "fase %d" % boss.phase)
 	check(worst < 1.5 and boss.relocations == 0, "Combate: no se queda bloqueado (máximo %.1f s)" % worst, "en %s, recolocado %d" % [worst_at, boss.relocations])

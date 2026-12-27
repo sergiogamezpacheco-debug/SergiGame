@@ -1,10 +1,12 @@
 class_name Grandullon
 extends Enemy
 ## JEFE: el Grandullón, robot pesado con una minigun en la mano derecha, un lanzamisiles de
-## cinco misiles en la parte izquierda de la espalda y un escudo holográfico en la mano izquierda.
-## El modelo y sus poses están en grandullon_model.gd; aquí, la IA, los ataques y las fases.
+## cinco misiles en la parte izquierda de la espalda, un escudo holográfico en la mano izquierda,
+## un francotirador plegado en la derecha de la espalda y propulsores en espalda y piernas.
+## El modelo y sus poses están en grandullon_model.gd y grandullon_gear.gd; aquí, la IA, los
+## primeros ataques y las fases. Los otros doce ataques y el vuelo, en grandullon_moves.gd.
 ##
-## Ataques (todos avisan antes y se pueden esquivar):
+## Ataques de este archivo (todos avisan antes y se pueden esquivar):
 ##   rafaga   los cañones arrancan y un láser marca adónde apunta. Tres tandas cortas; cada una
 ##            apunta a donde estarás si sigues igual, así que se esquiva cambiando de rumbo.
 ##   barrido  abanico en el suelo; barre de lado a lado. Rojo y pegado al suelo = pasada baja, se
@@ -23,15 +25,17 @@ extends Enemy
 ## Escudo: bloquea lo que impacta contra él y aguanta un daño; si se rompe, el jefe queda
 ## aturdido. Nunca dispara la minigun con el escudo encendido.
 ## Los misiles se reponen solos, uno a uno, mientras sigue peleando.
-## Fases: 1 Contención (un arma cada vez), 2 Asedio (combina dos armas y avanza con el escudo),
-## 3 Sobrecarga (cerco, barrido triple y descarga; la minigun se recalienta y queda vendido).
+## Fases: 1 Contención (un arma cada vez), 2 Asedio (despliega el francotirador, combina dos armas
+## y cambia de distancia con los propulsores), 3 Sobrecarga (vuela, cerco, barrido triple y
+## descarga; la minigun se recalienta y queda vendido, igual que al aterrizar).
 
 ## Empieza el combate de verdad (acabada la presentación, si la hay).
 signal fight_started
 
 enum State { INTRO, STALK, GUARD, RAF_WIND, RAFAGA, BAR_WIND, BARRIDO, MIS_WIND, MISILES, PIS_WIND, PISOTON,
 	CORT_WIND, CORTINA, EMP_WIND, EMPUJON, DESC_WIND,
-	OVERHEAT, STUNNED, RECOVER, PHASE }
+	OVERHEAT, STUNNED, RECOVER, PHASE,
+	MOVE, VENT }      # un ataque de GrandullonMoves; expuesto tras fallar una carga o aterrizar
 
 ## El jefe que está en pie ahora (lo usa la barra de vida del HUD).
 static var current: Grandullon
@@ -46,12 +50,12 @@ static var intro_seen_here := false
 ## Donde hay tres valores son los de [fase 1, fase 2, fase 3].
 var health_value := 6500.0            # Guardián 5600
 var phase_at := [0.65, 0.3]           # vida a la que empiezan las fases 2 y 3
-var model_scale := 2.05               # unos 4,8 m de alto
+var model_scale := 2.8                # unos 6,6 m de alto (antes 2,05 y 4,8 m)
 var walk_speed := [3.4, 3.8, 4.2]
 var turn_rate := [1.7, 1.9, 2.1]      # radianes por segundo
-var rest := [[0.8, 1.2], [0.6, 0.95], [0.45, 0.75]]
+var rest := [[0.6, 0.95], [0.4, 0.7], [0.25, 0.5]]
 var intro_time := 3.0
-var phase_time := [1.8, 2.4]
+var phase_time := [2.8, 2.6]           # al entrar en la 2 despliega el francotirador
 var crit_mult := 1.6                  # la calavera es su punto débil
 var immobilize_factor := 0.3
 # Minigun
@@ -90,6 +94,8 @@ var mis_damage := 22.0
 var mis_spread := 5.6                 # separación entre círculos: siempre hay sitio entre ellos
 var mis_reload := [3.2, 2.6, 2.0]      # segundos en reponer cada misil, sin dejar de pelear
 var mis_least := [1, 2, 3]            # con menos no empieza el ataque: usa otra arma
+var press_every := [0.0, 1.2, 1.0]    # con la minigun disparando, un misil cada tanto (0 = no)
+var press_keep := 2                   # sin gastar los últimos
 var mis_lead := 1.0                  # cuánto se adelanta el misil a tu carrera (1 = del todo)
 # Cortina
 var cort_wind := 1.0
@@ -103,10 +109,10 @@ var cort_length := 26.0
 var cort_missiles := 3
 # Empujón de escudo
 var emp_wind := 0.65
-var emp_range := 6.0                  # a esta distancia deja de avanzar y embiste
+var emp_range := 7.0                  # a esta distancia deja de avanzar y embiste
 var emp_speed := 15.0
 var emp_time := 0.45
-var emp_width := 3.0
+var emp_width := 4.0
 var emp_damage := 20.0
 # Cerco
 var cerco_radius := 5.2
@@ -119,7 +125,7 @@ var desc_height := 0.6                # con los pies por encima, la onda no te t
 var desc_damage := 20.0
 # Pisotón
 var pis_wind := 0.85
-var pis_range := 6.5
+var pis_range := 7.4
 var pis_damage := 22.0
 # Escudo
 var shield_max := [520.0, 520.0, 300.0]
@@ -150,6 +156,17 @@ var hits_by := {}
 var bullets := 0
 
 var model: GrandullonModel
+var moves: GrandullonMoves
+var body_size := Vector3.ZERO
+var recent: Array[String] = []        # los últimos ataques, del más reciente al más antiguo
+var _press_t := 0.0
+var pressed := 0                      # misiles lanzados mientras dispara la minigun
+var _far_time := 0.0                  # segundos seguidos manteniéndote lejos
+var _wave_kind := ""
+var _wave_speed := 0.0
+var _wave_range := 0.0
+var _wave_damage := 0.0
+var _wave_mats: Array[StandardMaterial3D] = []
 var _queue: Array[String] = []        # lo que falta de la combinación
 var _aim := Vector3.ZERO
 var _acc := 0.0
@@ -200,7 +217,7 @@ func _build() -> void:
 	enemy_name = "Grandullón"
 	max_health = health_value
 	color = Color(1, 0.5, 0.15)
-	radius = 1.4
+	radius = 0.68 * model_scale
 	crit_multiplier = crit_mult
 	heavy = true
 	accel = 18.0
@@ -208,14 +225,15 @@ func _build() -> void:
 	death_time = 4.0
 	skip_intro = default_skip_intro
 	var b := BoxShape3D.new()
-	b.size = Vector3(2.2, 3.7, 1.5)
-	add_shape(b, Vector3(0, 1.9, 0))
+	body_size = Vector3(1.07, 1.8, 0.73) * model_scale
+	b.size = body_size
+	add_shape(b, Vector3(0, body_size.y * 0.5 + 0.05, 0))
 	var hb := BoxShape3D.new()
-	hb.size = Vector3(0.75, 0.9, 0.85)
-	weak_shape = add_shape(hb, Vector3(0, 4.35, -0.5))
+	hb.size = Vector3(0.37, 0.44, 0.42) * model_scale
+	weak_shape = add_shape(hb, Vector3(0, 2.12, -0.24) * model_scale)
 	var sb := BoxShape3D.new()
 	sb.size = Vector3(1.15, 1.5, 0.12) * model_scale
-	shield_shape = add_shape(sb, Vector3(0, 2.4, -2.2))
+	shield_shape = add_shape(sb, Vector3(0, 1.17, -1.07) * model_scale)
 	shield_shape.disabled = true
 	visual.scale = Vector3.ONE * model_scale
 	model = GrandullonModel.new()
@@ -236,11 +254,13 @@ func _build() -> void:
 	cm.radial_segments = 40
 	cm.rings = 0
 	_wave = _flat(cm)
-	_wave.material_override = _tinted(Color(GrandullonModel.HOLO, 0.65))
+	_wave_mats = [_tinted(Color(GrandullonModel.HOLO, 0.65)), _tinted(Color(1.0, 0.45, 0.1, 0.65))]
+	_wave.material_override = _wave_mats[0]
 	_stomp_ring = make_ground_warning(pis_range)
 	_laser = make_laser(Color(1.0, 0.35, 0.05))
 	for i in 5:
 		_missiles.append(_make_missile())
+	moves = GrandullonMoves.new(self)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -311,7 +331,7 @@ func _exit_tree() -> void:
 
 
 func eye_position() -> Vector3:
-	return global_position + Vector3(0, 3.6, 0)
+	return global_position + Vector3(0, 1.75 * model_scale, 0)
 
 
 func _ph(arr: Array) -> Variant:
@@ -330,7 +350,7 @@ func invulnerable() -> bool:
 
 
 func exposed() -> bool:
-	return state in [State.STUNNED, State.OVERHEAT]
+	return state in [State.STUNNED, State.OVERHEAT, State.VENT]
 
 
 func vulnerable_multiplier() -> float:
@@ -370,7 +390,7 @@ func apply_area_damage(amount: float, point: Vector3) -> Dictionary:
 
 func _behind_shield(point: Vector3) -> bool:
 	var a := model.shield.to_local(point)
-	var b := model.shield.to_local(global_position + Vector3(0, 2.2, 0))
+	var b := model.shield.to_local(global_position + Vector3(0, 1.07 * model_scale, 0))
 	if a.z > 0.25 or b.z < 0.05:
 		return false          # viene de su lado del escudo
 	var p := a.lerp(b, clampf(inverse_lerp(a.z, b.z, 0.0), 0.0, 1.0))
@@ -398,6 +418,7 @@ func _break_shield() -> void:
 	_queue.clear()
 	_guard_missiles = 0
 	_cerco = false
+	moves.cancel()
 	state = State.STUNNED
 	timer = stun_time
 	Sfx.play("mana_break", 0.6, 3.0)
@@ -460,6 +481,7 @@ func _ai(delta: float) -> void:
 			intro = null
 			_start_fight()
 		return
+	moves.idle(delta)
 	var to_p := player.global_position - global_position
 	var dist := Vector2(to_p.x, to_p.z).length()
 	var dir := Vector3(to_p.x, 0, to_p.z).normalized() if dist > 0.05 else _fwd()
@@ -469,14 +491,19 @@ func _ai(delta: float) -> void:
 	model.spin = move_toward(model.spin, 0.0, delta * 3.0)
 	_watch(delta)
 	_auto_reload(delta)
-	accel = 120.0 if state == State.EMPUJON else 18.0
+	_far_time = _far_time + delta if dist > 16.0 else 0.0
+	accel = 120.0 if state == State.EMPUJON else 45.0 if moves.flying else 18.0
 	match state:
 		State.INTRO:
 			_intro(dir, tr)
 		State.STALK:
 			_walk(dir, dist, tr, delta, 1.0)
 			if cooldown <= 0.0:
-				_decide(dist, to_p.y, dir)
+				if moves.perched():
+					state = State.MOVE
+					moves.hop_down()
+				else:
+					_decide(dist, to_p.y, dir)
 		State.GUARD:
 			_guard(dir, dist, to_p.y, tr, delta)
 		State.RAF_WIND:
@@ -530,7 +557,7 @@ func _ai(delta: float) -> void:
 			if timer > 0.25:
 				face(dir, tr * 1.6)
 			model.shield_power = 1.0 + 0.8 * absf(sin(anim_time * 18.0))
-			_show_strip(_fwd(), emp_speed * emp_time + 3.3, emp_width)
+			_show_strip(_fwd(), emp_speed * emp_time + 4.4, emp_width)
 			if timer <= 0.0:
 				state = State.EMPUJON
 				timer = emp_time
@@ -543,9 +570,7 @@ func _ai(delta: float) -> void:
 			var c := 1.0 - timer / desc_wind
 			model.shield_power = 0.5 + 1.3 * c + 0.3 * sin(anim_time * (10.0 + 25.0 * c))
 			# La onda se va encogiendo alrededor de él hasta que sale disparada.
-			var w := lerpf(4.5, 1.5, c)
-			_wave.visible = true
-			_wave.global_transform = Transform3D(Basis.from_scale(Vector3(w, 0.4, w)), global_position + Vector3(0, desc_height * 0.2 + 0.05, 0))
+			show_wave_ring(lerpf(5.0, 2.0, c), false)
 			if timer <= 0.0:
 				_discharge()
 		State.MIS_WIND:
@@ -594,8 +619,16 @@ func _ai(delta: float) -> void:
 				_next()
 		State.PHASE:
 			_phase_step()
-	if state not in [State.RAF_WIND, State.RAFAGA, State.BAR_WIND, State.BARRIDO, State.CORT_WIND, State.CORTINA]:
+		State.MOVE:
+			moves.run(delta, dir, dist, tr)
+		State.VENT:
+			if randf() < delta * 16.0 and Fx.instance:
+				Fx.instance.burst(model.torso.to_global(Vector3(randf_range(-0.4, 0.4), 0.4, 0.5)), Color(0.75, 0.75, 0.78), 2, 3.0)
+			if timer <= 0.0:
+				_next()
+	if not (state == State.MOVE and moves.aiming) and state not in [State.RAF_WIND, State.RAFAGA, State.BAR_WIND, State.BARRIDO, State.CORT_WIND, State.CORTINA]:
 		model.aim = model.aim.lerp(Vector2.ZERO, minf(delta * 5.0, 1.0))
+	_press(delta)
 	if state != State.PIS_WIND:
 		model.stomp = move_toward(model.stomp, 0.0, delta * 8.0)
 	_damage_sparks(delta)
@@ -685,6 +718,15 @@ func _record_defeat() -> void:
 	Progression.defeat_boss("grandullon")
 
 
+## Expuesto tras fallar una carga o al aterrizar: no ataca y recibe más daño.
+func vent(time: float) -> void:
+	_clear_warnings()
+	_queue.clear()
+	state = State.VENT
+	timer = time
+	Sfx.play("overheat", 0.8, 0.0)
+
+
 func _to_stalk() -> void:
 	state = State.STALK
 	var r: Array = _ph(rest)
@@ -753,59 +795,142 @@ func _decide(dist: float, dy: float, dir: Vector3) -> void:
 			_begin("descarga")
 		if state != State.STALK:
 			return
-	var opts: Array[String] = []
-	if not _sees:
-		# Detrás de una cobertura: los misiles te hacen salir y la ráfaga te espera a la salida.
-		if time_since_seen > 0.8:
-			opts.append_array(["misiles", "rafaga"])
-	elif close:
-		opts.append_array(["pisoton", "pisoton", "barrido"])
-	elif dy > 2.5:
-		opts.append_array(["rafaga", "misiles"])          # en alto el barrido no te llega
-	elif dist < bar_reach - 3.0:
-		opts.append_array(["rafaga", "barrido", "misiles"])
-	elif dist < raf_range:
-		opts.append_array(["rafaga", "misiles"])
-	if _sees and not close and dy < 2.5 and dist < cort_length - 4.0:
-		if phase > 1 and model.missiles_left >= 2:
-			opts.append("cortina")
-		if phase == 3 and model.missiles_left == 5:
-			opts.append_array(["cerco", "cerco"])
-	# No repite el último ataque; el penúltimo, solo si no hay otra cosa.
-	if model.missiles_left < int(_ph(mis_least)):
-		opts = opts.filter(func(o: String) -> bool: return o != "misiles")
-	if opts.size() > 1:
-		opts = opts.filter(func(o: String) -> bool: return o != last_attack)
-	var fresh := opts.filter(func(o: String) -> bool: return o != prev_attack)
-	if not fresh.is_empty():
-		opts = fresh
-	if opts.is_empty():
+	var w := _weights(dist, dy, close)
+	if w.is_empty():
 		cooldown = 0.3
 		return
-	var pick := opts[randi() % opts.size()]
-	if phase == 2 and randf() < 0.45 and pick in ["misiles", "rafaga", "barrido"]:
-		# Combinaciones: los misiles te mueven y la minigun te corta la salida, o al revés.
-		combos += 1
-		_queue.assign({"misiles": ["barrido"] if dist < bar_reach - 3.0 and dy < 2.5 and last_attack != "barrido" else ["rafaga"],
-			"rafaga": ["misiles"], "barrido": ["misiles"]}[pick])
-	elif phase == 3 and randf() < 0.5 and pick in ["misiles", "pisoton"]:
-		combos += 1
-		_queue.assign(["rafaga"] if last_attack != "rafaga" else ["barrido"])
+	var pick := _choose(w)
+	_queue.assign(_chain(pick, dist, dy))
+	combos += int(not _queue.is_empty())
 	_begin(pick)
+
+
+## Lo que conviene cada ataque ahora mismo: distancia, altura, cobertura, cómo te mueves, misiles,
+## escudo, propulsores y fase. Los que ha usado hace poco pesan menos y el último, nada.
+func _weights(dist: float, dy: float, close: bool) -> Dictionary:
+	var w := {}
+	var m := model.missiles_left
+	var level := absf(dy) < 1.6
+	var running := _run.length() > 8.0
+	if not _sees:
+		# Detrás de una cobertura: los misiles te hacen salir y la minigun te espera a la salida.
+		if time_since_seen > 0.8:
+			w = {"rafaga": 0.8}
+			if m >= int(_ph(mis_least)):
+				w["misiles"] = 1.2
+			if m >= 4:
+				w["salva"] = 1.0
+			if phase == 3 and moves.can_fly():
+				w["bombardeo"] = 1.6
+				w["descenso"] = 0.9
+	else:
+		if dist < raf_range:
+			w["rafaga"] = 1.4 if dy > 2.5 else 0.6 if close else 1.0
+		if m >= int(_ph(mis_least)) and not close:
+			w["misiles"] = 0.9
+		if dist < bar_reach - 3.0 and dy < 2.5:
+			w["barrido"] = 1.0
+		if close:
+			w["pisoton"] = 2.0
+		elif dist < 28.0 and dy < 3.0:
+			w["plomo"] = 1.2 if running else 0.8
+		if m >= 4 and dist > 8.0:
+			w["salva"] = 1.0
+		if dist < 17.0 and level:
+			w["sismico"] = 1.2 if close else 0.9
+		if level and dist > 9.0 and dist < 26.0 and shield_ready < 4.0 and moves.clear_run(_fwd(), minf(dist, 12.0)):
+			w["blindada"] = 1.3 if _pressure > 80.0 else 0.9
+		if phase > 1:
+			if not close and dy < 2.5 and dist < cort_length - 4.0 and m >= 2:
+				w["cortina"] = 0.8
+			if model.gear.ready_to_fire() and dist > 9.0:
+				w["precision"] = 1.8 if dist > 20.0 or dy > 2.5 else 1.0
+				if dist < cort_length and dy < 2.5:
+					w["cruzado"] = 1.0
+			if dist < 10.0 and moves.clear_run(-_fwd(), 9.0):
+				w["retro"] = 2.0
+			if level and dist > 11.0 and dist < 32.0 and moves.clear_run(_fwd(), minf(dist, 14.0)):
+				w["carga"] = 2.0 if _far_time > 3.0 else 1.0
+		if phase == 3:
+			if m == 5 and not close and dy < 2.5 and dist < cort_length - 4.0:
+				w["cerco"] = 1.2
+			if moves.can_fly():
+				if m >= 3:
+					w["bombardeo"] = 1.6
+				w["lluvia"] = 2.6 if dy > 2.5 else 1.5
+				w["descenso"] = 1.4
+				if level and dist > 6.0:
+					w["caza"] = 1.5
+	const FRESH := [0.0, 0.15, 0.45, 0.7, 0.85]
+	for i in mini(recent.size(), FRESH.size()):
+		if w.has(recent[i]) and (i > 0 or w.size() > 1):
+			w[recent[i]] = float(w[recent[i]]) * float(FRESH[i])
+	return w
+
+
+func _choose(w: Dictionary) -> String:
+	var sum := 0.0
+	for k: String in w:
+		sum += w[k]
+	var at := randf() * sum
+	for k: String in w:
+		at -= w[k]
+		if at <= 0.0 and float(w[k]) > 0.0:
+			return k
+	return w.keys()[-1]
+
+
+## Combinaciones con sentido: lo primero te mueve o cambia la distancia y lo segundo lo aprovecha.
+## Entre uno y otro siempre queda el aviso entero del segundo.
+func _chain(pick: String, dist: float, dy: float) -> Array[String]:
+	var out: Array[String] = []
+	if phase == 1:
+		return out
+	var often := 0.5 if phase == 2 else 0.6
+	var gun := "barrido" if dist < bar_reach - 3.0 and dy < 2.5 and last_attack != "barrido" else "rafaga"
+	match pick:
+		"retro":
+			out.assign(["precision"])                      # se aparta para disparar de lejos
+			often = 0.85
+		"bombardeo":
+			out.assign(["descenso"])                       # te mueve con los misiles y cae
+			often = 0.75
+		"lluvia":
+			out.assign(["caza" if randf() < 0.5 else "descenso"])
+		"caza":
+			out.assign(["descenso"])
+		"misiles", "salva":
+			out.assign([gun])
+		"rafaga", "barrido", "plomo":
+			out.assign(["misiles"])
+		"precision":
+			out.assign(["carga" if dist > 11.0 and absf(dy) < 1.6 else "misiles"])
+		"sismico", "pisoton":
+			out.assign(["retro"] if moves.clear_run(-_fwd(), 9.0) else [gun])
+	if out.is_empty() or randf() > often:
+		out.clear()
+	return out
 
 
 ## El escudo es una defensa: lo pide el daño que recibe. Desde la fase 2 también lo usa para avanzar.
 func _wants_shield() -> bool:
-	return _pressure > 120.0 or phase > 1 and randf() < 0.3
+	return _pressure > 120.0 or phase > 1 and randf() < 0.15
 
 
 func _begin(kind: String) -> void:
 	prev_attack = last_attack
 	last_attack = kind
+	recent.push_front(kind)
+	if recent.size() > 5:
+		recent.pop_back()
 	attacks_started += 1
 	used[kind] = int(used.get(kind, 0)) + 1
 	if kind != "empujon":
 		_drop_shield()
+	if GrandullonMoves.MIN_PHASE.has(kind):
+		state = State.MOVE
+		moves.begin(kind)
+		return
 	match kind:
 		"rafaga":
 			state = State.RAF_WIND
@@ -867,7 +992,8 @@ func _start_guard() -> void:
 
 ## Repone los misiles uno a uno haga lo que haga, menos mientras los está lanzando.
 func _auto_reload(delta: float) -> void:
-	if model.missiles_left >= 5 or state in [State.INTRO, State.PHASE, State.MIS_WIND, State.MISILES, State.CORTINA]:
+	if model.missiles_left >= 5 or state in [State.INTRO, State.PHASE, State.MIS_WIND, State.MISILES, State.CORTINA] \
+			or state == State.MOVE and moves.kind in ["salva", "bombardeo"]:
 		_reload_t = 0.0 if model.missiles_left >= 5 else _reload_t
 		return
 	_reload_t += delta
@@ -896,6 +1022,11 @@ func _end_attack(t: float) -> void:
 func _next() -> void:
 	if not _queue.is_empty() and force_attack in ["", "ninguno"]:
 		var kind: String = _queue.pop_front()
+		var gap := player.global_position - global_position
+		if kind == "carga" and (absf(gap.y) > 1.6 or not moves.clear_run(_fwd(), clampf(Vector2(gap.x, gap.z).length() - 3.0, 3.0, 14.0))) \
+				or kind == "retro" and not moves.clear_run(-_fwd(), 9.0) or kind in GrandullonMoves.AIR and not moves.can_fly():
+			_to_stalk()
+			return
 		if kind == "misiles" and model.missiles_left < int(_ph(mis_least)):
 			kind = "rafaga" if last_attack != "rafaga" else "barrido"
 		_begin(kind)
@@ -910,6 +1041,8 @@ func _clear_warnings() -> void:
 	_wave.visible = _wave_r >= 0.0
 	_stomp_ring.visible = false
 	_laser.visible = false
+	moves.disc.visible = false
+	moves.laser.visible = false
 
 
 # ------------------------------------------------------------------ minigun
@@ -923,7 +1056,7 @@ func _spin_up(k: float) -> void:
 func _point_gun(at: Vector3, delta: float) -> void:
 	var d := global_basis.inverse() * (at - model.gun.global_position)
 	var lim := deg_to_rad(bar_arc * 0.5 + 5.0)
-	var goal := Vector2(clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.6, 0.7), clampf(atan2(-d.x, -d.z), -lim, lim))
+	var goal := Vector2(clampf(atan2(d.y, Vector2(d.x, d.z).length()), -1.25 if moves.flying else -0.6, 0.7), clampf(atan2(-d.x, -d.z), -lim, lim))
 	model.aim = model.aim.lerp(goal, minf(delta * 14.0, 1.0))
 
 
@@ -993,6 +1126,20 @@ func _burst(delta: float) -> void:
 		if _tanda <= 0:
 			heat += heat_raf
 			_end_attack(0.5)
+
+
+## Desde la fase 2, mientras te presiona con la minigun suelta misiles sueltos adonde corres. Cada uno
+## marca su círculo el mismo tiempo que siempre.
+func _press(delta: float) -> void:
+	var every: float = _ph(press_every)
+	if every <= 0.0 or not _sees or not (state in [State.RAFAGA, State.BARRIDO] or state == State.MOVE and moves.kind == "plomo" and moves.step == "fuego"):
+		_press_t = every * 0.4
+		return
+	_press_t -= delta
+	if _press_t <= 0.0 and model.missiles_left > press_keep:
+		_press_t = every
+		pressed += 1
+		_launch(_lead_spot(mis_lead))
 
 
 ## Bala hacia `at`. Sale por donde mira el cañón: fuera de su alcance de giro no puede darte.
@@ -1108,7 +1255,7 @@ func _bash() -> void:
 	velocity.x = _fwd().x * emp_speed
 	velocity.z = _fwd().z * emp_speed
 	var p := to_local(player.global_position)
-	if not _emp_hit and absf(p.x) < emp_width * 0.5 and p.z < 0.5 and p.z > -3.3 and absf(p.y) < 2.2:
+	if not _emp_hit and absf(p.x) < emp_width * 0.5 and p.z < 0.5 and p.z > -4.4 and absf(p.y) < 2.2:
 		_emp_hit = true
 		_hit_player("empujon", emp_damage, global_position)
 	if timer <= 0.0:
@@ -1118,14 +1265,30 @@ func _bash() -> void:
 
 func _discharge() -> void:
 	_drop_shield()
-	_wave_at = global_position + Vector3(0, 0.05, 0)
+	start_wave("descarga", global_position, desc_speed, desc_range, desc_damage)
+	_end_attack(1.0)
+
+
+## La onda antes de salir, alrededor de él. Naranja: golpe contra el suelo; azul: la del escudo.
+func show_wave_ring(r: float, orange: bool) -> void:
+	_wave.visible = true
+	_wave.material_override = _wave_mats[int(orange)]
+	_wave.global_transform = Transform3D(Basis.from_scale(Vector3(r, 0.4, r)), global_position + Vector3(0, desc_height * 0.2 + 0.05, 0))
+
+
+func start_wave(kind: String, at: Vector3, speed: float, reach: float, dmg: float) -> void:
+	_wave_kind = kind
+	_wave_speed = speed
+	_wave_range = reach
+	_wave_damage = dmg
+	_wave_at = at + Vector3(0, 0.05, 0)
 	_wave_r = 1.5
 	_wave_hit = false
+	_wave.material_override = _wave_mats[int(kind != "descarga")]
 	Sfx.play("big_boom", 0.7, 0.0)
 	player.add_shake(0.25)
 	if Fx.instance:
-		Fx.instance.burst(_wave_at + Vector3(0, 0.6, 0), GrandullonModel.HOLO, 16, 10.0)
-	_end_attack(1.0)
+		Fx.instance.burst(_wave_at + Vector3(0, 0.6, 0), GrandullonModel.HOLO if kind == "descarga" else Color(1.0, 0.55, 0.2), 16, 10.0)
 
 
 ## La onda avanza por el suelo: te da si pasa por donde estás y tienes los pies en ella.
@@ -1133,8 +1296,8 @@ func _move_wave(delta: float) -> void:
 	if _wave_r < 0.0:
 		return
 	var before := _wave_r
-	_wave_r += desc_speed * delta
-	if _wave_r > desc_range or not alive:
+	_wave_r += _wave_speed * delta
+	if _wave_r > _wave_range or not alive:
 		_wave_r = -1.0
 		_wave.visible = false
 		return
@@ -1148,7 +1311,7 @@ func _move_wave(delta: float) -> void:
 	var q := PhysicsRayQueryParameters3D.create(_wave_at + Vector3(0, 0.4, 0), player.global_position + Vector3(0, 0.4, 0), WeaponController.LAYER_WORLD)
 	if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 		_wave_hit = true
-		_hit_player("descarga", desc_damage, _wave_at)
+		_hit_player(_wave_kind, _wave_damage, _wave_at)
 
 
 # ------------------------------------------------------------------ misiles
@@ -1311,6 +1474,7 @@ func _stomp(dist: float, dy: float) -> void:
 
 func _start_phase() -> void:
 	phase += 1
+	moves.cancel()
 	_clear_warnings()
 	_drop_shield()
 	_queue.clear()
@@ -1339,10 +1503,28 @@ func _start_phase() -> void:
 func _phase_step() -> void:
 	var k := clampf(1.0 - timer / float(phase_time[phase - 2]), 0.0, 1.0)
 	model.spin = 3.0 * k
+	if phase == 2:
+		# el francotirador sale de su funda, sube, gira y alarga el cañón
+		var before := model.gear.deploy
+		model.gear.deploy = clampf((k - 0.15) / 0.75, before, 1.0)
+		for cue: float in [0.05, 0.5, 0.8]:
+			if before < cue and model.gear.deploy >= cue:
+				Sfx.play("grand_servo" if cue < 0.8 else "reload", 1.0 + cue * 0.4, 2.0)
+	else:
+		model.gear.thrust = maxf(model.gear.thrust, smoothstep(0.35, 0.8, k))
+		if k > 0.35 and randf() < get_physics_process_delta_time() * 24.0 and Fx.instance:
+			Fx.instance.burst(global_position + Vector3(randf_range(-2.0, 2.0), 0.2, randf_range(-2.0, 2.0)), GrandullonGear.FLAME, 2, 6.0)
 	set_glow(model.eyes, GrandullonModel.EYE_GLOW * lerpf(1.3, [1.3, 2.0, 3.2][phase - 1], k))
 	if timer <= 0.0:
 		_to_stalk()
 		cooldown = 0.6
+		if force_attack == "":
+			# estrena lo nuevo de la fase
+			if phase == 2 and _sees:
+				_begin("precision")
+			elif phase == 3 and moves.can_fly():
+				_queue.assign(["descenso"])
+				_begin("bombardeo" if model.missiles_left >= 3 else "lluvia")
 
 
 ## Chispas eléctricas en los cables que han quedado al aire.
@@ -1375,6 +1557,8 @@ func _animate(delta: float) -> void:
 	if k > 0.5 and floorf(before / PI) != floorf(model.stride / PI):
 		Sfx.play("stomp", 1.5, -13.0)
 	model.pose = _pose_name()
+	if moves.flying:
+		model.walk = 0.0
 	if model.look != Vector2.ZERO or model.twist != 0.0:
 		model.look = model.look.move_toward(Vector2.ZERO, delta * 2.0)
 		model.twist = move_toward(model.twist, 0.0, delta)
@@ -1407,11 +1591,16 @@ func _pose_name() -> String:
 			return "aturdido"
 		State.PHASE:
 			return "rugido"
+		State.MOVE:
+			return moves.pose
+		State.VENT:
+			return "golpe_bajo" if timer > 0.9 and moves.pose == "golpe_bajo" else "recalentada"
 	return "calma"
 
 
 func _on_death() -> void:
 	_record_defeat()
+	moves.cancel()
 	_clear_warnings()
 	model.set_shield(false)
 	shield_shape.disabled = true
@@ -1428,6 +1617,7 @@ func _on_death() -> void:
 ## Cae de rodillas entre descargas, se le apagan las luces y se desploma hacia delante.
 func _death_anim(k: float) -> void:
 	var delta := get_physics_process_delta_time()
+	moves.idle(delta)
 	model.spin = 4.0 * maxf(1.0 - k * 2.0, 0.0)
 	model.jerk = maxf(model.jerk, 0.6 * absf(sin(k * 40.0)) * (1.0 - k))
 	model.update(delta * 0.5)
@@ -1437,7 +1627,7 @@ func _death_anim(k: float) -> void:
 	for m: StandardMaterial3D in _mats:
 		m.emission = (_glow[m] as Color) * (flick if m != model._body else 1.0)
 	if randf() < delta * 14.0 * (1.0 - k * 0.6):
-		var at := global_position + Vector3(randf_range(-1.2, 1.2), randf_range(0.6, 4.0) * (1.0 - k * 0.6), randf_range(-1.0, 1.0))
+		var at := global_position + Vector3(randf_range(-1.6, 1.6), randf_range(0.8, 5.4) * (1.0 - k * 0.6), randf_range(-1.3, 1.3))
 		_zap(at)
 		if randf() < 0.25:
 			Sfx.play("explosion", 1.5, -8.0)

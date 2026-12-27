@@ -202,7 +202,7 @@ func _look_at_player(delta: float, speed: float) -> void:
 	var k := 1.0 - exp(-delta * speed)
 	_m.twist = lerpf(_m.twist, clampf(yaw * 0.25, -TWIST, TWIST), k)
 	_m.look.y = lerpf(_m.look.y, clampf(yaw - _m.twist, -1.1, 1.1), k)
-	var up := atan2(to.y - 4.4, Vector2(to.x, to.z).length())
+	var up := atan2(to.y - 6.0, Vector2(to.x, to.z).length())
 	_m.look.x = lerpf(_m.look.x, clampf(up, -0.5, 0.4), k)
 	var dir := _e.player.global_position - _e.global_position
 	_e.face(Vector3(dir.x, 0, dir.z).normalized(), delta * 0.9)
