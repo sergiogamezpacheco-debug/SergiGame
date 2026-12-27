@@ -9,6 +9,7 @@ extends Node3D
 ##   - Lanzamisiles: `rack`, en la parte izquierda (-X) de la espalda. Cinco misiles como el 5
 ##     de un dado, uno a uno (launch / reload).
 ##   - Escudo: `shield`, proyectado desde `hand_l` (set_shield / shield_hit).
+##   - Francotirador plegable y propulsores: `gear` (grandullon_gear.gd).
 
 const NAVY := Color(0.17, 0.235, 0.29)
 const NAVY_D := Color(0.105, 0.145, 0.185)
@@ -48,6 +49,17 @@ const POSES := {
 	"recalentada": {"hr": Vector3(0.82, -0.04, -0.32), "hl": Vector3(-0.72, 0.0, -0.42), "gun": Vector2(-0.6, 0.0), "lean": 0.42, "sink": 0.24, "rack": 0.0},
 	"aturdido": {"hr": Vector3(0.9, -0.04, -0.15), "hl": Vector3(-0.98, 0.3, 0.12), "gun": Vector2(-0.5, -0.25), "lean": -0.16, "sink": 0.16, "rack": 0.0},
 	"rugido": {"hr": Vector3(1.0, 0.22, -0.18), "hl": Vector3(-1.05, 0.3, -0.18), "gun": Vector2(0.25, -0.35), "lean": -0.14, "sink": 0.1, "rack": 0.5},
+	"plomo": {"hr": Vector3(0.72, 0.1, -0.54), "hl": Vector3(-0.96, 0.1, -0.1), "gun": Vector2(0.0, 0.0), "lean": 0.2, "sink": 0.24, "rack": 0.0},
+	"golpe_alto": {"hr": Vector3(0.92, 0.1, -0.1), "hl": Vector3(-0.72, 1.42, -0.42), "gun": Vector2(-0.2, -0.25), "lean": -0.18, "sink": 0.04, "rack": 0.0},
+	"golpe_bajo": {"hr": Vector3(0.9, 0.16, -0.1), "hl": Vector3(-0.5, -0.02, -0.55), "gun": Vector2(-0.05, -0.25), "lean": 0.72, "sink": 0.44, "rack": 0.0},
+	"carga": {"hr": Vector3(0.88, 0.12, -0.05), "hl": Vector3(-0.3, 0.42, -0.74), "gun": Vector2(-0.1, -0.1), "lean": 0.42, "sink": 0.2, "rack": 0.0},
+	"precision": {"hr": Vector3(0.86, 0.02, -0.3), "hl": Vector3(-0.86, 0.02, -0.4), "gun": Vector2(-0.3, 0.0), "lean": 0.14, "sink": 0.24, "rack": 0.0},
+	"cruzado": {"hr": Vector3(0.74, 0.1, -0.5), "hl": Vector3(-0.92, 0.1, -0.2), "gun": Vector2(0.0, 0.0), "lean": 0.14, "sink": 0.2, "rack": 0.0},
+	"retro": {"hr": Vector3(0.74, 0.18, -0.52), "hl": Vector3(-0.98, 0.25, -0.1), "gun": Vector2(0.0, 0.0), "lean": -0.12, "sink": 0.16, "rack": 0.0},
+	"impulso": {"hr": Vector3(0.94, 0.16, 0.1), "hl": Vector3(-0.96, 0.42, 0.3), "gun": Vector2(-0.1, -0.15), "lean": 0.5, "sink": 0.14, "rack": 0.0},
+	"volar": {"hr": Vector3(0.76, 0.12, -0.5), "hl": Vector3(-0.98, 0.16, -0.05), "gun": Vector2(0.0, 0.0), "lean": 0.16, "sink": 0.0, "rack": 0.0},
+	"bombardeo": {"hr": Vector3(0.9, 0.06, -0.15), "hl": Vector3(-0.98, 0.18, -0.05), "gun": Vector2(-0.25, 0.0), "lean": 0.26, "sink": 0.0, "rack": 1.0},
+	"picado": {"hr": Vector3(0.96, 0.3, 0.1), "hl": Vector3(-0.6, 0.12, -0.62), "gun": Vector2(0.0, -0.15), "lean": 0.3, "sink": 0.0, "rack": 0.0},
 	"rodillas": {"hr": Vector3(0.86, -0.02, -0.3), "hl": Vector3(-0.8, -0.05, -0.35), "gun": Vector2(-0.5, 0.0), "lean": 0.5, "sink": 0.46, "rack": 0.0},
 }
 
@@ -65,6 +77,8 @@ var seat_back := 0.0                # ...y cuánto queda por detrás de los pies
 var tilt := 0.0                     # inclinación de más hacia delante
 var look := Vector2.ZERO            # giro de la cabeza [arriba, izquierda], en radianes
 var twist := 0.0                    # giro del torso
+var fly := 0.0                      # 1 = en el aire: las piernas cuelgan
+var pitch := 0.0                    # inclinación de todo el cuerpo en vuelo (+ = hacia delante)
 var power := 1.0                    # 0 = apagado: luces del cuerpo
 var ease_rate := 9.0                # lo deprisa que cambia de pose
 var shield_on := false
@@ -86,6 +100,8 @@ var plates: Array[Node3D] = []       # [pecho, antebrazo derecho, hombrera izqui
 var eyes: StandardMaterial3D
 var hot: StandardMaterial3D
 var emitter: StandardMaterial3D
+
+var gear: GrandullonGear
 
 var _enemy: Enemy
 var _body: StandardMaterial3D
@@ -121,6 +137,7 @@ func setup(enemy: Enemy) -> void:
 	_build_arms()
 	_build_gun()
 	_build_rack()
+	gear = GrandullonGear.new(self, enemy)
 	_commit()
 	_build_belt()
 	_build_shield()
@@ -549,10 +566,19 @@ func update(delta: float, snap := false) -> void:
 		_shins[i].rotation.x = -bend * 2.0 - maxf(-s, 0.0) * 0.5 - up * 1.0
 		_feet[i].rotation.x = bend - s * 0.42 + maxf(-s, 0.0) * 0.5 - up * 0.1
 		_feet[i].rotation.z = -_legs[i].rotation.z
+		if fly > 0.0:
+			# Colgando: una pierna algo adelantada, las rodillas dobladas y la punta del pie hacia abajo.
+			_legs[i].rotation.x = lerpf(_legs[i].rotation.x, 0.4 if i == 0 else 0.08, fly)
+			_shins[i].rotation.x = lerpf(_shins[i].rotation.x, -0.75 if i == 0 else -0.55, fly)
+			_feet[i].rotation.x = lerpf(_feet[i].rotation.x, -0.3, fly)
+	rotation.x = -pitch
 	if seat_down > 0.0 or seat_back > 0.0:
 		_sit(sink)
 	else:
 		position.z = 0.0
+		if pitch != 0.0:
+			# gira alrededor de la cadera, no de los pies
+			position += Vector3(0, HIP, 0) - Vector3(0, HIP, 0).rotated(Vector3.RIGHT, -pitch)
 	jerk = move_toward(jerk, 0.0, delta * 4.0)
 	var level: float = _cur["lean"] + tilt - jerk * 0.16
 	torso.rotation = Vector3(-level, sw * 0.07 + twist, sw * 0.035)
@@ -577,6 +603,7 @@ func update(delta: float, snap := false) -> void:
 	rack.rotation.x = level * 0.6 + 0.35 * r - 0.1 * bump
 	_lid.rotation.x = maxf(1.9 * r, 0.9 * bump)
 	_update_belt()
+	gear.update(delta)
 	if not _loose.is_empty():
 		_update_loose(delta)
 	# Escudo: se despliega desde el centro.
