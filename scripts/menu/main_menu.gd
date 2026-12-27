@@ -61,6 +61,7 @@ var settings_screen: SettingsScreen
 var upgrades_screen: UpgradesScreen
 var abilities_screen: AbilitiesScreen
 var collection_screen: CollectionScreen
+var customize_screen: CustomizeScreen
 var mana_counter: ManaCounter
 var _busy := false
 var _next_label: Label
@@ -106,6 +107,7 @@ func _ready() -> void:
 	_build_levels()
 	_build_character()
 	_build_arsenal()
+	_build_customize()
 	_build_upgrades()
 	_build_abilities()
 	_build_collection()
@@ -135,11 +137,14 @@ func _ready() -> void:
 # ------------------------------------------------------------------ navegación
 
 func show_screen(name: String) -> void:
+	if current == "customize":
+		customize_screen.close()
+		_selected = _weapons.find(customize_screen.rifle)
 	for k in screens:
 		(screens[k] as Control).visible = false
 	current = name
 	ConfirmDialog.close_in(ui)
-	mana_counter.visible = not name in ["settings", "quit", "report"]
+	mana_counter.visible = not name in ["settings", "quit", "report", "customize"]
 	mana_counter.offset_top = u * (0.02 if name == "home" else 0.095)   # en la portada, por encima del título
 	print("[menu] pantalla: ", name)
 	var s: Control = screens[name]
@@ -151,6 +156,9 @@ func show_screen(name: String) -> void:
 		"arsenal":
 			bg.set_mode("arsenal")
 			_refresh_arsenal()
+		"customize":
+			bg.set_mode("customize")
+			customize_screen.open(_weapons[_selected] as Rifle)
 		"upgrades":
 			bg.set_mode("character")
 			upgrades_screen.refresh()
@@ -178,6 +186,8 @@ func go_back() -> void:
 	match current:
 		"home":
 			show_screen("quit")
+		"customize":
+			show_screen("arsenal")
 		"character", "arsenal", "upgrades", "abilities", "collection", "levels", "settings", "quit", "report":
 			show_screen("home")
 
@@ -774,6 +784,8 @@ func _refresh_arsenal() -> void:
 		lk.name = "locked_note"
 		lk.modulate = Color(1, 0.4, 0.3)
 		_detail.add_child(lk)
+	if w is Rifle:
+		_add_customize(w)
 	for st in w.stats():
 		var row := VBoxContainer.new()
 		row.add_theme_constant_override("separation", 0)
@@ -810,6 +822,24 @@ func _refresh_arsenal() -> void:
 	elif eb.disabled:
 		_detail.add_child(_dim("Necesitas llevar al menos un arma.", 0.028))
 	_detail.add_child(_dim("Equipadas: %d de %d (de fuego o cuerpo a cuerpo). En partida la rueda muestra solo las equipadas; las favoritas van primero y la primera es la que llevas al empezar." % [eq.size(), WeaponRegistry.MAX_EQUIPPED], 0.028))
+
+
+## Accesorios que lleva el fusil y la entrada a su personalización.
+func _add_customize(w: Rifle) -> void:
+	var names := w.attachments.values().map(func(id: String) -> String: return AccessoryConfig.LIST[id]["name"])
+	var l := _dim("Accesorios: " + (", ".join(PackedStringArray(names)) if not names.is_empty() else "ninguno"), 0.03)
+	l.name = "accessories"
+	_detail.add_child(l)
+	var b := UiTheme.button("PERSONALIZAR", show_screen.bind("customize"), Vector2(0, u * 0.09))
+	b.name = "customize"
+	_detail.add_child(b)
+
+
+func _build_customize() -> void:
+	customize_screen = CustomizeScreen.new()
+	customize_screen.setup(u, bg, _weapons)
+	_screen("customize").add_child(customize_screen)
+	customize_screen.back_requested.connect(go_back)
 
 
 func toggle_equipped(id: String) -> void:

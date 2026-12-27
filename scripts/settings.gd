@@ -20,7 +20,7 @@ const PLAYER_PREFS := ["look_sensitivity", "invert_y", "look_mode", "floating_mo
 	"master_volume", "music_volume", "sfx_volume", "show_speed", "show_damage_dirs", "show_wave_info",
 	"vibration", "language", "equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test",
 	"best_wave_bestias", "last_level", "character_skin", "campaign_progress", "samurai_defeated", "guardian_defeated", "grandullon_defeated",
-	"ronin_defeated", "kept_weapons", "boss_fights", "progression"]
+	"ronin_defeated", "kept_weapons", "boss_fights", "progression", "rifle_loadouts"]
 
 ## Presets de calidad gráfica: Baja, Media, Alta.
 const QUALITY_PRESETS := [
@@ -101,6 +101,7 @@ const DEFAULTS := {
 	"language": "es",              # solo hay español por ahora
 	"equipped_weapons": ["matadora", "minigun", "katana", "voltaico"],
 	"favorite_weapons": [],
+	"rifle_loadouts": {},          # accesorios de cada fusil: {"ak47": {"mira": "punto_rojo"}, ...}
 	"best_wave_foundry": 0,        # progreso: mejor oleada alcanzada en cada nivel
 	"best_wave_test": 0,
 	"best_wave_bestias": 0,       # zona de pruebas de Loupoli, Depredador óseo y Juggernaut
@@ -242,7 +243,7 @@ func reset_all() -> void:
 ## Restablece solo la configuración: conserva equipamiento, progreso y tutorial.
 func reset_config() -> void:
 	var keep := {}
-	for k in ["equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test", "best_wave_bestias", "last_level", "tutorial_done", "character_skin", "campaign_progress", "samurai_defeated", "guardian_defeated", "grandullon_defeated", "ronin_defeated", "kept_weapons", "boss_fights", "progression"]:
+	for k in ["equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test", "best_wave_bestias", "last_level", "tutorial_done", "character_skin", "campaign_progress", "samurai_defeated", "guardian_defeated", "grandullon_defeated", "ronin_defeated", "kept_weapons", "boss_fights", "progression", "rifle_loadouts"]:
 		keep[k] = values.get(k)
 	reset_all()
 	for k in keep.keys():
@@ -262,6 +263,21 @@ func set_value(key: String, value) -> void:
 		if q >= 0 and QUALITY_PRESETS[q].get(key) != value:
 			values["quality"] = -1
 	changed.emit()
+
+
+## Accesorios guardados de un fusil: {hueco: accesorio}. Se guarda qué piezas lleva; sus efectos salen
+## siempre de AccessoryConfig, así que un ajuste de equilibrio llega también a lo ya guardado.
+func loadout(rifle: String) -> Dictionary:
+	return ((get_value("rifle_loadouts") as Dictionary).get(rifle, {}) as Dictionary).duplicate()
+
+
+func set_loadout(rifle: String, attached: Dictionary) -> void:
+	var all: Dictionary = (get_value("rifle_loadouts") as Dictionary).duplicate(true)
+	if attached.is_empty():
+		all.erase(rifle)
+	else:
+		all[rifle] = attached.duplicate()
+	set_value("rifle_loadouts", all)
 
 
 func control_cfg(id: String) -> Dictionary:
@@ -321,6 +337,14 @@ func load_settings() -> void:
 		if id in known and not id in fav:
 			fav.append(id)
 	values["favorite_weapons"] = fav
+	# Accesorios: fuera los que ya no existan o no le valgan a su arma.
+	var loadouts := {}
+	if values["rifle_loadouts"] is Dictionary:
+		for id: String in RifleConfig.RIFLES:
+			var kept := AccessoryConfig.clean(id, values["rifle_loadouts"].get(id))
+			if not kept.is_empty():
+				loadouts[id] = kept
+	values["rifle_loadouts"] = loadouts
 	for id in DEFAULT_LAYOUT.keys():
 		var c: Dictionary = DEFAULT_LAYOUT[id].duplicate(true)
 		for key in c.keys():

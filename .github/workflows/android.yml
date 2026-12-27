@@ -145,6 +145,12 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" accessories_out.txt; then echo "Hay errores de script"; exit 1; fi
 
+      - name: Pruebas del menú de personalización de los fusiles
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/customize_test.tscn 2>&1 | tee customize_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" customize_out.txt; then echo "Hay errores de script"; exit 1; fi
+
       - name: Pruebas de los niveles de campaña (recorridos, rutas, paredes, combates)
         run: |
           godot --headless --path . res://tests/levels_test.tscn 2>&1 | tee levels_out.txt

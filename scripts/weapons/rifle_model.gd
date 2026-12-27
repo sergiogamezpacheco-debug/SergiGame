@@ -150,6 +150,7 @@ func _attach_mesh(mesh: Mesh, mat: Material, parent: Node3D, at: Vector3) -> Mes
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position = at
+	mi.layers = (parts["cajon"] as MeshInstance3D).layers
 	parent.add_child(mi)
 	_added.append(mi)
 	return mi
