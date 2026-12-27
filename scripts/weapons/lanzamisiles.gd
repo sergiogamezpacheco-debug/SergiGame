@@ -75,7 +75,12 @@ func _setup_pool(ctrl: WeaponController) -> void:
 	_flash_light.light_energy = 0.0
 	_flash_light.shadow_enabled = false
 	_flash_light.top_level = true
+	_flash_light.visible = false
 	ctrl.add_child(_flash_light)
+
+
+func prepare(ctrl: WeaponController) -> void:
+	_setup_pool(ctrl)
 
 
 func fire(ctrl: WeaponController) -> void:

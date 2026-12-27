@@ -174,7 +174,8 @@ func add_look(d_yaw: float, d_pitch: float) -> void:
 func _apply_rotation() -> void:
 	rotation.y = yaw
 	if camera:
-		camera.rotation = Vector3(pitch, 0, _tilt)
+		var roll := dodge_lean * DODGE_TILT if bool(Settings.get_value("speed_effects")) else 0.0
+		camera.rotation = Vector3(pitch, 0, _tilt - roll)
 		# Sacudida solo visual: desplaza la cámara un poco, no cambia hacia dónde se apunta.
 		camera.h_offset = randf_range(-1, 1) * _shake * 0.15 if _shake > 0.0 else 0.0
 		camera.v_offset = randf_range(-1, 1) * _shake * 0.15 if _shake > 0.0 else 0.0
@@ -339,6 +340,10 @@ func _try_stand() -> void:
 
 const DODGE_COST := STAMINA_MAX * 0.25   # decidido por Sergio: cuatro esquivas con la barra llena
 var dodge_count := 0
+## Inclinación de la esquiva (-1 izquierda .. 1 derecha): entra de golpe y vuelve suave. Solo visual;
+## la usan la cámara, los brazos, las piernas y las líneas de velocidad.
+var dodge_lean := 0.0
+const DODGE_TILT := deg_to_rad(5.0)
 var _dodges: Array[Dictionary] = []      # esquivas en marcha: {"dir": Vector3, "t": segundos}
 
 
@@ -356,6 +361,7 @@ func dodge(side: int) -> bool:
 	stamina -= DODGE_COST
 	_dodges.append({"dir": Basis(Vector3.UP, yaw).x * signi(side), "t": 0.0})
 	dodge_count += 1
+	Sfx.play("dodge")
 	dodged.emit(signi(side))
 	return true
 
@@ -366,6 +372,15 @@ func is_dodging() -> bool:
 
 func cancel_dodge() -> void:
 	_dodges.clear()
+	dodge_lean = 0.0
+
+
+func _update_dodge_lean(delta: float) -> void:
+	var side := 0.0
+	for d in _dodges:
+		side += (d["dir"] as Vector3).dot(global_transform.basis.x)
+	side = clampf(side, -1.0, 1.0)
+	dodge_lean = move_toward(dodge_lean, side, delta * (14.0 if absf(side) > 0.1 else 5.0))
 
 
 ## Avanza las esquivas en marcha. Si se pulsan varias seguidas, sus recorridos se suman.
@@ -373,7 +388,7 @@ func _update_dodge(delta: float) -> void:
 	if _dodges.is_empty():
 		return
 	var length := _cost("dodge_distance")
-	var time := maxf(_cost("dodge_time"), 0.02)
+	var time := maxf(_cost("dodge_duration"), 0.02)
 	var motion := Vector3.ZERO
 	for d in _dodges:
 		# Salida rápida: la mayor parte del recorrido se hace al principio.
@@ -784,6 +799,7 @@ func _physics_process(delta: float) -> void:
 	_update_stamina(delta)
 	_update_health(delta)
 	_update_oil(delta)
+	_update_dodge_lean(delta)
 	_update_dodge(delta)
 
 	var before := global_position

@@ -25,7 +25,7 @@ func _run() -> void:
 	load("res://scripts/main.gd").level_kind = "test"
 	main = load("res://main.tscn").instantiate()
 	get_tree().root.add_child(main)
-	await _frames(10)
+	await _frames(14)
 	player = main.player
 	hud = main.hud
 	await test_ground()
@@ -44,6 +44,8 @@ func _run() -> void:
 	await test_step()
 	await test_damage()
 	await test_respawn_and_pause()
+	await test_animation()
+	await test_loading()
 	await test_layout()
 	print("\nPasadas: %d  Fallidas: %d" % [passed, failures])
 	settings.reset_all()
@@ -132,9 +134,9 @@ func test_ground() -> void:
 		await _reset()
 		var p := player.global_position
 		tap(side)
-		await _frames(9)   # 0,15 s
+		await _frames(14)
 		var d := player.global_position - p
-		check(absf(d.x - side * dist()) < 0.1 and absf(d.z) < 0.05 and player.is_on_floor(), "Suelo: esquiva %s de %.2f m en 0,15 s o menos" % ["izquierda" if side < 0 else "derecha", absf(d.x)], str(d))
+		check(absf(d.x - side * dist()) < 0.1 and absf(d.z) < 0.05 and player.is_on_floor(), "Suelo: esquiva %s de %.2f m en 0,2 s" % ["izquierda" if side < 0 else "derecha", absf(d.x)], str(d))
 		await _frames(20)
 		check(absf(player.global_position.x - p.x - d.x) < 0.02, "Suelo: al terminar no queda inercia")
 
@@ -148,7 +150,7 @@ func test_direction_and_camera() -> void:
 		var right := player.global_transform.basis.x
 		var p := player.global_position
 		tap(1)
-		await _frames(10)
+		await _frames(14)
 		var d := player.global_position - p
 		check(d.normalized().dot(right) > 0.999 and absf(d.length() - dist()) < 0.1, "Dirección: la derecha es la de la orientación actual (%d°)" % roundi(rad_to_deg(yaw)), str(d))
 		check(player.yaw == y and player.pitch == pi, "Cámara: la esquiva no cambia hacia dónde se mira")
@@ -173,14 +175,14 @@ func test_four_in_a_row() -> void:
 		tap(1 if i % 2 == 0 else -1)
 		left.append(player.stamina)
 	check(player.dodge_count == n + 4 and str(left) == "[75.0, 50.0, 25.0, 0.0, 0.0]", "Con la barra llena salen 4 esquivas seguidas y la quinta no", str(left))
-	await _frames(12)
+	await _frames(15)
 	check(player.global_position.distance_to(p) < 0.1, "Dos a cada lado: se vuelve al punto de partida")
 	await _reset(Vector3(-6, 0.05, 6))
 	p = player.global_position
 	tap(1)
 	await _frames(3)
 	tap(1)
-	await _frames(12)
+	await _frames(15)
 	check(absf(player.global_position.x - p.x - dist() * 2.0) < 0.15, "Sin reutilización: pulsar durante una esquiva suma otra entera", "%.2f" % (player.global_position.x - p.x))
 
 
@@ -226,7 +228,7 @@ func test_air() -> void:
 			var p := player.global_position
 			if with_dodge:
 				tap(side)
-			await _frames(9)
+			await _frames(14)
 			tracks.append([player.global_position - p, player.velocity])
 		var d: Vector3 = tracks[1][0] - tracks[0][0]
 		check(absf(d.x - side * dist()) < 0.05 and absf(d.y) < 0.01 and tracks[0][1].is_equal_approx(tracks[1][1]), "Aire: esquiva %s sin alterar la altura ni la velocidad del salto" % ("izquierda" if side < 0 else "derecha"), str(tracks))
@@ -237,7 +239,7 @@ func test_jump_and_double_jump() -> void:
 	tap(1)
 	await _frames(2)
 	check(player.request_jump() and player.velocity.y > 9.0, "Salto en mitad de una esquiva")
-	await _frames(12)
+	await _frames(15)
 	tap(-1)
 	await _frames(2)
 	check(player.can_air_jump() and player.request_double_jump() and player.velocity.y > 9.0, "Doble salto en mitad de una esquiva: la esquiva no lo gasta")
@@ -253,13 +255,13 @@ func test_jump_and_double_jump() -> void:
 func test_slide() -> void:
 	await _reset(Vector3(0, 0.05, 14))
 	player.move_input = Vector2(0, 1)
-	await _frames(10)
+	await _frames(14)
 	player.start_slide()
 	await _frames(5)
 	var dir := player.slide_dir
 	var x := player.global_position.x
 	tap(1)
-	await _frames(9)
+	await _frames(14)
 	check(player.is_sliding and player.slide_dir == dir and absf(player.global_position.x - x - dist()) < 0.1, "Deslizamiento: la esquiva se suma y se sigue deslizando igual", "x %.2f slide %s" % [player.global_position.x - x, player.is_sliding])
 	player.stop_slide()
 	player.move_input = Vector2.ZERO
@@ -341,7 +343,7 @@ func test_walls() -> void:
 	await _frames(2)
 	var p := player.global_position
 	tap(1)
-	await _frames(12)
+	await _frames(15)
 	var d := player.global_position - p
 	var n := diagonal.global_transform.basis.x
 	check((player.global_position - diagonal.global_position).dot(n) < -0.4 and absf(d.z) > 0.5 and absf(d.y) < 0.05, "Pared en ángulo: resbala por ella sin cruzarla ni trepar", str(d))
@@ -351,7 +353,7 @@ func test_walls() -> void:
 	var low := _box(Vector3(2.0, 0.5, 6), Vector3(0.4, 1, 6))
 	await _frames(2)
 	tap(1)
-	await _frames(12)
+	await _frames(15)
 	check(player.global_position.x < 1.45 and player.global_position.y < 0.1, "Obstáculo de 1 m: para la esquiva", str(player.global_position))
 	low.queue_free()
 	await _frames(2)
@@ -374,14 +376,14 @@ func test_enemies() -> void:
 		player.global_position = Vector3(2.6 * side, 0.05, 6)
 		await _frames(1)
 		tap(-side)
-		await _frames(12)
+		await _frames(15)
 		check(absf(player.global_position.x - 2.6 * side) > 3.0, "Enemigo encima: la esquiva permite salir", str(player.global_position))
 		player.stamina = 100.0
 		player.global_position = Vector3(0, 0.05, 6)
 		e.blocks_player = false
 		await _frames(1)
 		tap(side)
-		await _frames(12)
+		await _frames(15)
 		check(absf(player.global_position.x) > 4.0, "Enemigo en embestida que ya se dejaba atravesar: no estorba", str(player.global_position))
 		player.invulnerable = false
 		e.queue_free()
@@ -393,7 +395,7 @@ func test_step() -> void:
 	var curb := _box(Vector3(5, 0.15, 6), Vector3(7, 0.3, 6))
 	await _frames(2)
 	tap(1)
-	await _frames(12)
+	await _frames(15)
 	check(player.global_position.x > 3.5 and player.global_position.y > 0.25, "Bordillo de 0,3 m: se sube sin cortar la esquiva", str(player.global_position))
 	curb.queue_free()
 	await _frames(2)
@@ -414,13 +416,43 @@ func test_respawn_and_pause() -> void:
 	await _frames(1)
 	player.respawn()
 	var x := player.global_position.x
-	await _frames(12)
+	await _frames(15)
 	check(absf(player.global_position.x - x) < 0.05 and player.stamina == 100.0, "Reaparecer cancela la esquiva en marcha")
 	hud.open_pause()
 	var n := player.dodge_count
 	tap(1)
 	check(player.dodge_count == n, "En pausa los botones no responden")
 	hud.resume()
+
+
+func test_animation() -> void:
+	await _reset()
+	var aim := -player.camera.global_transform.basis.z
+	var x := player.global_position.x
+	var steps := 0
+	var biggest := 0.0
+	var lean := 0.0
+	tap(1)
+	for i in 14:
+		await get_tree().physics_frame
+		var d := player.global_position.x - x
+		x = player.global_position.x
+		steps += int(d > 0.01)
+		biggest = maxf(biggest, d)
+		lean = maxf(lean, player.dodge_lean)
+	check(steps >= 10 and biggest < 1.0, "Animación: el recorrido se ve, no es un salto de golpe (%d fotogramas, máximo %.2f m)" % [steps, biggest])
+	check(lean > 0.9 and (-player.camera.global_transform.basis.z).is_equal_approx(aim), "Animación: el cuerpo se ladea sin mover la mira")
+	await _frames(30)
+	check(player.dodge_lean == 0.0 and absf(player.camera.rotation.z) < 0.001, "Animación: al acabar todo vuelve a su sitio")
+
+
+## Pantalla de carga y preparación previa de las armas (sin ella, el primer misil daba un tirón).
+func test_loading() -> void:
+	var left := main.get_children().filter(func(n: Node) -> bool: return n is LoadingScreen or n is ShaderWarmup)
+	check(left.is_empty(), "Carga: la pantalla y la preparación se quitan solas")
+	for w in player.weapons.weapons:
+		if w is Lanzamisiles:
+			check((w as Lanzamisiles).pool.ready() and not (w as Lanzamisiles)._flash_light.visible, "Lanzamisiles: preparado antes del primer disparo, con la luz apagada")
 
 
 func test_layout() -> void:

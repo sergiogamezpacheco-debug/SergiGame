@@ -227,7 +227,13 @@ func _process(delta: float) -> void:
 			l_rot = Vector3(0.25, 0.15, 0.5) * free * maxf(_wind, minf(-v.y / 16.0, 1.0))
 			r_target += Vector3(0.02, 0.015, 0.0) * _wind
 			r_rot = Vector3(0.05, 0, -0.1) * _wind
-	var open := (player.is_sliding or (player.is_wall_running and l_rot.z > 1.0) or (_wind > 0.35 and not on_floor)) and left_weapon_root.get_child_count() <= 1 and not w.two_handed and not w.dual
+	# Esquiva: los brazos se quedan atrás y se ladean; la mano libre se abre para equilibrarse.
+	var lean := player.dodge_lean
+	var dodge_shift := Vector3(-lean * 0.075, -absf(lean) * 0.035, absf(lean) * 0.03)
+	roll += lean * 0.22
+	if not w.two_handed and not w.dual:
+		l_rot += Vector3(0.15, 0, 0.45) * absf(lean)
+	var open := (absf(lean) > 0.35 or player.is_sliding or (player.is_wall_running and l_rot.z > 1.0) or (_wind > 0.35 and not on_floor)) and left_weapon_root.get_child_count() <= 1 and not w.two_handed and not w.dual
 	if _open_l.visible != open:
 		_open_l.visible = open
 		_grip_l.visible = not open
@@ -246,7 +252,7 @@ func _process(delta: float) -> void:
 			_swap_built = true
 
 	var hit := _flinch * _flinch
-	var common := bob + vertical + shake + Vector3(_sway.x + _flinch_side * hit * 0.03, _sway.y - hit * 0.035, hit * 0.05)
+	var common := bob + vertical + shake + Vector3(_sway.x + _flinch_side * hit * 0.03, _sway.y - hit * 0.035, hit * 0.05) + dodge_shift
 	right.position = RIGHT_REST + right_offset + common + Vector3(-_tuck * 0.02, -swap_dip - _tuck * 0.03, recoil * 0.12 + _tuck * 0.04)
 	right.rotation = right.rotation.lerp(r_rot + Vector3(recoil * 0.35 + _tuck * 0.12, 0, roll + _flinch_side * hit * 0.12), k)
 	left.position = LEFT_REST + left_offset + common + Vector3(_tuck * 0.05, -swap_dip * 0.5 - _tuck * 0.02, _tuck * 0.05)

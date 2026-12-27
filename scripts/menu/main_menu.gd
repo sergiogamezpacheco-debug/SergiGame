@@ -37,8 +37,19 @@ static var quit_handler := Callable()
 static func change_scene(tree: SceneTree, path: String) -> void:
 	if scene_changer.is_valid():
 		scene_changer.call(path)
+		return
+	if path == GAME_SCENE:
+		var level_name := ""
+		for l: Dictionary in LEVELS:
+			if l["id"] == MainScript.level_kind:
+				level_name = l["name"]
+		LoadingScreen.open(tree, level_name)
+		# Hay que dibujarla antes: construir el nivel bloquea el dibujo.
+		await tree.process_frame
+		await tree.process_frame
 	else:
-		tree.change_scene_to_file(path)
+		LoadingScreen.close()
+	tree.change_scene_to_file(path)
 
 var bg: MenuBackground
 var ui: Control
