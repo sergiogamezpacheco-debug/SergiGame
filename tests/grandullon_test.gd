@@ -476,6 +476,11 @@ func test_moves() -> void:
 			["precision", 2, 18.0, 45.0, 2.0], ["retro", 2, 5.0, 12.0, 0.5], ["carga", 2, 17.0, 20.0, 0.85], ["cruzado", 2, 15.0, 20.0, 0.9],
 			["bombardeo", 3, 15.0, 10.0, 0.55], ["lluvia", 3, 13.0, 20.0, 1.3], ["descenso", 3, 15.0, 25.0, 1.4], ["caza", 3, 15.0, 30.0, 1.4]]:
 		var still := await _try(t[0], t[1], t[2], false)
+		if t[0] == "lluvia":
+			# Sus balas caen al azar dentro del círculo (de 14 a 49 de vida por intento): cuenta la media.
+			for n in 7:
+				still["lost"] += (await _try(t[0], t[1], t[2], false))["lost"]
+			still["lost"] /= 8.0
 		var sum := 0.0
 		var top := 0.0
 		for n in 4:
