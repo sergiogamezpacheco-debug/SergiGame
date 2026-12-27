@@ -4,6 +4,12 @@ extends Control
 
 var hit_flash := 0.0
 var fire_flash := 0.0
+## 0..1: se mira por una mira con su propia retícula. Las rayas se apagan; la marca de impacto, no.
+var sight := 0.0:
+	set(v):
+		if v != sight:
+			sight = v
+			queue_redraw()
 
 
 func _init() -> void:
@@ -33,7 +39,7 @@ func _draw() -> void:
 	var gap := u * (0.012 + fire_flash * 0.15)
 	var len := u * 0.018
 	var w := maxf(2.0, u * 0.003)
-	var col := Color(1, 1, 1, 0.9)
+	var col := Color(1, 1, 1, 0.9 * (1.0 - sight))
 	for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 		draw_line(c + d * gap, c + d * (gap + len), col, w)
 	draw_circle(c, w * 0.8, col)

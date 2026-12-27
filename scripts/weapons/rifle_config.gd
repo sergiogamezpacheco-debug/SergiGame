@@ -50,34 +50,26 @@ const RIFLES := {
 
 const MODE_NAMES := {"semi": "SEMI", "rafaga": "RÁFAGA", "auto": "AUTO"}
 
-## Huecos para accesorios (FASE FUTURA: todavía no hay ninguno). Cada modelo tiene un punto de anclaje
-## "ancla_<hueco>" y, salvo "otros", una pieza suelta que el accesorio podrá sustituir.
-const SLOTS := {
-	"mira": {"name": "Mira", "part": "mira"},
-	"canon": {"name": "Cañón", "part": "canon"},
-	"culata": {"name": "Culata", "part": "culata"},
-	"cargador": {"name": "Cargador", "part": "cargador"},
-	"empunadura": {"name": "Empuñadura", "part": "empunadura"},
-	"guardamanos": {"name": "Otros", "part": ""},
-}
+## Valores que solo cambian los accesorios (AccessoryConfig). Sin ninguno, el arma se queda con estos.
+##   move, aim_move   velocidad al andar con el arma y, además, mientras se apunta por la mira
+##   zoom, aim_time   lo que acerca la mira y segundos que tarda el arma en subir al ojo
+##   hip_spread       dispersión extra (grados) mientras el arma aún no está en el ojo
+##   volume           decibelios de más o de menos en el disparo
+const DEFAULTS := {"move": 1.0, "aim_move": 1.0, "zoom": 1.0, "aim_time": 0.16, "hip_spread": 0.0, "volume": 0.0}
 
-## {accesorio: {"slot": hueco, "rifles": [ids], "add": {valor: suma}, "mult": {valor: proporción}}}.
-## Rifle.stat() ya aplica lo que haya aquí; vacío, no cambia nada.
-static var ATTACHMENTS := {}
+## Categorías de accesorios. "otros" sigue vacía.
+const SLOTS := {
+	"mira": "Mira",
+	"canon": "Cañón",
+	"culata": "Culata",
+	"cargador": "Cargador",
+	"empunadura": "Empuñadura",
+	"otros": "Otros",
+}
 
 
 ## Valor de un fusil en un modo de tiro, con sus accesorios puestos ({hueco: accesorio}).
 static func value(rifle: String, key: String, mode := "", attached := {}) -> float:
 	var def: Dictionary = RIFLES[rifle]
-	var v := float((def["modes"] as Dictionary).get(mode, {}).get(key, def.get(key, 0.0)))
-	var mult := 1.0
-	for slot: String in attached:
-		var a: Dictionary = ATTACHMENTS.get(attached[slot], {})
-		v += float(a.get("add", {}).get(key, 0.0))
-		mult += float(a.get("mult", {}).get(key, 0.0))
-	return v * mult
-
-
-static func fits(attachment: String, rifle: String, slot: String) -> bool:
-	var a: Dictionary = ATTACHMENTS.get(attachment, {})
-	return a.get("slot", "") == slot and rifle in a.get("rifles", [])
+	var v := float((def["modes"] as Dictionary).get(mode, {}).get(key, def.get(key, DEFAULTS.get(key, 0.0))))
+	return AccessoryConfig.apply(key, v, attached)

@@ -144,6 +144,13 @@ func _hold_weapon(w: Weapon, delta: float) -> void:
 		left.transform = left.transform.interpolate_with(right.transform * _hold_grip, smoothstep(0.0, 1.0, _hold))
 
 
+## Sube el arma hasta que la mira queda en el centro de la pantalla. El balanceo casi desaparece.
+func _aim_weapon(w: Weapon) -> void:
+	var turn := w.aim_basis.rotated(Vector3.RIGHT, recoil * 0.05)
+	var at := Vector3(_sway.x * 0.15, _sway.y * 0.15, -w.aim_distance + recoil * 0.03) - turn * w.aim_eye
+	right.transform = right.transform.interpolate_with(Transform3D(turn, at), smoothstep(0.0, 1.0, w.aim))
+
+
 func _on_fired(_i: int) -> void:
 	if player.weapons.weapon().looks:
 		player.weapons.weapon().looks.pulse()
@@ -271,6 +278,8 @@ func _process(delta: float) -> void:
 	var common := bob + vertical + shake + Vector3(_sway.x + _flinch_side * hit * 0.03, _sway.y - hit * 0.035, hit * 0.05) + dodge_shift
 	right.position = RIGHT_REST + right_offset + common + Vector3(-_tuck * 0.02, -swap_dip - _tuck * 0.03, recoil * 0.12 + _tuck * 0.04)
 	right.rotation = right.rotation.lerp(r_rot + Vector3(recoil * 0.35 + _tuck * 0.12, 0, roll + _flinch_side * hit * 0.12), k)
+	if w.aim > 0.0:
+		_aim_weapon(w)
 	left.position = LEFT_REST + left_offset + common + Vector3(_tuck * 0.05, -swap_dip * 0.5 - _tuck * 0.02, _tuck * 0.05)
 	_left_rot = _left_rot.lerp(l_rot + Vector3(_tuck * 0.4, 0, roll + _flinch_side * hit * 0.2), k)
 	left.rotation = _left_rot
