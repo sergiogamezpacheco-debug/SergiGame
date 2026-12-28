@@ -208,6 +208,11 @@ func _pose_cross() -> void:
 			_arms(Vector3(a, 0, 0.1), Vector3(a - 0.3, 0, -0.1), 0.5, 0.5)
 			_pose["torso"].x = 0.12 if u < 0.6 else -0.45
 			_rate = 12.0 if u < 0.6 else 32.0
+		"bash":
+			var w := float(attack["windup"])
+			if _t < w + float(attack["strike"]):
+				_rate = 9.0 if _t < w else 34.0
+				_strike_pose(_t >= w, _style["side"])
 		"climb":
 			# Se apoya en el alféizar, mete una pierna y cae dentro.
 			var k := clampf(_t / float(def["climb"]), 0.0, 1.0)

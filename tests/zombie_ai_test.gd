@@ -43,6 +43,7 @@ func _run() -> void:
 	CrashReport.previous_unclean = false
 	Explore.keyboard_debug = false
 	Explore.with_zombies = true
+	ZombieRefuge.wanted = 0          # los civiles y las barricadas tienen su propia prueba (zombie_refuge_test)
 	MainScript.level_kind = "zombis"
 	ZombieMaps.current = "granja"
 	game = (load("res://zombie_explore.tscn") as PackedScene).instantiate()

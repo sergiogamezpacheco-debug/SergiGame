@@ -7,8 +7,7 @@ extends Enemy
 ## Cada tipo cambia lo suyo: el cuerpo (_make_body), las animaciones (_animate) y, si acaso, un ataque (_attack_move).
 ## Los números están en ZombieTypes.
 ##
-## OBJETIVOS: cualquier nodo del grupo "player" o "zombie_targets" con take_damage(daño, desde). Los civiles solo
-## tendrán que apuntarse a ese grupo. Si tienen can_be_targeted() y devuelve false, dejan de contar.
+## OBJETIVOS: cualquier nodo del grupo "player" o "zombie_targets" (los civiles) con take_damage(daño, desde). Si tienen can_be_targeted() y devuelve false, dejan de contar.
 
 enum State { IDLE, INVESTIGATE, CHASE, ATTACK, CROSS, STUNNED, DEAD }
 const STATE_NAMES := ["reposo", "investigación", "persecución", "ataque", "entrada", "aturdimiento", "muerte"]
@@ -26,10 +25,11 @@ var goal := Vector3.INF           # adonde va cuando no ve a nadie
 var attack: Dictionary = {}
 var portal: ZombiePortal
 var hits := 0                     # ataques que han acertado (pruebas)
+var planks_hit := 0               # golpes a tablones (pruebas)
 var crossed := {"door": 0, "window": 0}
 var damage_scale := 1.0
 
-var _phase := ""                  # "windup", "strike", "recover" en un ataque; "break", "climb" en una ventana
+var _phase := ""                  # "windup", "strike", "recover" en un ataque; "break", "bash", "climb" en una entrada
 var _t := 0.0
 var _landed := false
 var _cool: Dictionary = {}
@@ -53,6 +53,7 @@ var _from := Vector3.ZERO
 var _to := Vector3.ZERO
 var _slot := 0.0
 var _voice_t := 0.0
+var _blind := 0.0                 # segundos golpeando una barricada sin notar a nadie detrás
 var _flinch_t := 0.0
 var _speed := 0.0
 var _stride := 0.0                # avance del paso, según lo que ha andado
@@ -143,14 +144,14 @@ func eye_position() -> Vector3:
 	return (parts["head"] as Node3D).global_position if parts.has("head") else global_position + Vector3(0, 1.5, 0)
 
 
-## ¿Hay línea libre? Los cristales no tapan la vista.
+## ¿Hay línea libre? Los cristales no tapan la vista, ni los tablones (se ve por las rendijas).
 func sees_point(p: Vector3) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(eye_position(), p, WeaponController.LAYER_WORLD)
-	for i in 3:
+	for i in 5:
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		if hit.is_empty():
 			return true
-		if not hit["collider"] is FarmWindow:
+		if not hit["collider"] is FarmWindow and not hit["collider"] is BarricadePlank:
 			return false
 		q.exclude = q.exclude + [hit["rid"]]
 	return false
@@ -335,7 +336,7 @@ func attacks() -> Array:
 
 
 func _pick_attack(dist: float, dy: float) -> Dictionary:
-	if not _sees or absf(dy) > 1.7:
+	if not _sees or absf(dy) > 1.7 or ZombiePortal.barred_between(global_position + Vector3(0, 1.0, 0), chest(target)):
 		return {}
 	var options: Array = []
 	for a: Dictionary in attacks():
@@ -423,7 +424,7 @@ func in_reach(n: Node3D, reach: float, facing: float) -> bool:
 	if d.length() > reach or (d.length() > 0.5 and d.normalized().dot(-global_basis.z) < facing):
 		return false
 	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.0, 0), chest(n), WeaponController.LAYER_WORLD)
-	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty() and not ZombiePortal.barred_between(q.from, q.to)
 
 
 func _hurt(n: Node3D, amount: float) -> void:
@@ -550,7 +551,7 @@ func _reach_portal(p: ZombiePortal, delta: float) -> void:
 	if p.is_blocked():
 		_avoid(p)
 		return
-	if not p.is_free(self):
+	if not p.is_free(self) or p.is_barred() and _bashing(p) >= RefugeConfig.MAX_BASHERS:
 		# Otro está pasando: espera un poco y, si tarda, busca otra entrada.
 		face(p.center() - global_position, delta * 5.0)
 		_wait += delta
@@ -560,12 +561,25 @@ func _reach_portal(p: ZombiePortal, delta: float) -> void:
 	_wait = 0.0
 	_enter(State.CROSS)
 	portal = p
-	if p.is_window:
+	if p.is_window and not p.is_barred():
 		p.user = self
 	_from = global_position
 	_to = p.far_end(_pts[_pi])
-	_phase = "push" if not p.is_window else ("climb" if p.is_clear() else "break")
 	_landed = false
+	if p.is_window and not (p.node as FarmWindow).broken:
+		_phase = "break"
+	elif p.is_barred():
+		_start_bash()
+	else:
+		_phase = "climb" if p.is_window else "push"
+
+
+## Cuántos están golpeando ya estos tablones.
+func _bashing(p: ZombiePortal) -> int:
+	var n := 0
+	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
+		n += int(z != self and z.state == State.CROSS and z.portal == p)
+	return n
 
 
 func _avoid(p: ZombiePortal) -> void:
@@ -602,6 +616,8 @@ func _crossing(delta: float) -> void:
 				_back_to_work()
 			elif portal.is_clear():
 				_back_to_work()
+			elif portal.is_barred():
+				_start_bash()
 			elif _t >= ZombieTypes.DOOR_TIME:
 				(portal.node as FarmDoor).force_open(global_position)
 				crossed["door"] += 1
@@ -611,17 +627,92 @@ func _crossing(delta: float) -> void:
 				Sfx.play("door_close", 0.75, _volume(-4.0))
 		"break":
 			face(out, delta * 8.0)
-			if portal.is_clear():
-				_phase = "climb"
-				_t = 0.0
-				_from = global_position
+			if (portal.node as FarmWindow).broken:
+				if portal.is_barred():
+					_start_bash()
+				else:
+					_start_climb()
 			elif _t >= ZombieTypes.GLASS_TIME * ZombieTypes.GLASS_HITS:
 				(portal.node as FarmWindow).smash()
 			elif not _landed and _t >= ZombieTypes.GLASS_TIME:
 				_landed = true
 				Sfx.play("armor", 0.6, _volume(-4.0))
+		"bash":
+			_bash(delta, out)
 		"climb":
 			_climb(delta)
+
+
+func _start_climb() -> void:
+	if not portal.is_free(self):
+		_back_to_work()
+		return
+	portal.user = self
+	_phase = "climb"
+	_t = 0.0
+	_from = global_position
+
+
+# ------------------------------------------------------------------ barricadas
+
+func _start_bash() -> void:
+	_phase = "bash"
+	_t = 0.0
+	_landed = false
+	_blind = 0.0
+	attack = def["attacks"][0]
+
+
+## Golpe a golpe, con el ritmo y la fuerza de su ataque normal. Después de cada uno decide si sigue: lo deja si los
+## tablones ya no están, si hay un camino mejor o si hace rato que no hay nadie detrás.
+func _bash(delta: float, out: Vector3) -> void:
+	face(out, delta * 6.0)
+	_blind = 0.0 if target and time_since_seen < 1.0 else _blind + delta
+	if not portal.is_barred():
+		if portal.is_window:
+			_start_climb()
+		else:
+			_phase = "push"
+			_t = 0.0
+		return
+	if portal.is_blocked():
+		_avoid(portal)
+		_back_to_work()
+		return
+	if not _landed and _t >= float(attack["windup"]):
+		_landed = true
+		planks_hit += 1
+		portal.barricade.hit(float(attack["damage"]) * _arm_power(), global_position)
+		_voice("zombi_ataque", -3.0)
+	if _t < float(attack["windup"]) + float(attack["strike"]) + float(attack["recover"]):
+		return
+	_t = 0.0
+	_landed = false
+	if _blind > RefugeConfig.BASH_BLIND:
+		var p := portal
+		target = null
+		aware = false
+		goal = Vector3.INF
+		_enter(State.IDLE)
+		_avoid(p)
+		return
+	if target and time_since_seen > ZombieTypes.LOSE_AFTER:
+		goal = last_seen_pos
+		target = null
+		aware = false
+	var to := target.global_position if target else goal
+	if to == Vector3.INF:
+		_back_to_work()
+		return
+	_repath = 0.0
+	_pts = PackedVector3Array()
+	_plan(to, delta)
+	# Solo la deja por un camino sin tablones: cambiar de una barricada a otra sería empezar de cero.
+	for i in _pts.size():
+		var p := _portal_at(i)
+		if p and p.is_barred():
+			return
+	_back_to_work()
 
 
 ## Pasa por encima del alféizar: sube, cruza por dentro del hueco y baja. Va guiado, pero siempre por el hueco.

@@ -64,7 +64,7 @@ func _build_home() -> void:
 	v.add_child(UiTheme.title("MODO ZOMBIS", int(u * 0.062), GREEN))
 	# Una opción sin acción se ve apagada y dice qué le falta.
 	for def: Array in [
-			["JUGAR", Callable(), "Próximamente: aún no hay oleadas ni civiles"],
+			["JUGAR", Callable(), "Próximamente: aún no hay oleadas ni rescate"],
 			["CREAR SALA", Callable(), "Próximamente: aún no hay multijugador"],
 			["UNIRSE A UNA SALA", Callable(), "Próximamente: aún no hay multijugador"],
 			["MAPAS", show_page.bind("maps"), ""],
@@ -157,7 +157,7 @@ func _map_card(id: String) -> Control:
 	var trial := UiTheme.button("PROBAR ZOMBIS", _explore.bind(id, true), Vector2(0, u * 0.1))
 	trial.name = "trial"
 	v.add_child(trial)
-	v.add_child(_label("Explorar es un paseo sin nadie más. Probar zombis te deja generar los que quieras: es una prueba, sin oleadas, sin Maná y sin estadísticas.", 0.03, UiTheme.AMBER))
+	v.add_child(_label("Explorar es un paseo sin nadie más. Probar zombis añade a los civiles y los tablones, y te deja generar los zombis que quieras: es una prueba, sin oleadas, sin Maná y sin estadísticas.", 0.03, UiTheme.AMBER))
 	return card
 
 

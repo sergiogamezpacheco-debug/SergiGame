@@ -16,6 +16,7 @@ var sill := 0.0                    # altura del alféizar en el mundo
 var layer := 0
 var link: NavigationLink3D
 var user: Zombie = null            # quien está pasando por la ventana
+var barricade: Barricade           # los tablones de este acceso (null = no se puede tapiar)
 
 
 ## Prepara todas las puertas y ventanas del mapa. Hace falta que la navegación ya esté calculada.
@@ -103,11 +104,42 @@ func is_blocked() -> bool:
 
 
 func is_clear() -> bool:
+	return (node as FarmWindow).broken and not is_barred() if is_window else (node as FarmDoor).is_open
+
+
+## Tapiada: hay que romper los tablones para pasar.
+func is_barred() -> bool:
+	return barricade != null and barricade.count() > 0
+
+
+## Un acceso tapiado sigue en el mapa de caminos, pero cuesta más: si hay otra entrada razonable, van por ella.
+func refresh() -> void:
+	link.enabled = not is_blocked()
+# enter_cost no cuenta al entrar en un enlace desde el suelo: se encarece cada metro del enlace.
+	var extra := RefugeConfig.PATH_COST + RefugeConfig.PATH_COST_PLANK * barricade.count() if is_barred() else 0.0
+	link.travel_cost = 1.0 + extra / maxf(a.distance_to(b), 0.5)
+
+
+## Deja pasar el gas: puerta abierta o ventana sin cristal (entre los tablones quedan rendijas).
+func lets_gas() -> bool:
 	return (node as FarmWindow).broken if is_window else (node as FarmDoor).is_open
 
 
-func refresh() -> void:
-	link.enabled = not is_blocked()
+## Capas para los civiles: el suelo y las puertas que se pueden abrir. Nunca saltan por las ventanas.
+static func civilian_mask() -> int:
+	var m := BASE_LAYER
+	for p in all:
+		if not p.is_window and not p.is_blocked() and not p.is_barred():
+			m |= p.layer
+	return m
+
+
+## Hay tablones entre estos dos puntos.
+static func barred_between(from: Vector3, to: Vector3) -> bool:
+	for p in all:
+		if p.is_barred() and p.center().distance_squared_to(from) < 16.0 and p.crosses(from, to):
+			return true
+	return false
 
 
 func center() -> Vector3:

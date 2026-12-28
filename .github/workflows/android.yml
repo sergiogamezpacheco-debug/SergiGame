@@ -121,6 +121,12 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" zombie_ai_out.txt; then echo "Hay errores de script"; exit 1; fi
 
+      - name: Pruebas del refugio de los zombis (civiles, órdenes, barricadas, gas y derrota)
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/zombie_refuge_test.tscn 2>&1 | tee zombie_refuge_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" zombie_refuge_out.txt; then echo "Hay errores de script"; exit 1; fi
+
       - name: Pruebas del mapa GRANJA del modo Zombis (recorrido, puertas, ventanas y choques)
         run: |
           godot --headless --fixed-fps 60 --path . res://tests/granja_test.tscn 2>&1 | tee granja_out.txt
