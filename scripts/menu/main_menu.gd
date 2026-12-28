@@ -1,6 +1,6 @@
 class_name MainMenu
 extends Node3D
-## Menú principal, sobre el fondo 3D: CONTINUAR, NUEVA PARTIDA, TIENDA, ARMAMENTO, MEJORAS, COLECCIÓN y OPCIONES.
+## Menú principal, sobre el fondo 3D: CONTINUAR, NUEVA PARTIDA, TIENDA, ARMAMENTO, MEJORAS, MODO ZOMBIS (con su propio menú, ZombieMenu), COLECCIÓN y OPCIONES.
 ## Debajo, más pequeños, elegir nivel (también las zonas de pruebas), el personaje y salir.
 ## Todo lo que se elige aquí se guarda solo (Settings) y se usa al entrar en la partida.
 
@@ -63,6 +63,7 @@ var abilities_screen: AbilitiesScreen
 var collection_screen: CollectionScreen
 var customize_screen: CustomizeScreen
 var shop_screen: ShopScreen
+var zombie_menu: ZombieMenu
 var mana_counter: ManaCounter
 var _busy := false
 var _next_label: Label
@@ -109,6 +110,7 @@ func _ready() -> void:
 	_build_arsenal()
 	_build_customize()
 	_build_shop()
+	_build_zombies()
 	_build_upgrades()
 	_build_abilities()
 	_build_collection()
@@ -147,7 +149,7 @@ func show_screen(name: String) -> void:
 		(screens[k] as Control).visible = false
 	current = name
 	ConfirmDialog.close_in(ui)
-	mana_counter.visible = not name in ["settings", "quit", "report", "customize"]
+	mana_counter.visible = not name in ["settings", "quit", "report", "customize", "zombies"]
 	mana_counter.offset_top = u * ({"home": 0.02, "shop": 0.05}.get(name, 0.095) as float)   # en la portada, por encima del título
 	print("[menu] pantalla: ", name)
 	var s: Control = screens[name]
@@ -166,6 +168,9 @@ func show_screen(name: String) -> void:
 		"shop":
 			bg.set_mode("shop")
 			shop_screen.open()
+		"zombies":
+			bg.set_mode("home")
+			zombie_menu.open()
 		"upgrades":
 			bg.set_mode("character")
 			upgrades_screen.refresh()
@@ -190,12 +195,14 @@ func go_back() -> void:
 		return
 	if current == "upgrades" and upgrades_screen.close_dialog():
 		return
+	if current == "zombies" and zombie_menu.back():
+		return
 	match current:
 		"home":
 			show_screen("quit")
 		"customize":
 			show_screen("arsenal")
-		"character", "arsenal", "shop", "upgrades", "abilities", "collection", "levels", "settings", "quit", "report":
+		"character", "arsenal", "shop", "zombies", "upgrades", "abilities", "collection", "levels", "settings", "quit", "report":
 			show_screen("home")
 
 
@@ -352,7 +359,7 @@ func _build_home() -> void:
 	tw.tween_property(t, "modulate", Color(1.15, 1.0, 0.95), 1.6).set_trans(Tween.TRANS_SINE)
 	tw.tween_property(t, "modulate", Color(0.85, 0.8, 0.8), 1.6).set_trans(Tween.TRANS_SINE)
 
-	# Siete botones grandes en tres filas: caben en un móvil apaisado sin encogerlos.
+	# Ocho botones grandes en tres filas: caben en un móvil apaisado sin encogerlos.
 	var col := VBoxContainer.new()
 	col.anchor_left = 0.05
 	col.anchor_right = 0.05
@@ -364,7 +371,7 @@ func _build_home() -> void:
 	s.add_child(col)
 	for defs: Array in [[["CONTINUAR", continue_game], ["NUEVA PARTIDA", ask_new_game]],
 			[["TIENDA", show_screen.bind("shop")], ["ARMAMENTO", show_screen.bind("arsenal")], ["MEJORAS", show_screen.bind("upgrades")]],
-			[["COLECCIÓN", show_screen.bind("collection")], ["OPCIONES", show_screen.bind("settings")]]]:
+			[["MODO ZOMBIS", show_screen.bind("zombies")], ["COLECCIÓN", show_screen.bind("collection")], ["OPCIONES", show_screen.bind("settings")]]]:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", int(u * 0.03))
 		col.add_child(line)
@@ -885,6 +892,13 @@ func _build_shop() -> void:
 				_cat = _weapons[k].category
 				_selected = k
 		show_screen("arsenal"))
+
+
+func _build_zombies() -> void:
+	zombie_menu = ZombieMenu.new()
+	zombie_menu.setup(u)
+	_screen("zombies").add_child(zombie_menu)
+	zombie_menu.back_requested.connect(show_screen.bind("home"))
 
 
 ## Abre la tienda en un artículo.
