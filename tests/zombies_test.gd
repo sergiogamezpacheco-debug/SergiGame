@@ -43,6 +43,7 @@ func _run() -> void:
 	test_save()
 	await test_navigation()
 	await test_stats_page()
+	await test_maps_page()
 	await test_layout()
 	await test_campaign_untouched()
 	_erase_save()
@@ -173,7 +174,7 @@ func test_navigation() -> void:
 		await _tap(b)
 		check(b.disabled and "Próximamente" in _texts(b) and menu.current == "zombies" and zombies.page == "home" and last_scene == "",
 			"Menú: %s está apagado, lo dice y no hace nada" % n)
-	for def: Array in [["MAPAS", "maps", "Todavía no hay mapas"], ["ESTADÍSTICAS", "stats", "Partidas jugadas"]]:
+	for def: Array in [["MAPAS", "maps", "GRANJA"], ["ESTADÍSTICAS", "stats", "Partidas jugadas"]]:
 		await _tap(_button(def[0], zombies))
 		check(zombies.page == def[1] and def[2] in _texts(zombies), "Menú: %s abre su pantalla" % def[0])
 		await _tap(_button("back", zombies))
@@ -199,6 +200,27 @@ func test_stats_page() -> void:
 	await _frames()
 	var t := _texts(zombies)
 	check("7 de 10" in t and "2:05" in t and "Rescatados" in t, "Estadísticas: enseña lo guardado", t)
+	_erase_save()
+
+
+func test_maps_page() -> void:
+	await _open_menu()
+	menu.show_screen("zombies")
+	zombies.show_page("maps")
+	await _frames()
+	var pics := zombies.find_children("*", "TextureRect", true, false).filter(func(t: TextureRect) -> bool: return t.is_visible_in_tree() and t.texture != null)
+	check(pics.size() == ZombieMaps.MAPS.size() and _button("choose", zombies).disabled and ZombieMaps.selected() == "granja", "Mapas: GRANJA sale con su imagen y elegida")
+	var before := FileAccess.get_md5(Settings.SAVE_PATH)
+	last_scene = ""
+	await _tap(_button("explore", zombies))
+	await _frames(40)
+	check(last_scene == MainMenu.ZOMBIE_EXPLORE_SCENE and ZombieMaps.current == "granja", "Mapas: EXPLORAR abre la visita a la granja", last_scene)
+	ZombieSave.reload()
+	check(ZombieSave.selected_map() == "granja" and ZombieSave.stats()["games"] == 0, "Mapas: el elegido se guarda y la visita no cuenta como partida")
+	check(FileAccess.get_md5(Settings.SAVE_PATH) == before, "Mapas: la visita no cambia el guardado de la campaña")
+	_erase_save()
+	ZombieSave.select_map("no_existe")
+	check(ZombieMaps.selected() == "granja", "Mapas: un mapa guardado que ya no existe no rompe nada")
 	_erase_save()
 
 

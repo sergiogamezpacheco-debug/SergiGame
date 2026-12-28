@@ -6,6 +6,7 @@ extends Node3D
 
 const MainScript := preload("res://scripts/main.gd")
 const GAME_SCENE := "res://main.tscn"
+const ZOMBIE_EXPLORE_SCENE := "res://zombie_explore.tscn"
 const LEVELS := [
 	{"id": "nivel1", "name": "1 · DESPERTAR", "text": "Complejo industrial infernal abandonado: calderas, turbinas, pasarelas y la gran compuerta."},
 	{"id": "nivel2", "name": "2 · FUNDICIÓN", "text": "Fábrica infernal en marcha: hornos, ríos de metal fundido, prensas y el abismo de colada."},
@@ -38,11 +39,13 @@ static func change_scene(tree: SceneTree, path: String) -> void:
 	if scene_changer.is_valid():
 		scene_changer.call(path)
 		return
-	if path == GAME_SCENE:
+	if path in [GAME_SCENE, ZOMBIE_EXPLORE_SCENE]:
 		var level_name := ""
 		for l: Dictionary in LEVELS:
 			if l["id"] == MainScript.level_kind:
 				level_name = l["name"]
+		if path == ZOMBIE_EXPLORE_SCENE:
+			level_name = ZombieMaps.MAPS[ZombieMaps.current]["name"]
 		LoadingScreen.open(tree, level_name)
 		# Hay que dibujarla antes: construir el nivel bloquea el dibujo.
 		await tree.process_frame
@@ -239,6 +242,16 @@ func start_game(level_id: String) -> void:
 	MainScript.auto_start_combat = true
 	MainScript.edit_layout_on_start = false
 	_fade_to(GAME_SCENE)
+
+
+## Visita a un mapa del modo Zombis: no toca el nivel ni el progreso de la campaña.
+func explore_zombie_map(map_id: String) -> void:
+	if _busy:
+		return
+	_busy = true
+	ZombieMaps.current = map_id
+	MainScript.level_kind = "zombis"
+	_fade_to(ZOMBIE_EXPLORE_SCENE)
 
 
 func _fade_to(scene: String) -> void:
@@ -899,6 +912,7 @@ func _build_zombies() -> void:
 	zombie_menu.setup(u)
 	_screen("zombies").add_child(zombie_menu)
 	zombie_menu.back_requested.connect(show_screen.bind("home"))
+	zombie_menu.explore_requested.connect(explore_zombie_map)
 
 
 ## Abre la tienda en un artículo.

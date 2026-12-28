@@ -4,6 +4,7 @@ extends Control
 ## MainMenu solo lo abre y lo cierra.
 
 signal back_requested
+signal explore_requested(map: String)
 
 const GREEN := Color(0.62, 0.86, 0.32)
 const RESULT_NAMES := {"rescued": "Rescatados", "civilian_died": "Murió un civil",
@@ -63,7 +64,7 @@ func _build_home() -> void:
 	v.add_child(UiTheme.title("MODO ZOMBIS", int(u * 0.062), GREEN))
 	# Una opción sin acción se ve apagada y dice qué le falta.
 	for def: Array in [
-			["JUGAR", Callable(), "Próximamente: aún no hay mapas ni zombis"],
+			["JUGAR", Callable(), "Próximamente: aún no hay zombis ni oleadas"],
 			["CREAR SALA", Callable(), "Próximamente: aún no hay multijugador"],
 			["UNIRSE A UNA SALA", Callable(), "Próximamente: aún no hay multijugador"],
 			["MAPAS", show_page.bind("maps"), ""],
@@ -123,12 +124,48 @@ func _build_page(id: String, title: String) -> void:
 
 func _fill_maps() -> void:
 	var list := _emptied("maps")
-	if ZombieMaps.MAPS.is_empty():
-		list.add_child(_label("Todavía no hay mapas.", 0.05))
-		list.add_child(_label("Los mapas del modo Zombis serán distintos de los de la campaña. Aparecerán aquí cuando estén hechos.", 0.036, UiTheme.DIM))
 	for id: String in ZombieMaps.MAPS:
-		list.add_child(UiTheme.title(ZombieMaps.MAPS[id]["name"], int(u * 0.045)))
-		list.add_child(_label(ZombieMaps.MAPS[id]["text"], 0.036, UiTheme.DIM))
+		list.add_child(_map_card(id))
+
+
+## Tarjeta de un mapa: imagen, texto, elegirlo para las partidas y visitarlo.
+func _map_card(id: String) -> Control:
+	var def: Dictionary = ZombieMaps.MAPS[id]
+	var chosen := ZombieMaps.selected() == id
+	var card := HBoxContainer.new()
+	card.name = "map_" + id
+	card.add_theme_constant_override("separation", int(u * 0.03))
+	var pic := TextureRect.new()
+	pic.texture = load(def["image"])
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.custom_minimum_size = Vector2(u * 0.62, u * 0.5)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(pic)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_child(v)
+	v.add_child(UiTheme.title(def["name"], int(u * 0.05)))
+	v.add_child(_label(def["text"], 0.033, UiTheme.DIM))
+	var pick := UiTheme.button("MAPA ELEGIDO" if chosen else "ELEGIR", _choose.bind(id), Vector2(0, u * 0.1))
+	pick.name = "choose"
+	pick.disabled = chosen
+	v.add_child(pick)
+	var go := UiTheme.button("EXPLORAR", _explore.bind(id), Vector2(0, u * 0.1))
+	go.name = "explore"
+	v.add_child(go)
+	v.add_child(_label("Explorar es solo un paseo: sin zombis, sin Maná y sin estadísticas.", 0.03, UiTheme.AMBER))
+	return card
+
+
+func _choose(id: String) -> void:
+	ZombieSave.select_map(id)
+	_fill_maps()
+
+
+func _explore(id: String) -> void:
+	ZombieSave.select_map(id)
+	explore_requested.emit(id)
 
 
 func _fill_stats() -> void:

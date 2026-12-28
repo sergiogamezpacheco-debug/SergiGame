@@ -73,6 +73,9 @@ func _ready() -> void:
 	_make("stomp", 0.5, 70, 35, 0.6, 5.0, 1.0)               # pisotón
 	_make("sever_flesh", 0.24, 340, 70, 0.85, 13.0, 0.8)     # desmembramiento: carne
 	_make("sever_metal", 0.28, 1500, 240, 0.6, 11.0, 0.65)   # desmembramiento: metal
+	_make("door_open", 0.22, 320, 210, 0.55, 11.0, 0.45)     # granja: puerta de madera
+	_make("door_close", 0.16, 150, 70, 0.6, 18.0, 0.6)
+	_make("glass", 0.35, 4200, 2600, 0.7, 11.0, 0.6)         # granja: cristal roto
 	_make("limb_thud", 0.1, 170, 70, 0.6, 26.0, 0.45)        # una pieza cae al suelo
 	_make("creature_death", 0.45, 260, 70, 0.6, 6.5, 0.7)
 	_make("mana", 0.1, 1050, 1700, 0.02, 20.0, 0.3)          # partícula de Maná recogida
