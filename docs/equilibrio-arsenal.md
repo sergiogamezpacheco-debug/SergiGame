@@ -20,7 +20,7 @@ Combates completos con el jefe moviéndose y atacando: `tests/guardian_audit.tsc
 | Infierno líquido | 48 + 12/s; 55 % a blindados | 75 + 20/s; 80 % a blindados | una llamarada no mataba a un enemigo básico y no vencía al Guardián en 7 minutos |
 | Burst Cola | 6 por bola | 8 | la más floja contra enemigos resistentes tras el Infierno |
 | Escopeta | 8 × 12,5; 1/s; 0,55 s por cartucho | 8 × 15; 1,2/s; 0,5 s | hacía menos daño que la pistola a cualquier distancia |
-| M16 | 14 por bala | 15 | la pistola, más barata y secundaria, lo igualaba hasta 35 m |
+| M16 | 14 por bala | 15 | la pistola, más barata y secundaria, lo igualaba hasta 20 m |
 | M16 semi, dispersión máxima | 1,1° | 0,35° | pulsando rápido se abría igual que en automático |
 | Silenciador | -10 % daño, -8 % retroceso | -7 % daño, -15 % retroceso, -10 % lateral | solo quitaba |
 | Empuñadura angular | +8 % retroceso | -8 % retroceso, -15 % apertura, recarga un 8 % más lenta | no mejoraba nada medible |
