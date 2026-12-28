@@ -70,6 +70,7 @@ const MANA_WIDTH := 0.31   # sitio del contador de Maná, en partes del alto
 # Personaje
 var _zoom_slider: HSlider
 var _equip_list: VBoxContainer
+var _skin_list: VBoxContainer
 var _touches := {}
 var _pinch_start := 0.0
 var _zoom_start := 0.0
@@ -157,6 +158,7 @@ func show_screen(name: String) -> void:
 		"character":
 			bg.set_mode("character")
 			_refresh_equipment()
+			_refresh_skins()
 		"arsenal":
 			bg.set_mode("arsenal")
 			_refresh_arsenal()
@@ -554,11 +556,10 @@ func _build_character() -> void:
 	v.add_child(UiTheme.title("EQUIPAMIENTO", int(u * 0.034), UiTheme.ORANGE))
 	_equip_list = VBoxContainer.new()
 	v.add_child(_equip_list)
-	var skin := OptionButton.new()
-	skin.add_item("Apariencia: Estándar")
-	skin.focus_mode = Control.FOCUS_NONE
-	v.add_child(skin)
-	v.add_child(_dim("Todavía no hay más apariencias desbloqueables.", 0.028))
+	v.add_child(UiTheme.title("APARIENCIA", int(u * 0.034), UiTheme.ORANGE))
+	_skin_list = VBoxContainer.new()
+	v.add_child(_skin_list)
+	Progression.shop_changed.connect(_refresh_skins)
 	var hint := _dim("Arrastra sobre el personaje para girarlo. Pellizca o usa la rueda para acercar.", 0.03)
 	hint.anchor_left = 0.5
 	hint.anchor_right = 0.97
@@ -583,6 +584,32 @@ func _tabs(v: VBoxContainer, active: String) -> void:
 func _pose(p: String) -> void:
 	bg.model.heat = 1.0 if p in ["slide", "wallrun"] else 0.0
 	bg.model.set_pose(p, 0.0)
+
+
+## Apariencias del personaje: las compradas se ponen aquí; las demás llevan a la tienda.
+func _refresh_skins() -> void:
+	_clear(_skin_list)
+	var worn := Progression.cosmetic_on("personaje")
+	var options := [["", "ESTÁNDAR"]]
+	for id: String in ShopConfig.cosmetics():
+		if ShopConfig.cosmetic(id)["target"] == "personaje":
+			options.append([id, str(ShopConfig.cosmetic(id)["name"]).to_upper()])
+	for o: Array in options:
+		var id: String = o[0]
+		var owned := id == "" or Progression.bought("cosmetics", id)
+		var b := UiTheme.button("", func() -> void: pass, Vector2(0, u * 0.085))
+		b.name = "skin_" + (id if id != "" else "estandar")
+		if owned:
+			b.text = o[1] + ("  ·  PUESTA" if id == worn else "")
+			b.toggle_mode = true
+			b.set_pressed_no_signal(id == worn)
+			b.pressed.connect(func() -> void:
+				if not Progression.equip_cosmetic("personaje", id):
+					_refresh_skins())
+		else:
+			b.text = "%s  ·  EN LA TIENDA, %d" % [o[1], ShopConfig.price("cosmetics", id)]
+			b.pressed.connect(open_shop.bind(id))
+		_skin_list.add_child(b)
 
 
 func _refresh_equipment() -> void:
@@ -756,6 +783,8 @@ func _refresh_arsenal() -> void:
 		if WeaponRegistry.locked(w.id):
 			st.text = "BLOQUEADA EN CAMPAÑA" + (" · equipada" if w.id in eq else "")
 			st.modulate = Color(1, 0.3, 0.25)
+		if w.slot != "":
+			st.text += " · " + w.slot
 		st.add_theme_font_size_override("font_size", int(u * 0.026))
 		st.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		names.add_child(st)
@@ -783,7 +812,7 @@ func _refresh_arsenal() -> void:
 	if _weapon_upgrades and upgradable:
 		_detail.add_child(WeaponUpgradesView.new(w, u))
 		return
-	_detail.add_child(_dim(("Arma de fuego" if w.category == "fuego" else "Cuerpo a cuerpo") + "  ·  " + w.description))
+	_detail.add_child(_dim(("Arma " + w.slot if w.slot != "" else ("Arma de fuego" if w.category == "fuego" else "Cuerpo a cuerpo")) + "  ·  " + w.description))
 	if WeaponRegistry.locked(w.id):
 		var how: String = {
 			"katana": "vence al Ronin carmesí, tras el Samurái, en Japón 3 para usarla en la campaña, junto a su habilidad especial (Tajo infernal).",
@@ -850,14 +879,19 @@ static func stat_row(st: Array, unit: float) -> Control:
 	return row
 
 
-## Accesorios que lleva el fusil y la entrada a su personalización.
+## Accesorios que lleva el arma y la entrada a su personalización.
 func _add_customize(w: Rifle) -> void:
+	if w.skin != "":
+		_detail.add_child(_dim("Cosmético: " + str(ShopConfig.cosmetic(w.skin)["name"]), 0.03))
+	if not w.customizable():
+		var none := _dim("Todavía no hay accesorios para esta arma.", 0.03)
+		none.name = "no_accessories"
+		_detail.add_child(none)
+		return
 	var names := w.attachments.values().map(func(id: String) -> String: return AccessoryConfig.LIST[id]["name"])
 	var l := _dim("Accesorios: " + (", ".join(PackedStringArray(names)) if not names.is_empty() else "ninguno"), 0.03)
 	l.name = "accessories"
 	_detail.add_child(l)
-	if w.skin != "":
-		_detail.add_child(_dim("Cosmético: " + str(ShopConfig.cosmetic(w.skin)["name"]), 0.03))
 	var b := UiTheme.button("PERSONALIZAR", show_screen.bind("customize"), Vector2(0, u * 0.09))
 	b.name = "customize"
 	_detail.add_child(b)

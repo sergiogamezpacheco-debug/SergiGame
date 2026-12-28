@@ -37,10 +37,12 @@ static func light_material() -> StandardMaterial3D:
 	return m
 
 
-static func part(name: String) -> ArrayMesh:
-	if not _meshes.has(name):
+## skin: aspecto del personaje (ShopConfig, look.model); "" = el de serie. Las mallas de cada uno se guardan aparte.
+static func part(name: String, skin := "") -> ArrayMesh:
+	var key := name + "|" + skin
+	if not _meshes.has(key):
 		var b := FacetBuilder.new()
-		match name:
+		match "" if skin == "angry_shark" and AngrySharkMesh.build(b, name) else name:
 			"head": _head(b)
 			"torso": _torso(b)
 			"antenna": _antenna(b)
@@ -55,20 +57,38 @@ static func part(name: String) -> ArrayMesh:
 			"fp_grip_l", "fp_grip_r": _fp_grip(b, _side(b, name))
 			"fp_open_l": _fp_open(b, _side(b, name))
 			"fp_oil_1", "fp_oil_2", "fp_oil_3": _fp_oil(b, int(name.right(1)))
-		_meshes[name] = b.commit()
-	return _meshes[name]
+		_meshes[key] = b.commit()
+	return _meshes[key]
 
 
 ## Crea la pieza en la escena con sus dos materiales.
-static func instance(parent: Node3D, name: String, light: Material) -> MeshInstance3D:
+static func instance(parent: Node3D, name: String, light: Material, skin := "") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = name
-	mi.mesh = part(name)
-	for s in mi.mesh.get_surface_count():
-		mi.set_surface_override_material(s, light if mi.mesh.surface_get_name(s) == "luz" else solid_material())
+	dress(mi, name, light, skin)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
+
+
+## Pone (o cambia) la malla y los materiales de una pieza ya creada.
+static func dress(mi: MeshInstance3D, name: String, light: Material, skin := "") -> void:
+	mi.mesh = part(name, skin)
+	for s in mi.mesh.get_surface_count():
+		var m := light
+		match mi.mesh.surface_get_name(s):
+			"solido": m = AngrySharkMesh.solid_material() if skin == "angry_shark" else solid_material()
+			"marca": m = AngrySharkMesh.mark_material()
+		mi.set_surface_override_material(s, m)
+
+
+## Aspecto que lleva puesto el personaje, según la tienda.
+static func worn_skin() -> String:
+	return look_of(Progression.cosmetic_on("personaje"))
+
+
+static func look_of(cosmetic: String) -> String:
+	return ShopConfig.cosmetic(cosmetic).get("look", {}).get("model", "")
 
 
 ## Las piezas se modelan para la derecha; la izquierda es su reflejo.

@@ -11,10 +11,13 @@ Todo está en `scripts/progression/shop_config.gd`. **Los precios son provisiona
 |---|---|---|
 | AK-47 | 500 | Comprándolo |
 | M16 | 600 | Comprándolo |
+| Pistola pesada | 450 | Comprándola |
+| Escopeta de corredera | 750 | Comprándola |
 | Minigun doble | 1200 | Venciendo a Grandullón o comprándola |
 | Katana infernal | 1500 | Venciendo al Ronin carmesí o comprándola |
 | Brazales Serpiente | 1500 | Venciendo al Guardián Serpentino o comprándolos |
 | Las otras seis legendarias | - | De serie, como siempre |
+| Skin de personaje Angry Shark | 800 (propuesta) | Comprándola |
 | Dos cosméticos «(PRUEBA)» | 150 | Solo en compilaciones de depuración |
 
 Comprar un arma de jefe no lo da por vencido: su recompensa de Maná sigue pendiente.
@@ -31,7 +34,10 @@ Comprar un arma de jefe no lo da por vencido: su recompensa de Maná sigue pendi
 ## Cosméticos
 
 Solo cambian el material: color, textura, brillo y metal. Uno por arma. Para añadir uno basta una línea en `COSMETICS`.
-Hoy solo se pintan los fusiles; las legendarias conservan su diseño.
+Se pintan las armas convencionales; las legendarias conservan su diseño.
+
+Los de personaje (`target: "personaje"`) cambian las piezas del modelo (`look.model`, ver `ProtagonistMesh.part`). Se ponen y
+se quitan en la tienda o en PERSONAJE, y se ven en los menús y en los brazos y piernas de la partida.
 
 ## Pantallas
 

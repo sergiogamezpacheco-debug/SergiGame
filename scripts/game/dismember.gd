@@ -20,6 +20,8 @@ const PROFILES := {
 	"minigun": {"sever": 0.35, "force": 0.2},
 	"ak47": {"sever": 0.55, "force": 0.4},
 	"m16": {"sever": 0.35, "force": 0.25},
+	"pistola": {"sever": 0.7, "force": 0.55},
+	"escopeta": {"sever": 0.95, "force": 0.75},
 	"voltaico": {"sever": 1.0, "force": 0.9},
 	"misiles": {"sever": 1.2, "force": 1.0, "blast": true},
 	"matadora": {"sever": 0.9, "force": 0.7},

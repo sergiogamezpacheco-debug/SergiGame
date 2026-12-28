@@ -129,7 +129,7 @@ func _touch(pos: Vector2, down: bool, index := 5) -> void:
 
 func test_registry() -> void:
 	var ids := WeaponRegistry.ids()
-	check(ids.slice(-2) == ["ak47", "m16"] and ids.size() == 11, "Registro: los dos fusiles se añaden detrás de las armas que ya había", str(ids))
+	check(ids.slice(9, 11) == ["ak47", "m16"], "Registro: los dos fusiles se añaden detrás de las armas que ya había", str(ids))
 	check(not WeaponRegistry.locked("ak47") and not WeaponRegistry.locked("m16"), "Registro: no dependen de ningún jefe")
 	check(not ProgressionCatalog.weapon_upgrades.has("ak47") and not ProgressionCatalog.weapon_upgrades.has("m16"), "Registro: sin precios ni mejoras inventadas")
 	Settings.values["equipped_weapons"] = ["ak47", "m16", "katana", "voltaico"]

@@ -1,7 +1,8 @@
 class_name Rifle
 extends Weapon
-## Base de los fusiles de asalto convencionales. AK-47 y M16 solo ponen su nombre, silueta y mano: los
-## números están en RifleConfig y las piezas, animaciones y fogonazo en RifleModel.
+## Base de las armas convencionales. AK-47 y M16 solo ponen su nombre, silueta y mano: los números están en
+## RifleConfig y las piezas, animaciones y fogonazo en RifleModel. La pistola y la escopeta cambian además su
+## modelo (_make_model) y lo que haga falta de disparo (_shots) y recarga.
 ##
 ## Son de disparo instantáneo (un rayo por bala): no crean proyectiles. Gatillo, cadencia, munición,
 ## contador y recarga son los del sistema de armas de siempre.
@@ -27,6 +28,9 @@ var empty_reload := false     # la recarga en curso empezó sin balas: hay que m
 var model: RifleModel
 var casings: ShellCasings
 
+var reload_sounds := ["rifle_mag_out", "rifle_mag_in", "rifle_bolt"]   # fuera, dentro y montar
+var reload_pitch := 1.12
+
 var _pending := Vector2.ZERO  # retroceso por aplicar (lado, arriba), en grados
 var _drift := 0.0
 var _last_pitch := 0.0
@@ -37,12 +41,18 @@ var _step := 0                # sonidos de la recarga que ya han sonado
 func _init(p_rifle := "ak47") -> void:
 	rifle = p_rifle
 	modes = (RifleConfig.RIFLES[rifle]["modes"] as Dictionary).keys()
+	slot = RifleConfig.RIFLES[rifle]["slot"]
 	two_handed = true
 	holds_left = true
 	show_scale = 0.8
 	show_offset = Vector3(0, 0.2, 0)
 	set_mode(modes[-1])
 	_refit()
+
+
+## ¿Hay algún accesorio que le valga? Si no, no tiene menú de personalización.
+func customizable() -> bool:
+	return RifleConfig.SLOTS.keys().any(func(s: String) -> bool: return not AccessoryConfig.options(rifle, s).is_empty())
 
 
 func stat(key: String) -> float:
@@ -179,11 +189,7 @@ func fire(ctrl: WeaponController) -> void:
 		burst_left -= 1
 	else:
 		burst_left = maxi(int(stat("burst")) - 1, 0)
-	var hit := ctrl.hitscan(ctrl.aim_dir(spread_now()), stat("range"))
-	if hit.has("position"):
-		ctrl.damage_hit(hit, stat("damage") * falloff(ctrl.camera.global_position.distance_to(hit["position"])), rifle)
-	if mag % 2 == 0 and _tracers:
-		ctrl.tracer(hit, BULLET)
+	_shots(ctrl)
 	bloom = minf(bloom + stat("spread_shot"), maxf(stat("spread_max") - stat("spread"), 0.0))
 	_since_shot = 0.0
 	_raised = AIM_HOLD
@@ -194,6 +200,23 @@ func fire(ctrl: WeaponController) -> void:
 	_pending += Vector2(side, stat("recoil_up") * maxf(room, 0.0))
 	if model:
 		model.shoot(stat("flash"), stat("push"))
+	_after_shot(ctrl)
+
+
+## Lo que sale por el cañón en un disparo.
+func _shots(ctrl: WeaponController) -> void:
+	var hit := ctrl.hitscan(ctrl.aim_dir(spread_now()), stat("range"))
+	if hit.has("position"):
+		ctrl.damage_hit(hit, stat("damage") * falloff(ctrl.camera.global_position.distance_to(hit["position"])), rifle)
+	if mag % 2 == 0 and _tracers:
+		ctrl.tracer(hit, BULLET)
+
+
+func _after_shot(ctrl: WeaponController) -> void:
+	_eject(ctrl)
+
+
+func _eject(ctrl: WeaponController) -> void:
 	if casings:
 		casings.eject(ctrl, model.eject_point() if model and model.in_view() else Transform3D(Basis(), ctrl.camera.global_transform * Vector3(0.2, -0.15, -0.5)))
 
@@ -232,7 +255,7 @@ func _recoil(p: Player, delta: float) -> void:
 		var before := p.pitch
 		p.add_recoil(deg_to_rad(now.x), deg_to_rad(now.y))
 		climb += rad_to_deg(p.pitch - before)
-	elif climb > 0.0 and _since_shot > maxf(1.2 / fire_rate, 0.12):
+	elif climb > 0.0 and _since_shot > clampf(1.2 / fire_rate, 0.12, 0.2):
 		var back := minf(climb, stat("recoil_return") * delta)
 		climb -= back
 		p.add_recoil(0.0, -deg_to_rad(back))
@@ -272,12 +295,12 @@ func start_reload() -> bool:
 func _reload_sounds() -> void:
 	if reload_left <= 0.0:
 		return
-	var steps := [[RifleModel.MAG_OUT, "rifle_mag_out"], [RifleModel.MAG_IN, "rifle_mag_in"]]
+	var steps := [[RifleModel.MAG_OUT, reload_sounds[0]], [RifleModel.MAG_IN, reload_sounds[1]]]
 	if empty_reload:
-		steps.append([RifleModel.RACK, "rifle_bolt"])
+		steps.append([RifleModel.RACK, reload_sounds[2]])
 	var t := RifleModel.phase(reload_progress(), empty_reload)
 	if _step < steps.size() and t >= steps[_step][0]:
-		Sfx.play(steps[_step][1], 1.0 if rifle == "ak47" else 1.12, -3.0)
+		Sfx.play(steps[_step][1], reload_pitch, -3.0)
 		_step += 1
 
 
@@ -297,10 +320,14 @@ func prepare(ctrl: WeaponController) -> void:
 
 func build_view_model(root: Node3D) -> void:
 	vm = root
-	model = RifleModel.new(rifle, root)
+	model = _make_model(root)
 	model.paint(skin)
 	grip_shift = model.hand_shift
 	_dress()
+
+
+func _make_model(root: Node3D) -> RifleModel:
+	return RifleModel.new(rifle, root)
 
 
 func view_model_tick(delta: float, _firing: bool) -> void:
@@ -315,11 +342,12 @@ func view_model_tick(delta: float, _firing: bool) -> void:
 
 func stats() -> Array:
 	var d := stat("damage")
+	var top: String = modes[-1]     # el modo más rápido
 	var names := modes.map(func(m: String) -> String: return (RifleConfig.MODE_NAMES[m] as String).to_lower())
 	return [["Daño", d / 30.0, "%s por bala" % num(d)],
-		["Cadencia", RifleConfig.value(rifle, "fire_rate", "auto", attachments) / 20.0, "%s disparos/s en automático" % num(RifleConfig.value(rifle, "fire_rate", "auto", attachments))],
-		["Precisión", clampf(1.0 - RifleConfig.value(rifle, "spread_max", "auto", attachments) / 4.0, 0.05, 1.0), "de %.2f° a %.1f° en fuego seguido" % [RifleConfig.value(rifle, "spread", "auto", attachments), RifleConfig.value(rifle, "spread_max", "auto", attachments)]],
-		["Control", clampf(1.0 - RifleConfig.value(rifle, "recoil_up", "auto", attachments) / 1.2, 0.05, 1.0), "sube %.2f° por disparo" % RifleConfig.value(rifle, "recoil_up", "auto", attachments)],
+		["Cadencia", RifleConfig.value(rifle, "fire_rate", top, attachments) / 20.0, ("%s disparos/s en automático" if top == "auto" else "%s disparos/s") % num(RifleConfig.value(rifle, "fire_rate", top, attachments))],
+		["Precisión", clampf(1.0 - RifleConfig.value(rifle, "spread_max", top, attachments) / 4.0, 0.05, 1.0), "de %.2f° a %.1f° en fuego seguido" % [RifleConfig.value(rifle, "spread", top, attachments), RifleConfig.value(rifle, "spread_max", top, attachments)]],
+		["Control", clampf(1.0 - RifleConfig.value(rifle, "recoil_up", top, attachments) / 1.2, 0.05, 1.0), "sube %.2f° por disparo" % RifleConfig.value(rifle, "recoil_up", top, attachments)],
 		["Alcance", stat("falloff_from") / 80.0, "daño completo hasta %d m" % int(stat("falloff_from"))],
 		["Cargador", mag_size / 60.0, "%d balas, %s s de recarga" % [mag_size, num(stat("reload"))]],
 		["Modos de tiro", modes.size() / 3.0, ", ".join(PackedStringArray(names))]]

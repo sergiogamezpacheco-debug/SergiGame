@@ -33,3 +33,10 @@ Igual que los enemigos mecánicos (`Gore.player_hit`, `player_drip`, `player_wre
 
 Capturas: `tests/capture_protagonist.tscn` y `tests/capture_body.tscn` (HUD=1 deja la interfaz).
 Pruebas: en `foundry_test` (poses, cuerpo y brazos) y `gore_test` (aceite).
+
+## Skin Angry Shark (v0.51.0)
+
+`scripts/art/angry_shark_mesh.gd` construye las mismas partes que `ProtagonistMesh` con otras formas, así que valen todas las
+animaciones. Las marcas (dientes, fauces, letras, tiburón, PMC) y el desgaste salen de la imagen de referencia con
+`tools/gen_angry_shark.py`. 13.224 triángulos, frente a 16.648 del aspecto de serie. `ProtagonistMesh.worn_skin()` dice cuál se lleva.
+Otra skin: su archivo de piezas, su caso en `ProtagonistMesh.part` y su línea en `ShopConfig.COSMETICS`.

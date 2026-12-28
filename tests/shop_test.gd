@@ -73,12 +73,12 @@ func test_shop_config() -> void:
 			bad.append(id)
 	for id: String in ShopConfig.cosmetics():
 		var c := ShopConfig.cosmetic(id)
-		if not ShopConfig.KINDS.has(c["kind"]) or not WeaponRegistry.ALL.has(c["target"]) or c["price"] <= 0 or c["text"] == "":
+		if not ShopConfig.KINDS.has(c["kind"]) or not (WeaponRegistry.ALL.has(c["target"]) or c["target"] == "personaje") or c["price"] <= 0 or c["text"] == "":
 			bad.append(id)
 		for k: String in c["look"]:
-			if not k in ["tint", "texture", "roughness", "metallic"]:
+			if not k in ["tint", "texture", "roughness", "metallic", "model"]:
 				bad.append("%s cambia %s, que no es aspecto" % [id, k])
-	check(bad.is_empty() and ShopConfig.COSMETICS.is_empty(), "Catálogo: artículos válidos, y los únicos cosméticos son los de prueba", str(bad))
+	check(bad.is_empty() and ShopConfig.COSMETICS.keys() == ["angry_shark"], "Catálogo: artículos válidos, y el único cosmético definitivo es Angry Shark", str(bad))
 
 
 func test_shop_access() -> void:
@@ -92,8 +92,8 @@ func test_shop_access() -> void:
 	for t: String in ["legendary", "cosmetics", "normal"]:
 		await _press("tab_" + t)
 		seen.append(shop._row.get_children().map(func(c: Node) -> String: return c.get_meta("item")))
-		check(menu.mana_counter.is_visible_in_tree() and menu.bg.shown() != null, "2. Sección %s: con el Maná a la vista y el arma en 3D" % t)
-	check(seen[0] == ["voltaico", "katana", "misiles", "minigun", "cola", "matadora", "infierno", "hojas", "brazales"] and seen[2] == ["ak47", "m16"] and seen[1] == [RED, SAND], "2. Cada sección enseña lo suyo, sin repetir", str(seen))
+		check(menu.mana_counter.is_visible_in_tree() and (menu.bg.shown() != null or is_instance_valid(menu.bg.figure)), "2. Sección %s: con el Maná a la vista y el arma en 3D" % t)
+	check(seen[0] == ["voltaico", "katana", "misiles", "minigun", "cola", "matadora", "infierno", "hojas", "brazales"] and seen[2] == ["ak47", "m16", "pistola", "escopeta"] and seen[1] == ["angry_shark", RED, SAND], "2. Cada sección enseña lo suyo, sin repetir", str(seen))
 	var bad := []
 	for t: String in ["normal", "legendary"]:
 		shop.show_tab(t)
@@ -187,6 +187,7 @@ func test_shop_double() -> void:
 func test_shop_cosmetics() -> void:
 	await _new_player(300, "cosmetics")
 	var ak: Rifle = menu._weapons[WeaponRegistry.ids().find("ak47")]
+	await _press("item_" + RED)
 	var stats := _numbers(ak)
 	var plain := RifleModel.material("ak47")
 	var body := func() -> Material: return (ak.model.parts["cajon"] as MeshInstance3D).material_override
@@ -271,7 +272,7 @@ func test_shop_damaged() -> void:
 	Settings.values["progression"] = bad
 	check(Progression.bought("weapons", "ak47") and not Progression.bought("weapons", "m16") and Progression.mana() == 0 and Progression.cosmetic_on("ak47") == "" and Progression.cosmetic_on("m16") == "", "10. Datos estropeados: se queda lo válido y no se pone un cosmético sin comprar")
 	await _open_shop()
-	check(shop.items("normal") == ["ak47", "m16"], "10. Y la tienda abre igual")
+	check(shop.items("normal").slice(0, 2) == ["ak47", "m16"], "10. Y la tienda abre igual")
 	# Archivo cortado a la mitad: se recupera la copia anterior.
 	Settings.reset_all()
 	Progression.add_mana(1200)
