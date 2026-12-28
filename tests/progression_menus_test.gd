@@ -89,7 +89,7 @@ func _texts(from: Node) -> String:
 func test_navigation() -> void:
 	await _fresh()
 	var ok := true
-	for def: Array in [["TIENDA", "shop"], ["MEJORAS", "upgrades"], ["ARMAMENTO", "arsenal"], ["COLECCIÓN", "collection"], ["OPCIONES", "settings"], ["ELEGIR_NIVEL", "levels"], ["PERSONAJE", "character"], ["SALIR", "quit"]]:
+	for def: Array in [["TIENDA", "shop"], ["MEJORAS", "upgrades"], ["ARMAMENTO", "arsenal"], ["MODO_ZOMBIS", "zombies"], ["COLECCIÓN", "collection"], ["OPCIONES", "settings"], ["ELEGIR_NIVEL", "levels"], ["PERSONAJE", "character"], ["SALIR", "quit"]]:
 		ok = await _press(def[0], menu.screens["home"]) and menu.current == def[1] and ok
 		menu.go_back()
 		ok = ok and menu.current == "home"
