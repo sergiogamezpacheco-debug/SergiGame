@@ -50,7 +50,7 @@ func _run() -> void:
 	ctrl = player.weapons
 
 	var only := OS.get_environment("ONLY")
-	for t in ["registry", "voltaico", "katana", "misiles", "minigun", "cola", "matadora", "infierno", "hojas", "switching", "combined", "performance"]:
+	for t in ["registry", "voltaico", "katana", "misiles", "minigun", "cola", "matadora", "infierno", "hojas", "switching", "combined", "balance", "performance"]:
 		if only == "" or t in only.split(","):
 			await call("test_" + t)
 
@@ -405,7 +405,7 @@ func test_matadora() -> void:
 	var hp := a.health
 	await _tap()
 	await _frames(2)
-	check(w.last_pellet_hits == 8 and absf(_hp_lost(a, hp) - 8.0 * w.pellet_damage) < 1.0, "Matadora: 8 proyectiles grandes por disparo", "%d impactos, %.0f" % [w.last_pellet_hits, _hp_lost(a, hp)])
+	check(w.last_pellet_hits == 8 and absf(_hp_lost(a, hp) - 8.0 * w.pellet_damage * w.falloff(9.7)) < 1.5, "Matadora: 8 proyectiles grandes por disparo", "%d impactos, %.0f" % [w.last_pellet_hits, _hp_lost(a, hp)])
 	_free(a)
 	var far := _dummy("verdugo", Vector3(0, 0, -30))
 	await _frames(2)
@@ -592,6 +592,48 @@ func test_combined() -> void:
 	check(bad.is_empty(), "Combinado: con las 8 armas se puede saltar y deslizar atacando", str(bad))
 	check(WeaponRegistry.create("katana").allow_wallrun and WeaponRegistry.create("hojas").allow_wallrun and not WeaponRegistry.create("minigun").allow_wallrun,
 		"Combinado: solo la Minigun impide correr por las paredes")
+
+
+## Lo que se corrigió al equilibrar el arsenal (v0.53.0; medidas en tests/arsenal_audit.tscn).
+func test_balance() -> void:
+	await _place_player()
+	var w := await _equip("matadora") as Matadora
+	var dealt := []
+	for z: float in [1.0, -18.0]:
+		var e := _dummy("condenado", Vector3(0, 0, z))
+		await _frames(2)
+		_aim_at(_center(e))
+		await _sec(1.0)
+		var hp := e.health
+		await _tap()
+		await _frames(2)
+		dealt.append(_hp_lost(e, hp))
+		_free(e)
+		await _frames(2)
+	check(absf(dealt[0] - 8.0 * w.pellet_damage) < 1.0 and dealt[1] > 0.0 and dealt[1] < dealt[0] * 0.65, "Equilibrio: la Matadora pega entera de cerca y pierde fuerza de lejos", str(dealt))
+	var saw := w.saw_damage * Weapon.real_rate(w.saw_rate)
+	check(saw > 8.0 * w.pellet_damage * w.shotgun_rate, "Equilibrio: pegado al enemigo, la motosierra gana a los disparos", "%.0f" % saw)
+	# El misil corregía hacia 0,9 m por encima de la calavera y no le daba nunca.
+	var m := await _equip("misiles")
+	var skull := _dummy("calavera", Vector3(0, 1.4, -8))
+	await _frames(2)
+	_aim_at(skull.global_position)
+	var before := skull.health
+	await _tap()
+	await _sec(0.8)
+	check(_hp_lost(skull, before) > 100.0, "Lanzamisiles: acierta a una calavera a la que se apunta", "%.0f, %d explosiones" % [_hp_lost(skull, before), (m as Lanzamisiles).explosions])
+	_free(skull)
+	# Las fichas enseñan la cadencia que sale de verdad.
+	for def: Array in [["cola", "bolas/s"], ["hojas", "tajos/s"], ["brazales", "mordiscos/s"]]:
+		var g := await _equip(def[0])
+		var shots := ctrl.shots_fired
+		ctrl.trigger_down()
+		await _sec(3.0)
+		ctrl.trigger_up()
+		var real := (ctrl.shots_fired - shots) / 3.0
+		var text: String = g.stats()[1][2]
+		check(def[1] in text and absf(text.to_float() - real) < 0.4, "Ficha: la cadencia de %s es la real" % g.display_name, "%s, medida %.1f" % [text, real])
+		await _frames(30)
 
 
 func test_performance() -> void:

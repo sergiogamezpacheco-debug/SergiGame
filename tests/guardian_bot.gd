@@ -215,7 +215,7 @@ func _shoot(e: GuardianSerpentino, delta: float, p: Vector3, go: Vector3, list: 
 	var flat := Vector3(to.x, 0, to.z)
 	var melee := wp.is_melee()
 	if go == Vector3.ZERO:
-		var want := 2.6 if melee else 6.0 if wp.id == "infierno" else 5.0 if wp.id == "matadora" else 11.0
+		var want := 2.6 if melee else 6.0 if wp.id == "infierno" else 5.0 if wp.id in ["matadora", "escopeta"] else 11.0
 		var n := flat.normalized()
 		go = n * clampf((flat.length() - want) / 2.0, -1.0, 1.0) + (Vector3.ZERO if melee else n.cross(Vector3.UP) * 0.5 * signf(sin(_clock * 0.7)))
 		if _danger(p + go.limit_length(1.0) * 1.5, list):

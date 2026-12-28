@@ -15,7 +15,10 @@ var pellet_damage := 14.0
 var pellets := 8
 var shotgun_rate := 1.25        # disparos/s
 var shotgun_range := 45.0
-var saw_damage := 9.0           # por mordisco
+var falloff_from := 8.0           # daño completo hasta aquí (m); baja hasta falloff_min en falloff_to
+var falloff_to := 28.0
+var falloff_min := 0.4
+var saw_damage := 13.0           # por mordisco
 var saw_rate := 14.0            # mordiscos/s acelerando
 var saw_reach := 2.5
 var saw_arc := 75.0
@@ -102,6 +105,11 @@ func _apply_mode() -> void:
 	kick = 0.012 if mode == Mode.SAW else 0.35
 
 
+## Parte del daño que conserva cada proyectil a esa distancia.
+func falloff(distance: float) -> float:
+	return lerpf(1.0, falloff_min, clampf(inverse_lerp(falloff_from, falloff_to, distance), 0.0, 1.0))
+
+
 func fire(ctrl: WeaponController) -> void:
 	_ctrl = ctrl
 	if mode == Mode.SAW:
@@ -125,7 +133,8 @@ func fire(ctrl: WeaponController) -> void:
 			hit = {"miss_end": origin + off + dir * shotgun_range}
 		elif hit["collider"] is Enemy:
 			last_pellet_hits += 1
-		ctrl.damage_hit(hit, pellet_damage)
+		if hit.has("position"):
+			ctrl.damage_hit(hit, pellet_damage * falloff(origin.distance_to(hit["position"])))
 		ctrl.tracer(hit, Color(0.8, 0.4, 1.0))
 	_muzzle_t = 0.07
 	_recoil = 1.0
@@ -250,6 +259,7 @@ func build_view_model(root: Node3D) -> void:
 
 func stats() -> Array:
 	return [["Daño", 0.85, "8 × %s en línea recta" % num(pellet_damage)],
+		["Alcance", 0.25, "daño completo hasta %s m, %d %% desde %s m" % [num(falloff_from), roundi(falloff_min * 100.0), num(falloff_to)]],
 		["Cadencia", 0.2, "%.1f disparos/s" % shotgun_rate],
-		["Motosierra", 0.9, "%s por mordisco, %d/s" % [num(saw_damage), int(saw_damage * saw_rate)]],
+		["Motosierra", 0.9, "%s por mordisco, %d/s" % [num(saw_damage), roundi(saw_damage * real_rate(saw_rate))]],
 		["Tipo", 0.0, "Botón especial: escopeta / motosierra"]]

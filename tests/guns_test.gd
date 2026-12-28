@@ -247,8 +247,9 @@ func test_new_pistol() -> void:
 
 func test_new_pellets() -> void:
 	var w := await _equip(["escopeta"]) as Escopeta
-	check(w.stat("damage") * w.stat("pellets") == 100.0 and int(w.stat("pellets")) == 8 and w.fire_rate == 1.0 and w.mag_size == 6 and w.stat("shell_time") == 0.55, "5. Escopeta: 8 perdigones de 12,5 (100), 1 disparo/s, 6 cartuchos y 0,55 s cada uno")
+	check(w.stat("damage") * w.stat("pellets") == 120.0 and int(w.stat("pellets")) == 8 and w.fire_rate == 1.2 and w.mag_size == 6 and w.stat("shell_time") == 0.5, "5. Escopeta: 8 perdigones de 15 (120), 1,2 disparos/s, 6 cartuchos y 0,5 s cada uno")
 	var e := _dummy("condenado", Vector3(0, 0, 3.4))
+	e.health = 1000.0
 	await _frames(2)
 	_aim_at(e.global_position + Vector3(0, 0.9, 0))
 	var hp := e.health
@@ -257,7 +258,7 @@ func test_new_pellets() -> void:
 	ctrl.enemy_hit.connect(count)
 	check(_shoot() == 1 and w.mag == 5, "6. Escopeta: un disparo gasta un cartucho")
 	ctrl.enemy_hit.disconnect(count)
-	check(hits[0] == 8 and w.pellet_hits == 8 and absf(hp - e.health - 100.0) < 0.1, "3. Escopeta: de cerca dan los ocho a la vez y hacen 100", "%d, %.1f" % [hits[0], hp - e.health])
+	check(hits[0] == 8 and w.pellet_hits == 8 and absf(hp - e.health - 120.0) < 0.1, "3. Escopeta: de cerca dan los ocho a la vez y hacen 120", "%d, %.1f" % [hits[0], hp - e.health])
 	_free(e)
 
 
@@ -271,7 +272,7 @@ func test_new_range() -> void:
 		var hits := 0
 		var bad := []
 		var watch := func(_e: Node, dealt: float, crit: bool) -> void:
-			if not crit and absf(dealt - 12.5) > 0.1:
+			if not crit and absf(dealt - 15.0) > 0.1:
 				bad.append(dealt)
 		ctrl.enemy_hit.connect(watch)
 		for i in 12:
@@ -283,7 +284,7 @@ func test_new_range() -> void:
 			hits += w.pellet_hits
 		average.append(hits / 12.0)
 		ctrl.enemy_hit.disconnect(watch)
-		check(bad.is_empty(), "4. Escopeta a %d m: cada perdigón que da hace 12,5 (más si es en la cabeza)" % int(d), str(bad))
+		check(bad.is_empty(), "4. Escopeta a %d m: cada perdigón que da hace 15 (más si es en la cabeza)" % int(d), str(bad))
 		_free(e)
 	print("MEDIDA perdigones que dan a 3, 8, 14 y 22 m: ", average)
 	check(average[0] > 7.5 and average[1] < average[0] and average[2] < average[1] and average[3] < average[2] and average[3] < 2.5, "4. Escopeta: cuanto más lejos, menos perdigones dan", str(average))
@@ -315,7 +316,7 @@ func test_new_pump() -> void:
 	w = await _equip(["escopeta"]) as Escopeta
 	var times := await _tap_fire(260)
 	var gap := float(times[-1] - times[0]) / (times.size() - 1)
-	check(absf(gap - 60.0) < 1.1, "5. Escopeta: pulsando sin parar, un disparo por segundo", "%.1f pasos" % gap)
+	check(absf(gap - 50.0) < 1.1, "5. Escopeta: pulsando sin parar, 1,2 disparos por segundo", "%.1f pasos" % gap)
 
 
 func test_new_shells() -> void:
@@ -334,7 +335,7 @@ func test_new_shells() -> void:
 		if seen.is_empty() or seen[-1][0] != w.mag:
 			seen.append([w.mag, t])
 	check(seen.map(func(s: Array) -> int: return s[0]) == [2, 3, 4, 5, 6], "7. Escopeta: los cartuchos entran de uno en uno", str(seen))
-	check(absf(t / 60.0 - 4 * 0.55) < 0.05 and absf((seen[2][1] - seen[1][1]) / 60.0 - 0.55) < 0.04, "7. Escopeta: 0,55 s por cartucho", "%.2f s los cuatro" % (t / 60.0))
+	check(absf(t / 60.0 - 4 * 0.5) < 0.05 and absf((seen[2][1] - seen[1][1]) / 60.0 - 0.5) < 0.04, "7. Escopeta: 0,5 s por cartucho", "%.2f s los cuatro" % (t / 60.0))
 	check(red and far > 0.2, "2. Escopeta: la mano mete cada cartucho", "%.2f" % far)
 	check(w.pumped and w.can_fire(), "7. Escopeta: si quedaba alguno, no hace falta montarla")
 	await _frames(30)

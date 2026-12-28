@@ -9,7 +9,7 @@ extends Weapon
 ## volver a estar lleno.
 
 ## Valores ajustables.
-var damage := 6.0
+var damage := 8.0
 var ball_speed := 46.0
 var tank_shots := 30
 var refill_secs := 3.0
@@ -283,6 +283,6 @@ func build_view_model(root: Node3D) -> void:
 
 func stats() -> Array:
 	return [["Daño", 0.35, "%s por bola; reventón %d" % [num(damage), pop_self_damage]],
-		["Cadencia", 0.6, "%s bolas/s" % num(fire_rate)],
+		["Cadencia", 0.6, "%s bolas/s" % num(real_rate(fire_rate))],
 		["Área", 0.6, "explosión de espuma de %.1f m en cadena" % pop_radius],
 		["Depósito", 0.5, "%d bolas, %s s para rellenar" % [tank_shots, num(refill_secs)]]]

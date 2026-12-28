@@ -194,7 +194,7 @@ func test_info() -> void:
 	screen.remove_all()
 	check(_value("mag_size", screen._summary) == "30", "6. Sin accesorios se ve el valor de fábrica", _value("mag_size", screen._summary))
 	await _wear({"cargador": "cargador_ampliado", "canon": "silenciador"})
-	check(_value("mag_size", screen._summary) == "30  ›  45" and _value("damage", screen._summary) == "20,0  ›  18,0" and _value("reload", screen._summary) == "1,70 s  ›  2,12 s",
+	check(_value("mag_size", screen._summary) == "30  ›  45" and _value("damage", screen._summary) == "20,0  ›  18,6" and _value("reload", screen._summary) == "1,70 s  ›  2,12 s",
 		"6. La comparación se actualiza al poner piezas", "%s, %s, %s" % [_value("mag_size", screen._summary), _value("damage", screen._summary), _value("reload", screen._summary)])
 	check(RifleStatText.verdict("reload", 1.7, 2.1) == -1 and RifleStatText.verdict("recoil_up", 0.8, 0.6) == 1 and RifleStatText.verdict("damage", 20, 18) == -1 and RifleStatText.verdict("move", 1, 1) == 0,
 		"6. Verde si mejora y rojo si empeora, también cuando menos es mejor")
@@ -429,10 +429,10 @@ func test_combat() -> void:
 	var ak: Rifle = ctrl.weapons[0]
 	var m16: Rifle = ctrl.weapons[1]
 	check(ak.attachments.size() == 3 and ak.model._added.size() == 3 and ak.sound == "ak47_shot_sil", "9. En la partida el AK-47 lleva montado lo guardado, con su sonido")
-	check(m16.attachments.is_empty() and m16.mag_size == 30 and is_equal_approx(m16.stat("damage"), 14.0), "10. El M16 sin accesorios sigue igual que de fábrica")
+	check(m16.attachments.is_empty() and m16.mag_size == 30 and is_equal_approx(m16.stat("damage"), 15.0), "10. El M16 sin accesorios sigue igual que de fábrica")
 	main.arena.stop()
 	player.invulnerable = true
-	for def: Array in [[0, 18.0, "9. AK-47 personalizado"], [1, 14.0, "10. M16 sin accesorios"]]:
+	for def: Array in [[0, 18.6, "9. AK-47 personalizado"], [1, 15.0, "10. M16 sin accesorios"]]:
 		ctrl.select(def[0])
 		await _frames(30)
 		var w: Rifle = ctrl.weapons[def[0]]
