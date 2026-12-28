@@ -22,6 +22,8 @@ var display_name := "Arma"
 ## "fuego" o "cuerpo" (cuerpo a cuerpo).
 var category := "fuego"
 var description := ""
+## "principal", "secundaria" o "" (las legendarias). Solo es una etiqueta: todavía no limita lo que se equipa.
+var slot := ""
 var color := Color.WHITE
 ## Silueta para la rueda: polígono en coordenadas -1..1.
 var shape: Array = []

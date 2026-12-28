@@ -31,6 +31,7 @@ const LAND_TIME := 0.7
 const HURT_TIME := 0.6
 
 var showcase := false
+var skin := ""                # aspecto (ProtagonistMesh.part); se cambia con set_skin()
 var first_person := false    # sin cabeza, brazos ni antena
 var pose := "idle"
 var heat := 0.0              # 0..1: las luces suben con los impulsos
@@ -44,6 +45,7 @@ var hips: Node3D
 var joints := {}             # nombre -> Node3D
 
 var _light: StandardMaterial3D
+var _parts := {}             # nombre -> malla
 var _antenna: Node3D
 var _oil: CPUParticles3D
 var _t := 0.0
@@ -62,7 +64,7 @@ func _ready() -> void:
 	hips = Node3D.new()
 	hips.position.y = HIP_Y
 	add_child(hips)
-	ProtagonistMesh.instance(hips, "hips", _light)
+	_part(hips, "hips")
 	for j: String in JOINTS:
 		var spec: Array = PIVOTS[j]
 		var n := Node3D.new()
@@ -72,13 +74,26 @@ func _ready() -> void:
 		_cur[j] = Vector3.ZERO
 		if first_person and (j == "head" or j.begins_with("arm") or j.begins_with("fore") or j.begins_with("hand")):
 			continue
-		ProtagonistMesh.instance(n, j, _light)
+		_part(n, j)
 	if not first_person:
 		_antenna = Node3D.new()
 		_antenna.position = Vector3(0.115, 0.42, 0.17)
 		joints["torso"].add_child(_antenna)
-		ProtagonistMesh.instance(_antenna, "antenna", _light)
+		_part(_antenna, "antenna")
 	advance(0.0, true)
+
+
+func _part(parent: Node3D, part: String) -> void:
+	_parts[part] = ProtagonistMesh.instance(parent, part, _light, skin)
+
+
+## Cambia el aspecto sin tocar la postura ni la animación.
+func set_skin(p_skin: String) -> void:
+	if p_skin == skin:
+		return
+	skin = p_skin
+	for part: String in _parts:
+		ProtagonistMesh.dress(_parts[part], part, _light, skin)
 
 
 ## Cambia de pose. t = punto de partida del ciclo de carrera (0..1).

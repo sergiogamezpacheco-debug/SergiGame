@@ -324,13 +324,13 @@ func test_collection() -> void:
 			Progression.discover_secret(def["id"])
 	for boss: String in RewardConfig.bosses:
 		Settings.values[boss + "_defeated"] = true
-	Progression.add_mana(1100)
+	Progression.add_mana(5000)
 	for id: String in WeaponRegistry.CONVENTIONAL:
 		Progression.buy_item("weapons", id)
 	s.show_tab("collectibles")
 	await _frames()
 	var text := _texts(s)
-	check(RewardConfig.COLLECTIBLES.values().all(func(n: String) -> bool: return n in text) and not "Desconocido" in text and "Coleccionables 9/9" in text and "Secretos 18/18" in text and "Jefes 4/4" in text and "Armas 11/11" in text,
+	check(RewardConfig.COLLECTIBLES.values().all(func(n: String) -> bool: return n in text) and not "Desconocido" in text and "Coleccionables 9/9" in text and "Secretos 18/18" in text and "Jefes 4/4" in text and "Armas %d/%d" % [WeaponRegistry.ALL.size(), WeaponRegistry.ALL.size()] in text,
 		"Colección: al conseguirlo todo, todo aparece con su nombre", s._total.text)
 	s.show_tab("bosses")
 	await _frames()

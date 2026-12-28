@@ -6,7 +6,7 @@ extends RefCounted
 ## El .glb (tools/gen_rifles.py) trae cada pieza en su nodo (cajon, canon, guardamanos, culata, empunadura,
 ## mira, cargador, cierre, gatillo...) y puntos "ancla_*". Todas comparten un material por arma.
 
-const SCENES := {"ak47": "res://assets/models/rifles/ak47.glb", "m16": "res://assets/models/rifles/m16.glb"}
+const SCENE := "res://assets/models/rifles/%s.glb"
 const TEXTURES := "res://assets/models/rifles/%s_%s.png"
 
 ## Momentos de la recarga (1 = fin de la recarga con balas; montar el arma vacía viene después).
@@ -21,11 +21,13 @@ const FLASH_TIME := 0.045
 const REST := {
 	"ak47": Transform3D(Basis(Vector3.UP, 0.055), Vector3(0.0, -0.012, -0.035)),
 	"m16": Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, -0.012, -0.035)),
+	"pistola": Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, 0.004, -0.014)),
+	"escopeta": Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, -0.004, -0.02)),
 }
 ## El fusil va más pegado al cuerpo que las demás armas: así la culata queda fuera de la vista.
 const HELD := Vector3(-0.025, -0.005, 0.13)
-const OWN_LIGHT := {"ak47": 0.22, "m16": 0.35}
-const BOLT_TRAVEL := {"ak47": 0.07, "m16": 0.055}
+const OWN_LIGHT := {"ak47": 0.22, "m16": 0.35, "pistola": 0.32, "escopeta": 0.4}
+const BOLT_TRAVEL := {"ak47": 0.07, "m16": 0.055, "pistola": 0.046, "escopeta": 0.062}
 
 static var _shared_flash: ArrayMesh
 
@@ -34,6 +36,7 @@ var body: Node3D                  # se mueve con el retroceso
 var parts := {}                   # nombre -> pieza
 var anchors := {}                 # hueco -> Node3D
 var left_hand := Transform3D()    # mano izquierda, en coordenadas del modelo
+var held := HELD
 var hand_shift := HELD
 var hand_turn := Vector3.ZERO
 
@@ -42,6 +45,12 @@ var _home := {}                   # posición original de las piezas móviles
 var _flash: MeshInstance3D
 var _flash_t := 0.0
 var _kick := 0.0
+var _flip := 0.045                # radianes que se levanta el cañón con el disparo
+var _calm := 1.0                  # rapidez con la que el modelo vuelve de un disparo
+var _bolt_speed := 16.0
+var _keeps_open := false          # el cierre se queda atrás al vaciarse
+var _big := 1.0                   # tamaño del modelo en la mano
+var _rock := 0.12                 # giro del cargador al salir
 var _push := 0.0
 var _side := 0.0
 var _bolt := 0.0
@@ -252,8 +261,13 @@ func look(aim: float) -> void:
 
 func _init(p_rifle: String, root: Node3D) -> void:
 	rifle = p_rifle
+	_keeps_open = rifle != "ak47"
+	_rock = 0.3 if rifle == "ak47" else 0.12
+	_setup()
+	hand_shift = held
 	_rest = REST[rifle]
-	body = (load(SCENES[rifle]) as PackedScene).instantiate()
+	_rest.basis = _rest.basis.scaled(Vector3.ONE * _big)
+	body = (load(SCENE % rifle) as PackedScene).instantiate()
 	body.transform = _rest
 	root.add_child(body)
 	for c in body.get_children():
@@ -273,6 +287,11 @@ func _init(p_rifle: String, root: Node3D) -> void:
 	body.add_child(_flash)
 	_build_poses()
 	left_hand = _poses[0]
+
+
+## Ajustes propios de cada modelo, antes de montarlo.
+func _setup() -> void:
+	pass
 
 
 ## Una estrella de frente y dos lenguas cruzadas a lo largo del cañón. La mitad izquierda de la textura
@@ -350,8 +369,8 @@ func shoot(flash_size: float, push: float) -> void:
 
 
 func tick(delta: float, progress: float, empty: bool, no_ammo: bool) -> void:
-	_kick = move_toward(_kick, 0.0, delta * (4.0 + _kick * 12.0))
-	_bolt = maxf(_bolt - delta * 16.0, 0.0)
+	_kick = move_toward(_kick, 0.0, delta * (4.0 + _kick * 12.0) * _calm)
+	_bolt = maxf(_bolt - delta * _bolt_speed, 0.0)
 	_flash_t -= delta
 	if _flash_t <= 0.0:
 		_flash.visible = false
@@ -360,22 +379,31 @@ func tick(delta: float, progress: float, empty: bool, no_ammo: bool) -> void:
 	var e := 1.0 - _equip / EQUIP_TIME
 	var swing := e * e
 	var settle := sin((1.0 - e) * PI) * e
-	var pose := Transform3D(Basis.from_euler(Vector3(-0.55 * swing + 0.07 * settle + 0.045 * _kick, -0.25 * swing, 0.5 * swing + 0.02 * _side * _kick)),
+	var pose := Transform3D(Basis.from_euler(Vector3(-0.55 * swing + 0.07 * settle + _flip * _kick, -0.25 * swing, 0.5 * swing + 0.02 * _side * _kick)),
 		Vector3(0, -0.06 * swing, _push * _kick))
 	body.transform = pose * _rest
 	var t := phase(progress, empty) if progress >= 0.0 else -1.0
 	_animate_reload(t, EMPTY_LENGTH if empty else 1.0)
-	# Cierre: atrás con cada disparo. El M16 lo deja abierto al vaciarse.
+	_animate_action(t, empty, no_ammo)
+	(parts["gatillo"] as Node3D).position = (_home["gatillo"] as Vector3) + Vector3(0, 0, 0.003 * _kick)
+
+
+## Cierre: atrás con cada disparo. El M16 y la pistola lo dejan abierto al vaciarse.
+func _animate_action(t: float, empty: bool, no_ammo: bool) -> void:
 	var open := smoothstep(0.0, 1.0, _bolt)
 	if t >= 0.0 and empty:
-		if rifle == "ak47":
+		if not _keeps_open:
 			open = smoothstep(RACK - 0.02, RACK + 0.08, t) * (1.0 - smoothstep(RACK + 0.11, RACK + 0.14, t))
 		else:
 			open = 1.0 - smoothstep(RACK, RACK + 0.04, t)
-	elif no_ammo and rifle == "m16":
+	elif no_ammo and _keeps_open:
 		open = 1.0
 	_offset("cierre", Vector3(0, 0, BOLT_TRAVEL[rifle] * open))
-	(parts["gatillo"] as Node3D).position = (_home["gatillo"] as Vector3) + Vector3(0, 0, 0.003 * _kick)
+
+
+## Camino del cargador al salir (0 = puesto, 1 = abajo del todo).
+func _mag_path(out: float) -> Vector3:
+	return Vector3(-0.115, -0.26, 0.12) * out
 
 
 func _offset(part: String, by: Vector3) -> void:
@@ -390,19 +418,19 @@ func _animate_reload(t: float, length: float) -> void:
 		mag.visible = true
 		mag.transform = Transform3D(Basis(), _home["cargador"])
 		left_hand = body.transform * _rest.affine_inverse() * (_poses[0] as Transform3D)
-		hand_shift = HELD
+		hand_shift = held
 		hand_turn = Vector3.ZERO
 		return
 	var tilt := smoothstep(0.0, 0.16, t) * (1.0 - smoothstep(length - 0.18, length, t))
 	var hit := maxf(0.0, 1.0 - absf(t - MAG_IN - 0.02) * 16.0) + 0.7 * maxf(0.0, 1.0 - absf(t - RACK - 0.12) * 14.0) * float(length > 1.0)
 	hand_turn = Vector3(0.20 * tilt + 0.05 * hit, 0.16 * tilt, -0.42 * tilt)
-	hand_shift = HELD + Vector3(-0.035 * tilt, 0.045 * tilt + 0.012 * hit, 0.02 * tilt)
+	hand_shift = held + Vector3(-0.035 * tilt, 0.045 * tilt + 0.012 * hit, 0.02 * tilt)
 	# Fuera, abajo y vuelta con otro cargador.
 	var out := smoothstep(MAG_OUT, MAG_OUT + 0.18, t) * (1.0 - smoothstep(MAG_IN - 0.18, MAG_IN, t))
 	mag.visible = not (t > MAG_OUT + 0.17 and t < MAG_IN - 0.17)
 	var pivot := (anchors["cargador"] as Node3D).position
-	var rock := Basis(Vector3.RIGHT, (0.3 if rifle == "ak47" else 0.12) * minf(out * 3.0, 1.0))
-	mag.transform = Transform3D(rock, pivot - rock * pivot + Vector3(-0.115, -0.26, 0.12) * out)
+	var rock := Basis(Vector3.RIGHT, _rock * minf(out * 3.0, 1.0))
+	mag.transform = Transform3D(rock, pivot - rock * pivot + _mag_path(out))
 	var keys := [[0.0, 0], [MAG_OUT - 0.04, 1], [MAG_OUT, 1], [MAG_OUT + 0.18, 2], [MAG_IN - 0.18, 2], [MAG_IN, 1], [MAG_IN + 0.08, 1]]
 	if length > 1.0:
 		keys.append_array([[RACK - 0.06, 3], [RACK, 3], [RACK + 0.08, 4], [RACK + 0.12, 4], [length - 0.02, 0]])

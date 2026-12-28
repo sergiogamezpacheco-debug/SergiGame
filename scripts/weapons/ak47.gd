@@ -6,6 +6,7 @@ extends Rifle
 
 func _init() -> void:
 	super("ak47")
+	reload_pitch = 1.0
 	display_name = "AK-47"
 	description = "Fusil automático de golpe fuerte. Sube bastante al disparar: rinde de cerca y a media distancia."
 	color = Color(0.93, 0.5, 0.2)

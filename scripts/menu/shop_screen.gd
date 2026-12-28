@@ -10,7 +10,7 @@ signal weapon_requested(id: String)
 
 const TABS := [["normal", "ARMAS NORMALES"], ["legendary", "ARMAS LEGENDARIAS"], ["cosmetics", "COSMÉTICOS"]]
 const HINTS := {
-	"normal": "Fusiles convencionales. Admiten accesorios.",
+	"normal": "Armas convencionales. Los fusiles admiten accesorios.",
 	"legendary": "Armas únicas, con ataques propios.",
 	"cosmetics": "Solo cambian el aspecto. No dan ventaja en combate.",
 }
@@ -204,7 +204,9 @@ func select(id: String) -> void:
 	var w := _weapon()
 	if w is Rifle and tab == "cosmetics":
 		(w as Rifle).set_skin(id)      # se prueba a la vista, aunque no se tenga
-	if bg.shown() != w:
+	if _weapon_id() == "personaje":
+		bg.show_character(ProtagonistMesh.look_of(id))
+	elif bg.shown() != w or w == null:
 		bg.show_weapon(w)
 	if not _gestures.used:
 		bg.reset_view()
@@ -333,6 +335,10 @@ func refresh() -> void:
 
 
 func _weapon_detail(w: Weapon, state: String) -> void:
+	if w.slot != "":
+		var l := _label("ARMA " + w.slot.to_upper(), 0.031, UiTheme.AMBER)
+		l.name = "slot"
+		_detail.add_child(l)
 	_detail.add_child(_label(w.description, 0.032, UiTheme.DIM))
 	var boss := RewardConfig.boss_of_weapon(w.id)
 	if boss != "" and state != "owned":
@@ -348,9 +354,9 @@ func _weapon_detail(w: Weapon, state: String) -> void:
 
 func _cosmetic_detail(w: Weapon, state: String) -> void:
 	var def := ShopConfig.cosmetic(item)
-	_detail.add_child(_label("%s  ·  %s" % [ShopConfig.KINDS.get(def["kind"], ""), w.display_name if w else ""], 0.031, UiTheme.AMBER))
+	_detail.add_child(_label("%s  ·  %s" % [ShopConfig.KINDS.get(def["kind"], ""), w.display_name if w else "Esquirla"], 0.031, UiTheme.AMBER))
 	_detail.add_child(_label(def["text"], 0.032, UiTheme.DIM))
-	_detail.add_child(_label("Solo cambia el aspecto del arma.", 0.03, UiTheme.DIM))
+	_detail.add_child(_label("Solo cambia el aspecto %s." % ("del arma" if w else "del personaje"), 0.03, UiTheme.DIM))
 	if w and not Progression.weapon_unlocked(w.id):
 		_detail.add_child(_label("Todavía no tienes esta arma. Puedes comprarlo ya: se verá cuando la consigas.", 0.03, UiTheme.AMBER))
 	if state == "owned":
@@ -384,15 +390,29 @@ func _tile(id: String) -> Button:
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
 	var def := ShopConfig.cosmetic(id)
-	var icon := MainMenu.WeaponIcon.new()
-	icon.fill = 0.3
-	for w in weapons:
-		if w.id == def.get("target", id):
-			icon.weapon = w
+	var title: String = def.get("name", id)
+	var icon: Control
+	if def.has("icon"):
+		var atlas := AtlasTexture.new()
+		atlas.atlas = load(def["icon"][0])
+		atlas.region = def["icon"][1]
+		var pic := TextureRect.new()
+		pic.texture = atlas
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon = pic
+	else:
+		var shape := MainMenu.WeaponIcon.new()
+		shape.fill = 0.3
+		for w in weapons:
+			if w.id == def.get("target", id):
+				shape.weapon = w
+				title = def.get("name", w.display_name)
+		icon = shape
 	icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(icon)
-	for l: Label in [_label(def.get("name", icon.weapon.display_name if icon.weapon else id), 0.028), _label("", 0.025)]:
+	for l: Label in [_label(title, 0.028), _label("", 0.025)]:
 		l.autowrap_mode = TextServer.AUTOWRAP_OFF
 		l.clip_text = true
 		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

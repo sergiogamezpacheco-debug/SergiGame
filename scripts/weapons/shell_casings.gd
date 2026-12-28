@@ -1,6 +1,6 @@
 class_name ShellCasings
 extends MultiMeshInstance3D
-## Casquillos expulsados por los fusiles. Reserva fija en una sola llamada de dibujo: no crea nodos ni
+## Casquillos expulsados por las armas convencionales (y cartuchos rojos de la escopeta). Reserva fija en una sola llamada de dibujo: no crea nodos ni
 ## cuerpos físicos. Cada casquillo busca el suelo una vez, al salir, y rebota ahí.
 
 const COUNT := [6, 12, 20]        # según "Efectos visuales"
@@ -18,28 +18,33 @@ var _next := 0
 var _alive := 0
 
 
-## La reserva de ese jugador (la comparten los dos fusiles).
-static func of(ctrl: WeaponController) -> ShellCasings:
-	var c := ctrl.get_node_or_null("casquillos") as ShellCasings
+## La reserva de ese jugador (la comparten los fusiles y la pistola). shotgun: la de cartuchos.
+static func of(ctrl: WeaponController, shotgun := false) -> ShellCasings:
+	var name := "cartuchos" if shotgun else "casquillos"
+	var c := ctrl.get_node_or_null(name) as ShellCasings
 	if c == null:
-		c = ShellCasings.new()
-		c.name = "casquillos"
+		c = ShellCasings.new(shotgun)
+		c.name = name
 		ctrl.add_child(c)
 	return c
 
 
-func _init() -> void:
+func _init(shotgun := false) -> void:
 	top_level = true
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	extra_cull_margin = 60.0
 	var n: int = COUNT[2]
-	var body := CylinderMesh.new()
-	body.top_radius = 0.0045
-	body.bottom_radius = 0.0062
-	body.height = 0.04
-	body.radial_segments = 6
-	body.rings = 0
-	body.material = Art.plate(Color(0.85, 0.6, 0.22), 0.45, 0.3)
+	var brass := Art.plate(Color(0.85, 0.6, 0.22), 0.45, 0.3)
+	var body: Mesh = _tube(0.0045, 0.0062, 0.04, brass)
+	if shotgun:     # vaina roja con culote de latón
+		var red := _tube(0.0092, 0.0092, 0.046, Art.plate(Color(0.55, 0.05, 0.04), 0.0, 0.5))
+		var base := _tube(0.0098, 0.0098, 0.016, brass)
+		body = ArrayMesh.new()
+		for d: Array in [[red, 0.008], [base, -0.022]]:
+			var moved := SurfaceTool.new()
+			moved.append_from(d[0], 0, Transform3D(Basis(), Vector3(0, d[1], 0)))
+			moved.set_material((d[0] as CylinderMesh).material)
+			moved.commit(body)
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = body
@@ -53,6 +58,17 @@ func _init() -> void:
 	for i in n:
 		multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	visible = false
+
+
+static func _tube(top: float, bottom: float, height: float, mat: Material) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = top
+	c.bottom_radius = bottom
+	c.height = height
+	c.radial_segments = 6
+	c.rings = 0
+	c.material = mat
+	return c
 
 
 ## from: ventana de expulsión, en el mundo. Salen hacia la derecha, arriba y un poco atrás.

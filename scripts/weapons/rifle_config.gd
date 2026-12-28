@@ -1,5 +1,5 @@
 class_name RifleConfig
-## Fusiles de asalto convencionales (AK-47 y M16): todos sus números, juntos.
+## Armas convencionales (AK-47, M16, pistola pesada y escopeta de corredera): todos sus números, juntos.
 ## VALORES PROVISIONALES: se equilibran aquí, sin tocar nada más.
 ##
 ##   damage         daño por bala a corta distancia
@@ -13,9 +13,14 @@ class_name RifleConfig
 ##   recoil_max     tope de lo que puede subir la mira sin que el jugador la baje
 ##   recoil_return  grados por segundo que vuelve sola al soltar
 ##   kick           sacudida de cámara y de los brazos;  push  golpe del modelo hacia atrás (m)
+##   shell_time     escopeta: segundos por cartucho al recargar (entran de uno en uno)
+##   pellets        escopeta: perdigones por disparo; damage es el de cada uno y spread, el radio del cono
+##   pump_delay, pump_time   escopeta: espera tras el disparo y duración del movimiento de la corredera
+##   slot           "principal" o "secundaria". De momento solo es una etiqueta en Armamento y en la tienda
 ##   modes          modos de tiro. Cada uno puede cambiar cualquier valor de los de arriba
 const RIFLES := {
 	"ak47": {
+		"slot": "principal",
 		"damage": 20.0,
 		"fire_rate": 9.0,
 		"mag_size": 30,
@@ -29,6 +34,7 @@ const RIFLES := {
 		"modes": {"auto": {}},
 	},
 	"m16": {
+		"slot": "principal",
 		"damage": 14.0,
 		"fire_rate": 12.0,
 		"mag_size": 30,
@@ -45,6 +51,34 @@ const RIFLES := {
 			"rafaga": {"fire_rate": 15.0, "burst": 3, "burst_pause": 0.2, "spread": 0.10, "spread_shot": 0.07, "recoil_up": 0.28},
 			"auto": {},
 		},
+	},
+	"pistola": {
+		"slot": "secundaria",
+		"damage": 65.0,
+		"fire_rate": 2.0,
+		"mag_size": 7,
+		"reload": 1.6,
+		"reload_empty": 1.6,
+		"spread": 0.12, "spread_shot": 0.35, "spread_max": 1.2, "spread_recover": 3.0,
+		"range": 90.0, "falloff_from": 24.0, "falloff_to": 55.0, "falloff_min": 0.5,
+		"recoil_up": 2.6, "recoil_side": 0.7, "recoil_max": 9.0, "recoil_return": 13.0,
+		"kick": 0.10, "push": 0.045,
+		"flash": 0.36,
+		"modes": {"semi": {}},
+	},
+	"escopeta": {
+		"slot": "principal",
+		"damage": 12.5, "pellets": 8,
+		"fire_rate": 1.0,
+		"mag_size": 6,
+		"shell_time": 0.55,
+		"pump_delay": 0.2, "pump_time": 0.42,
+		"spread": 4.2, "spread_max": 4.2,
+		"range": 40.0, "falloff_from": 12.0, "falloff_to": 40.0, "falloff_min": 1.0,
+		"recoil_up": 4.6, "recoil_side": 0.9, "recoil_max": 10.0, "recoil_return": 13.0,
+		"kick": 0.17, "push": 0.075,
+		"flash": 0.52,
+		"modes": {"semi": {}},
 	},
 }
 

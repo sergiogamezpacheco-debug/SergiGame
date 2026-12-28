@@ -41,13 +41,13 @@ var _cards_of := ""           # arma y categoría de las fichas a la vista, para
 var _gestures: WeaponGestures
 
 
-## weapons: las armas del menú. Se queda con los fusiles.
+## weapons: las armas del menú. Se queda con las que admiten accesorios.
 func setup(p_u: float, p_bg: MenuBackground, weapons: Array[Weapon]) -> void:
 	# En una tableta 4:3 los huecos son más estrechos: todo un poco más pequeño para que quepa.
 	u = minf(p_u, p_bg.get_viewport().get_visible_rect().size.x * 0.5625)
 	bg = p_bg
 	for w in weapons:
-		if w is Rifle:
+		if w is Rifle and (w as Rifle).customizable():
 			rifles.append(w)
 	rifle = rifles[0]
 	set_anchors_preset(Control.PRESET_FULL_RECT)

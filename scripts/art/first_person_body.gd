@@ -26,6 +26,7 @@ func setup(p: Player) -> void:
 	player = p
 	model = ProtagonistModel.new()
 	model.first_person = true
+	model.skin = ProtagonistMesh.worn_skin()
 	add_child(model)
 	player.jumped.connect(func(n: int) -> void: _tuck = FLIPLESS_TUCK if n >= 2 else 0.0)
 

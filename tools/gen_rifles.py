@@ -36,6 +36,8 @@ MATS = {
     "hueco": ((0.006, 0.006, 0.007), (0.008, 0.008, 0.008), 0.9, 0.0, 0.0),
 }
 
+WORN = {}     # color de las aristas gastadas de un material, si no es el gris de siempre
+
 
 class Px:
     """Píxel de la foto -> (avance, altura) en metros respecto a la empuñadura."""
@@ -347,7 +349,7 @@ def material(name):
     edge = math_node("MULTIPLY", math_node("SUBTRACT", 1.0, dot.outputs["Value"]), 9.0, True)
     scratch = math_node("MULTIPLY", math_node("SUBTRACT", fine.outputs[0], 0.42), 5.0, True)
     edge = math_node("MULTIPLY", math_node("MULTIPLY", edge, scratch), wear)
-    worn = (0.62, 0.33, 0.13) if wood else (0.33, 0.32, 0.31)
+    worn = (0.62, 0.33, 0.13) if wood else WORN.get(name, (0.33, 0.32, 0.31))
     col = mix(edge, col, worn)
     # Arañazos sueltos en superficies planas.
     sc = N("ShaderNodeTexNoise")
@@ -364,6 +366,15 @@ def material(name):
     ao.samples = 12
     ao.inputs["Distance"].default_value = 0.022
     shade = math_node("ADD", math_node("MULTIPLY", math_node("POWER", ao.outputs["AO"], 1.4), 0.78), 0.22)
+    if name.startswith("cromo"):     # reflejo pintado: el móvil no tiene un entorno que reflejar y el pulido saldría gris plano
+        up = N("ShaderNodeSeparateXYZ")
+        L(geo.outputs["Normal"], up.inputs[0])
+        ramp = N("ShaderNodeValToRGB")
+        for i, (at, v) in enumerate(((0.0, 0.30), (0.36, 0.42), (0.47, 0.86), (0.56, 1.0), (0.72, 0.58), (1.0, 0.95))):
+            e = ramp.color_ramp.elements[i] if i < 2 else ramp.color_ramp.elements.new(at)
+            e.position, e.color = at, (v, v, v, 1)
+        L(math_node("ADD", math_node("MULTIPLY", up.outputs[2], 0.5), 0.5), ramp.inputs[0])
+        col = mix(ramp.outputs[0], (0.03, 0.03, 0.035), col)
     col = mix(shade, (0.002, 0.002, 0.002), col)
     rg = math_node("ADD", rough, math_node("MULTIPLY", math_node("SUBTRACT", fine.outputs[0], 0.5), 0.35))
     rg = math_node("SUBTRACT", rg, math_node("MULTIPLY", edge, 0.15), True)

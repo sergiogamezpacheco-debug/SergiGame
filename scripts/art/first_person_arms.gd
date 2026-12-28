@@ -86,11 +86,12 @@ func _arm(side: float) -> Node3D:
 	var root := Node3D.new()
 	add_child(root)
 	var tag := "_r" if side > 0.0 else "_l"
-	ProtagonistMesh.instance(root, "fp_arm" + tag, _light)
-	var grip := ProtagonistMesh.instance(root, "fp_grip" + tag, _light)
+	var skin := ProtagonistMesh.worn_skin()
+	ProtagonistMesh.instance(root, "fp_arm" + tag, _light, skin)
+	var grip := ProtagonistMesh.instance(root, "fp_grip" + tag, _light, skin)
 	if side < 0.0:
 		_grip_l = grip
-		_open_l = ProtagonistMesh.instance(root, "fp_open_l", _light)
+		_open_l = ProtagonistMesh.instance(root, "fp_open_l", _light, skin)
 		_open_l.visible = false
 	# Aceite que chorrea por el brazo cuando queda poca vida.
 	for i in 3:

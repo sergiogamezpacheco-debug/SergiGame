@@ -15,6 +15,8 @@ const PROVISIONAL := true
 static var WEAPONS := {
 	"ak47": 500,
 	"m16": 600,
+	"pistola": 450,
+	"escopeta": 750,
 	"minigun": 1200,
 	"katana": 1500,
 	"brazales": 1500,
@@ -22,18 +24,24 @@ static var WEAPONS := {
 
 ## Cosméticos. Solo cambian el aspecto: aquí no hay ningún valor de combate.
 ##   name, text   nombre y descripción breve
-##   kind         "skin", "color" (variante de color) o "acabado" (ver KINDS)
-##   target       arma que lo lleva puesto. Cada arma lleva uno como mucho
+##   kind         "personaje", "skin", "color" (variante de color) o "acabado" (ver KINDS)
+##   target       arma que lo lleva puesto, o "personaje". Cada uno lleva un cosmético como mucho
 ##   price        precio en Maná
 ##   look         lo que cambia del material, todo opcional: "tint" (color que multiplica la textura),
-##                "texture" (ruta de otra textura de color), "roughness" y "metallic" (proporción, 0 a 1)
-## AÑADIR UNO: su línea aquí. La tienda, el guardado y el modelo ya lo entienden. Por ahora solo se pintan los
-## fusiles (RifleModel.material): las legendarias conservan su diseño.
-static var COSMETICS := {}
+##                "texture" (ruta de otra textura de color), "roughness" y "metallic" (proporción, 0 a 1).
+##                En el personaje, "model": juego de piezas de ProtagonistMesh.part()
+##   icon         opcional: [textura, trozo en píxeles] para su ficha. Sin él se usa la silueta del arma
+## AÑADIR UNO: su línea aquí. La tienda, el guardado y el modelo ya lo entienden. Por ahora solo se pintan las
+## armas convencionales (RifleModel.material) y el personaje: las legendarias conservan su diseño.
+static var COSMETICS := {
+	"angry_shark": {"name": "Angry Shark", "text": "Blindaje verde oliva de contratista, con visera negra, mandíbula de tiburón y fauces pintadas en las placas. También se ve en los brazos y las piernas durante la partida.",
+		"kind": "personaje", "target": "personaje", "price": 800, "look": {"model": "angry_shark"},
+		"icon": ["res://assets/textures/skins/angry_shark_marcas.png", Rect2(0, 0, 640, 360)]},
+}
 
-const KINDS := {"skin": "Skin de arma", "color": "Variante de color", "acabado": "Acabado especial"}
+const KINDS := {"personaje": "Skin de personaje", "skin": "Skin de arma", "color": "Variante de color", "acabado": "Acabado especial"}
 
-## No hay cosméticos definitivos. Estos dos solo existen en las compilaciones de depuración, para poder probar la
+## Cosméticos de prueba para las armas. Estos dos solo existen en las compilaciones de depuración, para poder probar la
 ## compra, el equipamiento y el guardado (como las habilidades de prueba de AbilityConfig).
 const TEST_COSMETICS := {
 	"prueba_ak47_rojo": {"name": "Rojo forja (PRUEBA)", "text": "Tiñe el AK-47 de rojo oscuro.", "kind": "color", "target": "ak47", "price": 150,

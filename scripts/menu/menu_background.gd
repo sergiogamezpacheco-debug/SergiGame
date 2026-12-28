@@ -12,11 +12,13 @@ const BENCH := STAND + Vector3(0, 3.0, 0)
 const BENCH_YAW := PI * 0.5 + 0.35
 const BENCH_TILT := 0.12
 const FIT_ZOOM := 0.24
+const FIGURE_ZOOM := 0.5       # el personaje, alto y estrecho, llena más el hueco
 const MAX_TILT := 1.1
 const BENCH_LAYER := 2          # la luz de taller solo alumbra el arma, no la sala
 
 var camera: Camera3D
 var model: ProtagonistModel
+var figure: ProtagonistModel     # el personaje en la tienda
 var weapon_root: Node3D
 var _shown: Weapon
 var mode := "home"        # home / character / arsenal / customize / shop
@@ -236,6 +238,8 @@ func _build_pedestal() -> void:
 	model.position = PEDESTAL + Vector3(0, 0.31, 0)
 	add_child(model)
 	model.set_pose("idle")
+	_dress_model()
+	Progression.shop_changed.connect(_dress_model)
 	# Luz roja de presentación y un relleno frío tenue para leer la silueta.
 	_light(PEDESTAL + Vector3(-2.2, 3.0, 2.0), Color(1.0, 0.2, 0.1), 2.6, 8.0, false)
 	_light(PEDESTAL + Vector3(0.5, 2.0, 3.0), Color(1.0, 0.85, 0.75), 2.4, 7.0, false)  # luz de frente
@@ -293,6 +297,7 @@ func _build_stand() -> void:
 func show_weapon(w: Weapon) -> void:
 	for c in weapon_root.get_children():
 		c.queue_free()
+	figure = null
 	_shown = w
 	if w == null:
 		return
@@ -306,6 +311,41 @@ func show_weapon(w: Weapon) -> void:
 		fit_weapon()
 		_holder.position = _center_goal
 		_size = _size_goal
+
+
+## El personaje del pedestal, con la skin que tenga puesta.
+func _dress_model() -> void:
+	model.set_skin(ProtagonistMesh.worn_skin())
+
+
+func _has_figure() -> bool:
+	return is_instance_valid(figure) and not _holder.is_queued_for_deletion()
+
+
+## Enseña al personaje de cuerpo entero en el sitio del arma, con ese aspecto (tienda).
+func show_character(skin: String) -> void:
+	if _has_figure():
+		figure.set_skin(skin)
+		return
+	show_weapon(null)
+	_holder = Node3D.new()
+	weapon_root.add_child(_holder)
+	figure = ProtagonistModel.new()
+	figure.skin = skin
+	figure.rotation.y = PI - BENCH_YAW + 0.45     # de frente con el giro inicial
+	_holder.add_child(figure)
+	figure.set_pose("idle")
+	# Una luz de frente: su blindaje es más oscuro que las armas.
+	var front := DirectionalLight3D.new()
+	front.rotation_degrees = Vector3(-18, -12, 0)
+	front.light_energy = 1.5
+	front.shadow_enabled = false
+	front.light_cull_mask = BENCH_LAYER
+	front.top_level = true
+	_holder.add_child(front)
+	fit_weapon()
+	_holder.position = _center_goal
+	_size = _size_goal
 
 
 func on_bench() -> bool:
@@ -335,7 +375,7 @@ func fit_weapon() -> void:
 func reset_view() -> void:
 	weapon_yaw = BENCH_YAW
 	weapon_tilt = BENCH_TILT
-	weapon_zoom = FIT_ZOOM
+	weapon_zoom = FIGURE_ZOOM if _has_figure() else FIT_ZOOM
 
 
 ## by: lo arrastrado, en partes del alto de la pantalla.

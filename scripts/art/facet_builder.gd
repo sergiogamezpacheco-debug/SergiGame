@@ -2,17 +2,21 @@ class_name FacetBuilder
 extends RefCounted
 ## Junta muchas piezas facetadas en una sola malla con color por vértice (una llamada de dibujo),
 ## con las aristas cortadas en un tono más claro para que se lea cada placa.
-## Dos superficies: 0 = sólida (con luz), 1 = luces (sin sombreado), si las hay.
+## Hasta tres superficies: 0 = sólida (con luz), 1 = luces (sin sombreado) y 2 = marcas pintadas (con textura).
 
 const EDGE := 1.45          # cuánto se aclaran los cantos
+const SURFACES := ["solido", "luz", "marca"]
 const VARIATION := 0.05     # diferencia de tono entre caras
 
 ## Se aplica a todo lo que se añade: sirve para colocar y reflejar grupos de piezas.
 var base := Transform3D.IDENTITY
+var edge_tone := EDGE       # cuánto se aclaran los cantos de esta malla
+var swap := {}              # cambia un color por otro: la misma pieza con la pintura de otra skin
 
-var _v: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
-var _n: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
-var _c: Array[PackedColorArray] = [PackedColorArray(), PackedColorArray()]
+var _v: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+var _n: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
+var _c: Array[PackedColorArray] = [PackedColorArray(), PackedColorArray(), PackedColorArray()]
+var _uv := PackedVector2Array()
 var _rng := RandomNumberGenerator.new()
 
 
@@ -26,12 +30,12 @@ static func at(pos: Vector3, rot := Vector3.ZERO) -> Transform3D:
 
 
 func triangles() -> int:
-	return (_v[0].size() + _v[1].size()) / 3
+	return (_v[0].size() + _v[1].size() + _v[2].size()) / 3
 
 
 func commit() -> ArrayMesh:
 	var m := ArrayMesh.new()
-	for s in 2:
+	for s in 3:
 		if _v[s].is_empty():
 			continue
 		var a := []
@@ -39,8 +43,10 @@ func commit() -> ArrayMesh:
 		a[Mesh.ARRAY_VERTEX] = _v[s]
 		a[Mesh.ARRAY_NORMAL] = _n[s]
 		a[Mesh.ARRAY_COLOR] = _c[s]
+		if s == 2:
+			a[Mesh.ARRAY_TEX_UV] = _uv
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		m.surface_set_name(m.get_surface_count() - 1, "luz" if s == 1 else "solido")
+		m.surface_set_name(m.get_surface_count() - 1, SURFACES[s])
 	return m
 
 
@@ -68,9 +74,10 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, out: Vector3, col: Co
 
 
 func _tone(col: Color, edge: bool, glow: bool) -> Color:
+	col = swap.get(col, col)
 	if glow:
 		return col
-	var k := (EDGE if edge else 1.0) * (1.0 + _rng.randf_range(-VARIATION, VARIATION))
+	var k := (edge_tone if edge else 1.0) * (1.0 + _rng.randf_range(-VARIATION, VARIATION))
 	return Color(col.r * k, col.g * k, col.b * k)
 
 
@@ -209,3 +216,34 @@ func strokes(lines: Array, width: float, col: Color, xf := Transform3D.IDENTITY,
 		var b: Vector2 = l[1]
 		var side := (b - a).normalized().orthogonal() * width * 0.5
 		plate([a - side, b - side, b + side, a + side], 0.0015, col, xf, 0.0002, glow)
+
+
+## Marca pintada con textura sobre una cara plana que mira a -Z. cell: trozo de la textura (0..1). En las piezas
+## reflejadas (lado izquierdo) también se refleja, salvo con keep (letras).
+func decal(cell: Rect2, size: Vector2, xf := Transform3D.IDENTITY, keep := false) -> void:
+	patch(cell, 1, 1, func(u: float, v: float) -> Vector3: return xf * Vector3((0.5 - u) * size.x, (0.5 - v) * size.y, 0.0), xf.basis * Vector3.FORWARD, keep)
+
+
+## Marca que sigue una superficie: at(u, v) da el punto, con u de izquierda a derecha según se mira y v hacia
+## abajo. out: hacia dónde mira, o el centro del que se aleja si la superficie da la vuelta (around).
+func patch(cell: Rect2, cols: int, rows: int, at: Callable, out: Vector3, keep := false, around := false) -> void:
+	var flip := keep and base.basis.determinant() < 0.0
+	for j in rows:
+		for i in cols:
+			var p: Array[Vector3] = []
+			var t: Array[Vector2] = []
+			for c: Vector2 in [Vector2(i, j), Vector2(i + 1, j), Vector2(i + 1, j + 1), Vector2(i, j + 1)]:
+				var uv := c / Vector2(cols, rows)
+				p.append(base * (at.call(uv.x, uv.y) as Vector3))
+				t.append(cell.position + Vector2(1.0 - uv.x if flip else uv.x, uv.y) * cell.size)
+			var n := (p[2] - p[0]).cross(p[1] - p[0]).normalized()
+			var dir := (p[0] + p[2]) * 0.5 - base * out if around else base.basis * out
+			var order := [0, 1, 2, 0, 2, 3]
+			if n.dot(dir) < 0.0:
+				n = -n
+				order = [0, 2, 1, 0, 3, 2]
+			for k: int in order:
+				_v[2].append(p[k])
+				_n[2].append(n)
+				_c[2].append(Color.WHITE)
+				_uv.append(t[k])
