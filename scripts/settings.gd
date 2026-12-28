@@ -313,6 +313,8 @@ func load_settings() -> void:
 	for key in DEFAULTS.keys():
 		if same_version or key in PLAYER_PREFS:
 			values[key] = cfg.get_value("values", key, DEFAULTS[key])
+	if not values["progression"] is Dictionary or (values["progression"] as Dictionary).is_empty():
+		values["progression"] = {"format": 1}   # hay partida guardada: no es un jugador nuevo (ProgressionData.BEFORE_SHOP)
 	if not cfg.has_section_key("values", "ronin_defeated"):
 		# Partida anterior a la v0.39.0: la Katana la daba el Samurái. Quien la ganó la conserva.
 		if values["samurai_defeated"]:

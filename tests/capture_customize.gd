@@ -33,6 +33,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	Settings.reset_all()
 	Settings.values["tutorial_done"] = true
+	Settings.values["progression"] = {"format": 1}      # con los fusiles ya comprados
 	Settings.values["show_fps"] = false
 	MainMenu.scene_changer = func(_p: String) -> void: pass
 	menu = load("res://menu.tscn").instantiate()

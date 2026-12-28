@@ -89,7 +89,7 @@ func _texts(from: Node) -> String:
 func test_navigation() -> void:
 	await _fresh()
 	var ok := true
-	for def: Array in [["MEJORAS", "upgrades"], ["ARMAMENTO", "arsenal"], ["COLECCIÓN", "collection"], ["OPCIONES", "settings"], ["ELEGIR_NIVEL", "levels"], ["PERSONAJE", "character"], ["SALIR", "quit"]]:
+	for def: Array in [["TIENDA", "shop"], ["MEJORAS", "upgrades"], ["ARMAMENTO", "arsenal"], ["COLECCIÓN", "collection"], ["OPCIONES", "settings"], ["ELEGIR_NIVEL", "levels"], ["PERSONAJE", "character"], ["SALIR", "quit"]]:
 		ok = await _press(def[0], menu.screens["home"]) and menu.current == def[1] and ok
 		menu.go_back()
 		ok = ok and menu.current == "home"
@@ -324,6 +324,9 @@ func test_collection() -> void:
 			Progression.discover_secret(def["id"])
 	for boss: String in RewardConfig.bosses:
 		Settings.values[boss + "_defeated"] = true
+	Progression.add_mana(1100)
+	for id: String in WeaponRegistry.CONVENTIONAL:
+		Progression.buy_item("weapons", id)
 	s.show_tab("collectibles")
 	await _frames()
 	var text := _texts(s)
@@ -386,7 +389,7 @@ func test_sizes() -> void:
 		await _open()
 		var view := menu.get_viewport().get_visible_rect()
 		var bad := []
-		for name: String in ["home", "levels", "upgrades", "abilities", "arsenal", "collection", "character", "settings"]:
+		for name: String in ["home", "shop", "levels", "upgrades", "abilities", "arsenal", "collection", "character", "settings"]:
 			menu.show_screen(name)
 			await _frames()
 			for b: Button in menu.screens[name].find_children("*", "Button", true, false):

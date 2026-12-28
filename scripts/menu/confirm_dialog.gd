@@ -6,7 +6,7 @@ extends ColorRect
 const GROUP := "menu_overlay"   # nodo del menú encima del que se abre
 
 
-## Abre la ventana sobre `host`. rows: [[texto, valor, color], ...].
+## Abre la ventana sobre `host`. rows: [[texto, valor, color], ...]. Con `yes` vacío es un aviso con un solo botón.
 static func open(host: Control, u: float, title: String, rows: Array, text: String, yes: String, on_yes: Callable) -> ConfirmDialog:
 	close_in(host)
 	var d := ConfirmDialog.new()
@@ -43,9 +43,11 @@ static func open(host: Control, u: float, title: String, rows: Array, text: Stri
 		v.add_child(_label(text, u * 0.034, UiTheme.TEXT))
 	var h := HBoxContainer.new()
 	v.add_child(h)
-	for def: Array in [["CANCELAR", "confirm_no", d.close], [yes, "confirm_yes", func() -> void:
+	for def: Array in [["CANCELAR" if yes != "" else "ENTENDIDO", "confirm_no", d.close], [yes, "confirm_yes", func() -> void:
 			d.close()
 			on_yes.call()]]:
+		if def[0] == "":
+			continue
 		var b := UiTheme.button(def[0], def[2], Vector2(0, u * 0.12))
 		b.name = def[1]
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL

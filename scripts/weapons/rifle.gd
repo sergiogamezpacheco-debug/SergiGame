@@ -15,6 +15,7 @@ var mode := "auto"
 var modes: Array = ["auto"]
 ## Accesorios puestos: {hueco de RifleConfig.SLOTS: accesorio}. Se cambian con attach() y detach().
 var attachments := {}
+var skin := ""                # cosmético puesto (ShopConfig): solo cambia el aspecto
 var _values := {}             # stat() ya calculados con el modo y los accesorios de ahora
 var _tracers := true
 var _raised := 0.0            # tiempo que el arma seguirá en el ojo sin disparar
@@ -77,6 +78,13 @@ func detach_all() -> void:
 func set_attachments(attached: Variant) -> void:
 	attachments = AccessoryConfig.clean(rifle, attached)
 	_refit()
+
+
+## Pone un cosmético ("" = el aspecto de fábrica).
+func set_skin(id: String) -> void:
+	skin = id
+	if model and model.in_view():
+		model.paint(skin)
 
 
 ## Recalcula lo que depende de los accesorios y rehace el modelo si está a la vista. Parte siempre de los
@@ -280,7 +288,7 @@ func ammo_text() -> String:
 # ------------------------------------------------------------------ aspecto
 
 func prepare(ctrl: WeaponController) -> void:
-	RifleModel.material(rifle)
+	RifleModel.material(rifle, skin)
 	RifleModel.flash_material()
 	if not attachments.is_empty():
 		RifleModel.prepare_accessories(rifle)
@@ -290,6 +298,7 @@ func prepare(ctrl: WeaponController) -> void:
 func build_view_model(root: Node3D) -> void:
 	vm = root
 	model = RifleModel.new(rifle, root)
+	model.paint(skin)
 	grip_shift = model.hand_shift
 	_dress()
 

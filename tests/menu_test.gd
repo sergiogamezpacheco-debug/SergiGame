@@ -124,12 +124,12 @@ func _visible(name: String) -> bool:
 
 func test_home() -> void:
 	check(_visible("home"), "M-1: al arrancar aparece la portada del menú")
-	var names := ["CONTINUAR", "NUEVA_PARTIDA", "MEJORAS", "ARMAMENTO", "COLECCIÓN", "OPCIONES", "ELEGIR_NIVEL", "PERSONAJE", "SALIR"]
+	var names := ["CONTINUAR", "NUEVA_PARTIDA", "TIENDA", "MEJORAS", "ARMAMENTO", "COLECCIÓN", "OPCIONES", "ELEGIR_NIVEL", "PERSONAJE", "SALIR"]
 	var found := 0
 	for n in names:
 		if _btn(menu.screens["home"], n):
 			found += 1
-	check(found == names.size(), "M-2: la portada tiene sus seis secciones, elegir nivel, personaje y salir", "encontrados %d" % found)
+	check(found == names.size(), "M-2: la portada tiene sus siete secciones, elegir nivel, personaje y salir", "encontrados %d" % found)
 	check(menu.bg.camera.current and menu.bg._particles.size() >= 3, "M-3: fondo 3D con cámara y partículas (ascuas, fuego y humo)")
 	var p0: Vector3 = menu.bg.camera.global_position
 	await _frames(60)

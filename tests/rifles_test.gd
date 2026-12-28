@@ -130,9 +130,11 @@ func _touch(pos: Vector2, down: bool, index := 5) -> void:
 func test_registry() -> void:
 	var ids := WeaponRegistry.ids()
 	check(ids.slice(-2) == ["ak47", "m16"] and ids.size() == 11, "Registro: los dos fusiles se añaden detrás de las armas que ya había", str(ids))
-	check(not WeaponRegistry.locked("ak47") and not WeaponRegistry.locked("m16"), "Registro: disponibles sin desbloqueo")
+	check(not WeaponRegistry.locked("ak47") and not WeaponRegistry.locked("m16"), "Registro: no dependen de ningún jefe")
 	check(not ProgressionCatalog.weapon_upgrades.has("ak47") and not ProgressionCatalog.weapon_upgrades.has("m16"), "Registro: sin precios ni mejoras inventadas")
 	Settings.values["equipped_weapons"] = ["ak47", "m16", "katana", "voltaico"]
+	Progression.add_mana(1100)
+	check(Progression.buy_item("weapons", "ak47") and Progression.buy_item("weapons", "m16"), "Registro: se compran en la tienda")
 	check(WeaponRegistry.create_equipped().map(func(w: Weapon) -> String: return w.id) == ["voltaico", "katana", "ak47", "m16"], "Registro: se equipan junto a las legendarias")
 	Settings.values["equipped_weapons"] = Settings.DEFAULTS["equipped_weapons"].duplicate()
 	check(not "ak47" in Settings.DEFAULTS["equipped_weapons"], "Registro: no cambian el equipamiento de serie")

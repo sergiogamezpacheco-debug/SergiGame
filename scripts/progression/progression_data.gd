@@ -30,7 +30,16 @@ static func blank() -> Dictionary:
 		"secrets": {},
 		"visuals": {},             # modificaciones visuales desbloqueadas
 		"visuals_on": {},          # modificación visual equipada en cada parte: {parte: id}
+		"weapons": {},             # armas compradas en la tienda: {arma: Maná pagado}. 0 = ya se tenía antes de la tienda
+		"cosmetics": {},           # cosméticos comprados: {cosmético: Maná pagado}
+		"cosmetics_on": {},        # cosmético puesto en cada arma: {arma: cosmético}
 	}
+
+
+## Lo de la tienda, que una partida nueva no borra.
+const SHOP_KEYS := ["weapons", "cosmetics", "cosmetics_on"]
+## Armas que se podían usar sin comprarlas hasta la v0.49.0.
+const BEFORE_SHOP := ["ak47", "m16"]
 
 
 ## Devuelve unos datos completos y válidos a partir de lo que hubiera guardado. Lo que falta o
@@ -62,6 +71,17 @@ static func clean(raw: Dictionary) -> Dictionary:
 		for part in raw["visuals_on"]:
 			if raw["visuals_on"][part] is String:
 				out["visuals_on"][part] = raw["visuals_on"][part]
+	for key in ["weapons", "cosmetics"]:
+		if raw.get(key) is Dictionary:
+			for id in raw[key]:
+				out[key][str(id)] = _int(raw[key][id])
+	if not raw.has("weapons"):   # partida anterior a la tienda: conserva lo que ya tenía
+		for id: String in BEFORE_SHOP:
+			out["weapons"][id] = 0
+	if raw.get("cosmetics_on") is Dictionary:
+		for target in raw["cosmetics_on"]:
+			if raw["cosmetics_on"][target] is String:
+				out["cosmetics_on"][str(target)] = raw["cosmetics_on"][target]
 	if raw.get("active_slots") is Array:
 		for i in mini(ACTIVE_SLOTS, raw["active_slots"].size()):
 			var id = raw["active_slots"][i]

@@ -1,0 +1,58 @@
+class_name ShopConfig
+## Qué vende la tienda y a qué precio. Lo comprado está en Progression (buy_item, item_state...).
+## Todo se cambia aquí, sin tocar nada más. LOS PRECIOS SON PROVISIONALES: faltan los definitivos.
+##
+## Categorías: "weapons" (armas) y "cosmetics" (cosméticos). Los identificadores se guardan con la partida:
+## no los cambies una vez publicados.
+
+## Mientras sea true, la tienda avisa de que los precios son provisionales.
+const PROVISIONAL := true
+
+## Armas en venta: {arma de WeaponRegistry: precio en Maná}. Las que no están aquí no se venden:
+##   · legendarias que se tienen desde el principio (no dependen de ningún jefe);
+##   · las de jefe siguen ganándose al vencerlo. Con precio, además se pueden comprar antes;
+##   · una convencional sin precio también se tiene desde el principio.
+static var WEAPONS := {
+	"ak47": 500,
+	"m16": 600,
+	"minigun": 1200,
+	"katana": 1500,
+	"brazales": 1500,
+}
+
+## Cosméticos. Solo cambian el aspecto: aquí no hay ningún valor de combate.
+##   name, text   nombre y descripción breve
+##   kind         "skin", "color" (variante de color) o "acabado" (ver KINDS)
+##   target       arma que lo lleva puesto. Cada arma lleva uno como mucho
+##   price        precio en Maná
+##   look         lo que cambia del material, todo opcional: "tint" (color que multiplica la textura),
+##                "texture" (ruta de otra textura de color), "roughness" y "metallic" (proporción, 0 a 1)
+## AÑADIR UNO: su línea aquí. La tienda, el guardado y el modelo ya lo entienden. Por ahora solo se pintan los
+## fusiles (RifleModel.material): las legendarias conservan su diseño.
+static var COSMETICS := {}
+
+const KINDS := {"skin": "Skin de arma", "color": "Variante de color", "acabado": "Acabado especial"}
+
+## No hay cosméticos definitivos. Estos dos solo existen en las compilaciones de depuración, para poder probar la
+## compra, el equipamiento y el guardado (como las habilidades de prueba de AbilityConfig).
+const TEST_COSMETICS := {
+	"prueba_ak47_rojo": {"name": "Rojo forja (PRUEBA)", "text": "Tiñe el AK-47 de rojo oscuro.", "kind": "color", "target": "ak47", "price": 150,
+		"look": {"tint": Color(1.0, 0.42, 0.36)}},
+	"prueba_m16_arena": {"name": "Arena mate (PRUEBA)", "text": "Deja el M16 de color arena y sin brillo.", "kind": "acabado", "target": "m16", "price": 150,
+		"look": {"tint": Color(2.6, 2.1, 1.45), "roughness": 1.0, "metallic": 0.25}},
+}
+
+
+static func cosmetics() -> Dictionary:
+	return COSMETICS.merged(TEST_COSMETICS) if OS.is_debug_build() else COSMETICS
+
+
+static func cosmetic(id: String) -> Dictionary:
+	return cosmetics().get(id, {})
+
+
+## Precio de un artículo. -1 si no se vende.
+static func price(kind: String, id: String) -> int:
+	if kind == "weapons":
+		return int(WEAPONS.get(id, -1)) if WeaponRegistry.ALL.has(id) else -1
+	return int(cosmetic(id).get("price", -1))

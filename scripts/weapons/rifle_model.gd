@@ -64,8 +64,9 @@ static func phase(progress: float, empty: bool) -> float:
 
 
 ## Un material por arma, guardado con los de Art para que se prepare en la pantalla de carga.
-static func material(p_rifle: String) -> StandardMaterial3D:
-	var key := "rifle|" + p_rifle
+## Con un cosmético (skin), el mismo material con los cambios de su "look".
+static func material(p_rifle: String, skin := "") -> StandardMaterial3D:
+	var key := "rifle|" + p_rifle + ("|" + skin if skin != "" else "")
 	if not Art._cache.has(key):
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = load(TEXTURES % [p_rifle, "color"])
@@ -80,6 +81,18 @@ static func material(p_rifle: String) -> StandardMaterial3D:
 		m.emission = Color.BLACK
 		m.emission_texture = m.albedo_texture
 		m.emission_energy_multiplier = OWN_LIGHT[p_rifle.trim_prefix("accesorios_")]
+		var look: Dictionary = ShopConfig.cosmetic(skin).get("look", {})
+		if look.has("texture"):
+			m.albedo_texture = load(look["texture"])
+			m.emission_texture = m.albedo_texture
+		if look.has("tint"):
+			m.albedo_color = look["tint"]
+			m.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			m.emission = look["tint"]
+		if look.has("roughness"):
+			m.roughness = look["roughness"]
+		if look.has("metallic"):
+			m.metallic = look["metallic"]
 		Art._cache[key] = m
 	return Art._cache[key]
 
@@ -305,6 +318,12 @@ func _build_poses() -> void:
 		rack = _hand(bolt + Vector3(-0.115, -0.03, 0.03), Vector3(-0.6, -0.5, 0.62), Vector3(-1, 0.1, -0.1))
 		back = rack.translated(Vector3(0.04, 0, 0))
 	_poses = [support, grab, low, rack, back]
+
+
+## Pinta las piezas del fusil con un cosmético ("" = de fábrica). Los accesorios conservan su material.
+func paint(skin: String) -> void:
+	for part: String in parts:
+		(parts[part] as MeshInstance3D).material_override = material(rifle, skin)
 
 
 func in_view() -> bool:
