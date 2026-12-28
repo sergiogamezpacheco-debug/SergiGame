@@ -185,21 +185,24 @@ func test_old_saves() -> void:
 	for file: String in files:
 		var was := _install(file)
 		Settings.load_settings()
+		# Lo pagado por las antiguas mejoras de armas vuelve al saldo, una sola vez.
+		var paid := 0
+		for weapon: String in was.get("weapon_spent", {}):
+			for id: String in was["weapon_spent"][weapon]:
+				paid += int(was["weapon_spent"][weapon][id])
 		var same := true
 		for turn in 2:   # al abrirla y después de guardarla con esta versión
-			same = same and Progression.mana() == int(was["mana"]) and is_equal_approx(Settings.get_value("look_sensitivity"), 1.35)
+			same = same and Progression.mana() == int(was["mana"]) + paid and is_equal_approx(Settings.get_value("look_sensitivity"), 1.35)
 			same = same and Progression.level_done("nivel1") and Progression.level_done("nivel2") and Settings.get_value("best_wave_foundry") == 6
 			for id: String in was["upgrades"]:
 				same = same and Progression.upgrade_level(id) == int(was["upgrades"][id])
-			for weapon: String in was["weapon_upgrades"]:
-				for id: String in was["weapon_upgrades"][weapon]:
-					same = same and Progression.weapon_upgrade_level(weapon, id) == int(was["weapon_upgrades"][weapon][id])
+			same = same and not Settings.values["progression"].has("weapon_upgrades") and not Settings.values["progression"].has("weapon_spent")
 			for kind in ["secrets", "collectibles", "rewards"]:
 				same = same and Progression.list(kind).size() == (was[kind] as Dictionary).size()
 			same = same and Progression.active_abilities() == Array(was["active_slots"])
 			Settings.save_settings()
 			Settings.load_settings()
-		check(same, "Guardado %s: conserva Maná, mejoras, armas, habilidades, secretos, niveles y ajustes" % file.get_basename())
+		check(same, "Guardado %s: conserva Maná (más %d devueltos), mejoras, armas, habilidades, secretos, niveles y ajustes" % [file.get_basename(), paid])
 		if file != "v0.39.cfg":
 			check(Progression.weapon_unlocked("katana") and Settings.get_value("equipped_weapons") == ["minigun", "katana", "cola", "hojas"], "Guardado %s: no pierde la Katana ganada ni el equipamiento" % file.get_basename())
 		var before := Progression.mana()
@@ -286,15 +289,13 @@ func test_progress() -> void:
 	Progression.add_mana(6000)
 	var bought := ["melee_damage", "melee_damage", "melee_damage", "health", "armor", "energy_max", "test_unlock_heal", "test_unlock_pulse"].all(func(id: String) -> bool: return Progression.buy_upgrade(id))
 	bought = bought and Progression.equip_active(0, "test_heal") and Progression.equip_active(1, "test_pulse")
-	for i in 3:
-		bought = Progression.buy_weapon_upgrade("voltaico", "damage") and bought
-	check(bought, "B · rama de fuerza, dos habilidades equipadas y un arma mejorada tres veces")
+	check(bought, "B · rama de fuerza, y dos habilidades equipadas")
 	var mana := Progression.mana()
 	await _reopen()
 	await _play("nivel1")
 	var after := await _hits()
-	check(is_equal_approx(after[0], before[0] * 1.3) and is_equal_approx(after[1], before[1]) and is_equal_approx(after[2], before[2] * 1.18),
-		"B · en combate: cuerpo a cuerpo +30 %, explosiones igual y el arma mejorada +18 %", "%s → %s" % [before, after])
+	check(is_equal_approx(after[0], before[0] * 1.3) and is_equal_approx(after[1], before[1]) and is_equal_approx(after[2], before[2]),
+		"B · en combate: cuerpo a cuerpo +30 %, explosiones y armas igual", "%s → %s" % [before, after])
 	var g := _game()
 	g.player.health = 20.0
 	var energy := Progression.energy()
@@ -302,7 +303,7 @@ func test_progress() -> void:
 	check(not g.abilities.use(0), "B · no se repiten antes de tiempo")
 	await _to_menu()
 	await _reopen()
-	check(Progression.mana() == mana and Progression.active_abilities() == ["test_heal", "test_pulse"] and Progression.weapon_level("voltaico") == 4 and Progression.upgrade_level("melee_damage") == 3,
+	check(Progression.mana() == mana and Progression.active_abilities() == ["test_heal", "test_pulse"] and Progression.upgrade_level("melee_damage") == 3,
 		"B · al guardar y cargar todo sigue igual")
 
 
@@ -358,7 +359,6 @@ func test_reset() -> void:
 	for id in ["health", "health", "armor", "move_speed", "melee_damage", "test_unlock_heal"]:
 		Progression.buy_upgrade(id)
 	Progression.equip_active(0, "test_heal")
-	Progression.buy_weapon_upgrade("hojas", "damage")
 	var left := Progression.mana()
 	var spent := Progression.spent_on_upgrades()
 	await _to_menu()
@@ -370,7 +370,7 @@ func test_reset() -> void:
 	var refund := int(spent * UpgradeConfig.REFUND_SHARE)
 	check(Progression.mana() == left + refund and Progression.upgrade_levels().is_empty(), "D · devuelve el %d %% de lo gastado: %d de %d" % [UpgradeConfig.REFUND_SHARE * 100, refund, spent])
 	await _reopen()
-	check(Progression.mana() == left + refund and Progression.active_abilities() == ["", ""] and Progression.weapon_level("hojas") == 2, "D · queda guardado; las armas no se tocan")
+	check(Progression.mana() == left + refund and Progression.active_abilities() == ["", ""], "D · queda guardado")
 	await _play("nivel1")
 	var p: Player = _game().player
 	check(p.health_max == Player.HEALTH_MAX and p.armor == 0.0 and p.move_upgrade == 1.0 and p.melee_upgrade == 1.0, "D · en la partida las estadísticas vuelven a su valor original")

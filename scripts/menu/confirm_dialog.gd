@@ -65,23 +65,16 @@ static func close_in(host: Node) -> bool:
 	return false
 
 
-## Compra una mejora (general o, con `weapon`, de esa arma). Las caras piden confirmación.
-static func buy(from: Control, u: float, id: String, weapon := "") -> void:
-	var def := ProgressionCatalog.upgrade(id) if weapon == "" else ProgressionCatalog.weapon_upgrade(weapon, id)
-	var level := Progression.upgrade_level(id) if weapon == "" else Progression.weapon_upgrade_level(weapon, id)
-	var price := ProgressionCatalog.price(def, level)
-	var pay := func() -> void:
-		if weapon == "":
-			Progression.buy_upgrade(id)
-		else:
-			Progression.buy_weapon_upgrade(weapon, id)
+## Compra una mejora. Las caras piden confirmación.
+static func buy(from: Control, u: float, id: String) -> void:
+	var price := ProgressionCatalog.price(ProgressionCatalog.upgrade(id), Progression.upgrade_level(id))
 	var host := from.get_tree().get_first_node_in_group(GROUP) as Control
 	if price < UpgradeConfig.CONFIRM_FROM or host == null:
-		pay.call()
+		Progression.buy_upgrade(id)
 		return
 	open(host, u, "¿COMPRAR ESTA MEJORA?", [
-		[UpgradeText.name_of(id, weapon), "%d Maná" % price, UiTheme.AMBER],
-		["Maná que te queda", str(Progression.mana() - price), UiTheme.TEXT]], "", "COMPRAR", pay)
+		[UpgradeText.name_of(id), "%d Maná" % price, UiTheme.AMBER],
+		["Maná que te queda", str(Progression.mana() - price), UiTheme.TEXT]], "", "COMPRAR", Progression.buy_upgrade.bind(id))
 
 
 func close() -> void:

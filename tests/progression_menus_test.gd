@@ -248,54 +248,15 @@ func test_abilities() -> void:
 
 func test_weapons() -> void:
 	await _fresh(1000000, "arsenal")
-	menu.show_weapon_upgrades(true)
-	await _frames()
-	var id: String = menu._weapons[0].id
-	var text := _texts(menu._detail)
-	check("ASPECTO" in text and "al llegar al nivel" in text, "Armamento: enseña los aspectos y cuándo llegan")
-	# Los niveles anunciados, contra el sistema real.
 	var bad := []
-	for w: String in WeaponUpgradeConfig.UPGRADES:
-		Progression.new_game()
-		Progression.add_mana(1000000)
-		var stage := 0
-		var most := Progression.weapon_max_level(w) - 1
-		var again := true
-		while again:
-			again = false
-			for def_id: String in WeaponUpgradeConfig.UPGRADES[w]:
-				if Progression.buy_weapon_upgrade(w, def_id):
-					again = true
-					var now := WeaponLooks.stage_of(Progression.weapon_progress(w))
-					if now > stage:
-						stage = now
-						var at := maxi(1 + ceili(WeaponUpgradeConfig.LOOK_STAGES[now - 1] * most - 0.0001), 2)
-						if Progression.weapon_level(w) != at:
-							bad.append("%s aspecto %d: nivel %d, anunciado %d" % [w, now, Progression.weapon_level(w), at])
-	check(bad.is_empty(), "Armamento: el aspecto llega en el nivel que se anuncia, en las %d armas" % WeaponUpgradeConfig.UPGRADES.size(), str(bad))
-	# Compra cara de arma: confirmación.
-	Progression.new_game()
-	for boss: String in RewardConfig.bosses:   # algunas mejoras especiales piden un jefe
-		Settings.values[boss + "_defeated"] = true
-	Progression.add_mana(1000000)
-	menu._cat = "fuego"
-	menu.select_weapon(0)
-	await _frames()
-	var asked := false
-	for i in 40:
-		var buys := menu._detail.find_children("buy_*", "Button", true, false).filter(func(b: Button) -> bool: return not b.disabled)
-		if buys.is_empty():
-			break
-		var level := Progression.weapon_level(id)
-		(buys[0] as Button).pressed.emit()
+	for i in menu._weapons.size():
+		menu._cat = menu._weapons[i].category
+		menu.select_weapon(i)
 		await _frames()
-		if _find("confirm_dialog"):
-			asked = asked or Progression.weapon_level(id) == level
-			await _press("confirm_yes")
-		if Progression.weapon_level(id) != level + 1:
-			bad.append("no compra")
-			break
-	check(asked and bad.is_empty() and Progression.weapon_level(id) == Progression.weapon_max_level(id), "Armamento: se completa un arma pulsando; las compras grandes se confirman", "%d/%d %s" % [Progression.weapon_level(id), Progression.weapon_max_level(id), bad])
+		var text := _texts(menu._detail)
+		if "MEJORAS" in text or "Nivel" in text or "ASPECTO" in text or not menu._detail.find_children("buy_*", "", true, false).is_empty():
+			bad.append(menu._weapons[i].id)
+	check(bad.is_empty(), "Armamento: ningún arma ofrece mejoras; solo su ficha", str(bad))
 
 
 func test_collection() -> void:

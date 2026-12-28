@@ -8,7 +8,9 @@ class_name ProgressionData
 ## ya los guarda Settings, y Progression los lee de allí para no tener el mismo dato dos veces.
 ## La energía tampoco: es de la partida en curso y cada nivel se empieza con ella llena.
 
-const FORMAT := 1
+const FORMAT := 2
+## Parte del Maná gastado en las antiguas mejoras de armas (hasta la v0.51.0) que se devuelve al abrir la partida.
+const WEAPON_REFUND := 1.0
 const ACTIVE_SLOTS := 2   # espacios de habilidades activas (documento maestro, punto 5)
 
 
@@ -19,8 +21,6 @@ static func blank() -> Dictionary:
 		"mana": 0,
 		"upgrades": {},            # árbol general: {mejora: nivel}
 		"upgrade_spent": {},       # Maná pagado por cada mejora general, para devolver una parte
-		"weapon_upgrades": {},     # {arma: {mejora: nivel}}
-		"weapon_spent": {},        # Maná pagado por cada mejora de arma: {arma: {mejora: Maná}}
 		"abilities": {},           # conseguidas sin el árbol: {habilidad: true}. Las del árbol salen de "upgrades"
 		"active_slots": ["", ""],  # habilidades activas equipadas
 		"passives": {},            # pasivas equipadas: {habilidad: true}
@@ -59,10 +59,6 @@ static func clean(raw: Dictionary) -> Dictionary:
 	out["mana"] = _int(raw.get("mana"))
 	out["upgrades"] = _levels(raw.get("upgrades"))
 	out["upgrade_spent"] = _levels(raw.get("upgrade_spent"))
-	for key in ["weapon_upgrades", "weapon_spent"]:
-		if raw.get(key) is Dictionary:
-			for weapon in raw[key]:
-				out[key][weapon] = _levels(raw[key][weapon])
 	for key in ["abilities", "passives", "rewards", "collectibles", "items", "secrets", "visuals"]:
 		if raw.get(key) is Dictionary:
 			for id in raw[key]:
@@ -90,9 +86,17 @@ static func clean(raw: Dictionary) -> Dictionary:
 	return out
 
 
-## Conversión de formatos antiguos, un paso por versión:
-##   if int(d.get("format", 1)) < 2: (convertir)
+## Conversión de formatos antiguos. Se puede repetir sin riesgo: lo convertido ya no está en los datos.
 static func _migrate(d: Dictionary) -> Dictionary:
+	# Formato 1: las armas tenían mejoras propias. Se quitan y su Maná vuelve al saldo, en la misma escritura.
+	if d.get("weapon_spent") is Dictionary:
+		var spent := 0
+		for weapon in d["weapon_spent"]:
+			for paid: int in _levels(d["weapon_spent"][weapon]).values():
+				spent += paid
+		d["mana"] = _int(d.get("mana")) + int(spent * WEAPON_REFUND)
+	d.erase("weapon_spent")
+	d.erase("weapon_upgrades")
 	return d
 
 

@@ -190,7 +190,6 @@ func missing_requirements(id: String) -> Array:
 	return _missing(ProgressionCatalog.upgrade(id), _d()["upgrades"])
 
 
-## `levels`: niveles de las mejoras del mismo árbol (el general o el de un arma).
 func _missing(def: Dictionary, levels: Dictionary) -> Array:
 	var req: Dictionary = def.get("requires", {})
 	var out := []
@@ -198,8 +197,6 @@ func _missing(def: Dictionary, levels: Dictionary) -> Array:
 		out.append({"upgrades": req["upgrades"]})
 	if req.has("any") and not (req["any"] as Array).any(_has_levels.bind(levels)):
 		out.append({"any": req["any"]})
-	if req.has("weapon_level") and _total(levels) + 1 < int(req["weapon_level"]):
-		out.append({"weapon_level": req["weapon_level"]})
 	if req.has("boss") and not boss_defeated(req["boss"]):
 		out.append({"boss": req["boss"]})
 	if req.has("secret") and not has("secrets", req["secret"]):
@@ -332,68 +329,6 @@ func visual_levels(part: String) -> Dictionary:
 	return out
 
 
-func weapon_upgrade_level(weapon: String, id: String) -> int:
-	return weapon_levels(weapon).get(id, 0)
-
-
-func weapon_levels(weapon: String) -> Dictionary:
-	return _d()["weapon_upgrades"].get(weapon, {})
-
-
-func set_weapon_upgrade_level(weapon: String, id: String, level: int) -> bool:
-	var def := ProgressionCatalog.weapon_upgrade(weapon, id)
-	if def.is_empty():
-		return false
-	return _set_level(_of_weapon("weapon_upgrades", weapon), def, id, level)
-
-
-## Los datos guardados de un arma, creados si aún no los tenía.
-func _of_weapon(key: String, weapon: String) -> Dictionary:
-	var all: Dictionary = _d()[key]
-	if not all.has(weapon):
-		all[weapon] = {}
-	return all[weapon]
-
-
-## Igual que missing_requirements(), con las mejoras de un arma. Añade {"weapon_level": nivel}.
-func missing_weapon_requirements(weapon: String, id: String) -> Array:
-	return _missing(ProgressionCatalog.weapon_upgrade(weapon, id), weapon_levels(weapon))
-
-
-## Igual que upgrade_state(), con las mejoras de un arma.
-func weapon_upgrade_state(weapon: String, id: String) -> String:
-	return _state(ProgressionCatalog.weapon_upgrade(weapon, id), id, weapon_levels(weapon))
-
-
-func buy_weapon_upgrade(weapon: String, id: String) -> bool:
-	if ProgressionCatalog.weapon_upgrade(weapon, id).is_empty():
-		return false
-	return _buy(ProgressionCatalog.weapon_upgrade(weapon, id), id, _of_weapon("weapon_upgrades", weapon), _of_weapon("weapon_spent", weapon))
-
-
-## Nivel de un arma: 1 sin mejoras, más uno por cada nivel comprado.
-func weapon_level(weapon: String) -> int:
-	return 1 + _total(weapon_levels(weapon))
-
-
-func weapon_max_level(weapon: String) -> int:
-	var level := 1
-	for def: Dictionary in ProgressionCatalog.weapon_upgrades.get(weapon, {}).values():
-		level += ProgressionCatalog.max_level(def)
-	return level
-
-
-## Parte de las mejoras de un arma que se tiene, de 0 a 1. De aquí sale su aspecto.
-func weapon_progress(weapon: String) -> float:
-	var most := weapon_max_level(weapon) - 1
-	return clampf(float(weapon_level(weapon) - 1) / most, 0.0, 1.0) if most > 0 else 0.0
-
-
-## Maná pagado por las mejoras de un arma.
-func spent_on_weapon(weapon: String) -> int:
-	return _total(_d()["weapon_spent"].get(weapon, {}))
-
-
 func _set_level(levels: Dictionary, def: Dictionary, id: String, level: int) -> bool:
 	if def.is_empty() or level < 0 or level > ProgressionCatalog.max_level(def):
 		return false
@@ -420,12 +355,6 @@ func stat(id: String, base: float, levels: Dictionary = _d()["upgrades"]) -> flo
 		if b["stat"] == id:
 			value += b["power"] * (base if b["mode"] == "mult" else 1.0)
 	return value
-
-
-## Lo mismo para una variable de un arma (daño, cadencia, recarga...). Con `levels` se consulta cómo
-## quedaría con otros niveles, para comparar antes de comprar.
-func weapon_stat(weapon: String, id: String, base: float, levels := weapon_levels(weapon)) -> float:
-	return WeaponUpgradeConfig.bound(base, ProgressionCatalog.apply(ProgressionCatalog.weapon_upgrades.get(weapon, {}), levels, id, base))
 
 
 # ------------------------------------------------------------------ habilidades

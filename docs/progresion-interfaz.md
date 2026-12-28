@@ -10,7 +10,7 @@ La interfaz solo lee y llama a los sistemas de las fases 1 a 6. No tiene datos, 
 | Debajo, más pequeños: ELEGIR NIVEL (con las zonas de pruebas), PERSONAJE y SALIR | `main_menu.gd` | lo de antes |
 | Mejoras, en lista por categorías y en árbol | `upgrades_screen.gd`, `upgrade_tree.gd`, `upgrade_text.gd` | `Progression.buy_upgrade`, `upgrade_state` |
 | Habilidades | `abilities_screen.gd`, `ability_text.gd` | `equip_active`, `equip_passive` |
-| Armamento | `weapon_upgrades_view.gd` | `buy_weapon_upgrade`, `WeaponLooks.stage_of` |
+| Armamento: ficha, equipar, tienda y personalización | `main_menu.gd`, `customize_screen.gd` | `WeaponRegistry`, `AccessoryConfig` |
 | Colección: armas, jefes, coleccionables, secretos y robot | `collection_screen.gd` | `Progression.collection()`, `RewardConfig` |
 | Ventanas de confirmación | `confirm_dialog.gd` | — |
 
@@ -21,7 +21,6 @@ La interfaz solo lee y llama a los sistemas de las fases 1 a 6. No tiene datos, 
 - El **cambio** de cada mejora ("Vida máxima: 130 → 145") se calcula con las fórmulas del juego y un nivel más.
 - **Confirmaciones:** nueva partida, reiniciar el árbol, restablecer la configuración y compras desde
   `UpgradeConfig.CONFIRM_FROM` (300 de Maná, provisional; solo es un aviso, no cambia precios).
-- El **aspecto de las armas** no se compra: la pantalla dice en qué nivel llega cada uno.
 
 ## Modificaciones visuales del robot
 

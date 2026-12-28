@@ -131,7 +131,6 @@ func test_registry() -> void:
 	var ids := WeaponRegistry.ids()
 	check(ids.slice(9, 11) == ["ak47", "m16"], "Registro: los dos fusiles se añaden detrás de las armas que ya había", str(ids))
 	check(not WeaponRegistry.locked("ak47") and not WeaponRegistry.locked("m16"), "Registro: no dependen de ningún jefe")
-	check(not ProgressionCatalog.weapon_upgrades.has("ak47") and not ProgressionCatalog.weapon_upgrades.has("m16"), "Registro: sin precios ni mejoras inventadas")
 	Settings.values["equipped_weapons"] = ["ak47", "m16", "katana", "voltaico"]
 	Progression.add_mana(1100)
 	check(Progression.buy_item("weapons", "ak47") and Progression.buy_item("weapons", "m16"), "Registro: se compran en la tienda")

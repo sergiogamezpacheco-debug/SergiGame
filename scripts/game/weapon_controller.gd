@@ -49,8 +49,6 @@ func setup(cam: Camera3D, p: Player) -> void:
 	player = p
 	weapons = WeaponRegistry.create_equipped()
 	refill_all()
-	for s: Signal in [Progression.upgrades_changed, Progression.game_reset]:
-		s.connect(_upgrades_changed)
 	enemy_killed.connect(func(_e): for w in weapons: w.on_kill())
 	var box := BoxMesh.new()
 	box.size = Vector3(0.015, 0.015, 1.0)
@@ -64,11 +62,6 @@ func setup(cam: Camera3D, p: Player) -> void:
 		_tracer_life.append(0.0)
 	for w in weapons:
 		w.prepare(self)
-
-
-func _upgrades_changed() -> void:
-	for w in weapons:
-		w.apply_upgrades()
 
 
 func count() -> int:

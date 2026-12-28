@@ -60,17 +60,6 @@ func _derive() -> void:
 	fire_rate = slash_rate
 
 
-func base_rate() -> float:
-	return original("slash_rate")
-
-
-func look_mounts(_root: Node3D) -> Array[Node3D]:
-	var out: Array[Node3D] = [_blade_r]
-	if is_instance_valid(_blade_l):
-		out.append(_blade_l)
-	return out
-
-
 func can_fire() -> bool:
 	return true
 

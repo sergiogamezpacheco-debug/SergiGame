@@ -81,7 +81,6 @@ var _cat := "fuego"
 var _list_box: VBoxContainer
 var _detail: VBoxContainer
 var _cat_buttons := {}
-var _weapon_upgrades := false   # la columna derecha enseña las mejoras en vez de la ficha
 var _detail_scroll: ScrollContainer
 var _arsenal_queued := false
 
@@ -102,8 +101,7 @@ func _ready() -> void:
 	layer.add_child(ui)
 	ui.add_to_group(ConfirmDialog.GROUP)
 	_weapons = WeaponRegistry.create_all()
-	Progression.upgrades_changed.connect(_weapons_changed)
-	Progression.game_reset.connect(_weapons_changed)
+	Progression.game_reset.connect(_queue_arsenal)
 	Progression.mana_changed.connect(func(_t: int, _d: int) -> void: _queue_arsenal())
 	_build_home()
 	_build_levels()
@@ -445,7 +443,7 @@ func ask_new_game() -> void:
 	ConfirmDialog.open(ui, u, "¿BORRAR LA PARTIDA Y EMPEZAR OTRA?", [
 		["Niveles completados que pierdes", str(Campaign.LEVEL_ORDER.filter(Progression.level_done).size()), UiTheme.ORANGE],
 		["Maná que pierdes", str(Progression.mana()), UiTheme.ORANGE],
-		["Maná gastado en mejoras que pierdes", str(Progression.spent_on_upgrades() + WeaponRegistry.ids().reduce(func(sum: int, id: String) -> int: return sum + Progression.spent_on_weapon(id), 0)), UiTheme.ORANGE],
+		["Maná gastado en mejoras que pierdes", str(Progression.spent_on_upgrades()), UiTheme.ORANGE],
 		["Secretos y jefes que pierdes", str(c["secrets"].values().count(true) + c["bosses"].values().count(true)), UiTheme.ORANGE]],
 		"No se puede deshacer. Se conservan las opciones, los controles, las armas equipadas y las compras de la tienda.", "BORRAR Y EMPEZAR", start_new_game)
 
@@ -710,20 +708,7 @@ func select_weapon(i: int) -> void:
 	_refresh_arsenal()
 
 
-## Cambia la columna derecha entre la ficha del arma y sus mejoras.
-func show_weapon_upgrades(on: bool) -> void:
-	_weapon_upgrades = on
-	_detail_scroll.scroll_vertical = 0
-	_refresh_arsenal()
-
-
-func _weapons_changed() -> void:
-	for w in _weapons:
-		w.apply_upgrades()
-	_queue_arsenal()
-
-
-## Una compra cambia el Maná y el nivel: se redibuja una sola vez, al final del fotograma.
+## Una compra cambia el Maná y lo que se tiene: se redibuja una sola vez, al final del fotograma.
 func _queue_arsenal() -> void:
 	if current == "arsenal" and not _arsenal_queued:
 		_arsenal_queued = true
@@ -797,21 +782,6 @@ func _refresh_arsenal() -> void:
 	var w := _weapons[_selected]
 	bg.show_weapon(w)
 	_detail.add_child(UiTheme.title(w.display_name.to_upper(), int(u * 0.048), w.color))
-	# Las armas convencionales no tienen mejoras: solo su ficha.
-	var upgradable: bool = not ProgressionCatalog.weapon_upgrades.get(w.id, {}).is_empty()
-	var views := HBoxContainer.new()
-	views.visible = upgradable
-	_detail.add_child(views)
-	for t in [[false, "FICHA", "view_stats"], [true, "MEJORAS · NIVEL %d" % Progression.weapon_level(w.id), "view_upgrades"]]:
-		var tb := UiTheme.button(t[1], show_weapon_upgrades.bind(t[0]), Vector2(0, u * 0.085))
-		tb.name = t[2]
-		tb.toggle_mode = true
-		tb.set_pressed_no_signal(t[0] == _weapon_upgrades)
-		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		views.add_child(tb)
-	if _weapon_upgrades and upgradable:
-		_detail.add_child(WeaponUpgradesView.new(w, u))
-		return
 	_detail.add_child(_dim(("Arma " + w.slot if w.slot != "" else ("Arma de fuego" if w.category == "fuego" else "Cuerpo a cuerpo")) + "  ·  " + w.description))
 	if WeaponRegistry.locked(w.id):
 		var how: String = {

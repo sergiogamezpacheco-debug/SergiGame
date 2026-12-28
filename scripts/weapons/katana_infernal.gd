@@ -66,14 +66,6 @@ func _derive() -> void:
 	fire_rate = 1.0 / swing_gap
 
 
-func base_rate() -> float:
-	return 1.0 / float(original("swing_gap"))
-
-
-func look_mounts(_root: Node3D) -> Array[Node3D]:
-	return [_blade]
-
-
 func _stamina_ok(ctrl: WeaponController) -> bool:
 	return ctrl == null or ctrl.player == null or ctrl.player.stamina >= stamina_cost
 

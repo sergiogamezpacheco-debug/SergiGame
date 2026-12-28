@@ -97,11 +97,11 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" abilities_out.txt; then echo "Hay errores de script"; exit 1; fi
 
-      - name: Pruebas de las mejoras de armas (fase 5)
+      - name: Pruebas del árbol sin mejoras de armas (partidas antiguas, armas y menús)
         run: |
-          godot --headless --fixed-fps 60 --path . res://tests/weapon_upgrades_test.tscn 2>&1 | tee weapon_upgrades_out.txt
+          godot --headless --fixed-fps 60 --path . res://tests/tree_cleanup_test.tscn 2>&1 | tee tree_cleanup_out.txt
           test "${PIPESTATUS[0]}" -eq 0
-          if grep -q "SCRIPT ERROR" weapon_upgrades_out.txt; then echo "Hay errores de script"; exit 1; fi
+          if grep -q "SCRIPT ERROR" tree_cleanup_out.txt; then echo "Hay errores de script"; exit 1; fi
 
       - name: Pruebas de las recompensas de jefes y exploración (fase 6)
         run: |

@@ -48,17 +48,6 @@ func _derive() -> void:
 	fire_rate = bite_rate
 
 
-func base_rate() -> float:
-	return original("bite_rate")
-
-
-func look_mounts(_root: Node3D) -> Array[Node3D]:
-	var out: Array[Node3D] = []
-	for s: Dictionary in _snakes.values():
-		out.append(s["root"])
-	return out
-
-
 func can_fire() -> bool:
 	return true
 

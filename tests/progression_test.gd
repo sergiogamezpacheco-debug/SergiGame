@@ -41,14 +41,12 @@ func _run() -> void:
 		"p_a": {"kind": "active"},
 		"p_b": {"kind": "passive"},
 	}
-	ProgressionCatalog.weapon_upgrades = {"katana": {"p_filo": {"max_level": 2, "stat": "damage", "mult": 0.1}}}
 	await test_api()
 	await test_save()
 	test_damaged()
 	test_old_data()
 	test_new_game()
 	ProgressionCatalog.upgrades = {}
-	ProgressionCatalog.weapon_upgrades = {}
 	Settings.reset_all()
 	Progression.new_game()
 	print("\n==== PROGRESIÓN: %d correctas, %d fallos ====" % [passed, failures])
@@ -70,9 +68,6 @@ func test_api() -> void:
 		and not Progression.set_upgrade_level("no_existe", 1), "Mejoras: respetan su nivel máximo y el catálogo")
 	Progression.set_upgrade_level("p_vida2", 1)
 	check(is_equal_approx(Progression.stat("health_max", 100.0), 180.0) and Progression.stat("move_speed", 20.0) == 20.0, "Mejoras: solo modifican su estadística")
-	Progression.set_weapon_upgrade_level("katana", "p_filo", 2)
-	check(is_equal_approx(Progression.weapon_stat("katana", "damage", 50.0), 60.0) and Progression.weapon_stat("minigun", "damage", 9.0) == 9.0,
-		"Armas: cada una consulta solo sus mejoras")
 
 	var most := AbilityConfig.ENERGY_MAX
 	Progression.add_energy(most * 2.0)
