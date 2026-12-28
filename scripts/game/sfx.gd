@@ -1,6 +1,6 @@
 extends Node
-## Sonidos PROVISIONALES generados por código. Los de los fusiles son grabaciones reales de dominio
-## público (assets/sounds, tools/gen_rifle_sounds.py).
+## Sonidos PROVISIONALES generados por código. Los de los fusiles y las voces de los zombis son grabaciones reales
+## de dominio público (assets/sounds, tools/gen_rifle_sounds.py y tools/gen_zombie_sounds.py).
 ## Se crean una sola vez al arrancar y se reproducen con una reserva fija de voces,
 ## así no se crea ni destruye nada durante el combate.
 
@@ -153,7 +153,9 @@ func _ready() -> void:
 			"usc_shot", "mp7_shot", "hk416_shot", "scar_shot", "ksg_shot", "kral_shot", "m4_shot",
 			"recortada_shot", "echelon_shot", "staccato_shot", "usc_shot_sil", "mp7_shot_sil", "hk416_shot_sil", "scar_shot_sil",
 			"echelon_shot_sil", "staccato_shot_sil", "subfusil_mag_out", "subfusil_mag_in", "subfusil_bolt", "batalla_mag_out", "batalla_mag_in",
-			"batalla_bolt", "recortada_open", "recortada_shells", "recortada_close"]:
+			"batalla_bolt", "recortada_open", "recortada_shells", "recortada_close",
+			"zombi_gemido1", "zombi_gemido2", "zombi_gemido3", "zombi_gemido4", "zombi_alerta1", "zombi_alerta2", "zombi_ataque1", "zombi_ataque2",
+			"zombi_ataque3", "zombi_dolor1", "zombi_dolor2", "zombi_muerte1", "zombi_muerte2", "perro_ladrido", "perro_quejido", "perro_grunido", "perro_jadeo"]:
 		_streams[f] = load("res://assets/sounds/%s.wav" % f)
 
 

@@ -215,6 +215,7 @@ func test_maps_page() -> void:
 	await _tap(_button("explore", zombies))
 	await _frames(40)
 	check(last_scene == MainMenu.ZOMBIE_EXPLORE_SCENE and ZombieMaps.current == "granja", "Mapas: EXPLORAR abre la visita a la granja", last_scene)
+	check(not MainMenu.ZombieExplore.with_zombies, "Mapas: EXPLORAR sigue siendo un paseo sin zombis")
 	ZombieSave.reload()
 	check(ZombieSave.selected_map() == "granja" and ZombieSave.stats()["games"] == 0, "Mapas: el elegido se guarda y la visita no cuenta como partida")
 	check(FileAccess.get_md5(Settings.SAVE_PATH) == before, "Mapas: la visita no cambia el guardado de la campaña")

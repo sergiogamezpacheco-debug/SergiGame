@@ -79,7 +79,8 @@ func _steer(to: Vector3, push := 1.0) -> void:
 
 
 func _nav(from: Vector3, to: Vector3) -> PackedVector3Array:
-	return NavigationServer3D.map_get_path(Enemy.nav_map, from, to, true)
+	# Las puertas son enlaces con su propia capa (ZombiePortal): andando se usan todas, y las ventanas no.
+	return NavigationServer3D.map_get_path(Enemy.nav_map, from, to, true, ZombiePortal.mask(0.0, 0))
 
 
 ## Va andando hasta `to` por el camino que calcula la navegación. Devuelve "" si llega.
@@ -281,28 +282,42 @@ func _sweep(points: Array, name: String) -> void:
 	for p: Vector3 in points:
 		var best := 0.0
 		for k in 8:
-			var a := TAU * k / 8.0
-			await _place(p)
-			for i in 14:
-				_steer(player.global_position + Vector3(sin(a), 0, cos(a)))
-				await get_tree().physics_frame
-			var q := player.global_position
-			best = maxf(best, Vector2(q.x - p.x, q.z - p.z).length())
-			if q.y < p.y - 4.6 or q.y < -0.3 or not is_finite(q.y):
-				fell.append("%s -> %s" % [p, q])
-			# de vuelta: se tiene que poder salir de donde se ha acabado
-			var back := 0.0
-			for i in 8:
-				_steer(player.global_position - Vector3(sin(a), 0, cos(a)))
-				await get_tree().physics_frame
-				back = maxf(back, player.global_position.distance_to(q))
-			if back < 0.4:
-				stuck.append("%s -> %s, rumbo %d, vuelve %.2f" % [p, q, k, back])
+			var r := await _go_and_back(p, TAU * k / 8.0)
+			best = maxf(best, r["far"])
+			if r["fell"]:
+				fell.append("%s -> %s" % [p, r["end"]])
+			if r["back"] < 0.4:
+				# El enganche conocido del jugador (ver _grid) exige una alineación exacta: a 5 mm no se repite. Una
+				# trampa de verdad del mapa, sí. Se repite desde cuatro puntos y basta que falle uno para contarlo.
+				var again := false
+				for off: Vector3 in [Vector3(0.005, 0, 0), Vector3(-0.005, 0, 0), Vector3(0, 0, 0.005), Vector3(0, 0, -0.005)]:
+					again = again or (await _go_and_back(p + off, TAU * k / 8.0))["back"] < 0.4
+				var note := "%s -> %s, rumbo %d, vuelve %.2f" % [p, r["end"], k, r["back"]]
+				if again:
+					stuck.append(note)
+				else:
+					print("AVISO enganche del jugador por alineación exacta: ", note)
 		if best < 1.0:
 			stuck.append("%s sin salida" % p)
 	player.move_input = Vector2.ZERO
 	check(fell.is_empty(), "%s: nadie atraviesa el suelo (%d puntos, 8 direcciones)" % [name, points.size()], "\n".join(fell.slice(0, 6)))
 	check(stuck.is_empty(), "%s: nadie se queda atascado" % name, "\n".join(stuck.slice(0, 8)) + " (%d)" % stuck.size())
+
+
+## Corre desde p en una dirección y vuelve: hasta dónde llega, si se cae y cuánto consigue volver.
+func _go_and_back(p: Vector3, a: float) -> Dictionary:
+	await _place(p)
+	for i in 14:
+		_steer(player.global_position + Vector3(sin(a), 0, cos(a)))
+		await get_tree().physics_frame
+	var q := player.global_position
+	var back := 0.0
+	for i in 8:
+		_steer(player.global_position - Vector3(sin(a), 0, cos(a)))
+		await get_tree().physics_frame
+		back = maxf(back, player.global_position.distance_to(q))
+	return {"end": q, "far": Vector2(q.x - p.x, q.z - p.z).length(), "back": back,
+		"fell": q.y < p.y - 4.6 or q.y < -0.3 or not is_finite(q.y)}
 
 
 ## Los puntos no caen en números redondos: si el jugador choca con su centro alineado a menos de 0,2 mm con la

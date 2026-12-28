@@ -494,6 +494,7 @@ func _bake_navigation() -> void:
 	nm.filter_baking_aabb = area
 	var src := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(nm, src, self)
+	_prepare_navigation(src)
 	NavigationServer3D.bake_from_source_geometry_data(nm, src)
 	nav_region = NavigationRegion3D.new()
 	nav_region.name = "Navegacion"
@@ -504,6 +505,11 @@ func _bake_navigation() -> void:
 	Enemy.hazard_boxes = []
 	for hz in hazards:
 		Enemy.hazard_boxes.append(hz["area"])
+
+
+## Para que un mapa recorte sitios del suelo caminable antes de calcularlo.
+func _prepare_navigation(_src: NavigationMeshSourceGeometryData3D) -> void:
+	pass
 
 
 func _exit_tree() -> void:

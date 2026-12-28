@@ -5,6 +5,7 @@ extends Node3D
 ## Todo lo que se elige aquí se guarda solo (Settings) y se usa al entrar en la partida.
 
 const MainScript := preload("res://scripts/main.gd")
+const ZombieExplore := preload("res://scripts/zombies/zombie_explore.gd")
 const GAME_SCENE := "res://main.tscn"
 const ZOMBIE_EXPLORE_SCENE := "res://zombie_explore.tscn"
 const LEVELS := [
@@ -245,11 +246,12 @@ func start_game(level_id: String) -> void:
 
 
 ## Visita a un mapa del modo Zombis: no toca el nivel ni el progreso de la campaña.
-func explore_zombie_map(map_id: String) -> void:
+func explore_zombie_map(map_id: String, zombies := false) -> void:
 	if _busy:
 		return
 	_busy = true
 	ZombieMaps.current = map_id
+	ZombieExplore.with_zombies = zombies
 	MainScript.level_kind = "zombis"
 	_fade_to(ZOMBIE_EXPLORE_SCENE)
 

@@ -1,8 +1,9 @@
-# Modo Zombis: estructura (Fase 1, v0.54.0) y mapa GRANJA (Fase 2, v0.55.0)
+# Modo Zombis: estructura (Fase 1, v0.54.0), mapa GRANJA (Fase 2, v0.55.0) y enemigos (Fase 3, v0.57.0)
 
 Supervivencia cooperativa: proteger a los civiles refugiados en una casa durante unas 10 oleadas, hasta que
-llegue el helicóptero de rescate. **De momento existen la estructura, el menú, el guardado y un mapa que se
-puede visitar** ([granja.md](granja.md)). No hay zombis, civiles, oleadas ni multijugador, y todavía no se puede jugar.
+llegue el helicóptero de rescate. **De momento existen la estructura, el menú, el guardado, un mapa que se
+puede visitar** ([granja.md](granja.md)) **y los zombis, con una herramienta para probarlos** ([zombis-enemigos.md](zombis-enemigos.md)). No hay
+civiles, oleadas ni multijugador, y todavía no se puede jugar una partida.
 
 ## Qué hay
 
@@ -14,7 +15,9 @@ Todo está en `scripts/zombies/`. La campaña no usa ninguno de estos archivos.
 | `zombie_maps.gd` | Lista de mapas del modo y cuál está elegido. |
 | `zombie_match.gd` | Datos de una partida: mapa, jugadores, civiles, oleada, estado, tiempo y resultado. Avisa con señales cuando cambian. |
 | `zombie_save.gd` | Estadísticas, última partida y mapa elegido, en `user://zombies.cfg`. |
-| `zombie_explore.gd` | La visita a un mapa (EXPLORAR): escenario, jugador y HUD, sin enemigos ni Maná. |
+| `zombie_explore.gd` | La visita a un mapa: escenario, jugador y HUD, sin Maná. EXPLORAR va sin nadie; PROBAR ZOMBIS añade la herramienta. |
+| `zombie_panel.gd` | Herramienta de pruebas: genera la cantidad de zombis que se elija. |
+| `enemies/` | Los zombis, su inteligencia, el gas y el generador. |
 | `maps/` | Los mapas. |
 | `zombie_menu.gd` | El menú: portada, mapas y estadísticas. |
 
