@@ -35,7 +35,7 @@ const RIFLES := {
 	},
 	"m16": {
 		"slot": "principal",
-		"damage": 14.0,
+		"damage": 15.0,
 		"fire_rate": 12.0,
 		"mag_size": 30,
 		"reload": 1.5,
@@ -47,7 +47,7 @@ const RIFLES := {
 		"flash": 0.24,
 		## burst: balas por pulsación; burst_pause: espera entre una ráfaga y la siguiente.
 		"modes": {
-			"semi": {"fire_rate": 8.0, "spread": 0.05, "spread_shot": 0.05, "recoil_up": 0.30},
+			"semi": {"fire_rate": 8.0, "spread": 0.05, "spread_shot": 0.05, "spread_max": 0.35, "recoil_up": 0.30},
 			"rafaga": {"fire_rate": 15.0, "burst": 3, "burst_pause": 0.2, "spread": 0.10, "spread_shot": 0.07, "recoil_up": 0.28},
 			"auto": {},
 		},
@@ -68,10 +68,10 @@ const RIFLES := {
 	},
 	"escopeta": {
 		"slot": "principal",
-		"damage": 12.5, "pellets": 8,
-		"fire_rate": 1.0,
+		"damage": 15.0, "pellets": 8,
+		"fire_rate": 1.2,
 		"mag_size": 6,
-		"shell_time": 0.55,
+		"shell_time": 0.5,
 		"pump_delay": 0.2, "pump_time": 0.42,
 		"spread": 4.2, "spread_max": 4.2,
 		"range": 40.0, "falloff_from": 12.0, "falloff_to": 40.0, "falloff_min": 1.0,

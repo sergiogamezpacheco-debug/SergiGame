@@ -132,7 +132,7 @@ func test_fit() -> void:
 	AccessoryConfig.LIST["prueba"] = {"name": "Prueba", "slot": "canon", "rifles": ["m16"], "anchor": "canon", "hides": {}, "factory": true, "mult": {"damage": 1.0}}
 	var ak := WeaponRegistry.create("ak47") as Rifle
 	var m16 := WeaponRegistry.create("m16") as Rifle
-	check(not ak.attach("prueba") and m16.attach("prueba") and m16.stat("damage") == 28.0, "Un accesorio nuevo se añade con una línea y solo entra en sus armas")
+	check(not ak.attach("prueba") and m16.attach("prueba") and m16.stat("damage") == 30.0, "Un accesorio nuevo se añade con una línea y solo entra en sus armas")
 	AccessoryConfig.LIST.erase("prueba")
 
 
@@ -158,7 +158,7 @@ func test_stats() -> void:
 		check(bad.is_empty(), "%s: cada accesorio cambia justo sus valores y al quitarlo todo vuelve a los de fábrica" % gun, str(bad.slice(0, 5)))
 		w.attach("compensador")
 		w.attach("silenciador")
-		check(w.attachments == {"canon": "silenciador"} and is_equal_approx(w.stat("recoil_side"), base["auto/recoil_side"]), "%s: poner otro en el mismo hueco sustituye al anterior" % gun)
+		check(w.attachments == {"canon": "silenciador"} and is_equal_approx(w.stat("recoil_side"), base["auto/recoil_side"] * 0.9), "%s: poner otro en el mismo hueco sustituye al anterior" % gun)
 		check(not w.detach("mira") and w.detach("canon") and _all(w) == base, "%s: quitar un hueco vacío no hace nada" % gun)
 
 

@@ -20,6 +20,8 @@ var _armed := false
 var _held := false
 var _hold_t := 0.0
 var _blocked := Vector3.ZERO
+var _round := 0          # fotogramas que le quedan rodeando un obstáculo
+var _turn := 1.0
 
 
 func _run() -> void:
@@ -67,6 +69,7 @@ func _new_bot() -> void:
 	_seen.clear()
 	_goal = Vector3.INF
 	_blocked = Vector3.ZERO
+	_round = 0
 
 
 func _noticed(key: String) -> bool:
@@ -160,11 +163,16 @@ func _dodge(e: RoninCarmesi, delta := 1.0 / 60.0) -> void:
 			_blocked = g.normalized()
 			_still = 0.0
 			_goal = Vector3.INF
+			_round = 24
+			_turn = -_turn
 		elif g.length() < 0.8 or _danger(e, _goal, marks):
 			_goal = Vector3.INF
 	var area: Rect2 = e.hazards.rect
 	if area.size != Vector2.ZERO and not area.grow(-1.0).has_point(Vector2(p.x, p.z)):
-		_goal = Vector3(area.get_center().x, p.y, area.get_center().y)      # la pelea es dentro
+		# La pelea es dentro. Si un obstáculo le cierra el paso lo rodea: empujando sin más se quedaba ahí toda la pelea.
+		_goal = Vector3(area.get_center().x, p.y, area.get_center().y)
+		if _round > 0:
+			_goal = p + (_goal - p).rotated(Vector3.UP, 1.9 * _turn)
 	elif _goal == Vector3.INF and _danger(e, p, marks):
 		var best := INF
 		var v := Vector3(player.velocity.x, 0, player.velocity.z) / 20.0      # no cambia de idea a cada paso
@@ -181,6 +189,7 @@ func _dodge(e: RoninCarmesi, delta := 1.0 / 60.0) -> void:
 					_goal = q
 			if best < INF:
 				break
+	_round = maxi(_round - 1, 0)
 	var go := Vector3.ZERO
 	if _goal != Vector3.INF:
 		go = _goal - p

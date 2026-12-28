@@ -100,6 +100,11 @@ static func _steps(wait: float) -> float:
 	return n * delta
 
 
+## Disparos por segundo que salen de verdad con esa espera: es lo que enseñan las fichas.
+static func real_rate(rate: float) -> float:
+	return 1.0 / _steps(1.0 / rate)
+
+
 func is_melee() -> bool:
 	return category == "cuerpo"
 

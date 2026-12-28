@@ -312,6 +312,6 @@ func build_view_model(root: Node3D) -> void:
 
 func stats() -> Array:
 	return [["Daño", 0.4, "%d por tajo, alternando hojas" % roundi(damage)],
-		["Cadencia", 1.0, "%s tajos/s" % num(slash_rate)],
+		["Cadencia", 1.0, "%s tajos/s" % num(real_rate(slash_rate))],
 		["Púas", 0.7, "4 × %d al ir y al volver (hasta %.0f m)" % [roundi(spike_damage), spike_range]],
 		["Recarga", 0.3, "%s s tras recoger las púas" % num(spike_cooldown)]]

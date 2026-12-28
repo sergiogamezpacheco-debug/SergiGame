@@ -7,13 +7,13 @@ extends Weapon
 ## Alcance corto-medio y menos eficaz contra blindados. La presión tarda 5 s en volver.
 
 ## Valores ajustables.
-var initial_damage := 48.0
-var burn_dps := 12.0
+var initial_damage := 75.0
+var burn_dps := 20.0
 var burn_time := 3.0
 var stun_time := 1.5
 var flame_range := 11.0
 var cone_deg := 70.0            # ancho total de la llamarada
-var armored_mult := 0.55        # contra blindados (además de su blindaje)
+var armored_mult := 0.8        # contra blindados (además de su blindaje)
 var recharge_secs := 5.0
 
 const PUFFS := 16

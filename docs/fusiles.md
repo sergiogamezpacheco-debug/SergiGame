@@ -9,10 +9,10 @@ Todos están en `scripts/weapons/rifle_config.gd` (`RIFLES`), explicados uno a u
 
 | | AK-47 | M16 semi | M16 ráfaga | M16 auto |
 |---|---|---|---|---|
-| Daño por bala | 20 | 14 | 14 | 14 |
+| Daño por bala | 20 | 15 | 15 | 15 |
 | Disparos por segundo | 9 | hasta 8 | 15 (3 balas y 0,2 s de pausa) | 12 |
 | Dispersión inicial | 0,45° | 0,05° | 0,10° | 0,16° |
-| Dispersión máxima | 2,4° | 1,1° | 1,1° | 1,1° |
+| Dispersión máxima | 2,4° | 0,35° | 1,1° | 1,1° |
 | Subida de la mira por disparo | 0,80° | 0,30° | 0,28° | 0,34° |
 | Daño completo hasta | 28 m | 60 m | 60 m | 60 m |
 | Daño mínimo | 55 % a 70 m | 75 % a 120 m | igual | igual |

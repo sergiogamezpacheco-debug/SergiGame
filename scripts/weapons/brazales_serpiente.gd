@@ -177,6 +177,6 @@ func build_view_model(root: Node3D) -> void:
 
 func stats() -> Array:
 	return [["Daño", 0.32, "%d por mordisco" % roundi(damage)],
-		["Cadencia", 1.0, "%s mordiscos/s" % num(bite_rate)],
+		["Cadencia", 1.0, "%s mordiscos/s" % num(real_rate(bite_rate))],
 		["Robo de vida", 0.6, "%d %% del daño, hasta %d de vida adicional" % [roundi(steal * 100.0), Player.BONUS_HEALTH_MAX]],
 		["Veneno", 0.45, "%s por segundo durante %s s" % [num(poison_dps), num(poison_time)]]]

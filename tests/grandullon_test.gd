@@ -336,9 +336,22 @@ func _dodge(e: Grandullon) -> void:
 	if go == Vector3.ZERO and dist < 9.0 and e.state not in [S.BARRIDO, S.VENT]:
 		go = flat.normalized()
 	go = go.limit_length(1.0)
-	# hacia el centro de la sala si se sale
-	if player.global_position.length() > 24.0 and go != Vector3.ZERO:
-		go = (go - player.global_position.normalized()).normalized()
+	# En el borde de la sala sigue por él. Tirar hacia el centro lo dejaba temblando dentro de la franja de disparo.
+	var out := Vector3(player.global_position.x, 0, player.global_position.z)
+	if out.length() > 24.0 and go != Vector3.ZERO:
+		out = out.normalized()
+		var along := go - out * go.dot(out)
+		go = ((along.normalized() if along.length() > 0.1 else out.cross(Vector3.UP) * _bot_side) - out * 0.3).normalized()
+	# Atascado contra una pared o un obstáculo: lo rodea, como haría cualquiera.
+	var speed := Vector2(player.velocity.x, player.velocity.z).length()
+	_bot_stuck = _bot_stuck + 1 if go != Vector3.ZERO and speed < 3.0 else 0
+	if _bot_stuck > 8:
+		_bot_stuck = 0
+		_bot_round = 24
+		_bot_turn = -_bot_turn
+	if _bot_round > 0:
+		_bot_round -= 1
+		go = go.rotated(Vector3.UP, 1.9 * _bot_turn) if go != Vector3.ZERO else go
 	player.yaw = 0.0
 	player.move_input = Vector2(go.x, -go.z)
 
@@ -388,6 +401,9 @@ func _dodge_moves(e: Grandullon, flat: Vector3, dist: float, right: Vector3) -> 
 var LAG := int(OS.get_environment("LAG"))
 var _bot_tanda := 0
 var _bot_side := 1.0
+var _bot_stuck := 0        # fotogramas empujando sin avanzar
+var _bot_round := 0        # fotogramas que le quedan rodeando
+var _bot_turn := 1.0
 
 
 ## Un solo ataque, quieto o esquivando. Devuelve la vida que quita.

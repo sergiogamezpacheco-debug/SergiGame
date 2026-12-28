@@ -127,6 +127,11 @@ func tick(ctrl: WeaponController, delta: float, _held: bool, _cur: bool) -> void
 
 ## Corrección ligera: busca el enemigo más alineado con su vuelo (dentro de un cono
 ## estrecho) y gira hacia él como mucho steer_rate rad/s. Fuera del cono vuela recto.
+## Centro del cuerpo. La calavera vuela y ya tiene el suyo en su posición: a 0,9 m el misil le pasaba por encima.
+static func _middle(e: Enemy) -> Vector3:
+	return e.global_position + (Vector3.ZERO if e is Calavera else Vector3(0, 0.9, 0))
+
+
 func _steer(ctrl: WeaponController, i: int, delta: float) -> void:
 	var v := pool.vel[i]
 	var fwd := v.normalized()
@@ -136,7 +141,7 @@ func _steer(ctrl: WeaponController, i: int, delta: float) -> void:
 		var en := e as Enemy
 		if en == null or not en.alive:
 			continue
-		var to := en.global_position + Vector3(0, 0.9, 0) - pool.pos[i]
+		var to := _middle(en) - pool.pos[i]
 		var dist := to.length()
 		if dist > steer_range or dist < 1.0:
 			continue
@@ -146,7 +151,7 @@ func _steer(ctrl: WeaponController, i: int, delta: float) -> void:
 			best = en
 	if best == null:
 		return
-	var want := (best.global_position + Vector3(0, 0.9, 0) - pool.pos[i]).normalized()
+	var want := (_middle(best) - pool.pos[i]).normalized()
 	var ang := fwd.angle_to(want)
 	var turn := minf(ang, steer_rate * delta)
 	if ang < 0.001:
