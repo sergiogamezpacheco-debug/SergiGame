@@ -1,18 +1,25 @@
 extends Node3D
-## Visita a un mapa del modo Zombis: el escenario y el jugador con sus armas y sus controles de siempre. No es una
-## partida: no hay oleadas, no da Maná y no guarda estadísticas. Con `with_zombies` añade el refugio (civiles y
-## barricadas) y la herramienta de pruebas que genera zombis (botón PROBAR ZOMBIS del menú); sin ella, no hay nadie más.
+## Escena del modo Zombis: el escenario y el jugador con sus armas y sus controles de siempre. Tiene tres usos:
+##   - EXPLORAR: un paseo sin nadie más.
+##   - PROBAR ZOMBIS (`with_zombies`): el refugio y la herramienta que genera zombis. No es una partida.
+##   - JUGAR (`playing`): la partida, con sus oleadas, la noche, el jugador abatido y sus estadísticas.
+## Ninguno da Maná ni toca el progreso de la campaña.
 ## La campaña tiene su propia escena (main.gd); esta solo reutiliza sus piezas.
 
 const MENU := "res://menu.tscn"
 
 ## Lo pone el menú antes de abrir la escena.
 static var with_zombies := false
+static var playing := false
 
 var level: LevelBase
 var director: ZombieDirector
 var panel: ZombiePanel
 var refuge: ZombieRefuge
+var night: FarmNight
+var waves: ZombieWaves
+var down: PlayerDown
+var match_hud: MatchHud
 var player: Player
 var hud: Hud
 var abilities: AbilityRunner
@@ -32,7 +39,12 @@ func _ready() -> void:
 	player.spawn_point = level.player_start
 	player.spawn_yaw = level.player_yaw
 	add_child(player)
+	player.health_regen = ZombieRules.PLAYER_HEALTH_REGEN
 	player.respawn()
+	if level is LevelGranja:
+		night = FarmNight.new()
+		add_child(night)
+		night.setup(level, player)
 	# Las habilidades piden un gestor de combate: aquí está parado y no crea enemigos.
 	var arena := Arena.new()
 	arena.player = player
@@ -48,21 +60,79 @@ func _ready() -> void:
 	hud.restart_requested.connect(restart)
 	hud.menu_requested.connect(back_to_menu)
 	hud.replay_tutorial_requested.connect(func() -> void: hud.combat.show_banner("El tutorial está en la campaña"))
-	hud.combat.show_banner(level.title)
-	if with_zombies:
+	if not playing:
+		hud.combat.show_banner(level.title)
+	if with_zombies or playing:
 		director = ZombieDirector.new()
 		add_child(director)
 		director.setup(level, id)
 		refuge = ZombieRefuge.new()
 		add_child(refuge)
 		refuge.setup(level, player, hud)
-		refuge.start(ZombieRefuge.wanted)
+		director.spawned.connect(NightLights.light_up)
+		refuge.start(RefugeConfig.CIVILIANS.size() if playing else ZombieRefuge.wanted)
+		for c in refuge.civilians:
+			NightLights.light_up(c)
 		refuge.defeat_screen.retry.connect(restart)
 		refuge.defeat_screen.leave.connect(back_to_menu)
+	if playing:
+		_setup_match()
+	elif with_zombies:
 		panel = ZombiePanel.new()
 		hud.add_child(panel)
-		panel.setup(director, hud, refuge)
+		panel.setup(director, hud, refuge, night)
 	_finish_loading()
+
+
+func _setup_match() -> void:
+	waves = ZombieWaves.new()
+	add_child(waves)
+	waves.setup(director)
+	down = PlayerDown.new()
+	down.setup(player, hud)
+	match_hud = MatchHud.new()
+	hud.root.add_child(match_hud)
+	hud.root.move_child(match_hud, 0)
+	match_hud.setup(waves, refuge, down)
+	waves.wave_started.connect(func(n: int) -> void: night.goal = NightConfig.dusk_for(n))
+	# La luz ya va hacia la siguiente durante el descanso.
+	waves.wave_cleared.connect(func(n: int) -> void: night.goal = NightConfig.dusk_for(n + 1))
+	waves.completed.connect(_on_completed)
+	refuge.defeat.connect(func(_who: String) -> void: ZombieSave.record(refuge.game))
+	down.downed.connect(_sync_player)
+	down.revived.connect(_sync_player)
+	down.died.connect(_on_player_died)
+
+
+func _sync_player() -> void:
+	refuge.game.players["player1"] = {"health": player.health, "alive": not down.dead, "down": down.down}
+
+
+## Las diez oleadas completadas. El rescate en helicóptero llegará en otra fase: esto no cuenta como rescate.
+func _on_completed() -> void:
+	ZombieSave.record(refuge.game)
+	_show_end("OLEADAS COMPLETADAS", "Los %d civiles siguen vivos tras %d oleadas, en %s. El rescate en helicóptero llegará más adelante." % [
+		refuge.civilians.size(), refuge.game.wave, Campaign.format_time(refuge.game.time)], true)
+
+
+## Muerte definitiva. PENDIENTE de que Sergio decida qué le pasa a la partida: de momento se detiene, sin darla por
+## ganada ni por perdida, y al salir se apunta como abandonada.
+func _on_player_died() -> void:
+	_sync_player()
+	_show_end("HAS MUERTO", "Nadie te ha reanimado a tiempo. Lo que pasa con la partida a partir de aquí está por decidir.")
+
+
+func _show_end(big: String, text: String, good := false) -> void:
+	hud.router.set_enabled(false)
+	refuge.defeat_screen.show_end(big, text, good)
+	get_tree().paused = true
+
+
+## Una partida que se deja a medias cuenta como abandonada (si llegó a empezar alguna oleada).
+func _close_match() -> void:
+	if playing and refuge.game.state != "finished" and refuge.game.wave > 0:
+		refuge.game.finish("abandoned")
+		ZombieSave.record(refuge.game)
 
 
 func _finish_loading() -> void:
@@ -79,11 +149,23 @@ func _finish_loading() -> void:
 	if director:
 		director.clear_all()
 	screen.finish()
+	if playing:
+		_begin()
+
+
+func _begin() -> void:
+	night.reset()
+	match_hud.reset()
+	_sync_player()
+	waves.start(refuge.game)
 
 
 ## REINICIAR NIVEL: el jugador vuelve a la entrada, con las puertas cerradas y los cristales enteros.
 func restart() -> void:
 	get_tree().paused = false
+	if playing:
+		_close_match()
+		down.reset()
 	projectiles.clear()
 	Gore.instance.clear()
 	if director:
@@ -94,13 +176,16 @@ func restart() -> void:
 	abilities.restart()
 	hud.router.set_enabled(true)
 	if refuge:
-		refuge.start(ZombieRefuge.wanted)
+		refuge.start(RefugeConfig.CIVILIANS.size() if playing else ZombieRefuge.wanted)
+	if playing:
+		_begin()
 
 
 func back_to_menu() -> void:
 	if _leaving:
 		return
 	_leaving = true
+	_close_match()
 	Settings.save_settings()
 	MainMenu.open_screen = "zombies"
 	get_tree().paused = false
@@ -109,6 +194,8 @@ func back_to_menu() -> void:
 
 ## Caerse fuera del mapa no debería pasar; si pasa, se vuelve a la entrada.
 func _physics_process(_delta: float) -> void:
+	if playing and not down.down and Engine.get_physics_frames() % 15 == 0:
+		_sync_player()
 	if player.global_position.y < level.kill_y:
 		player.respawn()
 	# Teclado solo para probar en ordenador, como en la campaña.
@@ -126,6 +213,8 @@ static var keyboard_debug := true
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if down and (down.down or down.dead):
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_SPACE:

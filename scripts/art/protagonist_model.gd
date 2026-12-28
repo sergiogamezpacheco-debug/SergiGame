@@ -77,14 +77,21 @@ func _ready() -> void:
 		_part(n, j)
 	if not first_person:
 		_antenna = Node3D.new()
-		_antenna.position = Vector3(0.115, 0.42, 0.17)
 		joints["torso"].add_child(_antenna)
 		_part(_antenna, "antenna")
+		_place_antenna()
 	advance(0.0, true)
 
 
 func _part(parent: Node3D, part: String) -> void:
 	_parts[part] = ProtagonistMesh.instance(parent, part, _light, skin)
+
+
+## La antena va en la espalda; el unicornio lleva en su lugar la cola, detrás del cinturón.
+func _place_antenna() -> void:
+	if _antenna:
+		_antenna.position = Vector3(0, -0.02, 0.125) if skin == "unicornio" else Vector3(0.115, 0.42, 0.17)
+		_antenna.rotation = Vector3.ZERO
 
 
 ## Cambia el aspecto sin tocar la postura ni la animación.
@@ -94,6 +101,7 @@ func set_skin(p_skin: String) -> void:
 	skin = p_skin
 	for part: String in _parts:
 		ProtagonistMesh.dress(_parts[part], part, _light, skin)
+	_place_antenna()
 
 
 ## Cambia de pose. t = punto de partida del ciclo de carrera (0..1).
@@ -164,6 +172,12 @@ func _step_antenna(delta: float) -> void:
 	var d := minf(delta, 0.033)
 	_sway_v += -push * 14.0 - _sway * 160.0 * d - _sway_v * 5.0 * d
 	_sway = (_sway + _sway_v * d).clamp(Vector2(-0.35, -0.35), Vector2(0.35, 0.35))
+	if skin == "unicornio":
+		# La cola cuelga a plomo aunque el tronco se incline, ondea al correr y se levanta si la cadera baja.
+		var lift := clampf((HIP_Y - 0.06 - hips.position.y) * 1.9, 0.0, 1.25) + (0.4 if pose in ["run", "wallrun"] else 0.0)
+		var want := Vector3(-lean.x + hips.position.y * 1.5 - lift + _sway.x * 1.6 + sin(_t * 1.7) * 0.03, 0, -lean.y + _sway.y * 1.6 + sin(_t * 1.1) * 0.05)
+		_antenna.rotation = _antenna.rotation.lerp(want, minf(d * 12.0, 1.0))
+		return
 	_antenna.rotation = Vector3(0.12 + _sway.x, 0, 0.1 + _sway.y)
 
 

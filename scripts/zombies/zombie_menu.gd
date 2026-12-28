@@ -5,10 +5,11 @@ extends Control
 
 signal back_requested
 signal explore_requested(map: String, zombies: bool)
+signal play_requested(map: String)
 
 const GREEN := Color(0.62, 0.86, 0.32)
 const RESULT_NAMES := {"rescued": "Rescatados", "civilian_died": "Murió un civil",
-	"players_died": "Cayeron todos los jugadores", "abandoned": "Partida abandonada"}
+	"players_died": "Cayeron todos los jugadores", "abandoned": "Partida abandonada", "survived": "Oleadas completadas"}
 
 var u := 720.0
 var page := ""
@@ -64,7 +65,7 @@ func _build_home() -> void:
 	v.add_child(UiTheme.title("MODO ZOMBIS", int(u * 0.062), GREEN))
 	# Una opción sin acción se ve apagada y dice qué le falta.
 	for def: Array in [
-			["JUGAR", Callable(), "Próximamente: aún no hay oleadas ni rescate"],
+			["JUGAR", func() -> void: play_requested.emit(ZombieMaps.selected()), ""],
 			["CREAR SALA", Callable(), "Próximamente: aún no hay multijugador"],
 			["UNIRSE A UNA SALA", Callable(), "Próximamente: aún no hay multijugador"],
 			["MAPAS", show_page.bind("maps"), ""],
@@ -177,7 +178,7 @@ func _fill_stats() -> void:
 	for row: Array in [
 			["Partidas jugadas", str(s["games"])],
 			["Rescates conseguidos", str(s["wins"])],
-			["Mejor oleada", "%d de %d" % [s["best_wave"], ZombieRules.WAVES]],
+			["Mejor oleada", "%d de %d" % [s["best_wave"], WaveConfig.count()]],
 			["Mejor tiempo de supervivencia", Campaign.format_time(s["best_time"])],
 			["Tiempo total", Campaign.format_time(s["total_time"])]]:
 		var h := HBoxContainer.new()

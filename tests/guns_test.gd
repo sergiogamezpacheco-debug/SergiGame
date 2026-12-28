@@ -4,7 +4,8 @@ extends "res://tests/shop_test.gd"
 ## Ejecutar:  godot --headless --fixed-fps 60 --path . res://tests/guns_test.tscn   (ONLY=pistol,pump... para algunas)
 
 const NEW := ["pistola", "escopeta"]
-const SHARK := "angry_shark"
+## SKIN=unicornio repite las pruebas de la skin con la otra.
+static var SHARK := OS.get_environment("SKIN") if OS.has_environment("SKIN") else "angry_shark"
 
 
 func _run() -> void:
@@ -140,10 +141,10 @@ func test_new_skin_menu() -> void:
 	await _new_player(1000, "cosmetics")
 	await _press("item_" + SHARK)
 	await _frames(5)
-	check(is_instance_valid(menu.bg.figure) and menu.bg.figure.skin == SHARK and "ANGRY SHARK" in _texts() and shop._price.text.contains("800"), "14. La tienda enseña al personaje con la skin y su precio", shop._price.text)
+	check(is_instance_valid(menu.bg.figure) and menu.bg.figure.skin == SHARK and ShopConfig.COSMETICS[SHARK]["name"].to_upper() in _texts() and shop._price.text.contains(str(int(ShopConfig.COSMETICS[SHARK]["price"]))), "14. La tienda enseña al personaje con la skin y su precio", shop._price.text)
 	check(menu.bg.model.skin == "" and not Progression.equip_cosmetic("personaje", SHARK), "14. Verla no la da")
 	await _buy()
-	check(Progression.bought("cosmetics", SHARK) and Progression.mana() == 200 and shop._action.text == "EQUIPAR", "14. Se compra")
+	check(Progression.bought("cosmetics", SHARK) and Progression.mana() == 1000 - int(ShopConfig.COSMETICS[SHARK]["price"]) and shop._action.text == "EQUIPAR", "14. Se compra")
 	await _press("action")
 	check(Progression.cosmetic_on("personaje") == SHARK and shop._action.text == "RETIRAR" and menu.bg.model.skin == SHARK, "14. EQUIPAR la pone, también en el menú de personaje")
 	await _press("item_" + RED)
@@ -536,7 +537,7 @@ func test_new_skin_play() -> void:
 		Settings.reset_all()
 		Settings.values["tutorial_done"] = true
 		if on:
-			Progression.add_mana(800)
+			Progression.add_mana(int(ShopConfig.COSMETICS[SHARK]["price"]))
 			Progression.buy_item("cosmetics", SHARK)
 			Progression.equip_cosmetic("personaje", SHARK)
 		await _start_game()

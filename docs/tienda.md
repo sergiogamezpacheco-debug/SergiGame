@@ -18,6 +18,7 @@ Todo está en `scripts/progression/shop_config.gd`. **Los precios son provisiona
 | Brazales Serpiente | 1500 | Venciendo al Guardián Serpentino o comprándolos |
 | Las otras seis legendarias | - | De serie, como siempre |
 | Skin de personaje Angry Shark | 800 (propuesta) | Comprándola |
+| Skin de personaje Unicornio | 900 (propuesta) | Comprándola |
 | Dos cosméticos «(PRUEBA)» | 150 | Solo en compilaciones de depuración |
 
 Comprar un arma de jefe no lo da por vencido: su recompensa de Maná sigue pendiente.

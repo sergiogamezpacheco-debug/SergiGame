@@ -44,6 +44,7 @@ func _run() -> void:
 	await test_navigation()
 	await test_stats_page()
 	await test_maps_page()
+	await test_play()
 	await test_layout()
 	await test_campaign_untouched()
 	_erase_save()
@@ -103,14 +104,14 @@ func _finished(result: String, wave: int, time: float) -> ZombieMatch:
 
 
 func test_rules() -> void:
-	check(ZombieRules.WAVES == 10 and ZombieRules.REST_TIME > 0.0, "Reglas: diez oleadas con descansos")
+	check(WaveConfig.count() == 10 and WaveConfig.rest(1) > 0.0, "Reglas: diez oleadas con descansos")
 	check(ZombieRules.ZOMBIES_ATTACK_PLAYERS and ZombieRules.ZOMBIES_ATTACK_CIVILIANS and not ZombieRules.CIVILIANS_CAN_FIGHT
 		and ZombieRules.CIVILIANS_HIDE and ZombieRules.CIVILIAN_DEATHS_TO_FAIL == 1, "Reglas: zombis y civiles")
 	check(not ZombieRules.PLAYER_HEALTH_REGEN and ZombieRules.MAP_AMMO and ZombieRules.MAP_MEDKITS and ZombieRules.ARMY_DROPS
 		and ZombieRules.CRATE_NOISE_ATTRACTS and ZombieRules.RESCUE_AFTER_WAVES, "Reglas: vida, recursos, suministros y rescate")
-	var rising := is_equal_approx(ZombieRules.difficulty(1), 1.0)
-	for w in range(2, ZombieRules.WAVES + 1):
-		rising = rising and ZombieRules.difficulty(w) > ZombieRules.difficulty(w - 1)
+	var rising := true
+	for w in range(2, WaveConfig.count() + 1):
+		rising = rising and WaveConfig.pressure(w) > WaveConfig.pressure(w - 1)
 	check(rising, "Reglas: la dificultad sube en cada oleada")
 
 
@@ -169,7 +170,7 @@ func test_navigation() -> void:
 	check(OPTIONS.all(func(n: String) -> bool: return _button(n, zombies) != null), "Menú: tiene las seis opciones")
 	check(not menu.mana_counter.visible, "Menú: no enseña el Maná de la campaña")
 	last_scene = ""
-	for n: String in ["JUGAR", "CREAR_SALA", "UNIRSE_A_UNA_SALA"]:
+	for n: String in ["CREAR_SALA", "UNIRSE_A_UNA_SALA"]:
 		var b := _button(n, zombies)
 		await _tap(b)
 		check(b.disabled and "Próximamente" in _texts(b) and menu.current == "zombies" and zombies.page == "home" and last_scene == "",
@@ -215,7 +216,7 @@ func test_maps_page() -> void:
 	await _tap(_button("explore", zombies))
 	await _frames(40)
 	check(last_scene == MainMenu.ZOMBIE_EXPLORE_SCENE and ZombieMaps.current == "granja", "Mapas: EXPLORAR abre la visita a la granja", last_scene)
-	check(not MainMenu.ZombieExplore.with_zombies, "Mapas: EXPLORAR sigue siendo un paseo sin zombis")
+	check(not MainMenu.ZombieExplore.with_zombies and not MainMenu.ZombieExplore.playing, "Mapas: EXPLORAR sigue siendo un paseo sin zombis")
 	ZombieSave.reload()
 	check(ZombieSave.selected_map() == "granja" and ZombieSave.stats()["games"] == 0, "Mapas: el elegido se guarda y la visita no cuenta como partida")
 	check(FileAccess.get_md5(Settings.SAVE_PATH) == before, "Mapas: la visita no cambia el guardado de la campaña")
@@ -223,6 +224,17 @@ func test_maps_page() -> void:
 	ZombieSave.select_map("no_existe")
 	check(ZombieMaps.selected() == "granja", "Mapas: un mapa guardado que ya no existe no rompe nada")
 	_erase_save()
+
+
+func test_play() -> void:
+	await _open_menu()
+	menu.show_screen("zombies")
+	await _frames()
+	last_scene = ""
+	await _tap(_button("JUGAR", zombies))
+	await _frames(40)
+	check(last_scene == MainMenu.ZOMBIE_EXPLORE_SCENE and MainMenu.ZombieExplore.playing and ZombieMaps.current == "granja", "Menú: JUGAR empieza una partida en la granja", last_scene)
+	MainMenu.ZombieExplore.playing = false
 
 
 func test_layout() -> void:

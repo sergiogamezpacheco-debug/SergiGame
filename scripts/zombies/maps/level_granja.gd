@@ -1,5 +1,5 @@
 class_name LevelGranja
-extends FarmOutdoor
+extends NightLights
 ## GRANJA: primer mapa del modo Zombis. Granja aislada con una casa de dos plantas (el futuro refugio),
 ## granero, cobertizo, huerto, maizal, campo de trigo, camino de acceso y un prado despejado.
 ## El sur es +z (por donde llega el camino). La casa está en el centro, a 0,3 m del suelo.
@@ -44,6 +44,8 @@ func build() -> void:
 	_fields()
 	_road()
 	_edges()
+	_night_lights()
+	_barbed_wire()
 	_markers()
 	nav_cell = 0.25
 	nav_radius = 0.5
@@ -681,6 +683,45 @@ func _busy(p: Vector3) -> bool:
 		if r.has_point(Vector2(p.x, p.z)):
 			return true
 	return false
+
+
+# ============================================================ luces de noche y alambrada
+
+func _night_lights() -> void:
+	# farolas: entrada, camino, patio, granero, cobertizo y senda de atrás. Entre una y otra queda oscuro.
+	for l: Array in [[10.2, 44.5, 180, 0], [9.6, 29.5, 180, 3], [-6.5, 19.2, -90, 0], [-20.5, 11.0, 0, -4], [-25.2, -11.5, 180, 0],
+			[7.8, -21.5, 90, 0], [30.0, -29.5, -90, 5], [21.8, 15.0, 0, 0], [-15.5, 50.5, -90, 0], [21.0, 50.6, -90, -3]]:
+		street_lamp(Vector3(l[0], 0, l[1]), l[2], l[3])
+	# focos de la fachada: dos delante (sobre el porche), dos detrás y uno a cada lado
+	for f: Array in [[Vector3(-7.5, 7.0, 8.04), Vector3.BACK, 40], [Vector3(7.5, 7.0, 8.04), Vector3.BACK, 40],
+			[Vector3(-3.2, 3.95, -8.04), Vector3.FORWARD, 34], [Vector3(7.6, 3.95, -8.04), Vector3.FORWARD, 34],
+			[Vector3(-12.04, 3.95, -2.0), Vector3.LEFT, 34], [Vector3(12.04, 3.95, -1.0), Vector3.RIGHT, 34]]:
+		flood_light(f[0], f[1], f[2])
+	# el interruptor, junto a la puerta principal por dentro y junto a la de atrás por fuera
+	light_switch(Vector3(1.75, FLOOR_Y + 1.35, 7.7), Vector3.FORWARD)
+	light_switch(Vector3(2.75, FLOOR_Y + 1.35, -8.0), Vector3.FORWARD)
+
+
+## Restos de una defensa anterior a tu llegada. Deja libres los caminos y los puntos por donde aparecen los zombis.
+func _barbed_wire() -> void:
+	barbed(Vector3(8, 0, -47), Vector3(38, 0, -46), "iic.diicr.ii", 1)
+	barbed(Vector3(50, 0, -44), Vector3(51, 0, -10), "ic.iiidr.iic", 2)
+	barbed(Vector3(-53, 0, -4), Vector3(-53, 0, 11), "icr.ii", 3)
+	barbed(Vector3(-53.5, 0, 19), Vector3(-53, 0, 46), "ii.cid.ric", 4)
+	barbed(Vector3(-32, 0, -41), Vector3(-15, 0, -35), "cii.dr", 5)
+	barbed(Vector3(-13, 0, 50.0), Vector3(0, 0, 50.2), "iidc", 6)
+	barbed(Vector3(24.5, 0, 50.4), Vector3(46, 0, 50.0), "iir.ciid", 7)
+	# un puesto abandonado: sacos terreros, casquillos y sangre
+	for g: Array in [[Vector3(-3.5, 0, 48.7), 4.0], [Vector3(28, 0, -43.5), 176.0]]:
+		var o := frame(g[0], g[1])
+		for y in 3:
+			for i in 4 - y:
+				put(LowPoly.block(Vector3(0.78, 0.26, 0.42), 0.12, 0.8, 0.05, i + y), Kit.at(Vector3((i - (3 - y) * 0.5) * 0.76, 0.13 + y * 0.23, 0.05 * (i % 2)), 4.0 * (i - 1)), "cloth_brown", 1)
+		solid(Vector3(0, 0.38, 0), Vector3(3.0, 0.76, 0.42))
+		for i in 12:
+			rod(Vector3(-0.9 + 0.17 * i, 0.03, 0.55 + 0.2 * ((i * 7) % 4)), Vector3(-0.86 + 0.17 * i, 0.03, 0.6 + 0.2 * ((i * 7) % 4)), 0.012, "paint_yellow", 2, 5)
+		stain(Vector3(0.4, 0.07, 1.0), 0.8, 31)
+		F = o
 
 
 # ============================================================ datos para las fases siguientes

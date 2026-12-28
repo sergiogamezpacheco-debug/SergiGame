@@ -48,3 +48,5 @@ La textura `assets/textures/granja.png` la genera `tools/gen_farm_textures.py` (
 
 **Límite conocido del motor:** si el jugador choca con su centro alineado a menos de 0,2 mm con la arista de una caja,
 Godot lo deja clavado. No depende de este mapa y no se ha tocado, porque es del movimiento del jugador.
+
+La Fase 5 añadió farolas, focos, interruptores y una alambrada rota: [zombis-oleadas.md](zombis-oleadas.md).

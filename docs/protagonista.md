@@ -40,3 +40,10 @@ Pruebas: en `foundry_test` (poses, cuerpo y brazos) y `gore_test` (aceite).
 animaciones. Las marcas (dientes, fauces, letras, tiburón, PMC) y el desgaste salen de la imagen de referencia con
 `tools/gen_angry_shark.py`. 13.224 triángulos, frente a 16.648 del aspecto de serie. `ProtagonistMesh.worn_skin()` dice cuál se lleva.
 Otra skin: su archivo de piezas, su caso en `ProtagonistMesh.part` y su línea en `ShopConfig.COSMETICS`.
+
+## Skin Unicornio (v0.59.0)
+
+De la imagen de Sergio (el nombre y el precio son propuestas). Malla en `scripts/art/unicorn_mesh.gd` y pegatinas en
+`tools/gen_unicornio.py`. Mismas articulaciones y animaciones. La cola va en la articulación de la antena, que esta skin no
+lleva: cuelga a plomo, ondea y se levanta al deslizar. La espalda no sale en la imagen, así que es una propuesta.
+Pruebas y capturas: las de Angry Shark con `SKIN=unicornio` (`guns_test`, `capture_guns`).

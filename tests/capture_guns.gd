@@ -3,7 +3,7 @@ extends "res://tests/capture_rifles.gd"
 ## xvfb-run godot --rendering-driver opengl3 --fixed-fps 60 --resolution 1600x720 --path . res://tests/capture_guns.tscn
 ## ONLY=menu, ONLY=pistola u ONLY=escopeta para una sola parte. LEVEL=nivel1 (u otro) cambia de mapa. Quedan en build/screens/.
 
-const SHARK := "angry_shark"
+static var SHARK := OS.get_environment("SKIN") if OS.has_environment("SKIN") else "angry_shark"
 
 
 func _run() -> void:
@@ -26,7 +26,7 @@ func _menus() -> void:
 	Progression.add_mana(2400)
 	var menu: MainMenu = load("res://menu.tscn").instantiate()
 	get_tree().root.add_child(menu)
-	for id: String in ["pistola", "escopeta", SHARK]:
+	for id: String in ["pistola", "escopeta", SHARK].slice(2 if OS.has_environment("SKIN") else 0):
 		menu.open_shop(id)
 		await _frames(100)
 		await _shot("tienda_" + id)
