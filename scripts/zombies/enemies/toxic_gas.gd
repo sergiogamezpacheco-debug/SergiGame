@@ -4,8 +4,8 @@ extends Node3D
 ## que se quedan un rato donde ha pasado. Se dibujan juntas, en una sola llamada.
 ##
 ## Quien está dentro recibe daño poco a poco, y nunca de más de una nube a la vez: no puede matar de golpe. Las paredes, las
-## puertas cerradas y los cristales enteros lo paran. Lo que hace en los huecos abiertos está en
-## ZombieTypes.GAS_THROUGH_OPENINGS (pendiente de aprobar).
+## puertas cerradas y los cristales enteros lo paran. Por las puertas abiertas y las ventanas rotas se cuela a la
+## habitación de al lado, cada vez con menos fuerza (ZombieTypes.GAS_THROUGH_OPENINGS y GAS_ROOM_FACTOR).
 
 const BLOBS := 6                  # bocanadas por nube
 const TICK := 0.4                 # segundos entre un daño y el siguiente
@@ -38,6 +38,8 @@ static var _instance: ToxicGas
 var puffs: Array[Dictionary] = []
 var _multi: MultiMesh
 var _tick := 0.0
+var _seep: Dictionary = {}        # hueco -> segundos hasta la siguiente bocanada
+var _spread_t := 0.0
 
 
 ## El gas del mapa donde está este nodo; se crea la primera vez que hace falta.
@@ -103,7 +105,7 @@ func leave(at: Vector3, leak: float) -> void:
 	_add(at, leak, 0)
 
 
-func _add(at: Vector3, leak: float, owner_id: int) -> void:
+func _add(at: Vector3, leak: float, owner_id: int, power := 1.0, age := 0.0, via: ZombiePortal = null) -> void:
 	if puffs.size() >= ZombieTypes.GAS_MAX_PUFFS:
 		# Se va la más vieja de las que se han quedado en el suelo.
 		for i in puffs.size():
@@ -112,7 +114,8 @@ func _add(at: Vector3, leak: float, owner_id: int) -> void:
 				break
 		if puffs.size() >= ZombieTypes.GAS_MAX_PUFFS:
 			return
-	var p := {"pos": at, "leak": leak, "age": 0.0, "owner": owner_id, "check": 0.25, "seed": randf(), "reach": []}
+	var p := {"pos": at, "leak": leak, "age": age, "owner": owner_id, "check": 0.25, "seed": randf(), "reach": [],
+		"power": power, "via": via}
 	_fit(p)
 	puffs.append(p)
 
@@ -120,7 +123,7 @@ func _add(at: Vector3, leak: float, owner_id: int) -> void:
 ## Hasta dónde llega cada bocanada: no asoman al otro lado de una pared.
 func _fit(p: Dictionary) -> void:
 	var reach: Array = []
-	var r := radius_for(p["leak"])
+	var r := radius_of(p)
 	for i in BLOBS:
 		var d := _blob_dir(i, p["seed"])
 		var far := r * 0.62
@@ -138,7 +141,13 @@ func _blob_dir(i: int, s: float) -> Vector3:
 
 ## Metros hasta lo primero que para el gas (INF = nada).
 func _first_wall(from: Vector3, to: Vector3) -> float:
-	var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, WeaponController.LAYER_WORLD))
+	var q := PhysicsRayQueryParameters3D.create(from, to, WeaponController.LAYER_WORLD)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	for i in 3:
+		if hit.is_empty() or not hit["collider"] is BarricadePlank:
+			break
+		q.exclude = q.exclude + [hit["rid"]]      # entre los tablones quedan rendijas
+		hit = get_world_3d().direct_space_state.intersect_ray(q)
 	var d := from.distance_to(hit["position"]) if not hit.is_empty() else INF
 	if not ZombieTypes.GAS_THROUGH_OPENINGS:
 		for p in ZombiePortal.all:
@@ -147,9 +156,46 @@ func _first_wall(from: Vector3, to: Vector3) -> float:
 	return d
 
 
-## Fuerza de una nube: entera mientras acompaña y cada vez menor al quedarse atrás.
+## Lo que llega de un punto a otro: 0 si hay algo en medio, y menos por cada puerta o ventana que cruza.
+func passes(from: Vector3, to: Vector3) -> float:
+	if _first_wall(from, to) < INF:
+		return 0.0
+	var k := 1.0
+	for p in ZombiePortal.all:
+		if p.center().distance_squared_to(from) < 25.0 and p.crosses(from, to):
+			k *= ZombieTypes.GAS_ROOM_FACTOR
+	return k
+
+
+func radius_of(p: Dictionary) -> float:
+	return radius_for(p["leak"]) * lerpf(0.7, 1.0, p["power"])
+
+
+## El gas que hay junto a un hueco abierto se cuela al otro lado.
+func _spread() -> void:
+	if not ZombieTypes.GAS_THROUGH_OPENINGS:
+		return
+	for i in puffs.size():
+		var p := puffs[i]
+		var power := float(p["power"]) * ZombieTypes.GAS_ROOM_FACTOR
+		if power < ZombieTypes.GAS_ROOM_MIN or strength(p) < 0.15:
+			continue
+		var at: Vector3 = p["pos"]
+		for g in ZombiePortal.all:
+			var c := g.center()
+			if g == p["via"] or not g.lets_gas() or float(_seep.get(g, 0.0)) > 0.0 or absf(at.y - c.y) > 2.0 or Vector2(at.x - c.x, at.z - c.z).length() > radius_of(p):
+				continue
+			var there := g.far_end(at) + Vector3(0, 1.0, 0)
+			if passes(at, c + Vector3(0, 1.2 if not g.is_window else 0.7, 0)) <= 0.0:
+				continue
+			_seep[g] = ZombieTypes.GAS_SEEP_EVERY
+			_add(there, p["leak"], 0, power, p["age"], g)
+			break
+
+
+## Fuerza de una nube: entera mientras acompaña y cada vez menor al quedarse atrás o al cambiar de habitación.
 func strength(p: Dictionary) -> float:
-	return 1.0 - smoothstep(0.35, 1.0, float(p["age"]) / ZombieTypes.GAS_LIFE)
+	return float(p["power"]) * (1.0 - smoothstep(0.35, 1.0, float(p["age"]) / ZombieTypes.GAS_LIFE))
 
 
 ## Daño por segundo en un punto: el de la nube más fuerte, sin sumar.
@@ -157,11 +203,11 @@ func dps_at(at: Vector3) -> float:
 	var best := 0.0
 	for p in puffs:
 		var d: Vector3 = at - p["pos"]
-		if absf(d.y) > HEIGHT or Vector2(d.x, d.z).length() > radius_for(p["leak"]):
+		if absf(d.y) > HEIGHT or Vector2(d.x, d.z).length() > radius_of(p):
 			continue
 		var s := dps_for(p["leak"]) * strength(p)
-		if s > best and _first_wall(p["pos"], at) == INF:
-			best = s
+		if s > best:
+			best = maxf(best, s * passes(p["pos"], at))
 	return best
 
 
@@ -173,6 +219,12 @@ func _physics_process(delta: float) -> void:
 			p["owner"] = 0            # el zombi ya no está: la nube se queda y se deshace
 		if p["age"] > ZombieTypes.GAS_LIFE:
 			puffs.remove_at(i)
+	for g: ZombiePortal in _seep:
+		_seep[g] = float(_seep[g]) - delta
+	_spread_t += delta
+	if _spread_t > 0.3:
+		_spread_t = 0.0
+		_spread()
 	_tick += delta
 	if _tick >= TICK:
 		_tick = 0.0
@@ -189,7 +241,7 @@ func _draw_puffs() -> void:
 	var now := Time.get_ticks_msec() * 0.001
 	for p in puffs:
 		var s := strength(p)
-		var r := radius_for(p["leak"])
+		var r := radius_of(p)
 		var a := lerpf(0.26, 0.46, p["leak"]) * s
 		for i in BLOBS:
 			var w := sin(now * 0.8 + i * 1.7 + float(p["seed"]) * 9.0)
@@ -204,4 +256,5 @@ func _draw_puffs() -> void:
 
 func clear() -> void:
 	puffs.clear()
+	_seep.clear()
 	_multi.visible_instance_count = 0

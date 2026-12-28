@@ -1,7 +1,7 @@
 extends Node3D
 ## Visita a un mapa del modo Zombis: el escenario y el jugador con sus armas y sus controles de siempre. No es una
-## partida: no hay oleadas, no da Maná y no guarda estadísticas. Con `with_zombies` añade la herramienta de pruebas
-## que genera zombis (botón PROBAR ZOMBIS del menú); sin ella, no hay nadie más.
+## partida: no hay oleadas, no da Maná y no guarda estadísticas. Con `with_zombies` añade el refugio (civiles y
+## barricadas) y la herramienta de pruebas que genera zombis (botón PROBAR ZOMBIS del menú); sin ella, no hay nadie más.
 ## La campaña tiene su propia escena (main.gd); esta solo reutiliza sus piezas.
 
 const MENU := "res://menu.tscn"
@@ -12,6 +12,7 @@ static var with_zombies := false
 var level: LevelBase
 var director: ZombieDirector
 var panel: ZombiePanel
+var refuge: ZombieRefuge
 var player: Player
 var hud: Hud
 var abilities: AbilityRunner
@@ -52,9 +53,15 @@ func _ready() -> void:
 		director = ZombieDirector.new()
 		add_child(director)
 		director.setup(level, id)
+		refuge = ZombieRefuge.new()
+		add_child(refuge)
+		refuge.setup(level, player, hud)
+		refuge.start(ZombieRefuge.wanted)
+		refuge.defeat_screen.retry.connect(restart)
+		refuge.defeat_screen.leave.connect(back_to_menu)
 		panel = ZombiePanel.new()
 		hud.add_child(panel)
-		panel.setup(director, hud)
+		panel.setup(director, hud, refuge)
 	_finish_loading()
 
 
@@ -85,6 +92,9 @@ func restart() -> void:
 		level.call("reset_movables")
 	player.respawn()
 	abilities.restart()
+	hud.router.set_enabled(true)
+	if refuge:
+		refuge.start(ZombieRefuge.wanted)
 
 
 func back_to_menu() -> void:
@@ -123,3 +133,5 @@ func _unhandled_input(event: InputEvent) -> void:
 					player.request_jump()
 			KEY_Q: player.dodge(-1)
 			KEY_E: player.dodge(1)
+			KEY_F when refuge != null: refuge.interaction.key(0)
+			KEY_G when refuge != null: refuge.interaction.key(1)

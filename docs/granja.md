@@ -1,7 +1,7 @@
 # Mapa GRANJA (modo Zombis, Fase 2, v0.55.0)
 
 Granja aislada de 124 x 124 m con una casa de dos plantas en el centro. Se visita desde MODO ZOMBIS > MAPAS >
-EXPLORAR. Solo es el escenario: no hay zombis, civiles, barricadas, recursos ni helicóptero.
+EXPLORAR. Solo es el escenario: no hay zombis, civiles, barricadas, recursos ni helicóptero (los tres primeros salen en PROBAR ZOMBIS).
 
 ## Archivos (`scripts/zombies/maps/`)
 

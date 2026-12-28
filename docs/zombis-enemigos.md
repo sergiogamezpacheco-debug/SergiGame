@@ -22,16 +22,19 @@ Voces: `tools/gen_zombie_sounds.py`, de grabaciones CC0 de OpenGameArt ("Zombies
 
 Reposo, investigación, persecución, ataque, entrada (puerta o ventana), aturdimiento y muerte.
 
-- **Objetivos:** cualquier nodo del grupo `player` o `zombie_targets` con `take_damage(daño, desde)`. Un civil solo tiene
-  que apuntarse a ese grupo; `can_be_targeted()` permite esconderlo.
+- **Objetivos:** cualquier nodo del grupo `player` o `zombie_targets` con `take_damage(daño, desde)`. Los civiles se
+  apuntan a ese grupo; `can_be_targeted()` permite esconderlo.
 - **Ruidos:** `hear(sitio)` lo manda a investigar. Servirá para las cajas del ejército.
 - **Entrar en la casa:** todas las puertas y una parte de las ventanas, distinta para cada zombi, así que se reparten. Si
   no hay otro camino, valen todas. Por una ventana pasa uno a la vez; quien espera más de 2,2 s busca otra entrada.
 - **Atascos:** aparta un paso, recalcula y cambia de entrada. Nunca se teletransporta a otro sitio del mapa.
 
+- **Gas entre habitaciones** (decidido por Sergio en la Fase 4): pasa por puertas abiertas y ventanas rotas y llega más débil
+  (`GAS_ROOM_FACTOR`). Paredes, puertas cerradas y cristales enteros lo paran.
+- **Barricadas:** ver [zombis-civiles-barricadas.md](zombis-civiles-barricadas.md).
+
 ## Pendiente de aprobar
 
-- `GAS_THROUGH_OPENINGS`: si el gas pasa por puertas abiertas y ventanas rotas. Está en `false`.
 - `explosivo`: reservado en la tabla, con `enabled: false`. Sin guion ni modelo, y el generador lo rechaza.
 
 ## Pruebas

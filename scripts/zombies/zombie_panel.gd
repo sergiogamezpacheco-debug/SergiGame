@@ -5,6 +5,7 @@ extends Control
 
 var director: ZombieDirector
 var hud: Hud
+var refuge: ZombieRefuge
 var counts := {}
 var open_button: Button
 var panel: PanelContainer
@@ -15,8 +16,9 @@ var _t := 0.0
 var _u := 720.0
 
 
-func setup(p_director: ZombieDirector, p_hud: Hud) -> void:
+func setup(p_director: ZombieDirector, p_hud: Hud, p_refuge: ZombieRefuge) -> void:
 	director = p_director
+	refuge = p_refuge
 	hud = p_hud
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -57,6 +59,7 @@ func _build_panel() -> void:
 	for id: String in counts:
 		v.add_child(_row(ZombieTypes.TYPES[id]["name"], id))
 	v.add_child(_row("Máximo a la vez", "max"))
+	v.add_child(_row("Civiles (al cambiar, se empieza de nuevo)", "civilians"))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", int(_u * 0.012))
 	v.add_child(h)
@@ -77,7 +80,7 @@ func _row(text: String, id: String) -> Control:
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(l)
 	for s: int in [-1, 1]:
-		var b := UiTheme.button("−" if s < 0 else "+", _change.bind(id, s), Vector2(_u * 0.12, _u * 0.075))
+		var b := UiTheme.button("−" if s < 0 else "+", _change.bind(id, s), Vector2(_u * 0.12, _u * 0.066))
 		b.name = "less" if s < 0 else "more"
 		h.add_child(b)
 		if s < 0:
@@ -93,6 +96,11 @@ func _row(text: String, id: String) -> Control:
 func _change(id: String, step: int) -> void:
 	if id == "max":
 		director.max_alive = clampi(director.max_alive + step * 2, 2, ZombieTypes.MAX_ALIVE_LIMIT)
+	elif id == "civilians":
+		var n := clampi(refuge.civilians.size() + step, 0, RefugeConfig.CIVILIANS.size())
+		if n != refuge.civilians.size():
+			ZombieRefuge.wanted = n
+			refuge.start(n)
 	else:
 		counts[id] = clampi(counts[id] + step, 0, ZombieTypes.MAX_ALIVE_LIMIT)
 	_refresh()
@@ -102,6 +110,7 @@ func _refresh() -> void:
 	for id: String in counts:
 		(_labels[id] as Label).text = str(counts[id])
 	(_labels["max"] as Label).text = str(director.max_alive)
+	(_labels["civilians"] as Label).text = str(refuge.civilians.size())
 	var safe := panel.find_child("safe", true, false) as Button
 	safe.text = "DAÑO: NO" if hud.player.invulnerable else "DAÑO: SÍ"
 
@@ -122,6 +131,7 @@ func _spawn() -> void:
 
 func _toggle_safe() -> void:
 	hud.player.invulnerable = not hud.player.invulnerable
+	refuge.protect(hud.player.invulnerable)
 	_refresh()
 
 

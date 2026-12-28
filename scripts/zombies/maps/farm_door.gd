@@ -11,14 +11,21 @@ const ANGLE := deg_to_rad(100.0)
 signal blocked_changed
 
 var is_open := false
-## Atrancada: no la abre nadie (para las barricadas de fases siguientes).
+## Con tablones (Barricade): se cierra y nadie la abre, pero los zombis pueden echar abajo los tablones.
+var barred := false:
+	set(v):
+		barred = v
+		if v and is_open:
+			_held = 0.0
+			set_open(false)
+## Atrancada del todo: ni se abre ni se puede romper.
 var blocked := false:
 	set(v):
 		blocked = v
 		if v and is_open:
 			set_open(false)
 		blocked_changed.emit()
-var _held := 0.0      # segundos que se queda abierta aunque no haya nadie: la ha abierto un zombi
+var _held := 0.0      # segundos que se queda abierta aunque no esté el jugador: la ha abierto otro
 var _leaves: Array[Node3D] = []
 var _shape: CollisionShape3D
 var _side := 1.0
@@ -75,9 +82,9 @@ func _physics_process(delta: float) -> void:
 			near = Vector2(l.x, l.z).length()
 			who = p
 	_held -= delta
-	if is_open and _held <= 0.0 and near > CLOSE_AT and _zombie_inside():
+	if is_open and _held <= 0.0 and near > CLOSE_AT and _someone_inside():
 		_held = 0.5
-	if not is_open and near < OPEN_AT and not blocked:
+	if not is_open and near < OPEN_AT and not blocked and not barred:
 		set_open(true, -signf(to_local(who.global_position).z))
 	elif is_open and near > CLOSE_AT and _held <= 0.0:
 		set_open(false)
@@ -87,20 +94,21 @@ func _physics_process(delta: float) -> void:
 		_pose()
 
 
-## La abre un zombi desde `from` y se queda abierta un rato, para que pase el grupo.
-func force_open(from: Vector3) -> void:
-	if blocked:
+## La abre un zombi (o un civil) desde `from` y se queda abierta un rato: con los zombis, para que pase el grupo.
+func force_open(from: Vector3, hold := 5.0) -> void:
+	if blocked or barred:
 		return
-	_held = 5.0
+	_held = maxf(_held, hold)
 	if not is_open:
 		set_open(true, -signf(to_local(from).z))
 
 
-func _zombie_inside() -> bool:
-	for z: Node3D in get_tree().get_nodes_in_group("zombies"):
-		var l := to_local(z.global_position)
-		if absf(l.z) < 1.4 and absf(l.x) < 1.5 and absf(l.y) < 2.0:
-			return true
+func _someone_inside() -> bool:
+	for g: String in ["zombies", "civilians"]:
+		for z: Node3D in get_tree().get_nodes_in_group(g):
+			var l := to_local(z.global_position)
+			if absf(l.z) < (1.4 if g == "zombies" else 0.6) and absf(l.x) < 1.5 and absf(l.y) < 2.0:
+				return true
 	return false
 
 
@@ -120,6 +128,7 @@ func _pose() -> void:
 
 func reset() -> void:
 	blocked = false
+	barred = false
 	is_open = false
 	_held = 0.0
 	_t = 0.0

@@ -155,7 +155,9 @@ func _ready() -> void:
 			"echelon_shot_sil", "staccato_shot_sil", "subfusil_mag_out", "subfusil_mag_in", "subfusil_bolt", "batalla_mag_out", "batalla_mag_in",
 			"batalla_bolt", "recortada_open", "recortada_shells", "recortada_close",
 			"zombi_gemido1", "zombi_gemido2", "zombi_gemido3", "zombi_gemido4", "zombi_alerta1", "zombi_alerta2", "zombi_ataque1", "zombi_ataque2",
-			"zombi_ataque3", "zombi_dolor1", "zombi_dolor2", "zombi_muerte1", "zombi_muerte2", "perro_ladrido", "perro_quejido", "perro_grunido", "perro_jadeo"]:
+			"zombi_ataque3", "zombi_dolor1", "zombi_dolor2", "zombi_muerte1", "zombi_muerte2", "perro_ladrido", "perro_quejido", "perro_grunido", "perro_jadeo",
+			"martillo1", "martillo2", "martillo3", "tablon_coloca", "tablon_quita", "tablon_golpe1", "tablon_golpe2", "tablon_golpe3", "tablon_roto1", "tablon_roto2",
+			"civil_f_susto", "civil_f_dolor", "civil_f_muerte", "civil_m_susto", "civil_m_dolor", "civil_m_muerte"]:
 		_streams[f] = load("res://assets/sounds/%s.wav" % f)
 
 

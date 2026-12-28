@@ -77,9 +77,12 @@ const GAS_RADIUS_MIN := 1.3
 const GAS_RADIUS_MAX := 2.6
 const GAS_DROP_EVERY := 1.1        # metros que anda entre una nube y la siguiente
 const GAS_MAX_PUFFS := 36          # nubes a la vez en todo el mapa
-## PENDIENTE DE APROBAR: si el gas pasa por puertas abiertas y ventanas rotas. Mientras sea false, se queda en el
-## lado donde se soltó. Las paredes, las puertas cerradas y los cristales enteros lo paran siempre.
-const GAS_THROUGH_OPENINGS := false
+## Decidido por Sergio (Fase 4): el gas pasa por puertas abiertas y ventanas rotas y al otro lado llega más débil. Las
+## paredes, las puertas cerradas y los cristales enteros lo paran siempre.
+const GAS_THROUGH_OPENINGS := true
+const GAS_ROOM_FACTOR := 0.6       # fuerza que le queda al pasar a otra habitación
+const GAS_ROOM_MIN := 0.25         # por debajo de esta fuerza ya no sigue extendiéndose
+const GAS_SEEP_EVERY := 1.1        # segundos entre una bocanada y otra por el mismo hueco
 
 # Aparición
 const MAX_ALIVE := 16              # zombis a la vez
