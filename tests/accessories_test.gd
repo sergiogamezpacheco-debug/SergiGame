@@ -5,9 +5,9 @@ extends "res://tests/rifles_test.gd"
 const GUNS := ["ak47", "m16"]
 const SLOTS := ["mira", "canon", "culata", "cargador", "empunadura"]
 ## Valores en los que menos es mejor. En los demás, más es mejor.
-const LESS := ["spread", "spread_shot", "spread_max", "hip_spread", "recoil_up", "recoil_side", "reload", "reload_empty", "flash", "kick", "push", "aim_time", "volume"]
+const LESS := ["spread", "spread_shot", "spread_max", "hip_spread", "recoil_up", "recoil_side", "reload", "reload_empty", "flash", "kick", "push", "aim_time", "volume", "shell_time"]
 const KEYS := ["damage", "fire_rate", "mag_size", "reload", "reload_empty", "spread", "spread_shot", "spread_max", "spread_recover", "range", "falloff_from", "falloff_to",
-	"falloff_min", "recoil_up", "recoil_side", "recoil_max", "recoil_return", "kick", "push", "flash", "move", "aim_move", "zoom", "aim_time", "hip_spread", "volume"]
+	"falloff_min", "recoil_up", "recoil_side", "recoil_max", "recoil_return", "kick", "push", "flash", "move", "aim_move", "zoom", "aim_time", "hip_spread", "volume", "shell_time"]
 
 
 func _run() -> void:
@@ -40,6 +40,11 @@ func _all(w: Rifle) -> Dictionary:
 	for k: String in ["mag_size", "kick", "move_mult", "sound", "sound_volume", "fire_rate", "aim", "zoom"]:
 		out[k] = w.get(k)
 	return out
+
+
+## Los accesorios que admite un arma.
+func _fitting(gun: String) -> Array:
+	return AccessoryConfig.LIST.keys().filter(func(id: String) -> bool: return AccessoryConfig.fits(id, gun))
 
 
 func _with(gun: String, ids: Array) -> Rifle:
@@ -104,7 +109,7 @@ func test_fit() -> void:
 		var w := await _equip([gun], "auto")
 		var shared := RifleModel.material("accesorios_" + gun)
 		var bad := []
-		for id: String in AccessoryConfig.LIST:
+		for id: String in _fitting(gun):
 			check(w.attach(id) and w.attachments == {AccessoryConfig.slot_of(id): id}, "%s: admite %s" % [gun, AccessoryConfig.LIST[id]["name"]])
 			await _frames(1)
 			var model := w.model
@@ -119,7 +124,7 @@ func test_fit() -> void:
 				var touches := model.parts.values().any(func(p: MeshInstance3D) -> bool: return p.mesh != null and _box(p, model.body).intersects(box))
 				if not touches:
 					bad.append(id + ": flota")
-				for part: String in AccessoryConfig.LIST[id]["hides"].get(gun, []):
+				for part: String in AccessoryConfig.hidden_parts(id, gun):
 					if (model.parts[part] as MeshInstance3D).mesh != null:
 						bad.append(id + ": no quita " + part)
 			w.detach_all()
@@ -143,7 +148,7 @@ func test_stats() -> void:
 		var w := WeaponRegistry.create(gun) as Rifle
 		var base := _all(w)
 		var bad := []
-		for id: String in AccessoryConfig.LIST:
+		for id: String in _fitting(gun):
 			var a: Dictionary = AccessoryConfig.LIST[id]
 			w.attach(id)
 			for m: String in w.modes:

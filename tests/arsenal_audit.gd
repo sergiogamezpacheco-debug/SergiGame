@@ -9,7 +9,8 @@ extends "res://tests/weapons_test.gd"
 ## armas cuerpo a cuerpo contra un grupo); los blancos no atacan.
 
 const VARIANTS := ["voltaico", "katana", "katana:tajo", "misiles", "minigun", "cola", "matadora", "matadora:sierra", "infierno",
-	"hojas", "hojas:puas", "brazales", "ak47", "m16:auto", "m16:rafaga", "m16:semi", "pistola", "escopeta"]
+	"hojas", "hojas:puas", "brazales", "ak47", "m16:auto", "m16:rafaga", "m16:semi", "pistola", "escopeta",
+	"usc", "mp7", "hk416:auto", "hk416:semi", "scar:auto", "scar:semi", "ksg", "kral", "m4", "recortada", "echelon", "staccato"]
 const FOES := ["condenado", "desgarrador", "calavera", "verdugo", "ejecutor", "loupoli", "depredador", "juggernaut", "ninja"]
 const BASE := Vector3(0, 100, 0)
 const LAG := 25.0
@@ -176,7 +177,7 @@ func audit_armor(_runs: int) -> void:
 
 func _range() -> float:
 	var id := variant.get_slice(":", 0)
-	return 2.6 if id in ["katana", "hojas", "brazales"] or variant == "matadora:sierra" else 6.0 if id in ["infierno", "matadora", "escopeta"] else 12.0
+	return 2.6 if id in ["katana", "hojas", "brazales"] or variant == "matadora:sierra" else 3.0 if id == "recortada" else 6.0 if id in ["infierno", "matadora", "escopeta", "ksg", "kral", "m4"] else 12.0
 
 
 ## Segundos hasta eliminar a cada enemigo con su vida real, quieto y cruzándose a 5 m/s.

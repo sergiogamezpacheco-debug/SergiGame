@@ -521,9 +521,9 @@ func equip_visual(part: String, id: String) -> bool:
 
 # ------------------------------------------------------------------ tienda
 
-## ¿Se ha comprado? kind: "weapons" o "cosmetics".
+## ¿Se ha comprado? kind: "weapons", "cosmetics" o "accessories".
 func bought(kind: String, id: String) -> bool:
-	return kind in ["weapons", "cosmetics"] and _d()[kind].has(id)
+	return kind in ["weapons", "cosmetics", "accessories"] and _d()[kind].has(id)
 
 
 ## Maná que se pagó por un artículo (0 si no se compró o ya se tenía antes de existir la tienda).
@@ -533,6 +533,8 @@ func paid(kind: String, id: String) -> int:
 
 ## ¿Se tiene ya, comprado o no? (un arma puede ser de serie o haberse ganado a un jefe)
 func item_owned(kind: String, id: String) -> bool:
+	if kind == "accessories" and ShopConfig.price(kind, id) == 0:
+		return true
 	return weapon_unlocked(id) if kind == "weapons" else bought(kind, id)
 
 
@@ -561,7 +563,7 @@ func buy_item(kind: String, id: String) -> bool:
 
 ## Maná gastado en la tienda.
 func spent_in_shop() -> int:
-	return _total(_d()["weapons"]) + _total(_d()["cosmetics"])
+	return _total(_d()["weapons"]) + _total(_d()["cosmetics"]) + _total(_d()["accessories"])
 
 
 ## Cosmético puesto en un arma ("" si ninguno).

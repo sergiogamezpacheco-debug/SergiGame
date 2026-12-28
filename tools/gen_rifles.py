@@ -651,6 +651,8 @@ def finish(g, origins=None):
         if origins is not None:
             ob.data.transform(Matrix.Translation(-origins.get(node, Vector())))
             ob.location = (len(objs) * 2.0, 0, 0)
+        elif node.startswith("x_"):      # accesorio propio del arma: ocupa el sitio de otra pieza, se hornea aparte
+            ob.location = (len(objs) * 2.0, 0, 0)
         objs.append(ob)
     # UV compartidas: una sola textura por arma
     bpy.ops.object.select_all(action="DESELECT")
@@ -690,8 +692,7 @@ def finish(g, origins=None):
     # El juego pone su propio material: el .glb solo lleva mallas y anclas
     for o in objs:
         o.data.materials.clear()
-        if origins is not None:
-            o.location = (0, 0, 0)
+        o.location = (0, 0, 0)
     for o in g.parts["_anclas"]:
         o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(ROOT, g.name + ".glb"), export_format="GLB", use_selection=True, export_materials="NONE", export_animations=False, export_yup=True)

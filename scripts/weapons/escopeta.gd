@@ -1,23 +1,23 @@
 class_name Escopeta
 extends Rifle
-## Escopeta de corredera: arma principal. Cada disparo suelta ocho perdigones de una vez; el daño depende de
+## Escopeta de corredera, y base de las demás escopetas de un cañón (KSG, Kral y M4): arma principal. Cada disparo suelta ocho perdigones de una vez; el daño depende de
 ## cuántos den. Después hay que mover la corredera, que expulsa el cartucho: hasta entonces no dispara.
 ## Se recarga cartucho a cartucho y disparar corta la recarga. Números en RifleConfig.
 
-const GOLDEN := 2.399963         # ángulo que reparte los perdigones por todo el círculo
-
+var pump := true                 # de corredera. Sin ella (semiautomática) el arma se carga sola
 var pumped := true               # lista para disparar
 var spent := false               # hay un cartucho gastado que expulsar
 var pump_t := 0.0                # segundos desde que empezó la espera de la corredera
-var pellet_hits := 0             # perdigones que dieron a un enemigo en el último disparo
 var pumps := 0
 
 var _want_reload := false        # recargar en cuanto acabe la corredera
 var _want_shot := false          # se pulsó disparar para cortar la recarga
 
 
-func _init() -> void:
-	super("escopeta")
+func _init(p_rifle := "escopeta") -> void:
+	super(p_rifle)
+	if rifle != "escopeta":
+		return
 	display_name = "Escopeta de corredera"
 	description = "Escopeta negra de ocho perdigones. Demoledora de cerca y floja de lejos. Se recarga cartucho a cartucho: dispara para cortar la recarga."
 	color = Color(0.86, 0.3, 0.24)
@@ -36,26 +36,15 @@ func can_fire() -> bool:
 	return super.can_fire() and pumped
 
 
-## Ocho rayos en un mismo disparo, repartidos por un cono fijo: al alejarse se abren y dan menos.
 func _shots(ctrl: WeaponController) -> void:
-	var b := ctrl.camera.global_transform.basis
-	var count := int(stat("pellets"))
-	var turn := randf() * TAU
-	pellet_hits = 0
-	for i in count:
-		var r := tan(deg_to_rad(spread_now())) * sqrt((i + randf_range(0.2, 0.8)) / count)
-		var a := turn + i * GOLDEN
-		var hit := ctrl.hitscan((-b.z + b.x * cos(a) * r + b.y * sin(a) * r).normalized(), stat("range"))
-		if hit.has("position"):
-			if hit["collider"] is Enemy:
-				pellet_hits += 1
-			ctrl.damage_hit(hit, stat("damage") * falloff(ctrl.camera.global_position.distance_to(hit["position"])), rifle)
-		if i % 2 == 0:
-			ctrl.tracer(hit, BULLET)
+	_pellets(ctrl)
 
 
 ## El cartucho no sale al disparar, sino al echar atrás la corredera.
-func _after_shot(_ctrl: WeaponController) -> void:
+func _after_shot(ctrl: WeaponController) -> void:
+	if not pump:
+		_eject(ctrl)
+		return
 	pumped = false
 	spent = true
 	pump_t = 0.0
@@ -150,7 +139,7 @@ func trigger_pressed(_ctrl: WeaponController) -> void:
 
 func _stop_reload() -> void:
 	reload_left = 0.0
-	if empty_reload and mag > 0:
+	if pump and empty_reload and mag > 0:
 		pumped = false
 		spent = false
 		pump_t = 0.0
@@ -210,9 +199,9 @@ func stats() -> Array:
 	var d := stat("damage")
 	var n := int(stat("pellets"))
 	return [["Daño", d * n / 100.0, "%s por disparo (%d perdigones de %s)" % [num(d * n), n, num(d)]],
-		["Cadencia", fire_rate / 20.0, "%s disparo/s" % num(fire_rate)],
+		["Cadencia", fire_rate / 20.0, ("%s disparo/s" if fire_rate < 1.5 else "%s disparos/s") % num(fire_rate)],
 		["Precisión", clampf(1.0 - stat("spread") / 5.5, 0.05, 1.0), "abre los perdigones %s°" % num(stat("spread"))],
 		["Control", clampf(1.0 - stat("recoil_up") / 5.2, 0.05, 1.0), "sube %.1f° por disparo" % stat("recoil_up")],
 		["Alcance", stat("falloff_from") / 80.0, "corto: a partir de %d m dan pocos perdigones" % int(stat("falloff_from"))],
 		["Cartuchos", mag_size / 60.0, "%d, %.2f s por cartucho" % [mag_size, stat("shell_time")]],
-		["Modos de tiro", 1.0 / 3.0, "corredera"]]
+		["Modos de tiro", 1.0 / 3.0, "corredera" if pump else "semiautomática"]]

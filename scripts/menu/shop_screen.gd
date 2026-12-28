@@ -10,7 +10,7 @@ signal weapon_requested(id: String)
 
 const TABS := [["normal", "ARMAS NORMALES"], ["legendary", "ARMAS LEGENDARIAS"], ["cosmetics", "COSMÉTICOS"]]
 const HINTS := {
-	"normal": "Armas convencionales. Los fusiles admiten accesorios.",
+	"normal": "Armas convencionales. Admiten accesorios: se compran y se ponen en PERSONALIZAR.",
 	"legendary": "Armas únicas, con ataques propios.",
 	"cosmetics": "Solo cambian el aspecto. No dan ventaja en combate.",
 }

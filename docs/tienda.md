@@ -47,3 +47,8 @@ la personalización). En Armamento, un arma sin comprar no se puede equipar y ti
 ## Pruebas
 
 `godot --headless --fixed-fps 60 --path . res://tests/shop_test.tscn`. Capturas: `tests/capture_shop.tscn`.
+
+## Accesorios (v0.56.0)
+Precios en `ShopConfig.ACCESSORIES`; 0 = se tiene desde el principio. Se compran en PERSONALIZAR, no en la tienda. Una compra vale
+para todas las armas que admiten el accesorio y se guarda en `progression.accessories`. Las partidas anteriores conservan
+gratis los catorce que ya podían usar (`ProgressionData.BEFORE_ACCESSORIES`).

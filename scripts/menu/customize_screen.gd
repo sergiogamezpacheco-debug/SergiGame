@@ -1,11 +1,14 @@
 class_name CustomizeScreen
 extends Control
-## Personalización de los fusiles: el arma en 3D en el centro (MenuBackground, modo "customize"), sus
+## Personalización de las armas convencionales: el arma en 3D en el centro (MenuBackground, modo "customize"), sus
 ## valores a la izquierda, las categorías debajo y los accesorios de la elegida a la derecha.
 ##
 ## Se monta sobre las mismas armas que enseña Armamento, con Rifle.attach() y detach(). Lo que se cambia
 ## queda pendiente hasta GUARDAR, y se guarda solo al cambiar de arma, salir de la pantalla o dejar la
 ## aplicación. DESHACER vuelve a lo último guardado.
+##
+## Los accesorios que aún no se tienen se compran aquí con Maná, una sola vez para todas las armas que los admitan
+## (precios en ShopConfig.ACCESSORIES).
 
 const GOOD := Color(0.45, 0.9, 0.4)
 const BAD := Color(1.0, 0.36, 0.28)
@@ -25,12 +28,14 @@ var slot := "mira"
 var accessory := ""           # el que se está mirando (puede no estar puesto)
 
 var _title: Label
-var _gun_buttons := {}
+var _gun_name: Button
+var _banner: Label
 var _slot_buttons := {}
 var _save: Button
 var _undo: Button
 var _clear_all: Button
 var _summary: VBoxContainer
+var _summary_note: Label
 var _cards: HBoxContainer
 var _heading: Label
 var _detail: VBoxContainer
@@ -91,11 +96,13 @@ func _build_top() -> void:
 	var h := HBoxContainer.new()
 	_place(h, 0.03, 0.03, SPLIT, 0.13)
 	h.add_child(_button("‹ VOLVER", "back", func() -> void: back_requested.emit(), 0.1))
-	for r in rifles:
-		var b := _button(r.display_name.to_upper(), "gun_" + r.id, select_rifle.bind(r), 0.1, 0.038)
-		b.toggle_mode = true
-		_gun_buttons[r] = b
+	for def: Array in [["‹", "gun_prev", -1], ["", "gun_name", 1], ["›", "gun_next", 1]]:
+		var b := _button(def[0], def[1], step_rifle.bind(def[2]), 0.1, 0.034 if def[0] == "" else 0.055)
+		b.size_flags_stretch_ratio = 2.6 if def[0] == "" else 0.5
+		b.clip_text = def[0] == ""
 		h.add_child(b)
+		if def[0] == "":
+			_gun_name = b
 	_save = _button("GUARDAR", "save", save, 0.1)
 	_save.size_flags_stretch_ratio = 1.25
 	h.add_child(_save)
@@ -111,11 +118,13 @@ func _build_summary() -> void:
 	var v := _padded(sc)
 	v.add_theme_constant_override("separation", int(u * 0.004))
 	_title = UiTheme.title("", int(u * 0.042), UiTheme.ORANGE)
+	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART      # un nombre largo no ensancha el panel
 	v.add_child(_title)
 	_summary = VBoxContainer.new()
 	_summary.add_theme_constant_override("separation", int(u * 0.004))
 	v.add_child(_summary)
-	_summary.add_child(_label("De fábrica  ›  ahora (en automático)", 0.024, UiTheme.DIM))
+	_summary_note = _label("", 0.024, UiTheme.DIM)
+	_summary.add_child(_summary_note)
 	for k: String in RifleStatText.SUMMARY + RifleStatText.SIGHT_SUMMARY:
 		_rows[k] = StatRow.new(k, u)
 		_summary.add_child(_rows[k])
@@ -149,6 +158,13 @@ func _build_view_buttons() -> void:
 	_clear_all = _button("QUITAR TODO", "clear_all", remove_all, 0.08, 0.028)
 	_clear_all.size_flags_stretch_ratio = 1.2
 	h.add_child(_clear_all)
+	_banner = UiTheme.title("", int(u * 0.045), GOOD)
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.add_theme_constant_override("outline_size", int(u * 0.012))
+	_banner.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.visible = false
+	_place(_banner, VIEW_LEFT, 0.63, SPLIT, 0.7)
 
 
 func _build_slots() -> void:
@@ -201,8 +217,6 @@ func _build_parts() -> void:
 # ------------------------------------------------------------------ abrir, elegir y montar
 
 func open(r: Rifle) -> void:
-	for each in rifles:
-		RifleModel.prepare_accessories(each.rifle)   # se carga una vez: después cambiar piezas no da tirones
 	rifle = r
 	_gestures.reset()
 	bg.reset_view()
@@ -222,12 +236,24 @@ func select_rifle(r: Rifle) -> void:
 	_show_rifle()
 
 
+## Pasa al arma siguiente (1) o a la anterior (-1).
+func step_rifle(by: int) -> void:
+	select_rifle(rifles[posmod(rifles.find(rifle) + by, rifles.size())])
+
+
 func _show_rifle() -> void:
+	RifleModel.prepare_accessories(rifle.rifle)   # se carga una vez: después cambiar piezas no da tirones
 	bg.show_weapon(rifle)
 	_title.text = rifle.display_name.to_upper()
-	for r: Rifle in _gun_buttons:
-		(_gun_buttons[r] as Button).set_pressed_no_signal(r == rifle)
-	select_slot(slot)
+	_gun_name.text = "%s  ·  %d/%d" % [rifle.display_name.to_upper(), rifles.find(rifle) + 1, rifles.size()]
+	_summary_note.text = "De fábrica  ›  ahora" + (" (en automático)" if "auto" in rifle.modes else "")
+	var first := ""
+	for s: String in _slot_buttons:
+		var fits := not AccessoryConfig.options(rifle.rifle, s).is_empty()
+		(_slot_buttons[s] as Button).visible = fits
+		if fits and first == "":
+			first = s
+	select_slot(slot if (_slot_buttons[slot] as Button).visible else first)
 
 
 func select_slot(s: String) -> void:
@@ -244,7 +270,11 @@ func select_accessory(id: String) -> void:
 	refresh()
 
 
+## El botón grande: comprar el accesorio, ponerlo o quitarlo.
 func toggle_equipped() -> void:
+	if not Progression.item_owned("accessories", accessory):
+		_ask()
+		return
 	var alone: bool = rifle.attachments.get(slot, accessory) == accessory
 	if rifle.attachments.get(slot, "") == accessory:
 		rifle.detach(slot)
@@ -256,6 +286,39 @@ func toggle_equipped() -> void:
 		_refresh_equip()
 	else:
 		refresh()
+
+
+func _ask() -> void:
+	var cost := ShopConfig.price("accessories", accessory)
+	var title: String = AccessoryConfig.LIST[accessory]["name"]
+	var host := get_tree().get_first_node_in_group(ConfirmDialog.GROUP) as Control
+	if Progression.mana() < cost:
+		ConfirmDialog.open(host, u, "NO TIENES SUFICIENTE MANÁ", [
+			[title, "%d Maná" % cost, UiTheme.AMBER],
+			["Tienes", str(Progression.mana()), UiTheme.TEXT],
+			["Te faltan", str(cost - Progression.mana()), BAD]],
+			"Consigue más venciendo enemigos y jefes, y explorando los niveles.", "", Callable())
+		return
+	ConfirmDialog.open(host, u, "¿COMPRAR ESTE ACCESORIO?", [
+		[title, "%d Maná" % cost, UiTheme.AMBER],
+		["Maná que te queda", str(Progression.mana() - cost), UiTheme.TEXT]],
+		"Vale para todas las armas que lo admiten." + (" El precio es provisional." if ShopConfig.PROVISIONAL else ""), "COMPRAR", _pay.bind(accessory))
+
+
+## Lo recién comprado se pone en el arma.
+func _pay(id: String) -> void:
+	if not Progression.buy_item("accessories", id):
+		return
+	Sfx.play("parry", 0.8, -4.0)
+	if AccessoryConfig.fits(id, rifle.rifle):
+		rifle.attach(id)
+	refresh()
+	_banner.text = "¡COMPRADO!"
+	_banner.modulate.a = 1.0
+	_banner.visible = true
+	var tw := _banner.create_tween()
+	tw.tween_interval(1.4)
+	tw.tween_property(_banner, "modulate:a", 0.0, 0.5)
 
 
 func remove_all() -> void:
@@ -305,7 +368,10 @@ func _refresh_fit() -> void:
 
 func _refresh_equip() -> void:
 	_equip.visible = accessory != ""
-	_equip.text = "RETIRAR" if rifle.attachments.get(slot, "") == accessory else "EQUIPAR"
+	if accessory != "" and not Progression.item_owned("accessories", accessory):
+		_equip.text = "COMPRAR · %d MANÁ" % ShopConfig.price("accessories", accessory)
+	else:
+		_equip.text = "RETIRAR" if rifle.attachments.get(slot, "") == accessory else "EQUIPAR"
 
 
 func _refresh_buttons() -> void:
@@ -326,7 +392,8 @@ func _refresh_buttons() -> void:
 func _refresh_summary() -> void:
 	for k: String in _rows:
 		var row: StatRow = _rows[k]
-		row.visible = k in RifleStatText.SUMMARY or rifle.attachments.has("mira")
+		row.visible = RifleConfig.uses(rifle.rifle, k) and (k in RifleStatText.SUMMARY or rifle.attachments.has("mira"))
+		row.gun = rifle.rifle
 		row.show_change(RifleConfig.value(rifle.rifle, k, "auto"), RifleConfig.value(rifle.rifle, k, "auto", rifle.attachments))
 
 
@@ -340,7 +407,14 @@ func _refresh_cards() -> void:
 	for b: Button in _cards.get_children():
 		var id: String = b.get_meta("accessory")
 		b.set_pressed_no_signal(id == accessory)
-		(b.find_child("state", true, false) as Label).text = "PUESTO" if rifle.attachments.get(slot, "") == id else ""
+		(b.find_child("state", true, false) as Label).text = _card_state(id)
+		(b.find_child("picture", true, false) as Control).modulate = Color.WHITE if Progression.item_owned("accessories", id) or id == accessory else Color(0.62, 0.58, 0.58)
+
+
+func _card_state(id: String) -> String:
+	if rifle.attachments.get(slot, "") == id:
+		return "PUESTO"
+	return "" if Progression.item_owned("accessories", id) else "%d Maná" % ShopConfig.price("accessories", id)
 
 
 func _card(id: String) -> Button:
@@ -377,8 +451,11 @@ func _short_name(id: String) -> String:
 
 
 func _icon(id: String) -> Texture2D:
-	var path := ICON % [rifle.rifle, id]
-	return load(path) if ResourceLoader.exists(path) else null
+	for of: String in [rifle.rifle, RifleModel.library(rifle.rifle)]:
+		var path := ICON % [of, id]
+		if ResourceLoader.exists(path):
+			return load(path)
+	return null
 
 
 func _refresh_detail() -> void:
@@ -390,13 +467,15 @@ func _refresh_detail() -> void:
 	var now: String = rifle.attachments.get(slot, "")
 	_detail.add_child(_wrapped((a["name"] as String), 0.044, UiTheme.TEXT))
 	_detail.add_child(_wrapped(a["text"], 0.031, UiTheme.DIM))
+	if not Progression.item_owned("accessories", accessory):
+		_detail.add_child(_wrapped("Tienes %d Maná. Se compra una vez y vale para todas las armas que lo admiten." % Progression.mana(), 0.028, UiTheme.AMBER))
 	if now != "" and now != accessory:
 		_detail.add_child(_wrapped("Sustituye a: " + str(AccessoryConfig.LIST[now]["name"]), 0.028, UiTheme.AMBER))
 	for t: String in a["pros"]:
 		_detail.add_child(_wrapped("+  " + t, 0.031, GOOD))
 	for t: String in a["cons"]:
 		_detail.add_child(_wrapped("−  " + t, 0.031, BAD))
-	var keys := RifleStatText.changed_by(accessory)
+	var keys := RifleStatText.changed_by(accessory, rifle.rifle)
 	_detail.add_child(_label("ESTADÍSTICAS QUE MODIFICA", 0.028, UiTheme.ORANGE))
 	if keys.is_empty():
 		_detail.add_child(_wrapped("Ninguna: es la pieza de fábrica.", 0.03, UiTheme.DIM))
@@ -404,6 +483,7 @@ func _refresh_detail() -> void:
 	var sight_only := false
 	for k: String in keys:
 		var row := StatRow.new(k, u)
+		row.gun = rifle.rifle
 		row.show_change(RifleConfig.value(rifle.rifle, k, "auto"), RifleConfig.value(rifle.rifle, k, "auto", {slot: accessory}))
 		_detail.add_child(row)
 		sight_only = sight_only or RifleStatText.DEFS[k].get("sight", false)
@@ -430,6 +510,11 @@ func _zoom_by(step: float) -> void:
 ## Un valor: nombre, "antes › ahora" en verde o rojo, y su barra.
 class StatRow extends VBoxContainer:
 	var key := ""
+	var gun := "":
+		set(v):
+			gun = v
+			_name.text = RifleStatText.title(key, gun)
+	var _name: Label
 	var _value: Label
 	var _bar := CompareBar.new()
 
@@ -440,6 +525,7 @@ class StatRow extends VBoxContainer:
 		var h := HBoxContainer.new()
 		add_child(h)
 		var n := Label.new()
+		_name = n
 		n.text = RifleStatText.DEFS[key]["name"]
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		n.clip_text = true
@@ -456,12 +542,10 @@ class StatRow extends VBoxContainer:
 
 	func show_change(before: float, after: float) -> void:
 		var text := RifleStatText.change(key, before, after)
-		if text == _value.text:
-			return
 		_value.text = text
 		_value.add_theme_color_override("font_color", [UiTheme.DIM, GOOD, BAD][RifleStatText.verdict(key, before, after)])
-		_bar.before = RifleStatText.bar(key, before)
-		_bar.after = RifleStatText.bar(key, after)
+		_bar.before = RifleStatText.bar(key, before, gun)
+		_bar.after = RifleStatText.bar(key, after, gun)
 		_bar.queue_redraw()
 
 

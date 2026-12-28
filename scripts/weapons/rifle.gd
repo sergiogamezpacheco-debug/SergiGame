@@ -1,6 +1,6 @@
 class_name Rifle
 extends Weapon
-## Base de las armas convencionales. AK-47 y M16 solo ponen su nombre, silueta y mano: los números están en
+## Base de las armas convencionales. Los fusiles solo ponen su nombre, silueta y mano: los números están en
 ## RifleConfig y las piezas, animaciones y fogonazo en RifleModel. La pistola y la escopeta cambian además su
 ## modelo (_make_model) y lo que haga falta de disparo (_shots) y recarga.
 ##
@@ -11,6 +11,11 @@ const BULLET := Color(1.0, 0.85, 0.5)
 ## Con una mira puesta, el arma sigue en el ojo este tiempo después del último disparo (s).
 const AIM_HOLD := 0.7
 
+const GOLDEN := 2.399963         # ángulo que reparte los perdigones por todo el círculo
+
+## Último modo de tiro elegido en cada arma con varios: se conserva al cambiar de nivel o reaparecer.
+static var last_modes := {}
+
 var rifle := ""
 var mode := "auto"
 var modes: Array = ["auto"]
@@ -19,8 +24,11 @@ var attachments := {}
 var skin := ""                # cosmético puesto (ShopConfig): solo cambia el aspecto
 var _values := {}             # stat() ya calculados con el modo y los accesorios de ahora
 var _tracers := true
+var _laser := false
+var _dot: LaserDot
 var _raised := 0.0            # tiempo que el arma seguirá en el ojo sin disparar
 
+var pellet_hits := 0          # perdigones que dieron a un enemigo en el último disparo
 var bloom := 0.0              # dispersión acumulada por los disparos seguidos (grados)
 var burst_left := 0           # balas que le quedan a la ráfaga en curso
 var climb := 0.0              # grados que ha subido la mira y aún no ha vuelto
@@ -113,6 +121,9 @@ func _refit() -> void:
 	var own: Variant = AccessoryConfig.effect("sound", attachments)
 	sound = rifle + "_shot" + ("_" + str(own) if own else "")
 	_tracers = AccessoryConfig.effect("no_tracer", attachments) == null
+	_laser = AccessoryConfig.effect("laser", attachments) != null
+	if _dot and not _laser:
+		_dot.visible = false
 	aim = 0.0
 	zoom = 1.0
 	if model and model.in_view():
@@ -143,6 +154,8 @@ func _aim(ctrl: WeaponController, delta: float, cur: bool) -> void:
 func set_mode(m: String) -> void:
 	mode = m
 	automatic = mode == "auto"
+	if has_special:
+		last_modes[rifle] = m
 	_values.clear()
 	fire_rate = stat("fire_rate")
 
@@ -176,7 +189,7 @@ func can_fire() -> bool:
 
 
 func spread_now() -> float:
-	return stat("spread") + bloom + stat("hip_spread") * (1.0 - aim)
+	return stat("spread") + bloom + maxf(stat("hip_spread"), 0.0) * (1.0 - aim)
 
 
 ## Parte del daño que conserva la bala a esa distancia.
@@ -212,6 +225,24 @@ func _shots(ctrl: WeaponController) -> void:
 		ctrl.tracer(hit, BULLET)
 
 
+## Disparo de perdigones: varios rayos a la vez, repartidos por un cono fijo. Al alejarse se abren y dan menos.
+func _pellets(ctrl: WeaponController) -> void:
+	var b := ctrl.camera.global_transform.basis
+	var count := int(stat("pellets"))
+	var turn := randf() * TAU
+	pellet_hits = 0
+	for i in count:
+		var r := tan(deg_to_rad(spread_now())) * sqrt((i + randf_range(0.2, 0.8)) / count)
+		var a := turn + i * GOLDEN
+		var hit := ctrl.hitscan((-b.z + b.x * cos(a) * r + b.y * sin(a) * r).normalized(), stat("range"))
+		if hit.has("position"):
+			if hit["collider"] is Enemy:
+				pellet_hits += 1
+			ctrl.damage_hit(hit, stat("damage") * falloff(ctrl.camera.global_position.distance_to(hit["position"])), rifle)
+		if i % 2 == 0:
+			ctrl.tracer(hit, BULLET)
+
+
 func _after_shot(ctrl: WeaponController) -> void:
 	_eject(ctrl)
 
@@ -231,6 +262,9 @@ func tick(ctrl: WeaponController, delta: float, _held: bool, cur: bool) -> void:
 	bloom = maxf(bloom - stat("spread_recover") * delta, 0.0) if _since_shot > 1.5 / fire_rate else bloom
 	_since_shot += delta
 	_aim(ctrl, delta, cur)
+	if _laser:
+		_dot = LaserDot.of(ctrl)
+		_dot.point(ctrl, cur and reload_left <= 0.0)
 	if not cur:
 		return
 	_recoil(ctrl.player, delta)
@@ -264,7 +298,9 @@ func _recoil(p: Player, delta: float) -> void:
 	_last_pitch = p.pitch
 
 
-func on_unequip(_ctrl: WeaponController) -> void:
+func on_unequip(ctrl: WeaponController) -> void:
+	if _laser:
+		LaserDot.of(ctrl).visible = false
 	_raised = 0.0
 	burst_left = 0
 	climb = 0.0
@@ -316,6 +352,8 @@ func prepare(ctrl: WeaponController) -> void:
 	if not attachments.is_empty():
 		RifleModel.prepare_accessories(rifle)
 	casings = ShellCasings.of(ctrl)
+	if _laser:
+		LaserDot.of(ctrl)
 
 
 func build_view_model(root: Node3D) -> void:
