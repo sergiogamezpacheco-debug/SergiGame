@@ -272,8 +272,38 @@ func gable(profile: PackedVector2Array, at: Vector3, yaw: float, mat: String, ke
 
 func _bake_navigation() -> void:
 	super()
+	# El mapa solo cambia si se atranca una puerta: se recalcula en el acto y no a los pocos fotogramas.
+	NavigationServer3D.map_set_use_async_iterations(Enemy.nav_map, false)
+	NavigationServer3D.region_set_use_async_iterations(nav_region.get_rid(), false)
 	for n in _movables:
 		add_child(n)
+	_connect_portals.call_deferred()
+
+
+## Quita del suelo caminable el hueco de cada puerta: se cruza por su enlace (ver ZombiePortal), que se puede cortar.
+func _prepare_navigation(src: NavigationMeshSourceGeometryData3D) -> void:
+	for n in _movables:
+		if n is FarmDoor:
+			var t := n.transform
+			var pts := PackedVector3Array()
+			for c: Vector2 in [Vector2(-1.3, -0.3), Vector2(1.3, -0.3), Vector2(1.3, 0.3), Vector2(-1.3, 0.3)]:
+				pts.append(t * Vector3(c.x, 0, c.y))
+			src.add_projected_obstruction(pts, t.origin.y - 0.4, 1.4, true)
+
+
+func _connect_portals() -> void:
+	# El servidor de navegación tarda unos pasos en tener el mapa: hasta entonces responde siempre con el origen.
+	for i in 120:
+		await get_tree().physics_frame
+		if not is_inside_tree() or NavigationServer3D.map_get_iteration_id(Enemy.nav_map) > 0 and NavigationServer3D.map_get_closest_point(Enemy.nav_map, player_start).distance_to(player_start) < 2.0:
+			break
+	if is_inside_tree():
+		ZombiePortal.setup(self, _movables)
+
+
+func _exit_tree() -> void:
+	super()
+	ZombiePortal.clear()
 
 
 ## Vuelve a dejar puertas y cristales como al principio.

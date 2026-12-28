@@ -1,11 +1,17 @@
 extends Node3D
-## Visita a un mapa del modo Zombis: el escenario, el jugador con sus armas y sus controles de siempre, y
-## nadie más. No es una partida: no hay zombis ni oleadas, no da Maná y no guarda estadísticas.
+## Visita a un mapa del modo Zombis: el escenario y el jugador con sus armas y sus controles de siempre. No es una
+## partida: no hay oleadas, no da Maná y no guarda estadísticas. Con `with_zombies` añade la herramienta de pruebas
+## que genera zombis (botón PROBAR ZOMBIS del menú); sin ella, no hay nadie más.
 ## La campaña tiene su propia escena (main.gd); esta solo reutiliza sus piezas.
 
 const MENU := "res://menu.tscn"
 
+## Lo pone el menú antes de abrir la escena.
+static var with_zombies := false
+
 var level: LevelBase
+var director: ZombieDirector
+var panel: ZombiePanel
 var player: Player
 var hud: Hud
 var abilities: AbilityRunner
@@ -42,6 +48,13 @@ func _ready() -> void:
 	hud.menu_requested.connect(back_to_menu)
 	hud.replay_tutorial_requested.connect(func() -> void: hud.combat.show_banner("El tutorial está en la campaña"))
 	hud.combat.show_banner(level.title)
+	if with_zombies:
+		director = ZombieDirector.new()
+		add_child(director)
+		director.setup(level, id)
+		panel = ZombiePanel.new()
+		hud.add_child(panel)
+		panel.setup(director, hud)
 	_finish_loading()
 
 
@@ -52,8 +65,12 @@ func _finish_loading() -> void:
 		add_child(screen)
 	var warm := ShaderWarmup.new()
 	add_child(warm)
+	if director:
+		director.rehearse(level.player_start + Vector3(0, 0, -8))
 	await warm.run(self, screen.progress)
 	warm.queue_free()
+	if director:
+		director.clear_all()
 	screen.finish()
 
 
@@ -62,6 +79,8 @@ func restart() -> void:
 	get_tree().paused = false
 	projectiles.clear()
 	Gore.instance.clear()
+	if director:
+		director.clear_all()
 	if level.has_method("reset_movables"):
 		level.call("reset_movables")
 	player.respawn()

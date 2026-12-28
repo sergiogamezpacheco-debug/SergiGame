@@ -27,9 +27,10 @@ La textura `assets/textures/granja.png` la genera `tools/gen_farm_textures.py` (
 
 - Las puertas se abren solas a 3,4 m del jugador y se cierran a 4,6 m. Abiertas no chocan.
 - El cristal se rompe de un disparo o al saltar a través de él. Se repone al reiniciar.
-- Solo miran al grupo `player`. Los zombis tendrán que avisarlas en su fase (`set_open()`, `smash()`).
-- Se añaden después de calcular la navegación, así que los caminos cruzan las puertas. Las ventanas no tienen
-  camino: harán falta enlaces de navegación para que los zombis entren por ellas.
+- Solo miran al grupo `player`. Los zombis las empujan (`force_open()`) o las rompen (`smash()`). `blocked` atranca
+  una puerta: no la abre nadie y los caminos la evitan (preparado para las barricadas).
+- El suelo caminable se corta en cada puerta y pared. Se cruza por enlaces de navegación, uno por puerta o ventana, cada
+  uno con su capa (`ZombiePortal`). Un camino que solo use la capa 1 no sale de la habitación.
 
 ## Datos para las fases siguientes (en `LevelGranja`)
 

@@ -4,7 +4,7 @@ extends Control
 ## MainMenu solo lo abre y lo cierra.
 
 signal back_requested
-signal explore_requested(map: String)
+signal explore_requested(map: String, zombies: bool)
 
 const GREEN := Color(0.62, 0.86, 0.32)
 const RESULT_NAMES := {"rescued": "Rescatados", "civilian_died": "Murió un civil",
@@ -64,7 +64,7 @@ func _build_home() -> void:
 	v.add_child(UiTheme.title("MODO ZOMBIS", int(u * 0.062), GREEN))
 	# Una opción sin acción se ve apagada y dice qué le falta.
 	for def: Array in [
-			["JUGAR", Callable(), "Próximamente: aún no hay zombis ni oleadas"],
+			["JUGAR", Callable(), "Próximamente: aún no hay oleadas ni civiles"],
 			["CREAR SALA", Callable(), "Próximamente: aún no hay multijugador"],
 			["UNIRSE A UNA SALA", Callable(), "Próximamente: aún no hay multijugador"],
 			["MAPAS", show_page.bind("maps"), ""],
@@ -154,7 +154,10 @@ func _map_card(id: String) -> Control:
 	var go := UiTheme.button("EXPLORAR", _explore.bind(id), Vector2(0, u * 0.1))
 	go.name = "explore"
 	v.add_child(go)
-	v.add_child(_label("Explorar es solo un paseo: sin zombis, sin Maná y sin estadísticas.", 0.03, UiTheme.AMBER))
+	var trial := UiTheme.button("PROBAR ZOMBIS", _explore.bind(id, true), Vector2(0, u * 0.1))
+	trial.name = "trial"
+	v.add_child(trial)
+	v.add_child(_label("Explorar es un paseo sin nadie más. Probar zombis te deja generar los que quieras: es una prueba, sin oleadas, sin Maná y sin estadísticas.", 0.03, UiTheme.AMBER))
 	return card
 
 
@@ -163,9 +166,9 @@ func _choose(id: String) -> void:
 	_fill_maps()
 
 
-func _explore(id: String) -> void:
+func _explore(id: String, zombies := false) -> void:
 	ZombieSave.select_map(id)
-	explore_requested.emit(id)
+	explore_requested.emit(id, zombies)
 
 
 func _fill_stats() -> void:

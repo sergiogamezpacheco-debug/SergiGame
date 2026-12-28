@@ -1,14 +1,24 @@
 class_name FarmDoor
 extends StaticBody3D
-## Puerta de dos hojas. Se abre sola hacia el otro lado cuando se acerca alguien y se cierra cuando se
-## aleja. Al abrirse deja de estorbar en el acto, para no frenar a quien pasa corriendo.
+## Puerta de dos hojas. Se abre sola hacia el otro lado cuando se acerca el jugador y se cierra cuando se
+## aleja. Los zombis tienen que empujarla (force_open). Al abrirse deja de estorbar en el acto, para no frenar a quien pasa corriendo.
 
 const OPEN_AT := 3.4
 const CLOSE_AT := 4.6
 const SPEED := 9.0
 const ANGLE := deg_to_rad(100.0)
 
+signal blocked_changed
+
 var is_open := false
+## Atrancada: no la abre nadie (para las barricadas de fases siguientes).
+var blocked := false:
+	set(v):
+		blocked = v
+		if v and is_open:
+			set_open(false)
+		blocked_changed.emit()
+var _held := 0.0      # segundos que se queda abierta aunque no haya nadie: la ha abierto un zombi
 var _leaves: Array[Node3D] = []
 var _shape: CollisionShape3D
 var _side := 1.0
@@ -64,14 +74,34 @@ func _physics_process(delta: float) -> void:
 		if absf(l.y) < 2.5 and Vector2(l.x, l.z).length() < near:
 			near = Vector2(l.x, l.z).length()
 			who = p
-	if not is_open and near < OPEN_AT:
+	_held -= delta
+	if is_open and _held <= 0.0 and near > CLOSE_AT and _zombie_inside():
+		_held = 0.5
+	if not is_open and near < OPEN_AT and not blocked:
 		set_open(true, -signf(to_local(who.global_position).z))
-	elif is_open and near > CLOSE_AT:
+	elif is_open and near > CLOSE_AT and _held <= 0.0:
 		set_open(false)
 	var goal := 1.0 if is_open else 0.0
 	if _t != goal:
 		_t = move_toward(_t, goal, delta * SPEED * (1.0 if is_open else 0.4))
 		_pose()
+
+
+## La abre un zombi desde `from` y se queda abierta un rato, para que pase el grupo.
+func force_open(from: Vector3) -> void:
+	if blocked:
+		return
+	_held = 5.0
+	if not is_open:
+		set_open(true, -signf(to_local(from).z))
+
+
+func _zombie_inside() -> bool:
+	for z: Node3D in get_tree().get_nodes_in_group("zombies"):
+		var l := to_local(z.global_position)
+		if absf(l.z) < 1.4 and absf(l.x) < 1.5 and absf(l.y) < 2.0:
+			return true
+	return false
 
 
 func set_open(open: bool, side := 0.0) -> void:
@@ -89,7 +119,9 @@ func _pose() -> void:
 
 
 func reset() -> void:
+	blocked = false
 	is_open = false
+	_held = 0.0
 	_t = 0.0
 	_shape.set_deferred("disabled", false)
 	_pose()
