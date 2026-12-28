@@ -49,6 +49,9 @@ var alt_routes: Array = []
 var wallrun_checks: Array = []
 ## Zonas donde se calcula el mapa de navegación de los enemigos.
 var nav_areas: Array[AABB] = []
+## Tamaño de celda y radio de quien camina al calcular la navegación (interiores estrechos: más fino).
+var nav_cell := 0.4
+var nav_radius := 0.8
 ## Puerta final (se abre al terminar el último encuentro).
 var gate_open := false
 var _gate_parts: Array = []
@@ -471,7 +474,7 @@ func _bake_navigation() -> void:
 	if nav_areas.is_empty():
 		return
 	var map := get_world_3d().navigation_map
-	NavigationServer3D.map_set_cell_size(map, 0.4)
+	NavigationServer3D.map_set_cell_size(map, nav_cell)
 	NavigationServer3D.map_set_cell_height(map, 0.2)
 	# Una sola malla para todo el nivel (unión de las zonas jugables): así los caminos
 	# cruzan de una zona a otra sin costuras entre regiones.
@@ -479,9 +482,9 @@ func _bake_navigation() -> void:
 	for a in nav_areas:
 		area = area.merge(a)
 	var nm := NavigationMesh.new()
-	nm.cell_size = 0.4
+	nm.cell_size = nav_cell
 	nm.cell_height = 0.2
-	nm.agent_radius = 0.8
+	nm.agent_radius = nav_radius
 	nm.agent_height = 1.8
 	nm.agent_max_climb = 0.4
 	nm.agent_max_slope = 42.0

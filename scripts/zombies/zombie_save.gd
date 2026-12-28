@@ -1,5 +1,5 @@
 class_name ZombieSave
-## Guardado del modo Zombis: estadísticas y última partida. Tiene su propio archivo; no toca el de la
+## Guardado del modo Zombis: estadísticas, última partida y mapa elegido. Tiene su propio archivo; no toca el de la
 ## campaña (Settings, user://settings.cfg), así que una partida nueva de la campaña no lo borra.
 
 const PATH := "user://zombies.cfg"
@@ -8,6 +8,7 @@ const STATS := {"games": 0, "wins": 0, "best_wave": 0, "best_time": 0.0, "total_
 
 static var _stats := {}
 static var _last := {}
+static var _map := ""
 static var _loaded := false
 
 
@@ -36,6 +37,18 @@ static func record(m: ZombieMatch) -> void:
 	_write()
 
 
+static func selected_map() -> String:
+	_load()
+	return _map
+
+
+static func select_map(id: String) -> void:
+	_load()
+	if id != _map:
+		_map = id
+		_write()
+
+
 ## Olvida lo cargado y vuelve a leer el archivo la próxima vez (como al abrir el juego).
 static func reload() -> void:
 	_loaded = false
@@ -47,6 +60,7 @@ static func _load() -> void:
 	_loaded = true
 	_stats = STATS.duplicate()
 	_last = {}
+	_map = ""
 	# Si falta o está dañado, vale el temporal o la copia anterior, igual que en Settings.
 	for path: String in [PATH, PATH + ".tmp", PATH + ".bak"]:
 		if not FileAccess.file_exists(path):
@@ -60,6 +74,7 @@ static func _load() -> void:
 			_stats[key] = int(v) if STATS[key] is int else v
 		var last: Variant = cfg.get_value("match", "last", {})
 		_last = last if last is Dictionary else {}
+		_map = str(cfg.get_value("maps", "selected", ""))
 		return
 
 
@@ -69,6 +84,7 @@ static func _write() -> void:
 	for key: String in _stats:
 		cfg.set_value("stats", key, _stats[key])
 	cfg.set_value("match", "last", _last)
+	cfg.set_value("maps", "selected", _map)
 	# Se escribe aparte y se cambia el nombre al final: un cierre a mitad no estropea lo guardado.
 	if cfg.save(PATH + ".tmp") != OK:
 		push_warning("No se ha podido guardar el modo Zombis")

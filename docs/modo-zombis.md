@@ -1,8 +1,8 @@
-# Modo Zombis: estructura (Fase 1, v0.54.0)
+# Modo Zombis: estructura (Fase 1, v0.54.0) y mapa GRANJA (Fase 2, v0.55.0)
 
 Supervivencia cooperativa: proteger a los civiles refugiados en una casa durante unas 10 oleadas, hasta que
-llegue el helicóptero de rescate. **En esta fase solo existen la estructura, el menú y el guardado.** No hay
-mapas, zombis, civiles, oleadas ni multijugador, y todavía no se puede jugar.
+llegue el helicóptero de rescate. **De momento existen la estructura, el menú, el guardado y un mapa que se
+puede visitar** ([granja.md](granja.md)). No hay zombis, civiles, oleadas ni multijugador, y todavía no se puede jugar.
 
 ## Qué hay
 
@@ -11,9 +11,11 @@ Todo está en `scripts/zombies/`. La campaña no usa ninguno de estos archivos.
 | Archivo | Qué hace |
 |---|---|
 | `zombie_rules.gd` | Las reglas del modo, todas juntas. Los números marcados PROVISIONAL están por confirmar. |
-| `zombie_maps.gd` | Lista de mapas del modo, vacía. |
+| `zombie_maps.gd` | Lista de mapas del modo y cuál está elegido. |
 | `zombie_match.gd` | Datos de una partida: mapa, jugadores, civiles, oleada, estado, tiempo y resultado. Avisa con señales cuando cambian. |
-| `zombie_save.gd` | Estadísticas y última partida, en `user://zombies.cfg`. |
+| `zombie_save.gd` | Estadísticas, última partida y mapa elegido, en `user://zombies.cfg`. |
+| `zombie_explore.gd` | La visita a un mapa (EXPLORAR): escenario, jugador y HUD, sin enemigos ni Maná. |
+| `maps/` | Los mapas. |
 | `zombie_menu.gd` | El menú: portada, mapas y estadísticas. |
 
 `MainMenu` solo añade el botón MODO ZOMBIS y abre `ZombieMenu`.
