@@ -80,3 +80,12 @@ Las de Energía se explican en [progresion-energia.md](progresion-energia.md); l
 
 En `levels_test` se corrigió la comprobación de enemigos clavados: miraba un solo instante y fallaba por azar
 con el Ejecutor, también sin las mejoras. Ahora mira los 10 segundos completos.
+
+## Sin mejoras de armas (v0.52.0)
+
+Las mejoras de Maná de cada arma (fase 5 de la progresión) ya no existen: ni sus datos, ni sus precios, ni su pestaña en
+Armamento, ni los detalles que añadían al modelo. Las legendarias quedan con sus valores originales.
+
+Partidas anteriores: `ProgressionData._migrate()` quita `weapon_upgrades` y `weapon_spent` y devuelve al saldo la parte
+`WEAPON_REFUND` de lo pagado. Repetirlo no lo devuelve dos veces, porque el dato antiguo desaparece en la misma escritura.
+Pruebas: `tests/tree_cleanup_test.tscn`, con una partida de la v0.51.0 (`tests/saves/v0.51.cfg`).

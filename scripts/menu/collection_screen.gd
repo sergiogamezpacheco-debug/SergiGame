@@ -101,9 +101,7 @@ func _weapons(have: Dictionary) -> void:
 		icon.weapon = w
 		icon.custom_minimum_size = Vector2(u * 0.16, u * 0.08)
 		icon.modulate = Color.WHITE if have[id] else Color(0.35, 0.3, 0.3)
-		var level := "Nivel %d de %d" % [Progression.weapon_level(id), Progression.weapon_max_level(id)]
-		if id in WeaponRegistry.CONVENTIONAL:
-			level = "Convencional"
+		var level := "Convencional" if id in WeaponRegistry.CONVENTIONAL else "Legendaria"
 		_card(grid, "weapon_" + id, have[id], w.display_name, level if have[id] else ("BLOQUEADA · EN LA TIENDA" if WeaponRegistry.unbought(id) else "BLOQUEADA EN CAMPAÑA"), from, icon)
 
 

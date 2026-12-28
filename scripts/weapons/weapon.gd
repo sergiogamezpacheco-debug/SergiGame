@@ -13,8 +13,6 @@ extends RefCounted
 ##   7. Opcional: munición (mag_size, reserve_max, reload_time...) o energía (uses_energy...).
 ##      Con mag_size = 0 el arma tiene munición infinita y nunca recarga.
 ##   8. Cuerpo a cuerpo: category = "cuerpo" y en fire() usa ctrl.melee_sweep().
-##   9. Mejoras: sus líneas en WeaponUpgradeConfig y su aspecto en WeaponLooks. Si de una variable
-##      mejorable sale otra (energy_regen, fire_rate...), calcúlala en _derive().
 ## La rueda de armas, el HUD y los controles táctiles se adaptan solos.
 
 var id := ""                  # identificador para guardar el equipamiento (lo pone el registro)
@@ -86,56 +84,10 @@ var allow_wallrun := true
 var slide_mult := 1.0
 
 
-## Valores originales de las variables mejorables.
-var _base := {}
-## Detalles visuales de las mejoras (WeaponLooks). null = diseño original.
-var looks: WeaponLooks
-
-
-## Pone cada variable mejorable en su valor con las mejoras compradas. Parte siempre del original, así
-## que se puede llamar las veces que haga falta.
-func apply_upgrades() -> void:
-	for stat: String in ProgressionCatalog.weapon_stats(id):
-		set(stat, value_with(stat, Progression.weapon_levels(id)))
-	_derive()
-
-
-## Valor de una variable con unos niveles de mejora ({} = el original). No cambia el arma.
-func value_with(stat: String, levels: Dictionary) -> Variant:
-	if not _base.has(stat):
-		var now: Variant = get(stat)
-		_base[stat] = now.duplicate() if now is Array else now
-	var base: Variant = _base[stat]
-	if base is Array:   # el combo de la Katana: un valor por golpe
-		var out: Array[float] = []
-		for v: float in base:
-			out.append(Progression.weapon_stat(id, stat, v, levels))
-		return out
-	var value := Progression.weapon_stat(id, stat, float(base), levels)
-	return roundi(value) if base is int else value
-
-
-## Recalcula lo que depende de las variables mejorables.
-func _derive() -> void:
-	pass
-
-
-## Valor de una variable sin ninguna mejora.
-func original(stat: String) -> Variant:
-	return _base.get(stat, get(stat))
-
-
-## Cadencia que tendría ahora mismo sin mejoras (disparos por segundo).
-func base_rate() -> float:
-	return original("fire_rate")
-
-
-## Segundos entre un disparo y el siguiente. Las armas sin mejoras disparan en pasos enteros de física
-## (la Burst Cola, 8 por segundo, tarda 8 pasos y no 7,5). Las mejoras se aplican sobre esa espera real,
-## sin redondear: un 5 % más de cadencia es un 5 % más de disparos.
+## Segundos entre un disparo y el siguiente, en pasos enteros de física (la Burst Cola, 8 por segundo,
+## tarda 8 pasos y no 7,5).
 func fire_interval() -> float:
-	var base := base_rate()
-	return _steps(1.0 / base) * base / fire_rate
+	return _steps(1.0 / fire_rate)
 
 
 ## La espera en pasos de física enteros, contada como la descuenta WeaponController.
@@ -146,17 +98,6 @@ static func _steps(wait: float) -> float:
 		wait -= delta
 		n += 1
 	return n * delta
-
-
-## Modelo en primera persona con los detalles de sus mejoras. Es lo que llaman el juego y el menú.
-func build_model(root: Node3D) -> void:
-	build_view_model(root)
-	looks = WeaponLooks.dress(self, root)
-
-
-## Piezas móviles a las que se sujetan los detalles de las mejoras.
-func look_mounts(root: Node3D) -> Array[Node3D]:
-	return [root]
 
 
 func is_melee() -> bool:

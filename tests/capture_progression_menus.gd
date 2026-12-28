@@ -36,8 +36,6 @@ func _run() -> void:
 		Progression.discover_secret(RewardConfig.secrets[level][0]["id"])
 	for id in ["health", "health", "armor", "move_speed"]:
 		Progression.buy_upgrade(id)
-	for i in 3:
-		Progression.buy_weapon_upgrade("voltaico", "damage")
 	MainMenu.scene_changer = func(_p: String) -> void: pass
 	menu = load("res://menu.tscn").instantiate()
 	get_tree().root.add_child(menu)
@@ -59,7 +57,6 @@ func _run() -> void:
 	menu.show_screen("abilities")
 	await _shot("habilidades")
 	menu.show_screen("arsenal")
-	menu.show_weapon_upgrades(true)
 	await _shot("armamento", 60)
 	menu.show_screen("collection")
 	for t: Array in CollectionScreen.TABS:

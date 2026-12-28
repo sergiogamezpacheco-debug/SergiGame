@@ -61,10 +61,6 @@ func _derive() -> void:
 	_apply_mode()
 
 
-func look_mounts(_root: Node3D) -> Array[Node3D]:
-	return [_body]
-
-
 func is_saw() -> bool:
 	return mode == Mode.SAW
 
@@ -97,10 +93,6 @@ func on_unequip(_ctrl: WeaponController) -> void:
 	mode = Mode.SHOTGUN
 	revving = false
 	_apply_mode()
-
-
-func base_rate() -> float:
-	return original("saw_rate" if mode == Mode.SAW else "shotgun_rate")
 
 
 func _apply_mode() -> void:

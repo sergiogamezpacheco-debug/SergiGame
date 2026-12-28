@@ -8,7 +8,7 @@ Estructura interna. No hay todavía mejoras, habilidades, precios ni cantidades:
 | --- | --- |
 | `scripts/progression/progression.gd` | Autoload `Progression`: el único punto de entrada para los demás sistemas. Avisa con señales y no tiene `_process` |
 | `scripts/progression/progression_data.gd` | Forma de los datos guardados, limpieza al cargar y conversión de versiones antiguas |
-| `scripts/progression/progression_catalog.gd` | Definiciones de mejoras generales y de armas (las generales están en `upgrade_config.gd`; las de armas, vacías hasta la fase 5) |
+| `scripts/progression/progression_catalog.gd` | Definiciones de las mejoras del árbol (están en `upgrade_config.gd`) y de las habilidades |
 | `scripts/settings.gd` | Sigue siendo quien guarda. Ahora incluye la clave `progression` y escribe de forma segura |
 
 Dependencias en un solo sentido: enemigos, mapas, armas e interfaz llaman a `Progression`, y esta usa `Settings`.
@@ -23,7 +23,6 @@ Dependencias en un solo sentido: enemigos, mapas, armas e interfaz llaman a `Pro
 | Exploración | `unlock("secrets", id)`, `unlock("collectibles", id)`, `unlock("visuals", id)` | 6 |
 | Estadísticas del jugador | `stat("health_max", valor_base)` al empezar y con la señal `upgrades_changed` | 3 |
 | Habilidades | `use_energy`, `add_energy`, `ability_value`, `equip_active`, `equip_passive` | 4 |
-| Armas | `weapon_stat(arma, variable, valor_base)`, `weapon_upgrade_level` | 5 |
 | Interfaz | Las consultas anteriores, `list(tipo)` y las señales `mana_changed`, `energy_changed`, `upgrades_changed`, `abilities_changed`, `unlocked`, `game_reset` | 7 |
 | Regiones y poscampaña | `level_done(nivel)`, `campaign_done()` | 3 y 6 |
 

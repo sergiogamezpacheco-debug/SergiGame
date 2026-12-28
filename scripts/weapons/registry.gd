@@ -1,6 +1,6 @@
 class_name WeaponRegistry
 ## Arsenal del juego: las 8 armas oficiales, los Brazales Serpiente (recompensa de un jefe) y las armas
-## convencionales (CONVENTIONAL), que se compran en la tienda y no tienen mejoras todavía. Para añadir un arma, crea su archivo (ver weapon.gd)
+## convencionales (CONVENTIONAL), que se compran en la tienda. Para añadir un arma, crea su archivo (ver weapon.gd)
 ## y añádela aquí con un identificador corto (se usa para guardar el equipamiento).
 ##
 ## En partida solo aparecen en la rueda las armas EQUIPADAS en "Personaje y arsenal",
@@ -22,7 +22,7 @@ const ALL := {
 	"escopeta": preload("res://scripts/weapons/escopeta.gd"),
 }
 
-## Armas convencionales ("normales" en la tienda), sin las mejoras de las legendarias. Las demás son legendarias.
+## Armas convencionales ("normales" en la tienda). Las demás son legendarias.
 const CONVENTIONAL := ["ak47", "m16", "pistola", "escopeta"]
 
 const MAX_EQUIPPED := 4
@@ -77,7 +77,6 @@ static func ids() -> Array:
 static func create(id: String) -> Weapon:
 	var w: Weapon = (ALL[id] as GDScript).new()
 	w.id = id
-	w.apply_upgrades()
 	if w is Rifle and _settings():
 		(w as Rifle).set_attachments(_settings().loadout(id))
 		(w as Rifle).set_skin(Progression.cosmetic_on(id))

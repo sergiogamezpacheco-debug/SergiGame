@@ -92,6 +92,9 @@ Las habilidades deberán ofrecer ventajas reales en combate, movilidad o defensa
 
 ## 6. Progresión de armas
 
+> **Sustituido el 2026-12-28** (v0.52.0): las armas ya no se mejoran con Maná en la progresión. Se compran en la tienda
+> ([tienda.md](tienda.md)) y cambian con sus accesorios ([accesorios.md](accesorios.md)). Lo de abajo queda como historial.
+
 Cada arma tendrá su propia progresión. Se permitirán estas categorías de mejora:
 
 - Aumento de daño.

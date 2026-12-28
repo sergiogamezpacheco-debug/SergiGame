@@ -306,7 +306,7 @@ func show_weapon(w: Weapon) -> void:
 	holder.scale = Vector3.ONE * 2.3 * w.show_scale
 	holder.position = Vector3(0, 0, 0.25) + w.show_offset
 	weapon_root.add_child(holder)
-	w.build_model(holder)
+	w.build_view_model(holder)
 	if on_bench():
 		fit_weapon()
 		_holder.position = _center_goal
@@ -429,8 +429,6 @@ func _process(delta: float) -> void:
 		weapon_root.basis = Basis(Vector3.RIGHT, weapon_tilt) * Basis(Vector3.UP, weapon_yaw)
 	else:
 		weapon_root.rotation = Vector3(0, PI * 0.5 + sin(_t * 0.6) * 0.7, 0)
-	if _shown and _shown.looks:
-		_shown.looks.tick(delta)
 	_update_camera(minf(delta * 3.0, 1.0))
 
 

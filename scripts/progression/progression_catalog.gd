@@ -1,9 +1,9 @@
 class_name ProgressionCatalog
 ## Qué mejoras existen y qué hacen. Solo definiciones: lo que tiene el jugador está en Progression.
 ##
-## Las del árbol general están en UpgradeConfig (ahí se explica cada campo). Las de cada arma, en
-## WeaponUpgradeConfig, con el mismo formato, y sus precios los calcula WeaponPriceConfig. Por nivel, "add" se suma al valor de base y "mult" lo aumenta en esa
-## proporción. Una mejora sin "stat" solo guarda su nivel (efectos especiales).
+## Las del árbol están en UpgradeConfig (ahí se explica cada campo). Por nivel, "add" se suma al valor de base y
+## "mult" lo aumenta en esa proporción. Las armas no tienen mejoras aquí: cambian con sus accesorios
+## (AccessoryConfig). Una mejora sin "stat" solo guarda su nivel (efectos especiales).
 ## Los identificadores no se cambian una vez publicados: están en las partidas guardadas.
 
 ## Estadísticas mejorables (documento maestro, punto 4).
@@ -15,15 +15,6 @@ const STATS := ["health_max", "armor", "damage_reduction", "move_speed", "slide_
 static var upgrades: Dictionary = UpgradeConfig.UPGRADES.merged(AbilityConfig.test_upgrades())
 ## Habilidades: {habilidad: definición}. Se explican en AbilityConfig.
 static var abilities: Dictionary = AbilityConfig.abilities()
-## Mejoras de cada arma: {arma (id de WeaponRegistry): {mejora: definición}}.
-## Se prepara la primera vez que se pide: los precios necesitan las armas ya cargadas.
-static var weapon_upgrades := {}:
-	get:
-		if weapon_upgrades.is_empty():
-			weapon_upgrades = WeaponPriceConfig.priced(WeaponUpgradeConfig.UPGRADES)
-		return weapon_upgrades
-
-
 static func upgrade(id: String) -> Dictionary:
 	return upgrades.get(id, {})
 
@@ -55,19 +46,6 @@ static func unlocker(id: String) -> String:
 		if upgrades[up].get("unlocks", "") == id:
 			return up
 	return ""
-
-
-static func weapon_upgrade(weapon: String, id: String) -> Dictionary:
-	return weapon_upgrades.get(weapon, {}).get(id, {})
-
-
-## Variables de un arma que cambian sus mejoras.
-static func weapon_stats(weapon: String) -> Array:
-	var out := []
-	for def: Dictionary in weapon_upgrades.get(weapon, {}).values():
-		if def.has("stat") and not def["stat"] in out:
-			out.append(def["stat"])
-	return out
 
 
 ## Nivel máximo: el que se indique o, si no, tantos como precios tenga.
