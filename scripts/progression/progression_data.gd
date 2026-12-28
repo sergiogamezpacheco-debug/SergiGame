@@ -31,15 +31,19 @@ static func blank() -> Dictionary:
 		"visuals": {},             # modificaciones visuales desbloqueadas
 		"visuals_on": {},          # modificación visual equipada en cada parte: {parte: id}
 		"weapons": {},             # armas compradas en la tienda: {arma: Maná pagado}. 0 = ya se tenía antes de la tienda
+		"accessories": {},         # accesorios comprados: {accesorio: Maná pagado}. 0 = ya se tenía antes de venderse
 		"cosmetics": {},           # cosméticos comprados: {cosmético: Maná pagado}
 		"cosmetics_on": {},        # cosmético puesto en cada arma: {arma: cosmético}
 	}
 
 
 ## Lo de la tienda, que una partida nueva no borra.
-const SHOP_KEYS := ["weapons", "cosmetics", "cosmetics_on"]
+const SHOP_KEYS := ["weapons", "accessories", "cosmetics", "cosmetics_on"]
 ## Armas que se podían usar sin comprarlas hasta la v0.49.0.
 const BEFORE_SHOP := ["ak47", "m16"]
+## Accesorios que se podían usar sin comprarlos hasta la v0.55.0.
+const BEFORE_ACCESSORIES := ["punto_rojo", "holografica", "telescopica", "compensador", "silenciador", "canon_precision",
+	"culata_ligera", "culata_tactica", "culata_pesada", "cargador_ampliado", "cargador_rapido", "vertical", "angular", "precision"]
 
 
 ## Devuelve unos datos completos y válidos a partir de lo que hubiera guardado. Lo que falta o
@@ -67,13 +71,16 @@ static func clean(raw: Dictionary) -> Dictionary:
 		for part in raw["visuals_on"]:
 			if raw["visuals_on"][part] is String:
 				out["visuals_on"][part] = raw["visuals_on"][part]
-	for key in ["weapons", "cosmetics"]:
+	for key in ["weapons", "cosmetics", "accessories"]:
 		if raw.get(key) is Dictionary:
 			for id in raw[key]:
 				out[key][str(id)] = _int(raw[key][id])
 	if not raw.has("weapons"):   # partida anterior a la tienda: conserva lo que ya tenía
 		for id: String in BEFORE_SHOP:
 			out["weapons"][id] = 0
+	if not raw.has("accessories"):   # anterior a la venta de accesorios: conserva los que ya podía poner
+		for id: String in BEFORE_ACCESSORIES:
+			out["accessories"][id] = 0
 	if raw.get("cosmetics_on") is Dictionary:
 		for target in raw["cosmetics_on"]:
 			if raw["cosmetics_on"][target] is String:

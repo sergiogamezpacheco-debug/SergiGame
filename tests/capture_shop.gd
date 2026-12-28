@@ -40,6 +40,10 @@ func _run() -> void:
 	await _shot("a", "portada", 100)
 	menu.show_screen("shop")
 	await _shot("b", "normales")
+	# ARSENAL=scar,m4... fichas de esas armas.
+	for id: String in OS.get_environment("ARSENAL").split(",", false):
+		shop.select(id)
+		await _shot("b", "tienda_" + id)
 	shop._ask()
 	await _shot("c", "confirmar")
 	ConfirmDialog.close_in(menu.ui)

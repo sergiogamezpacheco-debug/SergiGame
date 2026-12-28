@@ -20,10 +20,20 @@ const ALL := {
 	"m16": preload("res://scripts/weapons/m16.gd"),
 	"pistola": preload("res://scripts/weapons/pistola.gd"),
 	"escopeta": preload("res://scripts/weapons/escopeta.gd"),
+	"usc": preload("res://scripts/weapons/usc.gd"),
+	"mp7": preload("res://scripts/weapons/mp7.gd"),
+	"hk416": preload("res://scripts/weapons/hk416.gd"),
+	"scar": preload("res://scripts/weapons/scar.gd"),
+	"ksg": preload("res://scripts/weapons/ksg.gd"),
+	"kral": preload("res://scripts/weapons/kral.gd"),
+	"m4": preload("res://scripts/weapons/m4.gd"),
+	"recortada": preload("res://scripts/weapons/recortada.gd"),
+	"echelon": preload("res://scripts/weapons/echelon.gd"),
+	"staccato": preload("res://scripts/weapons/staccato.gd"),
 }
 
 ## Armas convencionales ("normales" en la tienda). Las demás son legendarias.
-const CONVENTIONAL := ["ak47", "m16", "pistola", "escopeta"]
+const CONVENTIONAL := ["ak47", "m16", "pistola", "escopeta", "usc", "mp7", "hk416", "scar", "ksg", "kral", "m4", "recortada", "echelon", "staccato"]
 
 const MAX_EQUIPPED := 4
 ## Armas bloqueadas en la campaña hasta vencer a un jefe: la Minigun doble (Grandullón,

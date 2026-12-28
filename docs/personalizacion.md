@@ -1,14 +1,16 @@
-# Personalización del AK-47 y el M16 (v0.49.0)
+# Personalización de las armas convencionales (v0.49.0, ampliada en la v0.56.0)
 
-Se entra desde ARMAMENTO, con el botón PERSONALIZAR de cada fusil. Las piezas no se compran: son gratis. Los fusiles sí, desde la v0.50.0 (ver [tienda.md](tienda.md)).
+Se entra desde ARMAMENTO, con el botón PERSONALIZAR de cada arma, y se pasa de una a otra con las flechas ‹ y ›. Las
+piezas se compran aquí con Maná, una vez para todas las armas que las admitan (ver [tienda.md](tienda.md)).
 
 ## Pantalla (`scripts/menu/customize_screen.gd`)
 - **Centro:** el arma en 3D, con lo que lleva puesto. Un dedo la gira y la inclina; dos dedos, la rueda o los botones
   − y + la acercan. La escena es la de `MenuBackground`, modo `customize`: luz neutra, fondo oscuro y distancia
   calculada para que el arma quepa entre los paneles en cualquier pantalla.
 - **Izquierda:** valores de fábrica y de ahora, con barras. Una barra más larga siempre es mejor.
-- **Abajo:** las cinco categorías y la pieza puesta en cada una.
-- **Derecha:** las piezas compatibles y la ficha de la elegida. Tocar una pieza la enseña; EQUIPAR la monta.
+- **Abajo:** las categorías que tiene esa arma y la pieza puesta en cada una.
+- **Derecha:** las piezas compatibles y la ficha de la elegida. Tocar una pieza la enseña; EQUIPAR la monta y, si aún no es tuya,
+  el mismo botón la compra.
 - Los textos y la escala de las barras están en `scripts/menu/rifle_stat_text.gd`. Los números de equilibrio siguen
   solo en `AccessoryConfig` y `RifleConfig`.
 

@@ -23,11 +23,22 @@ const REST := {
 	"m16": Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, -0.012, -0.035)),
 	"pistola": Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, 0.004, -0.014)),
 	"escopeta": Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, -0.004, -0.02)),
+	"ksg": Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, -0.004, -0.02)),
+	"kral": Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, 0.004, -0.02)),
+	"m4": Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, -0.004, -0.02)),
+	"recortada": Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, 0.004, -0.02)),
+	"echelon": Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, 0.012, -0.014)),
+	"staccato": Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, 0.012, -0.014)),
 }
+## El de las armas que no están en la tabla (fusiles y subfusiles).
+const REST_COMMON := Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, -0.012, -0.035))
 ## El fusil va más pegado al cuerpo que las demás armas: así la culata queda fuera de la vista.
 const HELD := Vector3(-0.025, -0.005, 0.13)
-const OWN_LIGHT := {"ak47": 0.22, "m16": 0.35, "pistola": 0.32, "escopeta": 0.4}
-const BOLT_TRAVEL := {"ak47": 0.07, "m16": 0.055, "pistola": 0.046, "escopeta": 0.062}
+const OWN_LIGHT := {"ak47": 0.22, "m16": 0.35, "pistola": 0.32, "escopeta": 0.4,
+	"scar": 0.2, "ksg": 0.25, "recortada": 0.22, "mp7": 0.45, "usc": 0.45, "hk416": 0.32}      # las demás, OWN_LIGHT_COMMON
+const OWN_LIGHT_COMMON := 0.4
+const BOLT_TRAVEL := {"ak47": 0.07, "m16": 0.055, "pistola": 0.046, "escopeta": 0.062,
+	"usc": 0.052, "mp7": 0.040, "hk416": 0.055, "scar": 0.060, "ksg": 0.040, "kral": 0.062, "m4": 0.055, "echelon": 0.036, "staccato": 0.040}
 
 static var _shared_flash: ArrayMesh
 
@@ -89,7 +100,7 @@ static func material(p_rifle: String, skin := "") -> StandardMaterial3D:
 		m.emission_enabled = true
 		m.emission = Color.BLACK
 		m.emission_texture = m.albedo_texture
-		m.emission_energy_multiplier = OWN_LIGHT[p_rifle.trim_prefix("accesorios_")]
+		m.emission_energy_multiplier = OWN_LIGHT.get(p_rifle.trim_prefix("accesorios_"), OWN_LIGHT_COMMON)
 		var look: Dictionary = ShopConfig.cosmetic(skin).get("look", {})
 		if look.has("texture"):
 			m.albedo_texture = load(look["texture"])
@@ -124,16 +135,44 @@ static func flash_material() -> StandardMaterial3D:
 const LENS := {
 	"punto_rojo": {"size": Vector2(0.0296, 0.0296), "cell": 0, "eye": 0.17},
 	"holografica": {"size": Vector2(0.0375, 0.0345), "cell": 1, "eye": 0.19},
+	"microrrojo": {"size": Vector2(0.0224, 0.0194), "cell": 0, "eye": 0.24},
 	"telescopica": {"size": Vector2(0.0346, 0.0346), "cell": 2, "eye": 0.106},
 }
 const RETICLES := "res://assets/models/rifles/reticulas.png"
 
-static var _library := {}         # arma -> {"mesh": {nombre: malla}, "points": {nombre: sitio}}
+static var _library := {}         # juego -> {"mesh": {nombre: malla}, "points": {nombre: sitio}}
 
 
-static func accessories(p_rifle: String) -> Dictionary:
-	if not _library.has(p_rifle):
-		var root: Node3D = (load("res://assets/models/rifles/accesorios_%s.glb" % p_rifle) as PackedScene).instantiate()
+## Juego de accesorios de un arma: el AK-47 y el M16 tienen el suyo; las demás comparten uno.
+static func library(p_rifle: String) -> String:
+	return p_rifle if p_rifle in AccessoryConfig.BOTH else "comun"
+
+
+## Modelo de un accesorio en un arma: {"mesh", "material", "own", "points"}. own = tiene la forma y las coordenadas
+## de esa arma (nodo "x_<accesorio>" de su modelo o "<accesorio>__<arma>" del juego común); los demás se montan en
+## su ancla.
+static func piece(p_rifle: String, id: String) -> Dictionary:
+	var lib := accessories(library(p_rifle))
+	if (lib["mesh"] as Dictionary).has(id + "__" + p_rifle):
+		return {"mesh": lib["mesh"][id + "__" + p_rifle], "material": material("accesorios_comun"), "own": true, "points": {}}
+	if (lib["mesh"] as Dictionary).has(id):
+		return {"mesh": lib["mesh"][id], "material": material("accesorios_" + library(p_rifle)), "own": false, "points": lib["points"]}
+	if not _own.has(p_rifle):
+		_own[p_rifle] = {}
+		var root: Node3D = (load(SCENE % p_rifle) as PackedScene).instantiate()
+		for c in root.get_children():
+			if String(c.name).begins_with("x_"):
+				_own[p_rifle][String(c.name).trim_prefix("x_")] = (c as MeshInstance3D).mesh
+		root.free()
+	return {"mesh": _own[p_rifle].get(id), "material": material(p_rifle), "own": true, "points": {}}
+
+
+static var _own := {}             # arma -> {accesorio: malla propia}
+
+
+static func accessories(set_name: String) -> Dictionary:
+	if not _library.has(set_name):
+		var root: Node3D = (load("res://assets/models/rifles/accesorios_%s.glb" % set_name) as PackedScene).instantiate()
 		var lib := {"mesh": {}, "points": {}}
 		for c in root.get_children():
 			if c is MeshInstance3D:
@@ -141,14 +180,14 @@ static func accessories(p_rifle: String) -> Dictionary:
 			else:
 				lib["points"][String(c.name).trim_prefix("ancla_")] = (c as Node3D).position
 		root.free()
-		_library[p_rifle] = lib
-	return _library[p_rifle]
+		_library[set_name] = lib
+	return _library[set_name]
 
 
 ## Carga modelos y materiales antes de jugar, para que ponerlos no dé un tirón.
 static func prepare_accessories(p_rifle: String) -> void:
-	accessories(p_rifle)
-	material("accesorios_" + p_rifle)
+	accessories(library(p_rifle))
+	material("accesorios_" + library(p_rifle))
 	for cell in 4:
 		lens_material(cell)
 
@@ -200,26 +239,31 @@ func fit(attached: Dictionary) -> void:
 		var a: Dictionary = AccessoryConfig.LIST[id]
 		if a.get("factory", false):
 			continue
-		var lib := accessories(rifle)
-		var mat := material("accesorios_" + rifle)
-		var at := (anchors[a["anchor"]] as Node3D).position
+		var def := piece(rifle, id)
+		var mat: Material = def["material"]
+		var at: Vector3 = Vector3.ZERO if def["own"] else (anchors[a["anchor"]] as Node3D).position
+		var on_gun := at
 		var parent := body
-		for part: String in (a["hides"] as Dictionary).get(rifle, []):
+		if (a.get("rides", {}) as Dictionary).has(rifle):
+			var ride: String = a["rides"][rifle]
+			parent = parts[ride]
+			at -= _home[ride]
+		for part: String in AccessoryConfig.hidden_parts(id, rifle):
 			_factory[part] = (parts[part] as MeshInstance3D).mesh
 			(parts[part] as MeshInstance3D).mesh = null
 			if part == "cargador":      # se mueve con la recarga: va colgado de la pieza de fábrica
 				parent = parts[part]
 				at -= _home[part]
-		var mi := _attach_mesh(lib["mesh"][id], mat, parent, at)
+		var mi := _attach_mesh(def["mesh"], mat, parent, at)
 		if slot == "canon":
 			_scope.append(mi)
-		var points: Dictionary = lib["points"]
+		var points: Dictionary = def["points"]
 		if points.has("boca_" + id):
-			_flash.position = at + points["boca_" + id]
+			_flash.position = on_gun + points["boca_" + id]
 		if points.has("mano_" + id):
-			_poses[0] = _grip_pose(a["effects"]["hand"], _rest * (at + points["mano_" + id]))
+			_poses[0] = _grip_pose(a["effects"]["hand"], _rest * (on_gun + points["mano_" + id]))
 		if points.has("ojo_" + id):
-			_fit_sight(id, mi, at + points["ojo_" + id], mat, lib)
+			_fit_sight(id, mi, on_gun + points["ojo_" + id], mat, accessories(library(rifle)))
 	left_hand = _poses[0]
 
 
@@ -230,7 +274,8 @@ func _fit_sight(id: String, mi: MeshInstance3D, at: Vector3, mat: Material, lib:
 	eye_distance = def["eye"]
 	var quad := QuadMesh.new()
 	quad.size = def["size"]
-	_lens = _attach_mesh(quad, lens_material(def["cell"]), body, at)
+	var parent := mi.get_parent() as Node3D
+	_lens = _attach_mesh(quad, lens_material(def["cell"]), parent, at if parent == body else at - (_home[String(parent.name)] as Vector3))
 	if (lib["mesh"] as Dictionary).has(id + "_ocular"):
 		_attach_mesh(lib["mesh"][id + "_ocular"], mat, body, mi.position)
 		_dark = _attach_mesh(quad, lens_material(3), body, at)
@@ -262,16 +307,19 @@ func look(aim: float) -> void:
 func _init(p_rifle: String, root: Node3D) -> void:
 	rifle = p_rifle
 	_keeps_open = rifle != "ak47"
-	_rock = 0.3 if rifle == "ak47" else 0.12
+	_rock = {"ak47": 0.3, "mp7": 0.0, "scar": 0.2}.get(rifle, 0.12)
 	_setup()
 	hand_shift = held
-	_rest = REST[rifle]
+	_rest = REST.get(rifle, REST_COMMON)
 	_rest.basis = _rest.basis.scaled(Vector3.ONE * _big)
 	body = (load(SCENE % rifle) as PackedScene).instantiate()
 	body.transform = _rest
 	root.add_child(body)
 	for c in body.get_children():
-		if String(c.name).begins_with("ancla_"):
+		if String(c.name).begins_with("x_"):      # accesorio propio: se pone con fit()
+			(c as Node3D).visible = false
+			c.queue_free()
+		elif String(c.name).begins_with("ancla_"):
 			anchors[String(c.name).trim_prefix("ancla_")] = c
 		elif c is MeshInstance3D:
 			parts[String(c.name)] = c
@@ -388,7 +436,7 @@ func tick(delta: float, progress: float, empty: bool, no_ammo: bool) -> void:
 	(parts["gatillo"] as Node3D).position = (_home["gatillo"] as Vector3) + Vector3(0, 0, 0.003 * _kick)
 
 
-## Cierre: atrás con cada disparo. El M16 y la pistola lo dejan abierto al vaciarse.
+## Cierre: atrás con cada disparo. Todas menos el AK-47 lo dejan abierto al vaciarse.
 func _animate_action(t: float, empty: bool, no_ammo: bool) -> void:
 	var open := smoothstep(0.0, 1.0, _bolt)
 	if t >= 0.0 and empty:
@@ -403,6 +451,8 @@ func _animate_action(t: float, empty: bool, no_ammo: bool) -> void:
 
 ## Camino del cargador al salir (0 = puesto, 1 = abajo del todo).
 func _mag_path(out: float) -> Vector3:
+	if rifle == "mp7":      # va dentro de la empuñadura: primero sale recto
+		return Vector3(0, -0.17, 0.02) * minf(out * 2.0, 1.0) + Vector3(-0.115, -0.10, 0.10) * smoothstep(0.35, 1.0, out)
 	return Vector3(-0.115, -0.26, 0.12) * out
 
 

@@ -285,7 +285,7 @@ func test_collection() -> void:
 			Progression.discover_secret(def["id"])
 	for boss: String in RewardConfig.bosses:
 		Settings.values[boss + "_defeated"] = true
-	Progression.add_mana(5000)
+	Progression.add_mana(20000)
 	for id: String in WeaponRegistry.CONVENTIONAL:
 		Progression.buy_item("weapons", id)
 	s.show_tab("collectibles")
@@ -358,11 +358,13 @@ func test_sizes() -> void:
 					continue
 				var r := b.get_global_rect()
 				var scrolled := false
+				var row := false      # tira que se desliza hacia los lados, como la de la tienda
 				var p := b.get_parent()
 				while p != menu.screens[name]:
 					scrolled = scrolled or p is ScrollContainer
+					row = row or p is ScrollContainer and (p as ScrollContainer).horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED and view.grow(1).encloses((p as ScrollContainer).get_global_rect())
 					p = p.get_parent()
-				if r.end.x > view.end.x + 1.0 or r.position.x < -1.0 or not scrolled and (r.end.y > view.end.y + 1.0 or r.position.y < -1.0):
+				if not row and (r.end.x > view.end.x + 1.0 or r.position.x < -1.0) or not scrolled and (r.end.y > view.end.y + 1.0 or r.position.y < -1.0):
 					bad.append("%s: %s fuera" % [name, b.text])
 				if name in ["home", "collection", "upgrades"] and r.size.y < menu.u * 0.08:
 					bad.append("%s: %s pequeño" % [name, b.text])

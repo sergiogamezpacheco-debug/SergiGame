@@ -1,7 +1,8 @@
-# Accesorios del AK-47 y el M16 (v0.48.0)
+# Accesorios de las armas convencionales (v0.48.0, ampliados en la v0.56.0)
 
-Quince accesorios en cinco categorías, compatibles con los dos fusiles. Se eligen desde la v0.49.0 en el menú de
-personalización: ver [personalizacion.md](personalizacion.md). Los accesorios no se compran. Sin accesorios, los fusiles son los de la v0.47.0.
+Veintiséis accesorios en seis categorías. El AK-47 y el M16 conservan sus quince; los demás y la tabla por arma están en
+[arsenal-ampliado.md](arsenal-ampliado.md). Se eligen desde la v0.49.0 en el menú de
+personalización: ver [personalizacion.md](personalizacion.md). Desde la v0.56.0 se compran ahí mismo con Maná (`ShopConfig.ACCESSORIES`). Sin accesorios, los fusiles son los de la v0.47.0.
 
 ## Ficha
 Todo está en `scripts/weapons/accessory_config.gd` (`AccessoryConfig.LIST`): nombre, categoría, armas, punto de
@@ -19,9 +20,11 @@ No hay botón de apuntar. Con una mira puesta, el arma sube al ojo mientras se m
 después del último. La cámara se acerca y el gesto de girar se reduce en la misma proporción. Al recargar, baja.
 
 ## Añadir
-- **Un accesorio:** su línea en `LIST` y su modelo, con el mismo nombre, en `tools/gen_accessories.py`. Su imagen
+- **Un accesorio:** su línea en `LIST` y su modelo, con el mismo nombre, en
+  `tools/gen_common_accessories.py` (en `tools/gen_accessories.py` los del AK-47 y el M16). Su imagen
   del menú sale de `tools/render_accessory_icons.tscn`.
-- **Un arma:** su ficha en `RifleConfig.RIFLES`, sus medidas en `FIT` y su nombre en `rifles`.
+- **Un arma:** su ficha en `RifleConfig.RIFLES` y su nombre en `rifles`. Una forma propia de un accesorio va en el
+  modelo del arma como `x_<accesorio>`.
 
 Modelos y texturas: `tools/gen_accessories.py`. Retículas: `tools/gen_reticles.py`. Disparos con silenciador:
 `tools/gen_rifle_sounds.py`, a partir de las mismas grabaciones CC0.

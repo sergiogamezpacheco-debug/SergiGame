@@ -1,9 +1,10 @@
 class_name PistolModel
 extends RifleModel
-## Pistola pesada en primera persona, a dos manos: la izquierda abraza la empuñadura. La corredera y el martillo
+## Pistolas en primera persona, a dos manos: la izquierda abraza la empuñadura. La corredera y el martillo
 ## se mueven con cada disparo; al vaciarse, la corredera se queda atrás hasta montar el cargador nuevo.
 
-## Eje del martillo, en coordenadas del modelo.
+## Eje del martillo de la pistola pesada, en coordenadas del modelo. Las demás traen "ancla_martillo"; la Echelon no
+## tiene martillo a la vista: esa pieza es la tapa de atrás de la corredera.
 const HAMMER := Vector3(0, 0.042, 0.034)
 
 
@@ -14,6 +15,11 @@ func _setup() -> void:
 	_calm = 0.62
 	_bolt_speed = 9.0
 	_rock = 0.0
+	if rifle != "pistola":      # las de 9 mm son más pequeñas (se acercan un poco para que se vean) y pegan menos
+		_big = 1.36
+		_flip = 0.16
+		_calm = 0.85
+		_bolt_speed = 14.0
 
 
 func _build_poses() -> void:
@@ -37,6 +43,12 @@ func _mag_path(out: float) -> Vector3:
 
 func _animate_action(t: float, empty: bool, no_ammo: bool) -> void:
 	super(t, empty, no_ammo)
+	if parts.has("mira"):       # el alza va en la corredera
+		_offset("mira", (parts["cierre"] as Node3D).position - (_home["cierre"] as Vector3))
+	if rifle == "echelon":
+		_offset("martillo", (parts["cierre"] as Node3D).position - (_home["cierre"] as Vector3))
+		return
+	var axis: Vector3 = (anchors["martillo"] as Node3D).position if anchors.has("martillo") else HAMMER
 	# El martillo cae con el disparo y la corredera lo vuelve a montar.
 	var turn := Basis(Vector3.RIGHT, -0.7 * smoothstep(0.75, 1.0, _bolt))
-	(parts["martillo"] as Node3D).transform = Transform3D(turn, (_home["martillo"] as Vector3) + HAMMER - turn * HAMMER)
+	(parts["martillo"] as Node3D).transform = Transform3D(turn, (_home["martillo"] as Vector3) + axis - turn * axis)

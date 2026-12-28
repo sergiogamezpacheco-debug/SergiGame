@@ -123,20 +123,17 @@ func test_new_accessories() -> void:
 	await _new_player(5000)
 	for id: String in NEW:
 		var w := WeaponRegistry.create(id) as Rifle
-		var forced := AccessoryConfig.LIST.keys().filter(func(a: String) -> bool: return w.attach(a))
-		check(forced.is_empty() and w.attachments.is_empty() and not w.customizable(), "13. %s: no admite los accesorios de los fusiles" % id, str(forced))
 		var plain := WeaponRegistry.create(id) as Rifle
-		plain.set_attachments({"mira": "punto_rojo", "canon": "silenciador"})
-		check(plain.attachments.is_empty() and _numbers(plain) == _numbers(w), "13. %s: unos accesorios guardados que no valen se ignoran" % id)
+		plain.set_attachments({"mira": "telescopica", "canon": "silenciador", "culata": "culata_pesada"})
+		check(plain.attachments.is_empty() and _numbers(plain) == _numbers(w), "13. %s: unos accesorios de fusil guardados se ignoran" % id)
 		Progression.buy_item("weapons", id)
 		menu.show_screen("arsenal")
 		menu.select_weapon(WeaponRegistry.ids().find(id))
-		check(menu._detail.find_child("customize", true, false) == null and menu._detail.find_child("no_accessories", true, false) != null, "13. %s: su ficha dice que aún no tiene accesorios" % id)
+		check(w.customizable() and menu._detail.find_child("customize", true, false) != null, "13. %s: se puede personalizar" % id)
 		var model := RifleModel.new(id, Node3D.new())
 		var missing := ["mira", "canon", "culata", "cargador", "empunadura"].filter(func(s: String) -> bool: return not model.anchors.has(s))
-		check(missing.is_empty(), "13. %s: el modelo ya trae los puntos de anclaje para accesorios" % id, str(missing))
+		check(missing.is_empty(), "13. %s: el modelo trae los puntos de anclaje para accesorios" % id, str(missing))
 		model.body.get_parent().free()
-	check(menu.customize_screen.rifles.map(func(r: Rifle) -> String: return r.id) == ["ak47", "m16"], "13. La personalización sigue siendo del AK-47 y el M16")
 
 
 func test_new_skin_menu() -> void:
@@ -211,14 +208,14 @@ func test_new_models() -> void:
 
 func test_new_pistol() -> void:
 	var w := await _equip(["pistola"])
-	check(w.stat("damage") == 65.0 and w.fire_rate == 2.0 and w.mag_size == 7 and w.stat("reload") == 1.6, "5. Pistola: 65 de daño, 2 disparos/s, 7 balas y 1,6 s")
+	check(w.stat("damage") == 70.0 and w.fire_rate == 2.0 and w.mag_size == 7 and w.stat("reload") == 1.6, "5. Pistola: 70 de daño, 2 disparos/s, 7 balas y 1,6 s")
 	var e := _dummy("condenado", Vector3(0, 0, -4))
 	await _frames(2)
 	_aim_at(e.global_position + Vector3(0, 0.9, 0))
 	var hp := e.health
 	check(_shoot() == 1, "3. Pistola: dispara en el mismo instante de la pulsación")
 	await _frames(2)
-	check(absf(hp - e.health - 65.0) < 0.1, "4. Pistola: 65 de daño a un enemigo", "%.1f" % (hp - e.health))
+	check(absf(hp - e.health - 70.0) < 0.1, "4. Pistola: 70 de daño a un enemigo", "%.1f" % (hp - e.health))
 	_free(e)
 	w = await _equip(["pistola"])
 	var times := await _tap_fire(155)
@@ -247,7 +244,7 @@ func test_new_pistol() -> void:
 
 func test_new_pellets() -> void:
 	var w := await _equip(["escopeta"]) as Escopeta
-	check(w.stat("damage") * w.stat("pellets") == 120.0 and int(w.stat("pellets")) == 8 and w.fire_rate == 1.2 and w.mag_size == 6 and w.stat("shell_time") == 0.5, "5. Escopeta: 8 perdigones de 15 (120), 1,2 disparos/s, 6 cartuchos y 0,5 s cada uno")
+	check(w.stat("damage") * w.stat("pellets") == 100.0 and int(w.stat("pellets")) == 8 and w.fire_rate == 1.0 and w.mag_size == 6 and w.stat("shell_time") == 0.5, "5. Escopeta: 8 perdigones de 12,5 (100), 1 disparo/s, 6 cartuchos y 0,5 s cada uno")
 	var e := _dummy("condenado", Vector3(0, 0, 3.4))
 	e.health = 1000.0
 	await _frames(2)
@@ -258,7 +255,7 @@ func test_new_pellets() -> void:
 	ctrl.enemy_hit.connect(count)
 	check(_shoot() == 1 and w.mag == 5, "6. Escopeta: un disparo gasta un cartucho")
 	ctrl.enemy_hit.disconnect(count)
-	check(hits[0] == 8 and w.pellet_hits == 8 and absf(hp - e.health - 120.0) < 0.1, "3. Escopeta: de cerca dan los ocho a la vez y hacen 120", "%d, %.1f" % [hits[0], hp - e.health])
+	check(hits[0] == 8 and w.pellet_hits == 8 and absf(hp - e.health - 100.0) < 0.1, "3. Escopeta: de cerca dan los ocho a la vez y hacen 100", "%d, %.1f" % [hits[0], hp - e.health])
 	_free(e)
 
 
@@ -272,7 +269,7 @@ func test_new_range() -> void:
 		var hits := 0
 		var bad := []
 		var watch := func(_e: Node, dealt: float, crit: bool) -> void:
-			if not crit and absf(dealt - 15.0) > 0.1:
+			if not crit and absf(dealt - 12.5) > 0.1:
 				bad.append(dealt)
 		ctrl.enemy_hit.connect(watch)
 		for i in 12:
@@ -284,7 +281,7 @@ func test_new_range() -> void:
 			hits += w.pellet_hits
 		average.append(hits / 12.0)
 		ctrl.enemy_hit.disconnect(watch)
-		check(bad.is_empty(), "4. Escopeta a %d m: cada perdigón que da hace 15 (más si es en la cabeza)" % int(d), str(bad))
+		check(bad.is_empty(), "4. Escopeta a %d m: cada perdigón que da hace 12,5 (más si es en la cabeza)" % int(d), str(bad))
 		_free(e)
 	print("MEDIDA perdigones que dan a 3, 8, 14 y 22 m: ", average)
 	check(average[0] > 7.5 and average[1] < average[0] and average[2] < average[1] and average[3] < average[2] and average[3] < 2.5, "4. Escopeta: cuanto más lejos, menos perdigones dan", str(average))
@@ -316,7 +313,7 @@ func test_new_pump() -> void:
 	w = await _equip(["escopeta"]) as Escopeta
 	var times := await _tap_fire(260)
 	var gap := float(times[-1] - times[0]) / (times.size() - 1)
-	check(absf(gap - 50.0) < 1.1, "5. Escopeta: pulsando sin parar, 1,2 disparos por segundo", "%.1f pasos" % gap)
+	check(absf(gap - 60.0) < 1.1, "5. Escopeta: pulsando sin parar, un disparo por segundo", "%.1f pasos" % gap)
 
 
 func test_new_shells() -> void:

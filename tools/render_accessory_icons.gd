@@ -35,18 +35,27 @@ func _ready() -> void:
 	var mi := MeshInstance3D.new()
 	mi.basis = Basis(Vector3.RIGHT, 0.22) * Basis(Vector3.UP, PI * 0.5 + 0.5)
 	vp.add_child(mi)
+	var common := {}
 	for gun: String in RifleConfig.RIFLES:
 		for id: String in AccessoryConfig.LIST:
 			if not AccessoryConfig.fits(id, gun):
 				continue
+			var file := gun
 			if AccessoryConfig.LIST[id].get("factory", false):
-				var body: Node3D = (load(RifleModel.SCENES[gun]) as PackedScene).instantiate()
+				var body: Node3D = (load(RifleModel.SCENE % gun) as PackedScene).instantiate()
 				mi.mesh = (body.get_node(AccessoryConfig.LIST[id]["slot"]) as MeshInstance3D).mesh
 				mi.material_override = RifleModel.material(gun)
 				body.free()
 			else:
-				mi.mesh = RifleModel.accessories(gun)["mesh"][id]
-				mi.material_override = RifleModel.material("accesorios_" + gun)
+				var def := RifleModel.piece(gun, id)
+				if not def["own"] and RifleModel.library(gun) == "comun":
+					if common.has(id):      # el mismo modelo para todas: una sola imagen
+						continue
+					common[id] = true
+				mi.mesh = def["mesh"]
+				mi.material_override = def["material"]
+				if not def["own"]:
+					file = RifleModel.library(gun)
 			var box := mi.transform * mi.mesh.get_aabb()
 			cam.size = maxf(box.size.y, box.size.x * SIZE.y / SIZE.x) * 1.12
 			cam.position = box.get_center() + Vector3(0, 0, 2)
@@ -55,6 +64,6 @@ func _ready() -> void:
 			await RenderingServer.frame_post_draw
 			var img := vp.get_texture().get_image()
 			img.resize(SIZE.x, SIZE.y, Image.INTERPOLATE_LANCZOS)
-			img.save_png(ProjectSettings.globalize_path(OUT % [gun, id]))
-			print("IMAGEN ", gun, " ", id)
+			img.save_png(ProjectSettings.globalize_path(OUT % [file, id]))
+			print("IMAGEN ", file, " ", gun, " ", id)
 	get_tree().quit()

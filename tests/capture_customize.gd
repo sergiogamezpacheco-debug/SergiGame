@@ -34,6 +34,8 @@ func _run() -> void:
 	Settings.reset_all()
 	Settings.values["tutorial_done"] = true
 	Settings.values["progression"] = {"format": 1}      # con los fusiles ya comprados
+	for id: String in WeaponRegistry.CONVENTIONAL:
+		Progression._d()["weapons"][id] = 0
 	Settings.values["show_fps"] = false
 	MainMenu.scene_changer = func(_p: String) -> void: pass
 	menu = load("res://menu.tscn").instantiate()
@@ -83,4 +85,16 @@ func _run() -> void:
 		await _shot("partida_ak47")
 		main.player.weapons.select(1)
 		await _shot("partida_m16")
+	# ARSENAL=scar,m4... cada una con una pieza por hueco, en la ranura SLOT (canon si no se dice).
+	for id: String in OS.get_environment("ARSENAL").split(",", false):
+		for r: Rifle in screen.rifles:
+			if r.id == id:
+				screen.select_rifle(r)
+				menu.bg.reset_view()
+				for s: String in RifleConfig.SLOTS:
+					var o := AccessoryConfig.options(id, s)
+					if not o.is_empty():
+						r.attach(o[0])
+				screen.select_slot(OS.get_environment("SLOT") if OS.has_environment("SLOT") else "canon")
+				await _shot("personalizar_" + id)
 	get_tree().quit()

@@ -93,7 +93,7 @@ func test_shop_access() -> void:
 		await _press("tab_" + t)
 		seen.append(shop._row.get_children().map(func(c: Node) -> String: return c.get_meta("item")))
 		check(menu.mana_counter.is_visible_in_tree() and (menu.bg.shown() != null or is_instance_valid(menu.bg.figure)), "2. Sección %s: con el Maná a la vista y el arma en 3D" % t)
-	check(seen[0] == ["voltaico", "katana", "misiles", "minigun", "cola", "matadora", "infierno", "hojas", "brazales"] and seen[2] == ["ak47", "m16", "pistola", "escopeta"] and seen[1] == ["angry_shark", RED, SAND], "2. Cada sección enseña lo suyo, sin repetir", str(seen))
+	check(seen[0] == ["voltaico", "katana", "misiles", "minigun", "cola", "matadora", "infierno", "hojas", "brazales"] and seen[2] == WeaponRegistry.CONVENTIONAL and seen[1] == ["angry_shark", RED, SAND], "2. Cada sección enseña lo suyo, sin repetir", str(seen))
 	var bad := []
 	for t: String in ["normal", "legendary"]:
 		shop.show_tab(t)

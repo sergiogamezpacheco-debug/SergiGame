@@ -1,6 +1,6 @@
 class_name ShotgunModel
 extends RifleModel
-## Escopeta de corredera en primera persona. La mano izquierda va en el guardamanos y lo mueve; el cierre
+## Escopetas de un cañón en primera persona. La mano izquierda va en el guardamanos y lo mueve; el cierre
 ## acompaña y abre la ventana. Al recargar, la mano mete los cartuchos por debajo, uno a uno.
 
 const PUMP_TRAVEL := 0.072
@@ -9,6 +9,7 @@ const INSERT := 0.72
 
 var pump := 0.0                   # 0 = delante, 1 = atrás (lo pone Escopeta)
 var shell := -1.0                 # 0..1 dentro del cartucho que se mete, -1 si no se recarga
+var _auto := false                # semiautomática: el cierre se mueve con cada disparo y no hay corredera
 var _load := 0.0                  # 0..1: arma ladeada para recargar
 
 
@@ -16,6 +17,11 @@ func _setup() -> void:
 	held = Vector3(-0.03, 0.0, 0.11)
 	_flip = 0.13
 	_calm = 0.5
+	_auto = rifle == "m4"
+	if _auto:
+		_flip = 0.10
+		_calm = 0.7
+		_bolt_speed = 9.0
 
 
 func _build_poses() -> void:
@@ -32,7 +38,7 @@ func _build_poses() -> void:
 
 
 func _animate_action(_t: float, _empty: bool, _no_ammo: bool) -> void:
-	_offset("cierre", Vector3(0, 0, BOLT_TRAVEL[rifle] * pump))
+	_offset("cierre", Vector3(0, 0, BOLT_TRAVEL[rifle] * (smoothstep(0.0, 1.0, _bolt) if _auto else pump)))
 	_offset("guardamanos", Vector3(0, 0, PUMP_TRAVEL * pump))
 
 

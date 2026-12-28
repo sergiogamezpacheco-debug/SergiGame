@@ -2,7 +2,7 @@ class_name ShopConfig
 ## Qué vende la tienda y a qué precio. Lo comprado está en Progression (buy_item, item_state...).
 ## Todo se cambia aquí, sin tocar nada más. LOS PRECIOS SON PROVISIONALES: faltan los definitivos.
 ##
-## Categorías: "weapons" (armas) y "cosmetics" (cosméticos). Los identificadores se guardan con la partida:
+## Categorías: "weapons" (armas), "cosmetics" (cosméticos) y "accessories" (accesorios de las armas). Los identificadores se guardan con la partida:
 ## no los cambies una vez publicados.
 
 ## Mientras sea true, la tienda avisa de que los precios son provisionales.
@@ -17,9 +17,50 @@ static var WEAPONS := {
 	"m16": 600,
 	"pistola": 450,
 	"escopeta": 750,
+	"usc": 650,
+	"mp7": 750,
+	"hk416": 850,
+	"scar": 1100,
+	"ksg": 900,
+	"kral": 850,
+	"m4": 1000,
+	"recortada": 700,
+	"echelon": 400,
+	"staccato": 650,
 	"minigun": 1200,
 	"katana": 1500,
 	"brazales": 1500,
+}
+
+## Accesorios: {accesorio de AccessoryConfig: precio en Maná}. Se compran en Personalizar, una sola vez, y valen para
+## todas las armas que los admitan. 0 = se tiene desde el principio. Uno que falte aquí también es gratis.
+static var ACCESSORIES := {
+	"punto_rojo": 120,
+	"holografica": 180,
+	"telescopica": 250,
+	"microrrojo": 120,
+	"compensador": 150,
+	"silenciador": 200,
+	"canon_precision": 180,
+	"compensador_pistola": 120,
+	"silenciador_pistola": 160,
+	"choke": 140,
+	"freno_boca": 140,
+	"culata_ligera": 120,
+	"culata_tactica": 150,
+	"culata_pesada": 150,
+	"cantonera": 120,
+	"cargador_estandar": 0,
+	"cargador_ampliado": 180,
+	"cargador_rapido": 150,
+	"tubo_ampliado": 180,
+	"vertical": 120,
+	"angular": 120,
+	"precision": 120,
+	"cachas": 100,
+	"laser": 150,
+	"laser_pistola": 120,
+	"portacartuchos": 150,
 }
 
 ## Cosméticos. Solo cambian el aspecto: aquí no hay ningún valor de combate.
@@ -63,4 +104,6 @@ static func cosmetic(id: String) -> Dictionary:
 static func price(kind: String, id: String) -> int:
 	if kind == "weapons":
 		return int(WEAPONS.get(id, -1)) if WeaponRegistry.ALL.has(id) else -1
+	if kind == "accessories":
+		return int(ACCESSORIES.get(id, 0)) if AccessoryConfig.LIST.has(id) else -1
 	return int(cosmetic(id).get("price", -1))
