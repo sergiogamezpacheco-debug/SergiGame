@@ -566,7 +566,8 @@ func _query(to: Vector3, layers: int) -> void:
 	NavigationServer3D.query_path(q, r)
 	_pts = r.path
 	_own = r.path_owner_ids
-	_pi = 1 if _pts.size() > 1 else 0
+	# El primer punto es donde ya está, salvo que justo ahí empiece una entrada: saltárselo sería pasar de largo.
+	_pi = 1 if _pts.size() > 1 and _portal_at(0) == null else 0
 	_short = _pts.is_empty() or _pts[-1].distance_to(to) > 2.2
 
 
