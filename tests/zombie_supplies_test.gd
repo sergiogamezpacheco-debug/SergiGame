@@ -198,6 +198,7 @@ func test_trip() -> void:
 		await _frames(3)
 		var c := await _crate()
 		var home := Vector3(0, 0.4, 9.2)
+		var out := supplies.from_house(c.ground)      # al volver, la caja vacía ya puede haber desaparecido
 		_put_player(home)
 		player.invulnerable = false
 		player.health = player.health_max
@@ -214,7 +215,7 @@ func test_trip() -> void:
 		player.move_input = Vector2.ZERO
 		var ok := opened and t2 >= 0.0 and player.health > 0.0
 		back += int(ok)
-		log.append("%.0f m: %.1f + %.1f s, vida %.0f y %.0f" % [supplies.from_house(c.ground), t, t2, low, player.health])
+		log.append("%.0f m: %.1f + %.1f s, vida %.0f y %.0f" % [out, t, t2, low, player.health])
 		player.invulnerable = true
 	print("    ", log)
 	check(back >= 4, "se puede ir y volver con diez zombis alrededor y sin disparar", "%d de 5" % back)
