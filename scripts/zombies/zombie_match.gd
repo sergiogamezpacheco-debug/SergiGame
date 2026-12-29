@@ -14,7 +14,7 @@ signal finished(result: String)
 const STATES := ["preparing", "wave", "rest", "rescue", "finished"]
 const RESULTS := ["", "rescued", "civilian_died", "players_died", "abandoned", "survived"]   # "" = sin terminar
 ## survived = oleadas completadas. No es un rescate: ese llegará con el helicóptero (rescued).
-const PLAYER := {"health": 100.0, "alive": true, "down": false}
+const PLAYER := {"health": 100.0, "alive": true, "down": false, "medkits": 0.0, "plates": 0.0}
 const CIVILIAN := {"health": 100.0, "alive": true, "hidden": false}
 
 var map := ""

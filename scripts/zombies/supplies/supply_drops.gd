@@ -1,19 +1,27 @@
 class_name SupplyDrops
 extends Node3D
-## Las cajas del ejército durante una partida: cuándo cae cada una, dónde, a qué zombis atrae el golpe y qué da al abrirla.
-## Caen siempre en la calle: para curarse hay que salir de la casa.
+## Las cajas del ejército durante una partida: cuándo llega el helicóptero, dónde cae cada una, qué lleva y a qué zombis atrae
+## el golpe. Caen siempre en la calle: para reponer munición y botiquines hay que salir de la casa.
 
 signal incoming(crate: SupplyCrate)
 signal landed(crate: SupplyCrate, heard: int)
-signal opened(crate: SupplyCrate, got: Dictionary)
+signal opened(crate: SupplyCrate)
+signal collected(crate: SupplyCrate, who: Node, got: Array)
+## Un helicóptero viene de camino; `spots` es dónde va a soltar las cajas.
+signal flight(spots: Array)
 signal lost(crate: SupplyCrate)
 
 var level: LevelBase
+var night: Node                        # para encender el foco del helicóptero
 var player: Player
 var crates: Array[SupplyCrate] = []
-var _pending: Array[float] = []         # segundos que faltan para cada caja de esta oleada
+var _pending: Array[Vector2] = []       # viajes de esta oleada: segundos que faltan y cajas que trae
 var _spots: Array[Vector3] = []
 var _recent: Array[Vector3] = []
+var kits: Array[FieldKit] = []         # el equipo de cada jugador: decide qué munición sirve y cuánta hace falta
+var helis: Array[SupplyHelicopter] = []
+var _next_id := 1
+var _no_medkit := 0                    # cajas seguidas sin botiquín
 
 
 func setup(p_level: LevelBase, p_player: Player) -> void:
@@ -29,8 +37,8 @@ func follow(waves: ZombieWaves) -> void:
 func schedule(wave: int) -> void:
 	if not ZombieRules.ARMY_DROPS:
 		return
-	for i in int(SupplyConfig.PER_WAVE[clampi(wave, 1, SupplyConfig.PER_WAVE.size()) - 1]):
-		_pending.append(randf_range(SupplyConfig.DELAY[0], SupplyConfig.DELAY[1]) + i * 9.0)
+	# Las cajas de una oleada vienen en el mismo viaje.
+	_pending.append(Vector2(randf_range(SupplyConfig.DELAY[0], SupplyConfig.DELAY[1]), int(SupplyConfig.PER_WAVE[clampi(wave, 1, SupplyConfig.PER_WAVE.size()) - 1])))
 
 
 func clear() -> void:
@@ -40,14 +48,39 @@ func clear() -> void:
 		if is_instance_valid(c):
 			c.queue_free()
 	crates.clear()
+	for h in helis:
+		if is_instance_valid(h):
+			h.queue_free()
+	helis.clear()
+	_no_medkit = 0
 
 
 func _physics_process(delta: float) -> void:
 	for i in range(_pending.size() - 1, -1, -1):
-		_pending[i] -= delta
-		if _pending[i] <= 0.0 and waiting().size() < SupplyConfig.MAX_AT_ONCE:
+		_pending[i].x -= delta
+		if _pending[i].x <= 0.0 and waiting().size() < SupplyConfig.MAX_AT_ONCE:
+			var n := mini(int(_pending[i].y), SupplyConfig.MAX_AT_ONCE - waiting().size())
 			_pending.remove_at(i)
-			drop()
+			fly(n)
+
+
+## Llega un helicóptero con `n` cajas. false si el mapa aún no está listo.
+func fly(n := 1) -> bool:
+	var at: Array[Vector3] = []
+	for i in n:
+		var p := pick()
+		if p == Vector3.INF:
+			return false
+		at.append(p)
+		_remember(p)
+	var h := SupplyHelicopter.new()
+	level.add_child(h)
+	h.setup(at, level.get("M"), night)
+	h.release.connect(func(p: Vector3) -> void: drop(p))
+	helis = helis.filter(func(o: Variant) -> bool: return is_instance_valid(o))
+	helis.append(h)
+	flight.emit(at)
+	return true
 
 
 ## Cajas en el aire o en el suelo, sin abrir.
@@ -62,17 +95,70 @@ func drop(at := Vector3.INF) -> SupplyCrate:
 	if at == Vector3.INF:
 		return null
 	var c := SupplyCrate.new()
+	c.id = _next_id
+	_next_id += 1
 	level.add_child(c)
-	c.setup(at, level.get("M"), SupplyConfig.CONTENTS)
+	var kind := pick_kind()
+	c.setup(at, level.get("M"), contents(kind), kind["name"])
 	c.landed.connect(_on_landed)
-	c.opened.connect(_on_opened)
+	c.opened.connect(func(x: SupplyCrate) -> void: opened.emit(x))
+	c.collected.connect(func(x: SupplyCrate, who: Node, got: Array) -> void: collected.emit(x, who, got))
 	c.lost.connect(func(x: SupplyCrate) -> void: lost.emit(x))
 	crates.append(c)
+	_remember(at)
+	incoming.emit(c)
+	return c
+
+
+func _remember(at: Vector3) -> void:
+	if at in _recent:
+		return
 	_recent.append(at)
 	if _recent.size() > 4:
 		_recent.pop_front()
-	incoming.emit(c)
-	return c
+
+
+# ------------------------------------------------------------------ qué llevan
+
+## Una clase de caja al azar, sin dejar pasar más de dos seguidas sin botiquín.
+func pick_kind() -> Dictionary:
+	var all := SupplyConfig.KINDS.filter(func(k: Dictionary) -> bool: return _no_medkit < 2 or int(k["medkit"]) > 0)
+	var total := 0
+	for k: Dictionary in all:
+		total += int(k["weight"])
+	var at := randi() % total
+	for k: Dictionary in all:
+		at -= int(k["weight"])
+		if at < 0:
+			_no_medkit = 0 if int(k["medkit"]) > 0 else _no_medkit + 1
+			return k
+	return all[0]
+
+
+## Los lotes de una caja: la munición, de los tipos que usa el equipo (más de los que escasean), y más de todo si son varios.
+func contents(kind: Dictionary) -> Array:
+	var more := 1.0 + SupplyConfig.PER_EXTRA_PLAYER * maxi(kits.size() - 1, 0)
+	var packs := roundi(int(kind["ammo"]) * more)
+	var medkits := roundi(int(kind["medkit"]) * more)
+	var useful: Array[String] = []
+	for kit in kits:
+		var own := kit.types()
+		for k in own.size():
+			for n in own.size() - k:       # el más escaso entra más veces en el sorteo
+				useful.append(own[k])
+	var out: Array = []
+	if useful.is_empty():                  # nadie lleva armas de fuego
+		medkits += 1
+	else:
+		var by := {}
+		for k in packs:
+			var t: String = useful.pick_random()
+			by[t] = int(by.get(t, 0)) + 1
+		for t: String in by:
+			out.append({"id": "ammo", "type": t, "amount": by[t]})
+	out.append({"id": "medkit", "amount": medkits})
+	out.append({"id": "plates", "amount": roundi(int(kind["plates"]) * more)})
+	return out
 
 
 # ------------------------------------------------------------------ dónde
@@ -156,43 +242,19 @@ static func side_name(p: Vector3) -> String:
 	return ["AL NORTE", "AL ESTE", "AL SUR", "AL OESTE"][ZombieWaves.side_of(p)]
 
 
-# ------------------------------------------------------------------ ruido y contenido
+# ------------------------------------------------------------------ ruido
 
-## El golpe solo lo oyen los que están cerca, y solo van los que no persiguen ya a alguien. No crea zombis nuevos.
+## El golpe solo lo oyen los que están cerca. Van los que no hacen nada mejor y parte de los que ya persiguen a alguien, si no
+## lo tienen encima. No crea zombis nuevos.
 func _on_landed(c: SupplyCrate) -> void:
 	var heard := 0
 	if ZombieRules.CRATE_NOISE_ATTRACTS:
 		for z: Zombie in get_tree().get_nodes_in_group("zombies"):
 			if z.global_position.distance_to(c.global_position) <= ZombieRules.CRATE_NOISE_RADIUS:
-				heard += int(z.lure(c.global_position, SupplyConfig.LURE_TIME))
+				heard += int(z.lure(c.global_position, SupplyConfig.LURE_TIME, randf() < SupplyConfig.LURE_CHASING))
 	landed.emit(c, heard)
 
 
-func _on_opened(c: SupplyCrate) -> void:
-	var got := {}
-	for lot: Dictionary in c.contents:
-		got[lot["id"]] = give(player, lot)
-	opened.emit(c, got)
-
-
-## Lo que hace cada lote. Devuelve cuánto ha dado de verdad.
-static func give(to: Player, lot: Dictionary) -> float:
-	match lot["id"]:
-		"health":
-			var was := to.health
-			to.health = minf(to.health + float(lot["amount"]), to.health_max)
-			return to.health - was
-		"ammo":
-			# Llena los cargadores y, si el arma tiene reserva limitada, también la reserva.
-			var got := 0.0
-			for w: Weapon in to.weapons.weapons:
-				if w.mag_size > 0:
-					var full := mini(w.mag_size, w.mag + ceili(w.mag_size * float(lot["amount"])))
-					got += maxi(full - w.mag, 0)
-					w.mag = maxi(full, w.mag)
-				if w.reserve_max > 0:
-					var more := mini(w.reserve_max, w.reserve + ceili(w.reserve_max * float(lot["amount"])))
-					got += more - w.reserve
-					w.reserve = more
-			return got
-	return 0.0
+## El estado de todas, para los demás jugadores cuando haya red.
+func state() -> Array:
+	return waiting().map(func(c: SupplyCrate) -> Dictionary: return c.state())

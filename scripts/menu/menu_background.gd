@@ -320,11 +320,12 @@ func _dress_model() -> void:
 	model.set_skin(ProtagonistMesh.worn_skin())
 
 
-## El unicornio es más alto (cuerno) y casi blanco: algo más lejos y con menos luz de frente.
+## El unicornio es más alto (cuerno) y casi blanco: algo más lejos y con menos luz de frente. El reactor,
+## también con menos, para que sus placas sigan siendo negras.
 func _fit_figure() -> void:
 	var tall := figure.skin == "unicornio"
 	weapon_zoom = FIGURE_ZOOM - (0.15 if tall else 0.0)
-	_front.light_energy = 0.75 if tall else 1.5
+	_front.light_energy = {"unicornio": 0.75, "reactor": 0.8}.get(figure.skin, 1.5)
 
 
 func _has_figure() -> bool:
@@ -375,7 +376,7 @@ func fit_weapon() -> void:
 	var box := AABB()
 	for n: Node in _holder.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
-		mi.layers = 1 | (PALE_LAYER if _has_figure() and figure.skin == "unicornio" else BENCH_LAYER)
+		mi.layers = 1 | (PALE_LAYER if _has_figure() and figure.skin in ["unicornio", "reactor"] else BENCH_LAYER)
 		if mi.mesh == null or not mi.is_visible_in_tree():
 			continue
 		var b := weapon_root.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()

@@ -144,7 +144,7 @@ func test_porch() -> void:
 		await _frames(2)
 		var p := ZombiePortal.climbs[i]
 		_only_route(p)
-		await _frames(3)
+		await _frames(12)      # que el mapa de rutas se entere del cambio
 		var z := _climber(p.b, p.a)
 		var t := await _until(func() -> bool: return z.crossed["climb"] == 1, 9.0)
 		got += int(t > 1.5 and z.global_position.y > 3.6)

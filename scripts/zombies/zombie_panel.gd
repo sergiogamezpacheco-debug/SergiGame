@@ -67,7 +67,7 @@ func _build_panel() -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", int(_u * 0.012))
 	v.add_child(h)
-	for b: Array in [["GENERAR", _spawn, "spawn"], ["QUITAR TODOS", director.clear_all, "clear"], ["", _toggle_safe, "safe"], ["", _next_hour, "hour"], ["LANZAR CAJA", _drop, "drop"]]:
+	for b: Array in [["GENERAR", _spawn, "spawn"], ["QUITAR TODOS", director.clear_all, "clear"], ["", _toggle_safe, "safe"], ["", _next_hour, "hour"], ["HELICÓPTERO", _drop, "drop"]]:
 		var btn := UiTheme.button(b[0], b[1], Vector2(_u * 0.27, _u * 0.09))
 		btn.name = b[2]
 		btn.add_theme_font_size_override("font_size", int(_u * 0.03))
@@ -126,9 +126,9 @@ func _next_hour() -> void:
 	_refresh()
 
 
-## Una caja del ejército en un sitio al azar.
+## Un helicóptero con una caja, a un sitio al azar.
 func _drop() -> void:
-	supplies.drop()
+	supplies.fly(1)
 	panel.visible = false
 
 

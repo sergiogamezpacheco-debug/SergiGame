@@ -124,10 +124,10 @@ func trigger_down() -> void:
 	trigger_held = true
 	var w := weapon()
 	w.trigger_pressed(self)
-	if w.needs_reload():
+	if w.needs_reload() or w.is_dry():
 		_empty()
 		return
-	if cooldown <= 0.0 and w.can_fire():
+	if cooldown <= 0.0 and _ready_to_fire():
 		_fire()
 	elif not w.automatic:
 		buffered_press = PRESS_BUFFER
@@ -165,16 +165,20 @@ func tick(delta: float) -> void:
 		weapons[i].tick(self, delta, trigger_held, i == current)
 	if buffered_press > 0.0:
 		buffered_press -= delta
-		if cooldown <= 0.0 and buffered_press > 0.0 and weapon().can_fire():
+		if cooldown <= 0.0 and buffered_press > 0.0 and _ready_to_fire():
 			buffered_press = 0.0
 			_fire()
-	if trigger_held and weapon().automatic and cooldown <= 0.0 and weapon().can_fire():
+	if trigger_held and weapon().automatic and cooldown <= 0.0 and _ready_to_fire():
 		_fire()
 	for i in TRACERS:
 		if _tracer_life[i] > 0.0:
 			_tracer_life[i] -= delta
 			if _tracer_life[i] <= 0.0:
 				_tracers[i].visible = false
+
+
+func _ready_to_fire() -> bool:
+	return weapon().can_fire() and not weapon().is_dry()
 
 
 func _fire() -> void:

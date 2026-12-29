@@ -72,6 +72,11 @@ func can_fire() -> bool:
 	return mode == Mode.SHOTGUN or mode == Mode.SAW
 
 
+## La motosierra no gasta cartuchos.
+func uses_stock() -> bool:
+	return mode == Mode.SHOTGUN
+
+
 func special_ready() -> bool:
 	return mode == Mode.SHOTGUN or mode == Mode.SAW
 

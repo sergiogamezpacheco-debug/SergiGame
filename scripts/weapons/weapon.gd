@@ -66,6 +66,10 @@ var reserve := 0
 var reserve_regen := 0.0          # balas por segundo que vuelven solas a la reserva
 var reserve_per_kill := 0         # balas que vuelven al eliminar un enemigo
 var _regen_acc := 0.0
+## Tiros que le quedan a un arma sin cargador (las legendarias de energía, la Minigun...). < 0 = sin límite, como en la
+## campaña. Solo lo limita el modo Zombis (AmmoConfig).
+var stock_max := -1
+var stock := 0
 ## Energía (0..1) en lugar de balas: se gasta al usar el arma y se recupera sola al soltarla.
 var uses_energy := false
 var energy := 1.0
@@ -113,6 +117,7 @@ func is_melee() -> bool:
 func refill() -> void:
 	mag = mag_size
 	reserve = maxi(reserve_max, 0)
+	stock = maxi(stock_max, 0)
 	energy = 1.0
 	energy_locked = false
 	reload_left = 0.0
@@ -128,6 +133,8 @@ func has_ammo() -> bool:
 
 ## Gasta la munición de un disparo. Al vaciar el cargador empieza a recargar solo.
 func consume() -> void:
+	if stock_max >= 0 and uses_stock():
+		stock = maxi(stock - 1, 0)
 	if uses_energy:
 		energy = maxf(energy - energy_per_shot, 0.0)
 		_since_use = 0.0
@@ -137,6 +144,26 @@ func consume() -> void:
 		mag -= ammo_per_shot
 		if mag < ammo_per_shot:
 			start_reload()
+
+
+## ¿Este disparo gasta de `stock`? (la motosierra de la Matadora no).
+func uses_stock() -> bool:
+	return true
+
+
+## Sin tiros aunque el arma esté lista. En la campaña nunca pasa.
+func is_dry() -> bool:
+	return stock_max >= 0 and stock <= 0 and uses_stock()
+
+
+## Con munición limitada (modo Zombis, o un arma con reserva propia).
+func is_limited() -> bool:
+	return stock_max >= 0 or (mag_size > 0 and reserve_max >= 0)
+
+
+## Todo lo que le queda, dentro y fuera del cargador.
+func rounds_left() -> int:
+	return stock if stock_max >= 0 else mag + reserve
 
 
 func can_reload() -> bool:
@@ -161,6 +188,8 @@ func needs_reload() -> bool:
 
 
 func out_of_ammo() -> bool:
+	if is_dry():
+		return true
 	return mag_size > 0 and mag < ammo_per_shot and reserve_max >= 0 and reserve <= 0
 
 
@@ -205,6 +234,14 @@ func ammo_text() -> String:
 	if reserve_max < 0:
 		return "%d" % mag
 	return "%d / %d" % [mag, reserve]
+
+
+## Lo que enseña el HUD: el texto del arma y, si los tiene contados, los tiros que quedan.
+func ammo_label() -> String:
+	if stock_max < 0:
+		return ammo_text()
+	var own := ammo_text()
+	return "%d" % stock if own in ["", "∞"] else "%s · %d" % [own, stock]
 
 
 ## Construye el modelo en primera persona dentro de `root`. El origen es la empuñadura,
