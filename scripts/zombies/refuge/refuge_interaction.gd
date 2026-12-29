@@ -5,7 +5,6 @@ extends TouchControl
 ##   interact_point() -> Vector3, interact_range() -> float,
 ##   interact_options(jugador) -> [{id, text, sub, direct}]   y   interact(id, jugador).
 ## La primera opción es el botón. Si es "direct" actúa al momento; si no, abre las demás (las órdenes de un civil).
-## Munición, botiquines y suministros podrán apuntarse al mismo grupo sin tocar este archivo.
 
 const MENU_TIME := 5.0
 
@@ -13,6 +12,7 @@ signal used(target: Node3D, option: String)
 
 var player: Player
 var hands: HammerHands
+var busy: Array[Callable] = []     # otras cosas que ocupan las manos (un botiquín)
 var focus: Node3D                  # con quién se puede interactuar ahora
 var options: Array = []
 var open := false
@@ -53,7 +53,7 @@ func refresh() -> void:
 
 ## Lo más cercano y más centrado en la pantalla.
 func find() -> Node3D:
-	if hands.is_working() or player.health <= 0.0 or not player.is_inside_tree():
+	if hands.is_working() or busy.any(func(c: Callable) -> bool: return c.call()) or player.health <= 0.0 or not player.is_inside_tree():
 		return null
 	var best: Node3D = null
 	var top := INF

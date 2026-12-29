@@ -81,6 +81,9 @@ static var COSMETICS := {
 	"unicornio": {"name": "Unicornio", "text": "Blindaje blanco y rosa con cuerno, orejas, crines y cola de arcoíris, y pegatinas de corazones, estrellas y unicornios. También se ve en los brazos y las piernas durante la partida.",
 		"kind": "personaje", "target": "personaje", "price": 900, "look": {"model": "unicornio"},
 		"icon": ["res://assets/textures/skins/unicornio_marcas.png", Rect2(24, 16, 300, 466)]},
+	"reactor": {"name": "Reactor Nuclear", "text": "Blindaje negro con líneas de verde nuclear, reactor de cristal en la espalda, tela radiactiva y símbolos de peligro. También se ve en los brazos y las piernas durante la partida.",
+		"kind": "personaje", "target": "personaje", "price": 1000, "look": {"model": "reactor"},
+		"icon": ["res://assets/textures/skins/reactor_marcas.png", Rect2(264, 8, 240, 288)]},
 }
 
 const KINDS := {"personaje": "Skin de personaje", "skin": "Skin de arma", "color": "Variante de color", "acabado": "Acabado especial"}

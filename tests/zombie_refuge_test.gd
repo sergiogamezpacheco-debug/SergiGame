@@ -77,6 +77,7 @@ func _clean() -> void:
 	Zombie.climb_share = 0.0          # trepar tiene su propia prueba (zombie_house_test)
 	player.invulnerable = true
 	refuge.start(4)
+	game.kit.plates = 0               # con chapas, los tablones salen reforzados (zombie_supplies_test)
 	refuge.protect(false)
 	player.health = player.health_max
 	_put_player(level.player_start)

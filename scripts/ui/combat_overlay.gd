@@ -154,9 +154,9 @@ func _draw() -> void:
 		draw_string_outline(afont, ammo_at, "SIN MUNICIÓN", HORIZONTAL_ALIGNMENT_LEFT, -1, afs, 4, Color(0, 0, 0, 0.7))
 		draw_string(afont, ammo_at, "SIN MUNICIÓN", HORIZONTAL_ALIGNMENT_LEFT, -1, afs, Color(1, 0.25, 0.2))
 	else:
-		var atext := aw.ammo_text()
+		var atext := aw.ammo_label()
 		if atext != "":
-			var alow := (aw.mag_size > 0 and aw.mag <= maxi(1, aw.mag_size / 4)) or (aw.uses_energy and (aw.energy < 0.25 or aw.energy_locked))
+			var alow := (aw.mag_size > 0 and aw.mag <= maxi(1, aw.mag_size / 4)) or (aw.uses_energy and (aw.energy < 0.25 or aw.energy_locked)) or (aw.stock_max >= 0 and aw.stock <= aw.stock_max / 5)
 			draw_string_outline(afont, ammo_at, atext, HORIZONTAL_ALIGNMENT_LEFT, -1, afs, 4, Color(0, 0, 0, 0.7))
 			draw_string(afont, ammo_at, atext, HORIZONTAL_ALIGNMENT_LEFT, -1, afs, Color(1, 0.35, 0.25) if alow else Color(1, 1, 1, 0.85))
 	# Marca de eliminación.

@@ -4,7 +4,7 @@ extends "res://tests/shop_test.gd"
 ## Ejecutar:  godot --headless --fixed-fps 60 --path . res://tests/guns_test.tscn   (ONLY=pistol,pump... para algunas)
 
 const NEW := ["pistola", "escopeta"]
-## SKIN=unicornio repite las pruebas de la skin con la otra.
+## SKIN=unicornio o SKIN=reactor repite las pruebas de la skin con las otras.
 static var SHARK := OS.get_environment("SKIN") if OS.has_environment("SKIN") else "angry_shark"
 
 

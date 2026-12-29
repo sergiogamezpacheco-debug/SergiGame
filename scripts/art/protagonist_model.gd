@@ -87,10 +87,13 @@ func _part(parent: Node3D, part: String) -> void:
 	_parts[part] = ProtagonistMesh.instance(parent, part, _light, skin)
 
 
-## La antena va en la espalda; el unicornio lleva en su lugar la cola, detrás del cinturón.
+## La antena va en la espalda; el unicornio lleva en su lugar la cola, detrás del cinturón, y el reactor la tela, delante.
 func _place_antenna() -> void:
 	if _antenna:
-		_antenna.position = Vector3(0, -0.02, 0.125) if skin == "unicornio" else Vector3(0.115, 0.42, 0.17)
+		match skin:
+			"unicornio": _antenna.position = Vector3(0, -0.02, 0.125)
+			"reactor": _antenna.position = Vector3(-0.08, -0.012, -0.112)
+			_: _antenna.position = Vector3(0.115, 0.42, 0.17)
 		_antenna.rotation = Vector3.ZERO
 
 
@@ -177,6 +180,13 @@ func _step_antenna(delta: float) -> void:
 		var lift := clampf((HIP_Y - 0.06 - hips.position.y) * 1.9, 0.0, 1.25) + (0.4 if pose in ["run", "wallrun"] else 0.0)
 		var want := Vector3(-lean.x + hips.position.y * 1.5 - lift + _sway.x * 1.6 + sin(_t * 1.7) * 0.03, 0, -lean.y + _sway.y * 1.6 + sin(_t * 1.1) * 0.05)
 		_antenna.rotation = _antenna.rotation.lerp(want, minf(d * 12.0, 1.0))
+		return
+	if skin == "reactor":
+		# La tela cuelga a plomo y el muslo izquierdo la empuja hacia delante; así no la atraviesa.
+		var thigh := _hip_rot.x + (_cur["leg_l"] as Vector3).x
+		var hang := maxf(thigh, 0.0) * 1.04 + 0.05 + sin(_t * 1.6) * 0.025
+		var to := Vector3(hang - lean.x + hips.position.y * 1.5 + _sway.x * 0.8, 0, -lean.y + _sway.y + sin(_t * 1.1) * 0.03)
+		_antenna.rotation = _antenna.rotation.lerp(to, minf(d * 22.0, 1.0))
 		return
 	_antenna.rotation = Vector3(0.12 + _sway.x, 0, 0.1 + _sway.y)
 

@@ -35,6 +35,7 @@ const DOOR_INNER := 75.0           # las de dentro: dos patadas
 # Barricadas
 const PLANKS := 4                  # tablones por acceso
 const PLANK_HEALTH := 60.0         # un zombi normal quita 14 por golpe
+const PLANK_REINFORCED := 130.0   # con una chapa de las cajas del ejército
 const PLACE_TIME := 2.3            # segundos en clavar un tablón
 const REMOVE_TIME := 0.7
 const BREAK_OFF := 4.0             # daño de un golpe que te hace soltar el martillo

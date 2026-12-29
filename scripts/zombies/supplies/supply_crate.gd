@@ -1,21 +1,27 @@
 class_name SupplyCrate
 extends Node3D
-## Una caja del ejército: baja en paracaídas, golpea el suelo, echa humo para que se vea y espera a que la abran.
+## Una caja del ejército: baja en paracaídas, golpea el suelo, echa humo para que se vea y espera a que la abran. Se abre una
+## sola vez y para todos; dentro se ve lo que lleva y cada jugador coge lo que le cabe (SharedLoot).
 ## Habla el idioma de RefugeInteraction. Lo que lleva y a quién atrae lo decide SupplyDrops.
 
 signal landed(crate: SupplyCrate)
 signal opened(crate: SupplyCrate)
+signal collected(crate: SupplyCrate, who: Node, got: Array)
 signal lost(crate: SupplyCrate)
 
 const SIZE := Vector3(1.3, 0.85, 0.85)
 
 var ground := Vector3.ZERO
-var contents: Array = []
+var loot: SharedLoot
+var kind := ""
+var id := 0                       # el mismo para todos los jugadores
+var is_open := false
 var on_ground := false
-var taken := false
+var taken := false                # vacía o perdida: ya no cuenta
 var left := SupplyConfig.STAYS
 var _chute: Node3D
 var _lid: Node3D
+var _inside: Node3D
 var _body: StaticBody3D
 var _shape: CollisionShape3D
 var _smoke: CPUParticles3D
@@ -29,12 +35,13 @@ static var _rope: StandardMaterial3D
 static var _puff: Mesh
 
 
-func setup(at: Vector3, mats: Dictionary, what: Array) -> void:
+func setup(at: Vector3, mats: Dictionary, what: Array, p_kind := "") -> void:
 	ground = at
-	contents = what.duplicate(true)
+	loot = SharedLoot.of(what)
+	kind = p_kind
 	position = at + Vector3(0, SupplyConfig.HEIGHT, 0)
 	rotation.y = randf() * TAU
-	_make_box(mats)
+	_lid = build_box(self, mats)
 	_make_chute()
 	_body = StaticBody3D.new()
 	_body.collision_layer = WeaponController.LAYER_WORLD
@@ -49,10 +56,10 @@ func setup(at: Vector3, mats: Dictionary, what: Array) -> void:
 	add_child(_body)
 
 
-## Tablas verdes con listones, cantoneras, correas y asas.
-func _make_box(m: Dictionary) -> void:
-	var green: Material = m["paint_green"]
-	var wood: Material = m["wood_dark"]
+## Tablas verdes con listones, cantoneras, correas y asas, dentro de `root`. Devuelve la tapa.
+static func build_box(root: Node3D, m: Dictionary) -> Node3D:
+	var green := LootMesh.mat("crate", Color(0.27, 0.30, 0.17), 0.0, 0.8)      # verde oliva del ejército
+	var wood := LootMesh.mat("crate_edge", Color(0.17, 0.19, 0.11), 0.0, 0.8)
 	var iron: Material = m["metal_dark"]
 	var strap: Material = m["wood_grey"]
 	var parts: Array = []
@@ -67,12 +74,16 @@ func _make_box(m: Dictionary) -> void:
 			parts.append([Kit.bbox(Vector3(0.1, SIZE.y - 0.1, 0.1), 0.015), Vector3(x * (SIZE.x * 0.5 - 0.05), SIZE.y * 0.5 - 0.02, z * (SIZE.z * 0.5 - 0.05)), wood])
 			parts.append([Kit.bbox(Vector3(0.14, 0.12, 0.14), 0.02), Vector3(x * (SIZE.x * 0.5 - 0.06), 0.06, z * (SIZE.z * 0.5 - 0.06)), iron])
 		parts.append([Kit.torus(0.1, 0.014, PI, 8, 5), Vector3(x * (SIZE.x * 0.5 + 0.0), SIZE.y * 0.55, 0), iron])
-		parts.append([Kit.bbox(Vector3(0.07, SIZE.y - 0.08, SIZE.z + 0.02), 0.01), Vector3(x * 0.36, SIZE.y * 0.5 - 0.02, 0), strap])
+		for z: float in [-1.0, 1.0]:
+			parts.append([Kit.bbox(Vector3(0.07, SIZE.y - 0.1, 0.035), 0.01), Vector3(x * 0.36, SIZE.y * 0.5 - 0.03, z * (SIZE.z * 0.5 - 0.008)), strap])
 	parts.append([Kit.bbox(Vector3(SIZE.x - 0.1, 0.05, SIZE.z - 0.1), 0.01), Vector3(0, 0.05, 0), wood])
-	_merge(parts, self)
-	_lid = Node3D.new()
-	_lid.position = Vector3(0, SIZE.y - 0.1, -SIZE.z * 0.5)
-	add_child(_lid)
+	for s: float in [-1.0, 1.0]:      # aspa y banda pintadas en los dos frentes
+		parts.append([Kit.bbox(Vector3(0.26, 0.075, 0.006), 0.0), Vector3(0, 0.44, s * (SIZE.z * 0.5 - 0.022)), m["paint_white"]])
+		parts.append([Kit.bbox(Vector3(0.075, 0.26, 0.007), 0.0), Vector3(0, 0.44, s * (SIZE.z * 0.5 - 0.022)), m["paint_white"]])
+	_merge(parts, root)
+	var lid := Node3D.new()
+	lid.position = Vector3(0, SIZE.y - 0.1, -SIZE.z * 0.5)
+	root.add_child(lid)
 	var top: Array = []
 	for i in 4:
 		top.append([Kit.bbox(Vector3(SIZE.x, 0.05, SIZE.z / 4.0 - 0.012), 0.01), Vector3(0, 0.03, SIZE.z / 4.0 * (i + 0.5)), green])
@@ -82,7 +93,8 @@ func _make_box(m: Dictionary) -> void:
 	# aspa blanca pintada, para reconocerla desde arriba
 	top.append([Kit.bbox(Vector3(0.4, 0.008, 0.11), 0.0), Vector3(0, 0.059, SIZE.z * 0.5), m["paint_white"]])
 	top.append([Kit.bbox(Vector3(0.11, 0.009, 0.4), 0.0), Vector3(0, 0.059, SIZE.z * 0.5), m["paint_white"]])
-	_merge(top, _lid)
+	_merge(top, lid)
+	return lid
 
 
 ## Una malla por material.
@@ -191,8 +203,7 @@ func _land() -> void:
 	add_to_group("refuge_interact")
 	var cam := get_viewport().get_camera_3d()
 	var far := cam.global_position.distance_to(global_position) if cam else 0.0
-	Sfx.play("puerta_rota", 0.7, 5.0 - far * 0.28)
-	Sfx.play("big_boom", 0.8, 1.0 - far * 0.28)
+	Sfx.play("caja_impacto", 0.95, 6.0 - far * 0.24)
 	if Fx.instance:
 		Fx.instance.burst(global_position + Vector3(0, 0.3, 0), Color(0.42, 0.36, 0.27), 22, 6.0)
 	var tw := _chute.create_tween().set_parallel()
@@ -203,6 +214,7 @@ func _land() -> void:
 	tw.chain().tween_property(_chute, "scale", Vector3(0.01, 0.01, 0.01), 0.7)
 	tw.chain().tween_callback(_chute.queue_free)
 	_make_smoke()
+	_make_dust()
 	landed.emit(self)
 
 
@@ -213,6 +225,7 @@ func _make_smoke() -> void:
 		var m := StandardMaterial3D.new()
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.billboard_keep_scale = true      # sin esto, las que aún no han salido se ven como un disco negro
 		m.vertex_color_use_as_albedo = true
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		var g := Gradient.new()
@@ -261,6 +274,39 @@ func _make_smoke() -> void:
 	add_child(_flare)
 
 
+## El polvo que levanta el golpe: un aro que se abre a ras de suelo y se posa.
+func _make_dust() -> void:
+	var d := CPUParticles3D.new()
+	d.mesh = _puff
+	d.one_shot = true
+	d.explosiveness = 0.95
+	d.amount = maxi(8, int(22 * Settings.effects_factor()))
+	d.lifetime = 2.2
+	d.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	d.emission_ring_axis = Vector3.UP
+	d.emission_ring_radius = 0.9
+	d.emission_ring_inner_radius = 0.6
+	d.emission_ring_height = 0.1
+	d.direction = Vector3(0, 1, 0)
+	d.spread = 80.0
+	d.gravity = Vector3(0, -0.25, 0)
+	d.initial_velocity_min = 1.5
+	d.initial_velocity_max = 3.8
+	d.damping_min = 1.8
+	d.damping_max = 2.6
+	d.scale_amount_min = 0.9
+	d.scale_amount_max = 1.9
+	d.color = Color(0.56, 0.48, 0.36)
+	var fade := Gradient.new()
+	fade.colors = PackedColorArray([Color(1, 1, 1, 0.7), Color(1, 1, 1, 0.3), Color(1, 1, 1, 0)])
+	fade.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	d.color_ramp = fade
+	d.position.y = 0.25
+	add_child(d)
+	d.emitting = true
+	d.finished.connect(d.queue_free)
+
+
 # ------------------------------------------------------------------ abrirla
 
 func interact_point() -> Vector3:
@@ -271,19 +317,60 @@ func interact_range() -> float:
 	return SupplyConfig.OPEN_RANGE
 
 
-func interact_options(_player: Node3D) -> Array:
-	return [] if taken or not on_ground else [{"id": "open", "text": "INTERACTUAR", "sub": "ABRIR CAJA", "direct": true}]
+func interact_options(who: Node3D) -> Array:
+	if taken or not on_ground:
+		return []
+	if not is_open:
+		return [{"id": "open", "text": "INTERACTUAR", "sub": "ABRIR CAJA", "direct": true}]
+	var kit := FieldKit.of(who)
+	if kit == null or loot.fits(kit).is_empty():
+		return []
+	return [{"id": "take", "text": "COGER", "sub": SharedLoot.text(loot.fits(kit)).to_upper(), "direct": true}]
 
 
-func interact(what: String, _player: Node3D) -> void:
-	if what != "open" or taken or not on_ground:
+func interact(what: String, who: Node3D) -> void:
+	if taken or not on_ground:
 		return
-	taken = true
-	remove_from_group("refuge_interact")
-	Sfx.play("tablon_quita", 0.85, 0.0)
-	create_tween().tween_property(_lid, "rotation:x", -1.9, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-	opened.emit(self)
-	_leave(5.0)
+	if what == "open" and not is_open:
+		is_open = true
+		left = maxf(left, SupplyConfig.OPEN_STAYS)
+		Sfx.play("tablon_quita", 0.85, 0.0)
+		_show_loot()
+		create_tween().tween_property(_lid, "rotation:x", -1.9, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		opened.emit(self)
+	elif what == "take" and is_open and FieldKit.of(who):
+		var got := loot.take(FieldKit.of(who))
+		if got.is_empty():
+			return
+		Sfx.play("rifle_mag_in", 0.9, 0.0)
+		_show_loot()
+		collected.emit(self, who, got)
+		if loot.is_empty():
+			taken = true
+			remove_from_group("refuge_interact")
+			_leave(4.0)
+
+
+## Una cosa por unidad, colocadas en dos filas dentro de la caja.
+func _show_loot() -> void:
+	if _inside:
+		_inside.queue_free()
+	_inside = Node3D.new()
+	_inside.position.y = 0.42
+	add_child(_inside)
+	var things: Array = []
+	for lot in loot.lots:
+		for k in int(lot["amount"]):
+			things.append(lot)
+	for k in mini(things.size(), 8):
+		var n := LootMesh.make(things[k]["id"], things[k]["type"])
+		_inside.add_child(n)
+		n.position = Vector3(-0.42 + 0.28 * (k % 4), 0.02, -0.17 + 0.34 * (k / 4))
+		n.rotation.y = 0.12 * sin(k * 2.7)
+
+
+func state() -> Dictionary:
+	return {"id": id, "at": ground, "open": is_open, "taken": taken, "left": left, "loot": loot.state()}
 
 
 func _leave(wait: float) -> void:
