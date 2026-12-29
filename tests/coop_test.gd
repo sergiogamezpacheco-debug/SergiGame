@@ -3,7 +3,7 @@ extends Node
 ## lo que ve cada uno. Es una prueba automática con juegos conectados de verdad; NO sustituye a probarlo con teléfonos.
 ## Ejecutar:  godot --headless --path . res://tests/coop_test.tscn      ONLY=mueve,...  JUGADORES=4
 
-var tests := ["carga", "mueve", "zombis", "disparo", "armas", "casa", "civiles", "tablones", "cosas", "abatido", "muerto", "oleadas", "corte", "rescate", "anfitrion", "final", "relevo"]
+var tests := ["carga", "mueve", "zombis", "disparo", "armas", "casa", "civiles", "tablones", "cosas", "abatido", "muerto", "oleadas", "corte", "anfitrion", "rescate", "final", "relevo"]
 var passed := 0
 var failed := 0
 var server := TCPServer.new()

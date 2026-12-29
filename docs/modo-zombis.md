@@ -1,12 +1,12 @@
-# Modo Zombis: estructura (Fase 1, v0.54.0), mapa GRANJA (Fase 2, v0.55.0) enemigos (Fase 3, v0.57.0), refugio (Fase 4, v0.58.0), oleadas (Fase 5, v0.59.0) y suministros (Fase 6, v0.62.0)
+# Modo Zombis: estructura (Fase 1, v0.54.0), mapa GRANJA (Fase 2, v0.55.0) enemigos (Fase 3, v0.57.0), refugio (Fase 4, v0.58.0), oleadas (Fase 5, v0.59.0) suministros (Fase 6, v0.62.0) y cooperativo con rescate (Fase 7, v0.63.0)
 
 Supervivencia cooperativa: proteger a los civiles refugiados en una casa durante unas 10 oleadas, hasta que
 llegue el helicóptero de rescate. **Existen la estructura, el menú, el guardado, un mapa que se
 puede visitar** ([granja.md](granja.md)) **y los zombis, con una herramienta para probarlos** ([zombis-enemigos.md](zombis-enemigos.md)). También
 hay civiles y barricadas ([zombis-civiles-barricadas.md](zombis-civiles-barricadas.md)). Desde la
 Fase 5 se puede jugar: diez oleadas, del día a la noche ([zombis-oleadas.md](zombis-oleadas.md)). La munición es
-limitada y el ejército lanza cajas desde un helicóptero ([zombis-suministros.md](zombis-suministros.md)). Faltan el rescate y el
-multijugador.
+limitada y el ejército lanza cajas desde un helicóptero ([zombis-suministros.md](zombis-suministros.md)). El helipuerto, el rescate final y
+el cooperativo están en [zombis-cooperativo.md](zombis-cooperativo.md).
 
 ## Qué hay
 
@@ -24,6 +24,7 @@ Todo está en `scripts/zombies/`. La campaña no usa ninguno de estos archivos.
 | `refuge/` | Los civiles, sus órdenes, las barricadas, el botón de interactuar y la derrota. |
 | `waves/` | Las oleadas, el jugador abatido y la interfaz de la partida. |
 | `night/` | El paso del día a la noche y las luces. |
+| `transport/`, `rescue/`, `net/` | Helipuerto y helicóptero, rescate final y partidas en grupo. |
 | `maps/` | Los mapas. |
 | `zombie_menu.gd` | El menú: portada, mapas y estadísticas. |
 
