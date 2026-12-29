@@ -75,7 +75,7 @@ func _build_home() -> void:
 	var info := _panel("home", 0.55, 0.05, 0.96, 0.95)
 	info.add_child(UiTheme.title("LA MISIÓN", int(u * 0.045), UiTheme.ORANGE))
 	for line in ZombieRules.briefing():
-		info.add_child(_label("·  " + line, 0.04))
+		info.add_child(_label("·  " + line, 0.036))
 
 
 func _option(text: String, action: Callable, note: String) -> Button:

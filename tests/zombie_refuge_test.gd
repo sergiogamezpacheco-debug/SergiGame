@@ -74,6 +74,7 @@ func _clean() -> void:
 	director.hunt = false
 	level.reset_movables()
 	ZombieRefuge.wanted = 4
+	Zombie.climb_share = 0.0          # trepar tiene su propia prueba (zombie_house_test)
 	player.invulnerable = true
 	refuge.start(4)
 	refuge.protect(false)
@@ -203,7 +204,7 @@ func _watch() -> Watch:
 
 func test_setup() -> void:
 	check(refuge.civilians.size() == 4, "hay cuatro civiles")
-	check(refuge.barricades.size() == 15, "los 15 accesos de la casa se pueden tapiar", str(refuge.barricades.size()))
+	check(refuge.barricades.size() == 36, "los 36 accesos de la casa se pueden tapiar", str(refuge.barricades.size()))
 	var names := {}
 	for c in refuge.civilians:
 		names[c.id] = true
@@ -434,7 +435,7 @@ func test_boards() -> void:
 		check(level.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") is BarricadePlank, "%s: los tablones son sólidos" % kind)
 		check(b.interact_options(player).is_empty(), "%s: desde fuera no se puede tocar" % kind)
 		b.clear()
-	# En los 15 accesos los tablones quedan dentro de la casa y a la altura del hueco.
+	# En los 36 accesos los tablones quedan dentro de la casa y a la altura del hueco.
 	var ok := true
 	for b in refuge.barricades:
 		var ins := NavigationServer3D.map_get_closest_point(Enemy.nav_map, _inside(b, 1.4))
@@ -442,7 +443,7 @@ func test_boards() -> void:
 		if absf(ins.x) > 12.0 or absf(ins.z) > 8.0 or top > 2.6 or top < 0.8:
 			ok = false
 			print("    ", b.global_position, " ", ins, " ", top)
-	check(ok, "en los 15 accesos van por dentro y a su altura")
+	check(ok, "en los 36 accesos van por dentro y a su altura")
 
 
 func test_hammer() -> void:
@@ -518,10 +519,10 @@ func test_resist() -> void:
 	check(not b.portal.is_barred() and not (b.portal.node as FarmDoor).barred, "sin tablones, la puerta vuelve a ser una puerta")
 
 
-## Todos los accesos tapiados menos los que se digan.
+## Todo lo que da a la calle tapiado, en las dos plantas, menos lo que se diga.
 func _seal(open: Array = [], planks := 4) -> void:
 	for b in refuge.barricades:
-		if not b in open:
+		if not b in open and not b.two_sided:
 			_board(b, planks)
 	await _frames(4)      # la navegación tarda un instante en enterarse
 

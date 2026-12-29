@@ -1,6 +1,6 @@
 # Sangre, impactos y salpicaduras (v0.22.0)
 
-Todo está en `scripts/game/gore.gd` (lo crea `Fx`). El `WeaponController` lo llama cuando un arma
+Todo está en `scripts/gore/gore.gd` (lo crea `Fx`). El `WeaponController` lo llama cuando un arma
 hace daño de verdad: los golpes bloqueados o desviados no sangran. No cambia daño, controles,
 modelos ni animaciones. Los desmembramientos van aparte: [desmembramientos.md](desmembramientos.md).
 

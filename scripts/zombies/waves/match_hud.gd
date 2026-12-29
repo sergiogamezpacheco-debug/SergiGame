@@ -14,6 +14,7 @@ var _notice_left := 0.0
 var _notice_size := 0.075
 var _notice_color := Color.WHITE
 var _danger_wait := {}        # civil -> segundos hasta poder repetir su aviso
+var _climb_wait := 0.0
 var _t := 0.0
 var _u := 720.0
 
@@ -23,6 +24,7 @@ func setup(p_waves: ZombieWaves, p_refuge: ZombieRefuge, p_down: PlayerDown) -> 
 	refuge = p_refuge
 	down = p_down
 	name = "match_hud"
+	add_to_group("climb_watch")
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	waves.wave_started.connect(func(n: int) -> void:
@@ -36,7 +38,37 @@ func setup(p_waves: ZombieWaves, p_refuge: ZombieRefuge, p_down: PlayerDown) -> 
 		Sfx.play("empty", 1.3, -4.0))
 
 
+## Cajas del ejército.
+func watch_supplies(s: SupplyDrops) -> void:
+	s.incoming.connect(func(c: SupplyCrate) -> void:
+		say("SUMINISTROS %s" % SupplyDrops.side_name(c.ground), "Caen a %d m de la casa. Habrá que salir a por ellos" % roundi(s.from_house(c.ground)), SupplyMarkers.GREEN, 3.4, 0.055)
+		Sfx.play("warn", 0.7, 0.0))
+	s.landed.connect(func(_c: SupplyCrate, heard: int) -> void:
+		if heard > 0:
+			say("EL GOLPE HA ATRAÍDO ZOMBIS", "", Color(1.0, 0.45, 0.25), 2.0, 0.044))
+	s.opened.connect(func(_c: SupplyCrate, got: Dictionary) -> void: say("SUMINISTROS RECOGIDOS", supplies_text(got), SupplyMarkers.GREEN, 2.6, 0.055))
+	s.lost.connect(func(_c: SupplyCrate) -> void: say("CAJA PERDIDA", "Nadie la ha recogido a tiempo", Color(0.8, 0.8, 0.8), 2.2, 0.044))
+
+
+static func supplies_text(got: Dictionary) -> String:
+	var out: Array[String] = []
+	if float(got.get("health", 0.0)) >= 1.0:
+		out.append("+%d de vida" % roundi(got["health"]))
+	out.append("cargadores llenos")
+	return ", ".join(out)
+
+
+## Uno ha empezado a trepar por la casa (lo llama cada zombi, por el grupo "climb_watch").
+func on_climb(z: Zombie) -> void:
+	if _climb_wait > 0.0 or down.down:
+		return
+	_climb_wait = 9.0
+	if _notice_left <= 0.6:
+		say("¡TREPAN POR LA CASA!", "Vigila arriba, %s" % SupplyDrops.side_name(z.global_position).to_lower(), Color(1.0, 0.4, 0.22), 2.2, 0.05)
+
+
 func reset() -> void:
+	_climb_wait = 0.0
 	_notice_left = 0.0
 	_danger_wait.clear()
 
@@ -51,6 +83,7 @@ func say(big: String, small := "", col := Color.WHITE, time := 2.5, big_size := 
 
 func _process(delta: float) -> void:
 	_notice_left -= delta
+	_climb_wait -= delta
 	_t += delta
 	for c in refuge.civilians:
 		var wait := float(_danger_wait.get(c, 0.0)) - delta
@@ -91,8 +124,23 @@ func _draw() -> void:
 		_text(notice, Vector2(size.x * 0.5, size.y * 0.27), _notice_size, Color(_notice_color, a))
 		if notice_sub != "":
 			_text(notice_sub, Vector2(size.x * 0.5, size.y * 0.335), 0.034, Color(1, 1, 1, a))
+	_climbers()
 	if down.down:
 		_downed()
+
+
+## Un aviso rojo sobre cada uno que esté en la pared, si se ve.
+func _climbers() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
+		var p := z.global_position + Vector3(0, 2.2, 0)
+		if not z.scaling or cam.is_position_behind(p) or cam.global_position.distance_to(p) > 45.0:
+			continue
+		var at := cam.unproject_position(p)
+		var s := _u * (0.016 + 0.003 * sin(_t * 10.0))
+		draw_colored_polygon([at + Vector2(0, -s), at + Vector2(s, s * 0.6), at + Vector2(0, s * 0.15), at + Vector2(-s, s * 0.6)], Color(1.0, 0.25, 0.15, 0.9))
 
 
 func _status() -> void:

@@ -20,7 +20,7 @@ const PLAYER_PREFS := ["look_sensitivity", "invert_y", "look_mode", "floating_mo
 	"master_volume", "music_volume", "sfx_volume", "show_speed", "show_damage_dirs", "show_wave_info",
 	"vibration", "language", "equipped_weapons", "favorite_weapons", "best_wave_foundry", "best_wave_test",
 	"best_wave_bestias", "last_level", "character_skin", "campaign_progress", "samurai_defeated", "guardian_defeated", "grandullon_defeated",
-	"ronin_defeated", "kept_weapons", "boss_fights", "progression", "rifle_loadouts"]
+	"gore_blood", "gore_limbs", "gore_remains", "ronin_defeated", "kept_weapons", "boss_fights", "progression", "rifle_loadouts"]
 
 ## Presets de calidad gráfica: Baja, Media, Alta.
 const QUALITY_PRESETS := [
@@ -91,6 +91,10 @@ const DEFAULTS := {
 	"quality": 1,                  # 0 Baja, 1 Media, 2 Alta, -1 Personalizada
 	"shadows": false,              # sombras de la luz principal
 	"effects_level": 1,            # 0 bajo, 1 medio, 2 alto: fragmentos, chispas y partículas
+	# Gore (scripts/gore/gore_config.gd).
+	"gore_blood": 1,               # 0 poca, 1 normal, 2 mucha
+	"gore_limbs": true,            # se pueden arrancar brazos, piernas y cabezas
+	"gore_remains": 1,             # cuánto duran la sangre y los restos: 0 poco, 1 normal, 2 mucho
 	"master_volume": 0.9,
 	"music_volume": 0.6,
 	"sfx_volume": 0.9,

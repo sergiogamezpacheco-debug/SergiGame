@@ -17,6 +17,7 @@ var director: ZombieDirector
 var panel: ZombiePanel
 var refuge: ZombieRefuge
 var night: FarmNight
+var supplies: SupplyDrops
 var waves: ZombieWaves
 var down: PlayerDown
 var match_hud: MatchHud
@@ -32,6 +33,9 @@ func _ready() -> void:
 	print("[zombis] visitando el mapa: ", id)
 	level = ZombieMaps.create(id)
 	add_child(level)
+	Gore.infected = true
+	Gore.stain_life = GoreConfig.ZOMBIE_STAIN_LIFE
+	Dismember.piece_life = GoreConfig.ZOMBIE_PIECE_LIFE
 	add_child(Fx.new())
 	projectiles = EnemyProjectiles.new()
 	add_child(projectiles)
@@ -71,6 +75,13 @@ func _ready() -> void:
 		refuge.setup(level, player, hud)
 		director.spawned.connect(NightLights.light_up)
 		refuge.start(RefugeConfig.CIVILIANS.size() if playing else ZombieRefuge.wanted)
+		supplies = SupplyDrops.new()
+		add_child(supplies)
+		supplies.setup(level, player)
+		var marks := SupplyMarkers.new()
+		hud.root.add_child(marks)
+		hud.root.move_child(marks, 0)
+		marks.setup(supplies)
 		for c in refuge.civilians:
 			NightLights.light_up(c)
 		refuge.defeat_screen.retry.connect(restart)
@@ -80,7 +91,7 @@ func _ready() -> void:
 	elif with_zombies:
 		panel = ZombiePanel.new()
 		hud.add_child(panel)
-		panel.setup(director, hud, refuge, night)
+		panel.setup(director, hud, refuge, night, supplies)
 	_finish_loading()
 
 
@@ -94,6 +105,8 @@ func _setup_match() -> void:
 	hud.root.add_child(match_hud)
 	hud.root.move_child(match_hud, 0)
 	match_hud.setup(waves, refuge, down)
+	match_hud.watch_supplies(supplies)
+	supplies.follow(waves)
 	waves.wave_started.connect(func(n: int) -> void: night.goal = NightConfig.dusk_for(n))
 	# La luz ya va hacia la siguiente durante el descanso.
 	waves.wave_cleared.connect(func(n: int) -> void: night.goal = NightConfig.dusk_for(n + 1))
@@ -168,8 +181,11 @@ func restart() -> void:
 		down.reset()
 	projectiles.clear()
 	Gore.instance.clear()
+	GoreBodies.instance.clear()
+	Dismember.instance.clear()
 	if director:
 		director.clear_all()
+		supplies.clear()
 	if level.has_method("reset_movables"):
 		level.call("reset_movables")
 	player.respawn()
@@ -190,6 +206,13 @@ func back_to_menu() -> void:
 	MainMenu.open_screen = "zombies"
 	get_tree().paused = false
 	MainMenu.change_scene(get_tree(), MENU)
+
+
+## La campaña conserva sus tiempos.
+func _exit_tree() -> void:
+	Gore.infected = false
+	Gore.stain_life = GoreConfig.STAIN_LIFE
+	Dismember.piece_life = GoreConfig.PIECE_LIFE
 
 
 ## Caerse fuera del mapa no debería pasar; si pasa, se vuelve a la entrada.

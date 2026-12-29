@@ -15,6 +15,8 @@ const STEP := 0.42
 const TARGET_GROUP := "zombie_targets"
 
 static var _models: Dictionary = {}
+## Las pruebas fijan aquí qué parte trepa (-1 = la de cada tipo). A los que no saben nunca les afecta.
+static var climb_share := -1.0
 
 var type := "normal"
 var def: Dictionary
@@ -26,12 +28,22 @@ var attack: Dictionary = {}
 var portal: ZombiePortal
 var hits := 0                     # ataques que han acertado (pruebas)
 var planks_hit := 0               # golpes a tablones (pruebas)
-var crossed := {"door": 0, "window": 0}
+var crossed := {"door": 0, "window": 0, "climb": 0}
+var climber := false              # sabe trepar por las paredes
+var scaling := false              # está en la pared (subiendo, bajando o colgado de una ventana)
 var damage_scale := 1.0
 
-var _phase := ""                  # "windup", "strike", "recover" en un ataque; "break", "bash", "climb" en una entrada
+var lure_t := 0.0                 # segundos que le quedan distraído por un ruido
+
+var _phase := ""                  # "windup", "strike", "recover" en un ataque; "kick", "scale", "break", "bash", "climb" en una entrada
 var _t := 0.0
 var _landed := false
+var _high := false                # prefiere entrar por arriba
+var _route := PackedVector3Array()
+var _ri := 0
+var _climb_speed := 0.0
+var _climb_hurt := 0.0
+var _grab := 0.0
 var _cool: Dictionary = {}
 var _notices := false
 var _search := 0
@@ -57,6 +69,7 @@ var _slot := 0.0
 var _voice_t := 0.0
 var _blind := 0.0                 # segundos golpeando una barricada sin notar a nadie detrás
 var _flinch_t := 0.0
+var fall_time := 0.75             # lo que tarda en caer al morir
 var _speed := 0.0
 var _stride := 0.0                # avance del paso, según lo que ha andado
 
@@ -76,11 +89,14 @@ func _build() -> void:
 	accel = 22.0
 	color = Color(0.35, 0.03, 0.03)
 	death_sound = ""
+	death_burst = false
 	death_time = 1.2 + ZombieTypes.CORPSE_TIME + 0.8
 	floor_snap_length = 0.35
 	_slot = randf_range(-0.9, 0.9)
 	_windows = randf_range(0.35, 0.8)
 	_voice_t = randf_range(1.0, 6.0)
+	climber = randf() < (climb_share if climb_share >= 0.0 else float(def.get("climber", 0.0)))
+	_high = climber and randf() < ZombieTypes.CLIMB_HIGH
 	_make_body()
 
 
@@ -231,6 +247,15 @@ func hear(at: Vector3) -> void:
 		_enter(State.INVESTIGATE)
 
 
+## Le llama la atención un ruido (una caja del ejército). Durante unos segundos nadie lo reorienta hacia la casa. false si está ocupado.
+func lure(at: Vector3, seconds: float) -> bool:
+	if not alive or state in [State.CHASE, State.ATTACK, State.CROSS, State.STUNNED]:
+		return false
+	hear(at)
+	lure_t = seconds
+	return true
+
+
 # ------------------------------------------------------------------ estados
 
 func _enter(s: State) -> void:
@@ -244,6 +269,7 @@ func _enter(s: State) -> void:
 func _ai(delta: float) -> void:
 	_t += delta
 	_ban_t -= delta
+	lure_t -= delta
 	if _ban_t <= 0.0:
 		_banned = 0
 	for k: String in _cool:
@@ -458,8 +484,8 @@ func _go(to: Vector3, speed: float, delta: float) -> bool:
 	while _pi < _pts.size():
 		var p := _portal_at(_pi)
 		var flat := Vector2(_pts[_pi].x - here.x, _pts[_pi].z - here.z).length()
-		if p and not p.is_clear() or p and p.is_window:
-			if flat < 0.55 or (not p.is_window and flat < 0.9):
+		if p and p.needs_crossing():
+			if flat < 0.55:
 				_reach_portal(p, delta)
 				return false
 			break
@@ -516,15 +542,23 @@ func _plan(to: Vector3, delta: float) -> void:
 		return
 	_repath = 0.45 + randf() * 0.2 + minf(global_position.distance_to(to) * 0.02, 0.8)
 	_path_to = to
-	_query(to, ZombiePortal.mask(0.0 if crawling else _windows, get_instance_id(), _banned))
+	var up := climber and not crawling
+	var m := ZombiePortal.mask(0.0 if crawling else _windows, get_instance_id(), _banned, up)
+	_short = true
+	# El que prefiere entrar por arriba no cuenta con la planta baja, mientras haya otro camino.
+	if up and _high and not ZombiePortal.house.grow(-0.7).has_point(global_position + Vector3(0, 1.0, 0)):
+		_query(to, m & ~ZombiePortal.ground_entries)
+	if _short:
+		_query(to, m)
 	if _short and not crawling:
-		_query(to, ZombiePortal.mask(1.0, 0, 0))
+		_query(to, ZombiePortal.mask(1.0, 0, 0, up))
 
 
 func _query(to: Vector3, layers: int) -> void:
 	var q := NavigationPathQueryParameters3D.new()
 	q.map = nav_map
-	q.start_position = global_position
+	# Colgado de una ventana, el suelo más cercano sería el de dentro: cuenta desde el pie de la pared.
+	q.start_position = portal.b if scaling and portal else global_position
 	q.target_position = to
 	q.navigation_layers = layers
 	q.metadata_flags = NavigationPathQueryParameters3D.PATH_METADATA_INCLUDE_OWNERS
@@ -553,7 +587,7 @@ func _reach_portal(p: ZombiePortal, delta: float) -> void:
 	if p.is_blocked():
 		_avoid(p)
 		return
-	if not p.is_free(self) or p.is_barred() and _bashing(p) >= RefugeConfig.MAX_BASHERS:
+	if not p.is_free(self) or not p.is_clear() and _bashing(p) >= RefugeConfig.MAX_BASHERS:
 		# Otro está pasando: espera un poco y, si tarda, busca otra entrada.
 		face(p.center() - global_position, delta * 5.0)
 		_wait += delta
@@ -563,17 +597,22 @@ func _reach_portal(p: ZombiePortal, delta: float) -> void:
 	_wait = 0.0
 	_enter(State.CROSS)
 	portal = p
-	if p.is_window and not p.is_barred():
+	var climbing := p.route.size() > 0
+	if climbing or p.is_window and not p.is_barred():
 		p.user = self
 	_from = global_position
 	_to = p.far_end(_pts[_pi])
 	_landed = false
-	if p.is_window and not (p.node as FarmWindow).broken:
+	if climbing:
+		_start_scale(p.route, _pts[_pi].distance_to(p.a) < _pts[_pi].distance_to(p.b))
+	elif not p.is_window and not (p.node as FarmDoor).is_open:
+		_phase = "kick"          # primero la puerta; los tablones, después
+	elif p.is_window and not (p.node as FarmWindow).broken:
 		_phase = "break"
 	elif p.is_barred():
 		_start_bash()
 	else:
-		_phase = "climb" if p.is_window else "push"
+		_phase = "climb"
 
 
 ## Cuántos están golpeando ya estos tablones.
@@ -595,6 +634,8 @@ func _leave_portal() -> void:
 	if portal and portal.user == self:
 		portal.user = null
 	portal = null
+	scaling = false
+	floor_snap_length = 0.35
 	uses_gravity = true
 	_repath = 0.0
 	_pts = PackedVector3Array()
@@ -605,28 +646,18 @@ func _back_to_work() -> void:
 
 
 func _crossing(delta: float) -> void:
-	if portal == null or not is_instance_valid(portal.node):
+	if portal == null or portal.node != null and not is_instance_valid(portal.node):
 		_back_to_work()
 		return
+	if scaling:
+		velocity = Vector3.ZERO
 	var out := portal.center() - global_position
 	out.y = 0.0
 	match _phase:
-		"push":
-			face(out, delta * 6.0)
-			if portal.is_blocked():
-				_avoid(portal)
-				_back_to_work()
-			elif portal.is_clear():
-				_back_to_work()
-			elif portal.is_barred():
-				_start_bash()
-			elif _t >= ZombieTypes.DOOR_TIME:
-				(portal.node as FarmDoor).force_open(global_position)
-				crossed["door"] += 1
-				_back_to_work()
-			elif not _landed and _t > ZombieTypes.DOOR_TIME * 0.45:
-				_landed = true
-				Sfx.play("door_close", 0.75, _volume(-4.0))
+		"kick":
+			_kick(delta, out)
+		"scale":
+			_scale(delta)
 		"break":
 			face(out, delta * 8.0)
 			if (portal.node as FarmWindow).broken:
@@ -643,6 +674,94 @@ func _crossing(delta: float) -> void:
 			_bash(delta, out)
 		"climb":
 			_climb(delta)
+
+
+# ------------------------------------------------------------------ puertas a patadas
+
+## Patada tras patada hasta que la puerta salta. Si alguien la abre antes, pasa.
+func _kick(delta: float, out: Vector3) -> void:
+	var door := portal.node as FarmDoor
+	face(out, delta * 7.0)
+	if portal.is_blocked():
+		_avoid(portal)
+		_back_to_work()
+		return
+	if door.is_open:
+		if portal.is_barred():
+			_start_bash()
+		elif not _landed or _t > ZombieTypes.KICK_HIT + 0.25:
+			_back_to_work()
+		return
+	# Se arrima hasta tenerla a la distancia de la pierna.
+	var near := portal.near_end(global_position) - global_position
+	near.y = 0.0
+	if near.length() > 0.2 and not _landed:
+		var step := spread_out(near.normalized(), delta) * 1.6
+		velocity.x = step.x
+		velocity.z = step.z
+	if not _landed and _t >= ZombieTypes.KICK_HIT:
+		_landed = true
+		_voice("zombi_ataque", -4.0)
+		if door.kick(float(def["kick"]) * (0.35 if crawling else 1.0), global_position):
+			crossed["door"] += 1
+	elif _t >= ZombieTypes.KICK_TIME:
+		_t = 0.0
+		_landed = false
+
+
+# ------------------------------------------------------------------ trepar por la pared
+
+func _start_scale(route: PackedVector3Array, down: bool) -> void:
+	_phase = "scale"
+	_t = 0.0
+	scaling = true
+	uses_gravity = false
+	floor_snap_length = 0.0        # si no, el suelo lo retiene al despegar
+	_route = route.duplicate()
+	if down:
+		_route.reverse()
+	_ri = 0
+	_climb_hurt = 0.0
+	_climb_speed = ZombieTypes.CLIMB_DOWN if down else ZombieTypes.CLIMB_UP
+	_grab = 0.0
+	_voice("zombi_alerta", -2.0)
+	get_tree().call_group("climb_watch", "on_climb", self)
+
+
+## Sigue la ruta por la pared, punto a punto. Arriba, si es una ventana, se queda colgado para romper lo que haya.
+func _scale(delta: float) -> void:
+	var wall := portal.center() - global_position if portal.is_window else _route[-1] - _route[0]
+	wall.y = 0.0
+	if _climb_speed > ZombieTypes.CLIMB_UP:
+		wall = -wall           # baja de cara a la pared
+	face(wall, delta * 9.0)
+	var step := _climb_speed * delta
+	while _ri < _route.size() and step > 0.0:
+		var d := _route[_ri].distance_to(global_position)
+		if d > step:
+			global_position = global_position.move_toward(_route[_ri], step)
+			break
+		global_position = _route[_ri]
+		step -= d
+		_ri += 1
+	_grab -= delta
+	if _grab <= 0.0:
+		_grab = 0.42
+		Sfx.play("trepar%d" % (1 + randi() % 2), randf_range(0.85, 1.1), _volume(2.0))
+	if _ri < _route.size():
+		return
+	if not portal.is_window:
+		crossed["climb"] += 1
+		_back_to_work()
+		return
+	_t = 0.0
+	_landed = false
+	if not (portal.node as FarmWindow).broken:
+		_phase = "break"
+	elif portal.is_barred():
+		_start_bash()
+	else:
+		_start_climb()
 
 
 func _start_climb() -> void:
@@ -674,8 +793,7 @@ func _bash(delta: float, out: Vector3) -> void:
 		if portal.is_window:
 			_start_climb()
 		else:
-			_phase = "push"
-			_t = 0.0
+			_back_to_work()
 		return
 	if portal.is_blocked():
 		_avoid(portal)
@@ -742,6 +860,7 @@ func _climb(delta: float) -> void:
 	global_position = p
 	if k >= 1.0:
 		crossed["window"] += 1
+		crossed["climb"] += int(scaling)
 		# Dos veces seguidas por la misma: está yendo y viniendo. Durante un rato usa otra entrada.
 		var frame := Engine.get_physics_frames()
 		if portal == _last_window and frame - _window_frame < 60 * 14:
@@ -871,6 +990,12 @@ func _on_damaged(dmg: float) -> void:
 			hear(player.global_position)
 	if randf() < 0.35:
 		_voice("zombi_dolor", -2.0)
+	if scaling:
+		# En la pared basta con sacudirlo: se suelta y cae.
+		_climb_hurt += dmg
+		if _climb_hurt >= max_health * ZombieTypes.CLIMB_SHAKE_OFF and health > 0.0:
+			knockback(-global_basis.z * -2.5, 1.1)
+			return
 	var share: float = def["flinch"]
 	if share > 0.0 and dmg >= max_health * share and health > 0.0 and not is_staggered() and float(_cool.get("flinch", 0.0)) <= 0.0:
 		_cool["flinch"] = 1.6
@@ -908,10 +1033,18 @@ func _begin_death() -> void:
 	pass
 
 
+## Cómo responde el cuerpo al arma que lo ha matado (GoreConfig.DEATHS). Lo llama GoreBodies nada más morir.
+func react(_kind: String, push: Vector3) -> void:
+	velocity += push.slide(Vector3.UP)
+	if push.y > 0.5:
+		velocity.y = push.y
+		move_and_slide()                # despega ya: en el suelo, la caída le quitaría el impulso
+
+
 ## Se desploma, se queda un rato en el suelo y se hunde.
 func _death_anim(k: float) -> void:
 	var t := k * death_time
-	_collapse(clampf(t / 0.75, 0.0, 1.0))
+	_collapse(clampf(t / fall_time, 0.0, 1.0))
 	visual.position.y -= smoothstep(death_time - 0.8, death_time, t) * 0.7
 	for m: StandardMaterial3D in _mats:
 		m.emission = Color.BLACK

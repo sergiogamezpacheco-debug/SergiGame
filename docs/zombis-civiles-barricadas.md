@@ -33,6 +33,9 @@ Grunts & Groans", "15 vocal male strain/hurt/pain/jump sounds" y "grunts of male
   golpean con su ataque normal, tres a la vez como mucho. Lo dejan si aparece un camino libre o si pasan
   `BASH_BLIND` segundos sin notar a nadie.
 
+- **Desde la v0.60.0** se tapian los 36 accesos de la casa: los 15 de la calle, las 13 ventanas de arriba y las 8 puertas interiores. En las
+  interiores los tablones van por el lado desde el que se clavan. Una puerta rota a patadas sigue pudiéndose tapiar.
+
 ## Para las fases siguientes
 
 Cualquier objeto del grupo `refuge_interact` con `interact_point()`, `interact_range()`, `interact_options(jugador)` e

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Genera assets/textures/impactos.png: atlas 4x4 (celdas de 128) con las siluetas de manchas
-y salpicaduras que usa scripts/game/gore.gd.
+y salpicaduras que usa scripts/gore/gore.gd.
 
   RGB = sombreado en gris (el color lo pone el material)
   A   = distancia al borde: 0,3 en el contorno y sube hacia dentro. Subiendo el umbral de

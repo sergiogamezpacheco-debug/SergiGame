@@ -198,21 +198,25 @@ func _strike_pose(down: bool, side: float) -> void:
 
 func _pose_cross() -> void:
 	match _phase:
-		"push":
-			var shove := absf(sin(_t * PI / ZombieTypes.DOOR_TIME * 2.0))
-			_arms(Vector3(1.45, 0, 0), Vector3(1.45, 0, 0), 0.75 - shove * 0.6, 0.75 - shove * 0.6)
-			_pose["torso"].x = -0.25 - shove * 0.15
+		"kick":
+			_pose_kick()
+		"scale":
+			_pose_scale()
 		"break":
 			var u := fposmod(_t, ZombieTypes.GLASS_TIME) / ZombieTypes.GLASS_TIME
 			var a := 2.7 if u < 0.6 else 1.3
 			_arms(Vector3(a, 0, 0.1), Vector3(a - 0.3, 0, -0.1), 0.5, 0.5)
 			_pose["torso"].x = 0.12 if u < 0.6 else -0.45
 			_rate = 12.0 if u < 0.6 else 32.0
+			if scaling:
+				_hang("arm_r")
 		"bash":
 			var w := float(attack["windup"])
 			if _t < w + float(attack["strike"]):
 				_rate = 9.0 if _t < w else 34.0
 				_strike_pose(_t >= w, _style["side"])
+			if scaling:
+				_hang("arm_l" if _style["side"] > 0.0 else "arm_r")
 		"climb":
 			# Se apoya en el alféizar, mete una pierna y cae dentro.
 			var k := clampf(_t / float(def["climb"]), 0.0, 1.0)
@@ -232,6 +236,58 @@ func _pose_cross() -> void:
 				_pose["torso"].x = -0.45
 
 
+## Sube la rodilla, echa el cuerpo atrás y suelta la pierna contra la puerta.
+func _pose_kick() -> void:
+	var leg := "r" if _style["side"] > 0.0 else "l"
+	var other := "l" if leg == "r" else "r"
+	var hit := ZombieTypes.KICK_HIT
+	_pose["leg_" + other] = Vector3(-0.12, 0, 0)
+	_pose["shin_" + other] = Vector3(-0.22, 0, 0)
+	if _t < hit - 0.1:
+		_rate = 11.0
+		_pose["leg_" + leg] = Vector3(1.75, 0, 0)
+		_pose["shin_" + leg] = Vector3(-2.0, 0, 0)
+		_pose["torso"].x = 0.12
+		_lean.x = 0.1
+		_arms(Vector3(0.5, 0, -0.55), Vector3(0.4, 0, 0.55), 0.9, 0.9)
+	elif _t < hit + 0.2:
+		_rate = 40.0
+		_pose["leg_" + leg] = Vector3(1.62, 0, 0)
+		_pose["shin_" + leg] = Vector3(-0.1, 0, 0)
+		_pose["torso"].x = 0.22
+		_lean.x = 0.22
+		_shift.z = -0.12
+		_arms(Vector3(-0.3, 0, -0.8), Vector3(-0.4, 0, 0.8), 0.6, 0.6)
+	else:
+		_rate = 9.0
+
+
+## Pegado a la pared: brazo y pierna contrarios por turnos.
+func _pose_scale() -> void:
+	_rate = 16.0
+	var w := sin(_t * TAU * _climb_speed / 1.5)
+	_lean.x = -0.12
+	_pose["torso"] = Vector3(-0.12, w * 0.22, w * 0.1)
+	_pose["head"] = Vector3(0.65, w * 0.25, float(_style["tilt"]) * 0.5)
+	_arms(Vector3(2.55 + w * 0.42, 0, 0.18), Vector3(2.55 - w * 0.42, 0, -0.18), 0.55 - w * 0.4, 0.55 + w * 0.4)
+	_pose["leg_l"] = Vector3(0.75 - w * 0.65, 0, 0.3)
+	_pose["leg_r"] = Vector3(0.75 + w * 0.65, 0, -0.3)
+	_pose["shin_l"] = Vector3(-1.15 + w * 0.6, 0, 0)
+	_pose["shin_r"] = Vector3(-1.15 - w * 0.6, 0, 0)
+
+
+## Colgado del alféizar con un brazo mientras golpea con el otro.
+func _hang(arm: String) -> void:
+	_pose[arm] = Vector3(2.9, 0, 0.1 if arm == "arm_l" else -0.1)
+	_pose[arm.replace("arm", "forearm")] = Vector3(0.25, 0, 0)
+	_pose["torso"].x = clampf(_pose["torso"].x, -0.2, 0.15)
+	_pose["head"].x = 0.6
+	_pose["leg_l"] = Vector3(0.9, 0, 0.25)
+	_pose["leg_r"] = Vector3(0.3 + sin(anim_time * 3.0) * 0.12, 0, -0.2)
+	_pose["shin_l"] = Vector3(-1.3, 0, 0)
+	_pose["shin_r"] = Vector3(-0.7, 0, 0)
+
+
 func _pose_stun() -> void:
 	_rate = 14.0
 	var w := sin(anim_time * 9.0)
@@ -249,7 +305,25 @@ func _begin_death() -> void:
 		_fall = 1 if _jolt.normalized().dot(-global_basis.z) < 0.0 else 0
 
 
-## Tres maneras de caer: de bruces, de espaldas o doblándose de lado. Con las rodillas cediendo antes.
+## Según el arma: un tajo lo deja de rodillas antes de caer, una explosión lo voltea en el aire y un disparo fuerte lo
+## tumba hacia donde iba la bala.
+func react(kind: String, push: Vector3) -> void:
+	super(kind, push)
+	if crawling:
+		return
+	var ahead := push.dot(-global_basis.z)
+	match kind:
+		"corte", "fuego":
+			_fall = 4
+			fall_time = 1.25
+		"explosion":
+			_fall = 1 if heavy else 5
+		"potente", "metralla":
+			_fall = 0 if ahead > 0.0 else 1
+			fall_time = 0.55 if not heavy else 0.9
+
+
+## Seis maneras de caer: de bruces, de espaldas, de lado, a rastras, de rodillas y volteado. Con las rodillas cediendo antes.
 func _collapse(k: float) -> void:
 	var drop := k * k
 	var buckle := sin(clampf(k * 1.4, 0.0, 1.0) * PI) * 0.6
@@ -281,10 +355,34 @@ func _collapse(k: float) -> void:
 			_arms(Vector3(2.6, 0, 0.4), Vector3(2.2, 0, -0.4), 0.3, 0.6)
 			_pose["torso"] = Vector3.ZERO
 			_pose["head"] = Vector3(0.0, 0.6, 0)
+		4:
+			var kneel := smoothstep(0.0, 0.35, k)
+			var over := smoothstep(0.55, 1.0, k)
+			_legs(0.0, 0.05, 1.75 * kneel, 1.6 * kneel)
+			_arms(Vector3(0.15, 0, -0.15), Vector3(0.1, 0, 0.15), 0.2, 0.1)
+			_pose["torso"] = Vector3(-0.25 * kneel * (1.0 - over), 0, 0)
+			_pose["head"] = Vector3(-0.4 * kneel, 0.4 * over, 0)
+			lie = Vector3(-PI * 0.5, 0, 0)
+			drop = over
+			y = lerpf(-0.44 * kneel, 0.13, over)
+		5:
+			_arms(Vector3(1.2, 0, -1.3), Vector3(0.8, 0, 1.3), 0.4, 0.5)
+			_legs(0.6, -0.3, 0.7, 0.4)
+	# Últimos espasmos, ya en el suelo.
+	var after := _dying - fall_time
+	if after > 0.0 and after < 2.0 and not heavy:
+		var jerk := sin(_dying * 31.0) * exp(-after * 2.2) * 0.35
+		_pose["forearm_l"].x += jerk
+		_pose["shin_r"].x -= jerk
 	var g := 1.0 - exp(-14.0 * get_physics_process_delta_time())
 	for j: String in JOINTS:
 		(parts[j] as Node3D).rotation = (parts[j] as Node3D).rotation.lerp(_pose[j], g)
-	if _fall == 3:
+	if _fall == 5:
+		# Voltereta alrededor de la cintura hasta quedar boca arriba.
+		var turn := Basis(Vector3.RIGHT, -PI * 1.5 * (1.0 - (1.0 - k) * (1.0 - k)))
+		visual.basis = turn
+		visual.position = (Vector3(0, lerpf(0.9, 0.13, k * k), 0) - turn * Vector3(0, 0.9, 0)) * model_scale
+	elif _fall == 3:
 		visual.rotation = visual.rotation.lerp(lie, g)
 		visual.position = visual.position.lerp(Vector3(0, 0.12, 0.62) * model_scale, g)
 	else:

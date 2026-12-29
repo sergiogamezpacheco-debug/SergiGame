@@ -186,6 +186,8 @@ func _spread() -> void:
 			if g == p["via"] or not g.lets_gas() or float(_seep.get(g, 0.0)) > 0.0 or absf(at.y - c.y) > 2.0 or Vector2(at.x - c.x, at.z - c.z).length() > radius_of(p):
 				continue
 			var there := g.far_end(at) + Vector3(0, 1.0, 0)
+			if there.y < c.y - 2.0:
+				there.y = c.y          # ventana alta: sale a su altura, no aparece en la calle
 			if passes(at, c + Vector3(0, 1.2 if not g.is_window else 0.7, 0)) <= 0.0:
 				continue
 			_seep[g] = ZombieTypes.GAS_SEEP_EVERY

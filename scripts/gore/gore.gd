@@ -16,17 +16,17 @@ extends Node3D
 
 const ATLAS := "res://assets/textures/impactos.png"
 ## Cuánta sangre: multiplica gotas, manchas y salpicaduras de los enemigos de carne.
-const BLOOD_DROPS := 2.6
-const BLOOD_STAINS := 2.2
-const BLOOD_SIZE := 1.3
-const MAX_DROPS := [80, 150, 220]
-const MAX_STAINS := [24, 44, 64]
+const BLOOD_DROPS := GoreConfig.BLOOD_DROPS
+const BLOOD_STAINS := GoreConfig.BLOOD_STAINS
+const BLOOD_SIZE := GoreConfig.BLOOD_SIZE
+const MAX_DROPS := GoreConfig.MAX_DROPS
+const MAX_STAINS := GoreConfig.MAX_STAINS
 const FLASHES := 14
 const STAGES := [0.3, 0.4, 0.52, 0.66, 0.82]
-const STAIN_LIFE := 14.0          # segundos enteras
-const STAIN_FADE := 2.5           # segundos encogiéndose
-const RAYS_PER_FRAME := 36        # tope de rayos para colocar manchas
-const STAINS_PER_FRAME := 7
+const STAIN_LIFE := GoreConfig.STAIN_LIFE
+const STAIN_FADE := GoreConfig.STAIN_FADE
+const RAYS_PER_FRAME := GoreConfig.RAYS_PER_FRAME
+const STAINS_PER_FRAME := GoreConfig.STAINS_PER_FRAME
 const GRAVITY := 17.0
 ## Las tarimas y losas decorativas de los niveles sobresalen hasta 8 cm de la colisión del suelo.
 const LIFT := 0.085
@@ -53,43 +53,13 @@ const KINDS := {
 	"spark": [Color(1.0, 0.85, 0.45), 0.0, true],
 }
 
-## Perfil de cada arma contra un enemigo:
-##   drops/speed/spread  gotas, velocidad (m/s) y apertura    splash  tamaño del destello de sangre
-##   stains/size         manchas (media) y tamaño en metros    through parte que sale por detrás
-##   cut                 longitud del corte                   volt, venom, fire, foam: efecto propio
-const PROFILES := {
-	"minigun": {"drops": 3, "speed": 4.5, "spread": 0.5, "splash": 0.8, "stains": 0.45, "size": 0.55, "through": 0.25},
-	"ak47": {"drops": 6, "speed": 6.0, "spread": 0.45, "splash": 1.1, "stains": 0.8, "size": 0.75, "through": 0.45},
-	"m16": {"drops": 4, "speed": 6.5, "spread": 0.3, "splash": 0.8, "stains": 0.55, "size": 0.6, "through": 0.5},
-	"pistola": {"drops": 9, "speed": 7.0, "spread": 0.4, "splash": 1.4, "stains": 1.4, "size": 0.9, "through": 0.55},
-	"escopeta": {"drops": 3, "speed": 6.5, "spread": 0.6, "splash": 0.9, "stains": 0.6, "size": 0.75, "through": 0.4},
-	"usc": {"drops": 5, "speed": 5.5, "spread": 0.4, "splash": 1.0, "stains": 0.7, "size": 0.7, "through": 0.35},
-	"mp7": {"drops": 3, "speed": 5.5, "spread": 0.35, "splash": 0.7, "stains": 0.45, "size": 0.55, "through": 0.35},
-	"hk416": {"drops": 5, "speed": 6.5, "spread": 0.35, "splash": 1.0, "stains": 0.75, "size": 0.7, "through": 0.5},
-	"scar": {"drops": 8, "speed": 7.5, "spread": 0.4, "splash": 1.3, "stains": 1.1, "size": 0.9, "through": 0.65},
-	"ksg": {"drops": 3, "speed": 6.5, "spread": 0.6, "splash": 0.9, "stains": 0.55, "size": 0.7, "through": 0.35},
-	"kral": {"drops": 3, "speed": 6.5, "spread": 0.55, "splash": 0.9, "stains": 0.6, "size": 0.75, "through": 0.4},
-	"m4": {"drops": 3, "speed": 6.0, "spread": 0.55, "splash": 0.8, "stains": 0.5, "size": 0.7, "through": 0.35},
-	"recortada": {"drops": 3, "speed": 7.5, "spread": 0.8, "splash": 1.0, "stains": 0.7, "size": 0.85, "through": 0.4},
-	"echelon": {"drops": 5, "speed": 5.5, "spread": 0.35, "splash": 0.9, "stains": 0.7, "size": 0.65, "through": 0.4},
-	"staccato": {"drops": 6, "speed": 6.0, "spread": 0.35, "splash": 1.0, "stains": 0.8, "size": 0.7, "through": 0.45},
-	"voltaico": {"drops": 6, "speed": 6.0, "spread": 0.6, "splash": 1.0, "stains": 1.6, "size": 0.8, "through": 0.5, "volt": 1.8},
-	"misiles": {"drops": 16, "speed": 9.0, "spread": 1.2, "splash": 2.4, "stains": 4.5, "size": 1.7, "through": 0.4, "fire": 6},
-	"matadora": {"drops": 3, "speed": 7.0, "spread": 0.6, "splash": 1.2, "stains": 0.9, "size": 1.0, "through": 0.45},
-	"sierra": {"drops": 5, "speed": 6.0, "spread": 0.7, "splash": 1.0, "stains": 0.9, "size": 1.0, "through": 0.35, "cut": 1.4},
-	"katana": {"drops": 10, "speed": 6.0, "spread": 0.35, "splash": 1.0, "stains": 2.6, "size": 1.2, "through": 0.4, "cut": 2.2, "trail": true, "fire": 3},
-	"hojas": {"drops": 3, "speed": 5.0, "spread": 0.5, "splash": 0.6, "stains": 0.6, "size": 0.7, "through": 0.3, "cut": 1.1},
-	"infierno": {"drops": 0, "speed": 3.0, "spread": 0.8, "splash": 0.0, "stains": 0.0, "size": 0.6, "through": 0.0, "fire": 9, "burn": 1.5},
-	"brazales": {"drops": 4, "speed": 5.0, "spread": 0.6, "splash": 0.75, "stains": 0.6, "size": 0.7, "through": 0.3, "venom": 5},
-	"cola": {"drops": 0, "speed": 4.0, "spread": 0.8, "splash": 0.0, "stains": 0.0, "size": 0.4, "through": 0.0, "foam": 0.8},
-	"reventon": {"drops": 5, "speed": 6.0, "spread": 1.2, "splash": 0.0, "stains": 0.8, "size": 0.9, "through": 0.3, "foam": 1.5},
-	# Daño con el tiempo: muy poco, solo recuerda que sigue ardiendo o envenenado.
-	"quemadura": {"drops": 0, "speed": 2.0, "spread": 0.8, "splash": 0.0, "stains": 0.0, "size": 0.4, "through": 0.0, "fire": 3},
-	"veneno": {"drops": 1, "speed": 2.5, "spread": 0.8, "splash": 0.0, "stains": 0.12, "size": 0.35, "through": 0.0, "venom": 3},
-}
+## Perfil de cada arma contra un enemigo.
+const PROFILES := GoreConfig.IMPACTS
 const DEFAULT_PROFILE := {"drops": 4, "speed": 5.0, "spread": 0.6, "splash": 0.6, "stains": 0.5, "size": 0.5, "through": 0.2}
 
 static var instance: Gore
+static var infected := false              # sangre más oscura y espesa: la de los zombis
+static var stain_life := STAIN_LIFE      # el modo Zombis la alarga
 
 # Gotas (matrices paralelas; las vivas ocupan 0.._n[capa]-1). Capa 0 = con luz, 1 = brillante.
 var _mm: Array[MultiMesh] = []
@@ -118,6 +88,7 @@ var _f_next := 0
 var _rays := 0
 var _placed := 0
 var _warm := 4
+var _keep := STAIN_LIFE            # stain_life con la opción "Restos" aplicada
 
 # Estadísticas para pruebas.
 var stats := {"blood": 0, "mech": 0, "stains": 0, "player_oil": 0}
@@ -128,7 +99,7 @@ func _ready() -> void:
 	for c in 16:
 		_quads.append(_cell_quad(c))
 	for k: String in KINDS:
-		_mats[k] = _make_mats(KINDS[k])
+		_mats[k] = _make_mats(GoreConfig.INFECTED_BLOOD if infected and k == "blood" else KINDS[k])
 	for layer in 2:
 		_mm.append(_make_drops(layer == 1))
 		_p_pos[layer].resize(MAX_DROPS[2])
@@ -328,7 +299,7 @@ func stain(kind: String, hit: Dictionary, size: float, dir := Vector3.ZERO, dela
 		return
 	# Si ya hay una igual casi encima, crece y se renueva en lugar de amontonarse.
 	for i in _stains.size():
-		if _s_age[i] < STAIN_LIFE and _s_kind[i] == kind and _stains[i].global_position.distance_to(pos) < _s_size[i] * 0.3 and _stains[i].global_transform.basis.z.normalized().dot(n) > 0.9:
+		if _s_age[i] < _keep and _s_kind[i] == kind and _stains[i].global_position.distance_to(pos) < _s_size[i] * 0.3 and _stains[i].global_transform.basis.z.normalized().dot(n) > 0.9:
 			if _s_age[i] >= 0.0 and _s_size[i] < size * 1.8:
 				_s_size[i] *= 1.1
 				_s_age[i] = 0.05
@@ -417,7 +388,7 @@ func _some(x: float) -> int:
 
 
 func _blood_color() -> Color:
-	return Color(0.88, 0.02, 0.03).darkened(randf_range(0.0, 0.45))
+	return Color(0.88, 0.02, 0.03).darkened(randf_range(0.3, 0.62) if infected else randf_range(0.0, 0.45))
 
 
 ## Impacto de un arma en un enemigo. from = de dónde viene el golpe.
@@ -429,18 +400,26 @@ func hit(e: Enemy, at: Vector3, from: Vector3, fx: String, res: Dictionary) -> v
 	var out := (-into + Vector3.UP * 0.35).normalized()
 	var k := Settings.effects_factor()
 	var boost := 1.35 if res.get("crit", false) else 1.0
+	if e.biological:
+		boost *= GoreConfig.blood()
 	var vary := randf_range(0.8, 1.25)
 	if e.biological:
 		stats["blood"] += 1
-		_bleed(p, at, into, out, k, vary * boost)
-		if e.plated:
-			_sparks(at, out, _some(2.0 * k), 6.0)
+		if GoreBodies.on_armor(e):
+			_metal(p, at, into, out, k, vary)
+			_bleed(p, at, into, out, k, vary * boost * 0.3)
+		else:
+			_bleed(p, at, into, out, k, vary * boost)
+			if e.plated:
+				_sparks(at, out, _some(2.0 * k), 6.0)
 	else:
 		stats["mech"] += 1
 		_metal(p, at, into, out, k, vary * boost)
 	_signature(p, at, out, k, vary)
 	if res.get("killed", false):
 		_kill(e, p, into)
+	if GoreBodies.instance:
+		GoreBodies.instance.hit(e, at, into, fx, res)
 
 
 func _bleed(p: Dictionary, at: Vector3, into: Vector3, out: Vector3, k: float, vary: float) -> void:
@@ -544,7 +523,7 @@ func _signature(p: Dictionary, at: Vector3, out: Vector3, k: float, vary: float)
 ## Golpe de gracia: más grande. Los trozos los pone Dismember.
 func _kill(e: Enemy, p: Dictionary, into: Vector3) -> void:
 	var c := e.global_position + Vector3(0, maxf(e.radius, 0.8), 0)
-	var k := Settings.effects_factor()
+	var k := Settings.effects_factor() * (GoreConfig.blood() if e.biological else 1.0)
 	var big := clampf(e.radius / 0.55, 0.9, 2.0)
 	if p.has("fire") and float(p["drops"]) <= 0.0:
 		# Muere quemado: brasas y ceniza, sin charco de sangre.
@@ -665,6 +644,7 @@ func world_hit(at: Vector3, normal: Vector3, fx: String) -> void:
 func _physics_process(_delta: float) -> void:
 	_rays = 0
 	_placed = 0
+	_keep = stain_life * GoreConfig.remains()
 
 
 func _process(delta: float) -> void:
@@ -699,7 +679,7 @@ func _process(delta: float) -> void:
 		_s_age[i] = age
 		if age < 0.0:
 			continue
-		if age > STAIN_LIFE + STAIN_FADE:
+		if age > _keep + STAIN_FADE:
 			_s_age[i] = INF
 			_stains[i].visible = false
 			continue
@@ -707,7 +687,7 @@ func _process(delta: float) -> void:
 			# Se extiende de golpe al chocar.
 			_stains[i].visible = true
 			_stains[i].scale = Vector3.ONE * _s_size[i] * clampf(0.55 + age * 3.5, 0.55, 1.0)
-		var s := clampi(int((age - STAIN_LIFE) / STAIN_FADE * STAGES.size()), 0, STAGES.size() - 1) if age > STAIN_LIFE else 0
+		var s := clampi(int((age - _keep) / STAIN_FADE * STAGES.size()), 0, STAGES.size() - 1) if age > _keep else 0
 		if s != _s_stage[i]:
 			_s_stage[i] = s
 			_stains[i].material_override = _mats[_s_kind[i]][s]

@@ -160,6 +160,8 @@ func _casing(a: float, e: float, o: Dictionary, t: float) -> void:
 			var door := FarmDoor.new()
 			door.setup(w - 0.2, y1 - y0 - 0.06, M[o.get("leaf", "wood_white")], M["metal_dark"])
 			door.transform = F * Kit.at(mid)
+			door.strength = {"green_paint": RefugeConfig.DOOR_OUTER, "barn_red": RefugeConfig.DOOR_BARN, "wood_dark": RefugeConfig.DOOR_BARN}.get(o.get("leaf", ""), RefugeConfig.DOOR_INNER)
+			door.health = door.strength
 			_movables.append(door)
 		"window":
 			b(Vector3(w + 0.3, 0.08, d + 0.16), Vector3(mid.x, y0 - 0.02, 0), m, 1)

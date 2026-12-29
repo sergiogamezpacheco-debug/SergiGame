@@ -1,5 +1,5 @@
 extends Node
-## Pruebas de heridas visibles y deterioro (scripts/game/wounds.gd), en la sala de pruebas.
+## Pruebas de heridas visibles y deterioro (scripts/gore/wounds.gd), en la sala de pruebas.
 ## Ejecutar:  godot --headless --fixed-fps 60 --path . res://tests/wounds_test.tscn
 
 const KINDS := ["condenado", "desgarrador", "verdugo", "ejecutor", "calavera"]

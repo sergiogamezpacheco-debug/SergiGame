@@ -126,6 +126,10 @@ func _build_graphics(v: VBoxContainer) -> void:
 	_row(v, "Límite de FPS", _options("fps_limit", ["30", "60", "Sin límite"], [30, 60, 0]), "60 recomendado: fluido y sin calentar tanto.")
 	_row(v, "Efectos de velocidad", _check("speed_effects"), "Líneas en los bordes y campo de visión más abierto al ir rápido.")
 	_row(v, "Sacudida de cámara", _check("camera_shake"))
+	_section(v, "Gore")
+	_row(v, "Sangre", _options("gore_blood", ["Poca", "Normal", "Mucha"], [0, 1, 2]))
+	_row(v, "Desmembramientos", _check("gore_limbs"), "Los enemigos pueden perder brazos, piernas y cabeza.")
+	_row(v, "Duración de los restos", _options("gore_remains", ["Corta", "Normal", "Larga"], [0, 1, 2]), "Cuánto tiempo se quedan la sangre y los trozos. No hay más a la vez: se quita lo más viejo.")
 
 
 func _build_controls(v: VBoxContainer) -> void:

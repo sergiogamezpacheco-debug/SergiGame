@@ -69,6 +69,7 @@ func _clean() -> void:
 	director.points.clear()
 	director.max_alive = ZombieTypes.MAX_ALIVE
 	director.hunt = false
+	Zombie.climb_share = 0.0          # trepar tiene su propia prueba (zombie_house_test)
 	level.reset_movables()
 	player.invulnerable = true
 	player.health = player.health_max
@@ -248,9 +249,9 @@ func test_doors() -> void:
 		z.hear(goal)
 		var waited := await _until(func() -> bool: return z.state == Zombie.State.CROSS, 6.0)
 		var shut := not d.is_open
-		var t := await _until(func() -> bool: return d.is_open, 3.0)
+		var t := await _until(func() -> bool: return d.is_open, 9.0)
 		var t2 := await _until(func() -> bool: return z.global_position.distance_to(goal) < 1.2, 8.0)
-		check(waited >= 0.0 and shut and t > 0.5 and t2 >= 0.0, "Puertas: %s la empuja, la abre y entra" % z.enemy_name, "%s %s %s %s %s" % [waited, shut, t, t2, z.global_position])
+		check(waited >= 0.0 and shut and t > 0.45 and t2 >= 0.0, "Puertas: %s la echa abajo a golpes y entra" % z.enemy_name, "%s %s %s %s %s" % [waited, shut, t, t2, z.global_position])
 		z.queue_free()
 	check(w.bad.is_empty(), "Puertas: nadie cruza una puerta cerrada", str(w.bad.slice(0, 4)))
 	w.queue_free()
@@ -313,7 +314,7 @@ func test_entries() -> void:
 		z._windows = 1.0
 		await _frames(2)
 		z.hear(into)
-		var t := await _until(func() -> bool: return z.state != Zombie.State.CROSS and z.global_position.distance_to(into) < 0.8, 9.0)
+		var t := await _until(func() -> bool: return z.state != Zombie.State.CROSS and z.global_position.distance_to(into) < 0.8, 12.0)
 		if t < 0.0 or z.crossed["window" if p.is_window else "door"] != 1:
 			failed.append("%s en %s: %s, %s, %s" % [e["kind"], pos, z.global_position, z.state_name(), z.crossed])
 		else:

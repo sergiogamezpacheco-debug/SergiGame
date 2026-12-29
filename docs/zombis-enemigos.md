@@ -33,6 +33,15 @@ Reposo, investigación, persecución, ataque, entrada (puerta o ventana), aturdi
   (`GAS_ROOM_FACTOR`). Paredes, puertas cerradas y cristales enteros lo paran.
 - **Barricadas:** ver [zombis-civiles-barricadas.md](zombis-civiles-barricadas.md).
 
+## Escalada y patadas (v0.60.0)
+
+- **Escalar:** todos los granjeros y uno de cada cuatro normales (`climber` en `ZombieTypes`). Suben por la fachada a las ventanas de
+  arriba, al tejado del porche y, por la chimenea, al tejado. Suben a 1,7 m/s: se oyen los arañazos y sale un aviso en pantalla.
+  Con un 30 % de su vida en daño se sueltan y caen. El recorrido lo pone cada mapa (`climb_routes`).
+- **Patadas:** ya no abren las puertas, las derriban. Cada puerta aguanta lo suyo (`RefugeConfig.DOOR_*`: calle 150, granero 110, interior
+  75) y cada tipo pega lo suyo (`kick`). Con tablones, primero caen los tablones. El perro embiste.
+- Una puerta derribada no se vuelve a cerrar hasta reiniciar.
+
 ## Pendiente de aprobar
 
 - `explosivo`: reservado en la tabla, con `enabled: false`. Sin guion ni modelo, y el generador lo rechaza.

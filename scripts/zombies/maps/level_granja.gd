@@ -15,6 +15,16 @@ const UPPER_Y := 4.0   # suelo de la planta alta
 var rooms := {}
 ## Accesos a la planta baja: {pos, normal (hacia fuera), kind, w, h}. Los huecos no se estrechan.
 var entries: Array[Dictionary] = []
+## Todo lo que cuenta como casa: dentro, cada puerta y ventana se puede tapiar.
+var house_box := aabb(-12.6, 12.6, 0.0, 9.0, -8.6, 8.6)
+## Rutas para trepar a los tejados: por el alero del porche y por la chimenea hasta el tejado de la casa. Puntos de
+## los pies, de abajo arriba. Las de las ventanas altas las busca solas ZombiePortal.
+var climb_routes: Array[PackedVector3Array] = [
+	PackedVector3Array([Vector3(-8.6, 0.3, 12.9), Vector3(-8.6, 0.3, 12.2), Vector3(-8.6, 4.0, 12.2), Vector3(-8.6, 4.15, 10.6)]),
+	PackedVector3Array([Vector3(4.2, 0.3, 12.9), Vector3(4.2, 0.3, 12.2), Vector3(4.2, 4.0, 12.2), Vector3(4.2, 4.15, 10.6)]),
+	PackedVector3Array([Vector3(8.9, 0.3, 12.9), Vector3(8.9, 0.3, 12.2), Vector3(8.9, 4.0, 12.2), Vector3(8.9, 4.15, 10.6)]),
+	PackedVector3Array([Vector3(-13.9, 0.3, 3.5), Vector3(-13.18, 0.3, 3.5), Vector3(-13.18, 12.45, 3.5), Vector3(-11.4, 12.45, 3.5), Vector3(-11.2, 10.4, 3.5)]),
+]
 ## Bordes del mapa desde los que podrán aparecer zombis.
 var zombie_spawns: Array[Vector3] = []
 ## Prado del helicóptero.
@@ -49,7 +59,7 @@ func build() -> void:
 	_markers()
 	nav_cell = 0.25
 	nav_radius = 0.5
-	nav_areas = [aabb(-HALF, HALF, -1.0, 7.5, -HALF, HALF)]
+	nav_areas = [aabb(-HALF, HALF, -1.0, 15.0, -HALF, HALF)]      # hasta el tejado de la casa
 
 
 # ============================================================ terreno

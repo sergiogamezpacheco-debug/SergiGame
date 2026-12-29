@@ -14,52 +14,22 @@ extends Node3D
 ## PIEZAS: reserva fija de cuerpos rígidos que solo chocan con el escenario. Al pararse se congelan;
 ## lejos del jugador no simulan. Con la reserva llena se recicla la más vieja.
 
-## sever: capacidad de arrancar por punto de daño. force: 0..1, con cuánta fuerza sale la pieza.
-## cut: corte cuerpo a cuerpo (elige la parte más cercana a la mira). blast: explosión (varias).
-const PROFILES := {
-	"minigun": {"sever": 0.35, "force": 0.2},
-	"ak47": {"sever": 0.55, "force": 0.4},
-	"m16": {"sever": 0.35, "force": 0.25},
-	"pistola": {"sever": 0.7, "force": 0.55},
-	"escopeta": {"sever": 0.95, "force": 0.75},
-	"usc": {"sever": 0.45, "force": 0.3},
-	"mp7": {"sever": 0.3, "force": 0.2},
-	"hk416": {"sever": 0.5, "force": 0.35},
-	"scar": {"sever": 0.65, "force": 0.5},
-	"ksg": {"sever": 0.9, "force": 0.7},
-	"kral": {"sever": 0.95, "force": 0.8},
-	"m4": {"sever": 0.85, "force": 0.65},
-	"recortada": {"sever": 1.0, "force": 0.95},
-	"echelon": {"sever": 0.45, "force": 0.3},
-	"staccato": {"sever": 0.5, "force": 0.35},
-	"voltaico": {"sever": 1.0, "force": 0.9},
-	"misiles": {"sever": 1.2, "force": 1.0, "blast": true},
-	"matadora": {"sever": 0.9, "force": 0.7},
-	"sierra": {"sever": 2.0, "force": 0.3, "cut": true},
-	"katana": {"sever": 0.8, "force": 0.55, "cut": true},
-	"hojas": {"sever": 0.75, "force": 0.4, "cut": true},
-	"brazales": {"sever": 0.5, "force": 0.4, "cut": true},
-	"infierno": {"sever": 0.15, "force": 0.2},
-	"cola": {"sever": 0.2, "force": 0.1},
-	"reventon": {"sever": 1.0, "force": 0.9, "blast": true},
-	# Daño con el tiempo: nunca arranca nada.
-	"quemadura": {"sever": 0.0, "force": 0.0},
-	"veneno": {"sever": 0.0, "force": 0.0},
-}
+const PROFILES := GoreConfig.CUTS
 const DEFAULT_PROFILE := {"sever": 0.3, "force": 0.3}
 ## Reparto del daño de una explosión entre las partes, de la más cercana a la más lejana.
-const BLAST_SHARES := [1.0, 0.7, 0.5, 0.35]
-const KILL_TEAR := 0.8            # golpe de gracia al torso con esta potencia: arranca algo igualmente
+const BLAST_SHARES := GoreConfig.BLAST_SHARES
+const KILL_TEAR := GoreConfig.KILL_TEAR
 
-const MAX_PIECES := [6, 10, 14]   # según "Efectos visuales"
-const LIFE := 7.0                 # segundos enteras
-const FADE := 1.2                 # segundos encogiéndose
+const MAX_PIECES := GoreConfig.MAX_PIECES
+const LIFE := GoreConfig.PIECE_LIFE
+const FADE := GoreConfig.PIECE_FADE
 const FAR := 30.0                 # más lejos no simulan
 const MAX_SPEED := 9.0
 const GRAVITY_SCALE := 2.0
-const MAX_WOUNDS := 12
+const MAX_WOUNDS := GoreConfig.MAX_STUMPS
 
 static var instance: Dismember
+static var piece_life := LIFE            # el modo Zombis la alarga
 static var _meshes: Dictionary = {}     # tipo|parte|partes ya perdidas -> malla de la pieza
 static var _splits: Dictionary = {}     # tipo|parte -> mallas del muñón y de la parte cortada
 static var _dead_mats: Dictionary = {}  # tipo -> materiales de las piezas sueltas
@@ -69,6 +39,7 @@ var _next := 0
 var _wounds: Array[Dictionary] = []
 var _todo: Array = []             # mallas por preparar: [enemigo, parte]
 var _warm := 4
+var _keep := LIFE                 # piece_life con la opción "Restos" aplicada
 var _warm_mesh: MeshInstance3D
 
 # Estadísticas para pruebas.
@@ -113,7 +84,7 @@ func _ready() -> void:
 
 ## Impacto con daño. from = de dónde viene. aim = dirección de la mira (golpes cuerpo a cuerpo).
 func hit(e: Enemy, at: Vector3, from: Vector3, aim: Vector3, fx: String, res: Dictionary) -> void:
-	if e.limbs.is_empty():
+	if e.limbs.is_empty() or not GoreConfig.limbs():
 		return
 	var p: Dictionary = PROFILES.get(fx, DEFAULT_PROFILE)
 	var power := float(res.get("dealt", 0.0)) * float(p["sever"]) / e.max_health
@@ -375,6 +346,10 @@ func sever(e: Enemy, limb: String, dir: Vector3, force: float) -> void:
 	if Wounds.instance:
 		Wounds.instance.sever(e, d, piece, mark.global_transform)
 	_burst(e, mark, dir, float(d["stump_r"]))
+	if GoreBodies.instance and GoreBodies.instance.severed(e, limb, mark.global_position, (mark.global_basis.y + dir * 0.6).normalized()):
+		for p in _pieces:
+			if p["mesh"] == piece:
+				_free_piece(p)
 	if float(d["stump_r"]) > 0.0:
 		if _wounds.size() >= MAX_WOUNDS:
 			_wounds.pop_front()
@@ -484,12 +459,13 @@ func _stop(p: Dictionary) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_keep = piece_life * GoreConfig.remains()
 	var cam := get_viewport().get_camera_3d()
 	for p in _pieces:
 		if p["age"] == INF:
 			continue
 		p["age"] += delta
-		if p["age"] >= LIFE + FADE:
+		if p["age"] >= _keep + FADE:
 			_free_piece(p)
 		elif p["moving"]:
 			_step(p, delta, cam)
@@ -554,9 +530,9 @@ func _process(_delta: float) -> void:
 	_prepare_next()
 	for p in _pieces:
 		var age: float = p["age"]
-		if age == INF or age < LIFE:
+		if age == INF or age < _keep:
 			continue
-		var s := clampf(1.0 - (age - LIFE) / FADE, 0.01, 1.0)
+		var s := clampf(1.0 - (age - _keep) / FADE, 0.01, 1.0)
 		(p["mesh"] as MeshInstance3D).transform = Transform3D(Basis.from_scale(Vector3.ONE * s), -(p["center"] as Vector3) * s + Vector3.ZERO)
 
 

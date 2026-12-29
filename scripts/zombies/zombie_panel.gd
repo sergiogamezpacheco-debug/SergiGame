@@ -7,6 +7,7 @@ var director: ZombieDirector
 var hud: Hud
 var refuge: ZombieRefuge
 var night: FarmNight
+var supplies: SupplyDrops
 var counts := {}
 var open_button: Button
 var panel: PanelContainer
@@ -17,10 +18,11 @@ var _t := 0.0
 var _u := 720.0
 
 
-func setup(p_director: ZombieDirector, p_hud: Hud, p_refuge: ZombieRefuge, p_night: FarmNight) -> void:
+func setup(p_director: ZombieDirector, p_hud: Hud, p_refuge: ZombieRefuge, p_night: FarmNight, p_supplies: SupplyDrops) -> void:
 	director = p_director
 	refuge = p_refuge
 	night = p_night
+	supplies = p_supplies
 	hud = p_hud
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -65,7 +67,7 @@ func _build_panel() -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", int(_u * 0.012))
 	v.add_child(h)
-	for b: Array in [["GENERAR", _spawn, "spawn"], ["QUITAR TODOS", director.clear_all, "clear"], ["", _toggle_safe, "safe"], ["", _next_hour, "hour"]]:
+	for b: Array in [["GENERAR", _spawn, "spawn"], ["QUITAR TODOS", director.clear_all, "clear"], ["", _toggle_safe, "safe"], ["", _next_hour, "hour"], ["LANZAR CAJA", _drop, "drop"]]:
 		var btn := UiTheme.button(b[0], b[1], Vector2(_u * 0.27, _u * 0.09))
 		btn.name = b[2]
 		btn.add_theme_font_size_override("font_size", int(_u * 0.03))
@@ -122,6 +124,12 @@ func _refresh() -> void:
 func _next_hour() -> void:
 	night.jump_to(0.5 if night.dusk < 0.4 else (1.0 if night.dusk < 0.9 else 0.0))
 	_refresh()
+
+
+## Una caja del ejército en un sitio al azar.
+func _drop() -> void:
+	supplies.drop()
+	panel.visible = false
 
 
 func toggle() -> void:

@@ -17,42 +17,44 @@ class_name ZombieTypes
 ## armor           parte del daño que pasa en las zonas protegidas; armored = qué zonas ("" = torso)
 ## blast           parte del daño que pasa en las explosiones
 ## climb           segundos que tarda en entrar por una ventana
+## kick            daño de cada patada a una puerta (RefugeConfig.DOOR_*)
+## climber         parte de los de este tipo que sabe trepar por las paredes (sin ponerlo, ninguno)
 ## flinch          parte de la vida que tiene que quitarle un golpe para aturdirlo (0 = nunca)
 ## attacks         daño, alcance (m), y segundos de aviso, golpe y recuperación
 const TYPES := {
 	"normal": {
 		"name": "Zombi normal", "script": "res://scripts/zombies/enemies/zombi_normal.gd", "maps": [], "enabled": true,
-		"health": 90.0, "crit": 2.0, "walk": 1.7, "run": 5.0, "sight": 32.0, "hear": 6.0, "climb": 1.5, "flinch": 0.35,
+		"health": 90.0, "crit": 2.0, "walk": 1.7, "run": 5.0, "sight": 32.0, "hear": 6.0, "climb": 1.5, "flinch": 0.35, "kick": 40.0, "climber": 0.25,
 		"attacks": [{"id": "claw", "damage": 14.0, "range": 1.7, "windup": 0.5, "strike": 0.16, "recover": 0.55}],
 	},
 	"acorazado": {
 		"name": "Zombi acorazado", "script": "res://scripts/zombies/enemies/zombi_acorazado.gd", "maps": [], "enabled": true,
-		"health": 300.0, "crit": 2.0, "walk": 1.4, "run": 3.0, "sight": 32.0, "hear": 6.0, "climb": 2.1, "flinch": 0.0,
+		"health": 300.0, "crit": 2.0, "walk": 1.4, "run": 3.0, "sight": 32.0, "hear": 6.0, "climb": 2.1, "flinch": 0.0, "kick": 75.0,
 		"armor": 0.35, "armored": ["", "head_back", "arm_l", "arm_r", "shin_l", "shin_r"], "blast": 0.6,
 		"attacks": [{"id": "slam", "damage": 24.0, "range": 1.8, "windup": 0.75, "strike": 0.18, "recover": 0.8},
 			{"id": "claw", "damage": 17.0, "range": 1.7, "windup": 0.55, "strike": 0.16, "recover": 0.6}],
 	},
 	"perro": {
 		"name": "Perro infectado", "script": "res://scripts/zombies/enemies/zombi_perro.gd", "maps": [], "enabled": true,
-		"health": 45.0, "crit": 2.0, "walk": 2.4, "run": 10.5, "sight": 38.0, "hear": 10.0, "climb": 0.75, "flinch": 0.5,
+		"health": 45.0, "crit": 2.0, "walk": 2.4, "run": 10.5, "sight": 38.0, "hear": 10.0, "climb": 0.75, "flinch": 0.5, "kick": 25.0,
 		"attacks": [{"id": "bite", "damage": 9.0, "range": 1.6, "windup": 0.32, "strike": 0.14, "recover": 0.5},
 			{"id": "pounce", "damage": 15.0, "range": 7.0, "min_range": 3.4, "windup": 0.5, "strike": 0.55, "recover": 0.75, "cooldown": 3.0}],
 	},
 	"panzer": {
 		"name": "Panzer Soldat", "script": "res://scripts/zombies/enemies/zombi_panzer.gd", "maps": [], "enabled": true,
-		"health": 850.0, "crit": 2.0, "walk": 1.5, "run": 2.6, "sight": 36.0, "hear": 7.0, "climb": 2.8, "flinch": 0.0,
+		"health": 850.0, "crit": 2.0, "walk": 1.5, "run": 2.6, "sight": 36.0, "hear": 7.0, "climb": 2.8, "flinch": 0.0, "kick": 110.0,
 		"armor": 0.4, "armored": ["", "head_back", "arm_l", "arm_r", "forearm_l", "forearm_r", "shin_l", "shin_r"], "blast": 0.5,
 		"attacks": [{"id": "hammer", "damage": 34.0, "range": 2.2, "windup": 0.9, "strike": 0.18, "recover": 1.0},
 			{"id": "stomp", "damage": 22.0, "range": 2.9, "radius": 3.2, "windup": 1.1, "strike": 0.15, "recover": 1.1, "cooldown": 6.0}],
 	},
 	"quimico": {
 		"name": "Zombi con traje químico", "script": "res://scripts/zombies/enemies/zombi_quimico.gd", "maps": [], "enabled": true,
-		"health": 130.0, "crit": 1.6, "walk": 1.5, "run": 3.9, "sight": 28.0, "hear": 6.0, "climb": 1.8, "flinch": 0.4,
+		"health": 130.0, "crit": 1.6, "walk": 1.5, "run": 3.9, "sight": 28.0, "hear": 6.0, "climb": 1.8, "flinch": 0.4, "kick": 35.0,
 		"attacks": [{"id": "claw", "damage": 12.0, "range": 1.7, "windup": 0.55, "strike": 0.16, "recover": 0.6}],
 	},
 	"granjero": {
 		"name": "Zombi granjero", "script": "res://scripts/zombies/enemies/zombi_granjero.gd", "maps": ["granja"], "enabled": true,
-		"health": 105.0, "crit": 2.0, "walk": 1.6, "run": 4.7, "sight": 32.0, "hear": 6.0, "climb": 1.6, "flinch": 0.35,
+		"health": 105.0, "crit": 2.0, "walk": 1.6, "run": 4.7, "sight": 32.0, "hear": 6.0, "climb": 1.6, "flinch": 0.35, "kick": 45.0, "climber": 1.0,
 		"attacks": [{"id": "claw", "damage": 15.0, "range": 1.7, "windup": 0.52, "strike": 0.16, "recover": 0.58}],
 	},
 	# RESERVADO: Sergio aún no ha aprobado cómo explota. Sin guion ni modelo, y el generador lo rechaza.
@@ -63,7 +65,12 @@ const TYPES := {
 const SIGHT_ANGLE := 75.0          # grados a cada lado de donde mira, si está tranquilo; alerta ve alrededor
 const LOSE_AFTER := 4.0            # segundos sin ver ni notar a su objetivo antes de darlo por perdido
 const SEARCH_POINTS := 3           # sitios que registra antes de rendirse
-const DOOR_TIME := 0.9             # segundos empujando una puerta cerrada hasta abrirla
+const KICK_TIME := 1.05            # segundos entre una patada a una puerta y la siguiente
+const KICK_HIT := 0.55             # en qué momento da
+const CLIMB_UP := 1.7              # m/s trepando por una pared
+const CLIMB_DOWN := 3.6
+const CLIMB_HIGH := 0.6            # parte de los trepadores que prefiere entrar por arriba
+const CLIMB_SHAKE_OFF := 0.3       # parte de su vida que hay que quitarle mientras trepa para que se caiga
 const GLASS_HITS := 2              # golpes para romper un cristal
 const GLASS_TIME := 0.45           # segundos por golpe
 const CORPSE_TIME := 4.0           # segundos que se queda el cuerpo en el suelo

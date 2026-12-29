@@ -38,8 +38,8 @@ var sis_speed := 15.0
 var sis_range := 24.0
 var sis_damage := 20.0
 var bli_wind := 1.05
-var bli_speed := 30.0
-var bli_length := 26.0
+var bli_speed := 13.0
+var bli_length := 18.0
 var bli_width := 4.2
 var bli_damage := 24.0
 var bli_exposed := 1.6
@@ -53,12 +53,12 @@ var pre_damage := 26.0
 var ret_wind := 0.55
 var ret_radius := 5.2
 var ret_blast := 14.0
-var ret_speed := 26.0
-var ret_time := 0.6
+var ret_speed := 12.0
+var ret_time := 0.95
 var ret_rate := 16.0
 var car_wind := 0.9
-var car_speed := 36.0
-var car_length := 30.0
+var car_speed := 15.0
+var car_length := 22.0
 var car_width := 3.6
 var car_radius := 4.8
 var car_damage := 28.0
@@ -74,8 +74,9 @@ var fly_max := 13.0                   # segundos seguidos en el aire, como mucho
 var fly_rest := 7.0                   # entre un vuelo y el siguiente
 var fly_exposed := 1.5                # recuperación al aterrizar
 var bom_time := 4.2
-var bom_speed := 12.0
+var bom_speed := 7.0
 var bom_gap := 0.55
+var llu_move := 7.0                   # con lo que te sigue por el aire (antes 11)
 var llu_bursts := 4
 var llu_warn := 0.75
 var llu_time := 1.3
@@ -83,8 +84,9 @@ var llu_radius := 2.6
 var llu_speed := 16.0                 # va adonde corres, pero más despacio que tú: cambia de rumbo
 var llu_rate := 20.0
 var llu_damage := 3.5
-var des_track := 0.7
-var des_lock := 0.65
+var des_track := 1.1
+var des_lock := 0.8
+var des_move := 14.0                  # hasta ponerse encima de ti (antes 26)
 var des_speed := 46.0
 var des_radius := 5.6
 var des_damage := 30.0
@@ -93,8 +95,9 @@ var caz_passes := 3
 var caz_height := 5.5
 var caz_warn := 0.85
 var caz_lock := 0.35
-var caz_speed := 40.0
-var caz_length := 30.0
+var caz_speed := 19.0
+var caz_length := 26.0
+var caz_turn := [10.0, 1.1]            # m/s y segundos para coger distancia entre pasadas (antes 17 y 0,7)
 var caz_width := 4.4
 var caz_damage := 18.0
 
@@ -886,7 +889,7 @@ func _lluvia(delta: float, dir: Vector3, tr: float) -> void:
 	e._spin_up(1.0)
 	var away := e.global_position - e.player.global_position
 	away.y = 0.0
-	_air_to(_sky(e.player.global_position + away.normalized() * 10.0), 11.0)
+	_air_to(_sky(e.player.global_position + away.normalized() * 10.0), llu_move)
 	var goal := e._predict(0.4) if e._sees else e.last_seen_pos
 	if step == "marca":
 		if t > 0.25:
@@ -922,13 +925,13 @@ func _descenso(_delta: float, dir: Vector3, tr: float) -> void:
 			# coge altura encima del sitio que elige: donde vas a estar
 			e.face(dir, tr * 1.6)
 			_spot = landing(e._lead_spot(0.8))
-			_air_to(_sky(_spot, 2.0), 26.0, 16.0)
+			_air_to(_sky(_spot, 2.0), des_move, 16.0)
 			_show_disc(_spot, des_radius)
 			if t <= 0.0:
 				_go("fija", des_lock)
 				Sfx.play("warn", 0.6, 4.0)
 		"fija":
-			_air_to(_sky(_spot, 2.0), 34.0, 16.0)
+			_air_to(_sky(_spot, 2.0), des_move * 1.2, 16.0)
 			_show_disc(_spot, des_radius * (1.0 - 0.06 * absf(sin(t * 20.0))))
 			pose = "picado"
 			if t <= 0.0:
@@ -1006,7 +1009,7 @@ func _caza(delta: float, dir: Vector3, tr: float) -> void:
 			if s >= 1.0 or t <= 0.0 or gone > 1.0 and e.is_on_wall():
 				e._strip.visible = false
 				_n += 1
-				_go("gira", 0.7)
+				_go("gira", float(caz_turn[1]))
 				if e.model.missiles_left > 2:
 					e._launch(_bomb_spot(false))
 		"gira":
@@ -1017,7 +1020,7 @@ func _caza(delta: float, dir: Vector3, tr: float) -> void:
 			var away := e.global_position - e.player.global_position
 			away.y = 0.0
 			var p := e.player.global_position + away.normalized() * maxf(away.length(), 15.0)
-			_air_to(Vector3(p.x, ground + caz_height, p.z), 17.0, 12.0)
+			_air_to(Vector3(p.x, ground + caz_height, p.z), float(caz_turn[0]), 12.0)
 			if t <= 0.0:
 				if _n >= caz_passes:
 					_air_done()

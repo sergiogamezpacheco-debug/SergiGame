@@ -1,5 +1,5 @@
 extends Node
-## Pruebas de sangre, impactos y manchas (scripts/game/gore.gd), en la sala de pruebas.
+## Pruebas de sangre, impactos y manchas (scripts/gore/gore.gd), en la sala de pruebas.
 ## Ejecutar:  godot --headless --fixed-fps 60 --path . res://tests/gore_test.tscn
 
 var main: Node

@@ -92,17 +92,14 @@ func _physics_process(_delta: float) -> void:
 		_sync()
 
 
+## Una en cada puerta y ventana de la casa, de las dos plantas.
 func _make_barricades() -> void:
-	for e: Dictionary in level.get("entries"):
-		var best: ZombiePortal = null
-		for p in ZombiePortal.all:
-			if best == null or p.center().distance_squared_to(e["pos"]) < best.center().distance_squared_to(e["pos"]):
-				best = p
-		if best == null or best.barricade or best.center().distance_to(e["pos"]) > 2.0:
+	for p in ZombiePortal.all:
+		if not ZombiePortal.house.has_point(p.center()):
 			continue
 		var b := Barricade.new()
 		level.add_child(b)
-		b.setup(best, -(e["normal"] as Vector3))
+		b.setup(p, p.node.global_basis.z.normalized())      # en la fachada, z es hacia dentro
 		barricades.append(b)
 
 

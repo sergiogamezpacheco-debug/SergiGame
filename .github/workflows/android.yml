@@ -127,6 +127,24 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" zombie_refuge_out.txt; then echo "Hay errores de script"; exit 1; fi
 
+      - name: Pruebas de escalada, barricadas de toda la casa y patadas a las puertas
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/zombie_house_test.tscn 2>&1 | tee zombie_house_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" zombie_house_out.txt; then echo "Hay errores de script"; exit 1; fi
+
+      - name: Pruebas de las cajas del ejército
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/zombie_supplies_test.tscn 2>&1 | tee zombie_supplies_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" zombie_supplies_out.txt; then echo "Hay errores de script"; exit 1; fi
+
+      - name: Pruebas del gore de los zombis
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/zombie_gore_test.tscn 2>&1 | tee zombie_gore_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" zombie_gore_out.txt; then echo "Hay errores de script"; exit 1; fi
+
       - name: Pruebas de las oleadas del modo Zombis (partida, noche, luces y jugador abatido)
         run: |
           godot --headless --fixed-fps 60 --path . res://tests/zombie_waves_test.tscn 2>&1 | tee zombie_waves_out.txt

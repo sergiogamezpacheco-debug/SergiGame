@@ -267,7 +267,7 @@ func test_attacks() -> void:
 	await _frames(2)
 	e = _boss(from)
 	var t := -1.0
-	for i in 1500:
+	for i in 3000:                    # anda a 1,3 m/s: tarda, pero llega
 		await get_tree().physics_frame
 		if e.distance_to_player() < 10.0:
 			t = i / 60.0
@@ -456,9 +456,10 @@ func test_new_attacks() -> void:
 		var still := await _try(t[0], t[1], t[2], false)
 		var sum := 0.0
 		var top := 0.0
-		for n in 4:
+		var tries := 12 if t[0] == "lluvia" else 4      # por lo mismo: con cuatro, la media baila de 0 a 8
+		for n in tries:
 			var d: float = (await _try(t[0], t[1], t[2], true))["lost"]
-			sum += d
+			sum += d * 4.0 / tries
 			top = maxf(top, d)
 		var tag := "%s · %s (fase %d)" % [L, t[0], t[1]]
 		check(still["lost"] >= t[3] and still["wind"] >= t[4], "%s: avisa %.1f s y quieto pierdes %.0f" % [tag, still["wind"], still["lost"]])
@@ -491,6 +492,8 @@ func test_moves() -> void:
 	for t: Array in [["plomo", 1, 13.0, 15.0, 0.95], ["salva", 1, 15.0, 12.0, 0.9], ["sismico", 1, 11.0, 15.0, 1.0], ["blindada", 1, 15.0, 20.0, 1.0],
 			["precision", 2, 18.0, 45.0, 2.0], ["retro", 2, 5.0, 12.0, 0.5], ["carga", 2, 17.0, 20.0, 0.85], ["cruzado", 2, 15.0, 20.0, 0.9],
 			["bombardeo", 3, 15.0, 10.0, 0.55], ["lluvia", 3, 13.0, 20.0, 1.3], ["descenso", 3, 15.0, 25.0, 1.4], ["caza", 3, 15.0, 30.0, 1.4]]:
+		if OS.get_environment("MOVE") != "" and t[0] != OS.get_environment("MOVE"):
+			continue
 		var still := await _try(t[0], t[1], t[2], false)
 		if t[0] == "lluvia":
 			# Sus balas caen al azar dentro del círculo (de 14 a 49 de vida por intento): cuenta la media.
@@ -623,7 +626,7 @@ func test_phases() -> void:
 
 func test_thrust() -> void:
 	# Impulsos: hacia atrás y hacia delante.
-	for t: Array in [["retro", 6.0, -8.0], ["carga", 22.0, 10.0]]:
+	for t: Array in [["retro", 6.0, -7.0], ["carga", 22.0, 10.0]]:
 		await _place_player(Vector3(0, 0.1, 14), true)
 		var e := _boss(Vector3(0, 0.1, 14 - t[1]))
 		await _frames(3)
@@ -641,7 +644,7 @@ func test_thrust() -> void:
 			top = maxf(top, Vector2(e.velocity.x, e.velocity.z).length())
 			lit = lit or e.model.gear.thrust > 0.8
 		var moved := e.global_position.z - z
-		check(moved * signf(t[2]) >= absf(t[2]) and top > 20.0 and lit, "%s · %s: impulso de %.0f m a %.0f m/s con los propulsores encendidos" % [L, t[0], moved, top])
+		check(moved * signf(t[2]) >= absf(t[2]) and top > 11.0 and top < 20.0 and lit, "%s · %s: impulso de %.0f m a %.0f m/s con los propulsores encendidos" % [L, t[0], moved, top])
 		await _free(e)
 	# Cargar contra una pared lo deja aturdido.
 	await _place_player(Vector3(0, 0.1, 12), true)

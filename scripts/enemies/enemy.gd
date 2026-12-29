@@ -22,10 +22,12 @@ var death_sound := "mech_death"
 var uses_gravity := true
 var player: Player
 var alive := true
-## De carne (sangra) o mecánico (chispas, metal y aceite). Ver scripts/game/gore.gd.
+## De carne (sangra) o mecánico (chispas, metal y aceite). Ver scripts/gore/gore.gd.
 var biological := true
 ## De carne pero con coraza o piezas de metal: sangra y además suelta alguna chispa.
 var plated := false
+## Suelta esquirlas de su color al morir. Los zombis no: sueltan trozos de verdad (GoreBodies).
+var death_burst := true
 
 var weak_shape: CollisionShape3D
 var shield_shape: CollisionShape3D
@@ -227,7 +229,7 @@ func bake_pieces(kind: String) -> void:
 
 # ------------------------------------------------------------------ desmembramiento
 
-## Partes que puede perder (ver scripts/game/dismember.gd). Las declara cada enemigo con add_cut().
+## Partes que puede perder (ver scripts/gore/dismember.gd). Las declara cada enemigo con add_cut().
 var limbs: Dictionary = {}
 var lost_limbs: Dictionary = {}
 var limb_damage: Dictionary = {}
@@ -522,7 +524,7 @@ func die() -> void:
 	set_physics_process(true)  # la animación de muerte corre aunque estuviera congelado
 	collision_layer = 0
 	collision_mask = WeaponController.LAYER_WORLD
-	if Fx.instance:
+	if Fx.instance and death_burst:
 		Fx.instance.burst(global_position + Vector3(0, radius, 0), color, 8, 6.0)
 	Sfx.play("kill")
 	Sfx.play(death_sound, 1.0, -3.0)
