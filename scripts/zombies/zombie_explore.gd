@@ -33,6 +33,7 @@ func _ready() -> void:
 	print("[zombis] visitando el mapa: ", id)
 	level = ZombieMaps.create(id)
 	add_child(level)
+	Gore.infected = true
 	Gore.stain_life = GoreConfig.ZOMBIE_STAIN_LIFE
 	Dismember.piece_life = GoreConfig.ZOMBIE_PIECE_LIFE
 	add_child(Fx.new())
@@ -209,6 +210,7 @@ func back_to_menu() -> void:
 
 ## La campaña conserva sus tiempos.
 func _exit_tree() -> void:
+	Gore.infected = false
 	Gore.stain_life = GoreConfig.STAIN_LIFE
 	Dismember.piece_life = GoreConfig.PIECE_LIFE
 

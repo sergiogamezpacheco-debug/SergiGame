@@ -31,13 +31,13 @@ func _ready() -> void:
 	_mm = [_make_layer(_lump(), 0.35, 0.0), _make_layer(_shard(), 0.5, 0.55)]
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = load(Gore.ATLAS)
-	mat.albedo_color = Color(0.5, 0.008, 0.012)
+	mat.albedo_color = Color(0.34, 0.006, 0.009)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	mat.alpha_scissor_threshold = Gore.STAGES[0]
 	mat.roughness = 0.18              # recién derramada: brilla
 	mat.metallic_specular = 0.6
 	mat.emission_enabled = true
-	mat.emission = Color(0.1, 0.0, 0.0)
+	mat.emission = Color(0.05, 0.0, 0.0)
 	for i in POOLS:
 		var mi := MeshInstance3D.new()
 		mi.material_override = mat

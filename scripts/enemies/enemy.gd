@@ -26,6 +26,8 @@ var alive := true
 var biological := true
 ## De carne pero con coraza o piezas de metal: sangra y además suelta alguna chispa.
 var plated := false
+## Suelta esquirlas de su color al morir. Los zombis no: sueltan trozos de verdad (GoreBodies).
+var death_burst := true
 
 var weak_shape: CollisionShape3D
 var shield_shape: CollisionShape3D
@@ -522,7 +524,7 @@ func die() -> void:
 	set_physics_process(true)  # la animación de muerte corre aunque estuviera congelado
 	collision_layer = 0
 	collision_mask = WeaponController.LAYER_WORLD
-	if Fx.instance:
+	if Fx.instance and death_burst:
 		Fx.instance.burst(global_position + Vector3(0, radius, 0), color, 8, 6.0)
 	Sfx.play("kill")
 	Sfx.play(death_sound, 1.0, -3.0)

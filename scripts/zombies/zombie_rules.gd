@@ -41,7 +41,7 @@ static func briefing() -> Array[String]:
 	if not PLAYER_HEALTH_REGEN:
 		out.append("Tu vida no se recupera sola. Si la pierdes, quedas abatido %d segundos." % int(DOWN_TIME))
 	if ARMY_DROPS:
-		out.append("El ejército lanza cajas de suministros fuera de la casa: hay que salir a por ellas, y el golpe atrae a los zombis cercanos.")
+		out.append("Sal a por las cajas del ejército. Hacen ruido.")
 	if RESCUE_AFTER_WAVES:
-		out.append("Próximamente: rescate en helicóptero. De momento se acaba tras la última oleada.")
+		out.append("Próximamente: rescate en helicóptero. De momento acaba tras la última oleada.")
 	return out

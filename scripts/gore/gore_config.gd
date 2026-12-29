@@ -168,6 +168,8 @@ const DRAG_SIZE := 0.75
 const POOL_SIZE := 2.3            # charco bajo un cuerpo
 const POOL_TIME := 5.0            # segundos en extenderse
 const POOL_DELAY := 0.7           # lo que tarda el cuerpo en llegar al suelo
+## Sangre de los infectados: [color, brillo propio, sin sombreado]. La de la campaña está en Gore.KINDS.
+const INFECTED_BLOOD := [Color(0.46, 0.012, 0.014), 0.22, false]
 const FLESH := Color(0.42, 0.03, 0.03)
 const BONE := Color(0.78, 0.72, 0.58)
 

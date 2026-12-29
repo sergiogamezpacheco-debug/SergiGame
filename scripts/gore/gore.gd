@@ -58,6 +58,7 @@ const PROFILES := GoreConfig.IMPACTS
 const DEFAULT_PROFILE := {"drops": 4, "speed": 5.0, "spread": 0.6, "splash": 0.6, "stains": 0.5, "size": 0.5, "through": 0.2}
 
 static var instance: Gore
+static var infected := false              # sangre más oscura y espesa: la de los zombis
 static var stain_life := STAIN_LIFE      # el modo Zombis la alarga
 
 # Gotas (matrices paralelas; las vivas ocupan 0.._n[capa]-1). Capa 0 = con luz, 1 = brillante.
@@ -98,7 +99,7 @@ func _ready() -> void:
 	for c in 16:
 		_quads.append(_cell_quad(c))
 	for k: String in KINDS:
-		_mats[k] = _make_mats(KINDS[k])
+		_mats[k] = _make_mats(GoreConfig.INFECTED_BLOOD if infected and k == "blood" else KINDS[k])
 	for layer in 2:
 		_mm.append(_make_drops(layer == 1))
 		_p_pos[layer].resize(MAX_DROPS[2])
@@ -387,7 +388,7 @@ func _some(x: float) -> int:
 
 
 func _blood_color() -> Color:
-	return Color(0.88, 0.02, 0.03).darkened(randf_range(0.0, 0.45))
+	return Color(0.88, 0.02, 0.03).darkened(randf_range(0.3, 0.62) if infected else randf_range(0.0, 0.45))
 
 
 ## Impacto de un arma en un enemigo. from = de dónde viene el golpe.

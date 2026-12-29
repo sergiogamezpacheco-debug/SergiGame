@@ -89,6 +89,7 @@ func _build() -> void:
 	accel = 22.0
 	color = Color(0.35, 0.03, 0.03)
 	death_sound = ""
+	death_burst = false
 	death_time = 1.2 + ZombieTypes.CORPSE_TIME + 0.8
 	floor_snap_length = 0.35
 	_slot = randf_range(-0.9, 0.9)

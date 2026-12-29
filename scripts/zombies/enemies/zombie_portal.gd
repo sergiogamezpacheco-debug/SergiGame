@@ -6,13 +6,13 @@ extends RefCounted
 ## ESCALADA: las ventanas altas y los tejados tienen una ruta por la pared (route) que solo ven los que trepan. Se
 ## comprueba al cargar que no choca con nada; si no cabe un cuerpo, esa ruta no existe.
 ##
-## CAPAS: la navegación solo tiene 32. La 0 es el suelo, la 1 la comparten las puertas y ventanas de los edificios sueltos,
+## CAPAS: la navegación solo tiene 32. La 0 es el suelo, la 1 la comparten las puertas de los edificios sueltos (sus ventanas van con las altas del porche),
 ## las siete últimas son de los que trepan (se reparten por fachadas) y el resto es una por hueco de la casa.
 
 const BASE_LAYER := 1              # el suelo; cada puerta o ventana usa además su propia capa
 
 const OUTBUILDINGS := 1 << 1
-const PORCH_WINDOWS := [1 << 25, 1 << 26]                  # ventanas altas a las que se llega desde el tejado del porche
+const PORCH_WINDOWS := [1 << 25, 1 << 26]                  # ventanas altas a las que se llega desde el tejado del porche (y las de los edificios sueltos)
 const CLIMB_WALLS := [1 << 27, 1 << 28, 1 << 29]           # por la pared hasta una ventana alta: norte, oeste y este
 const CLIMB_ROOFS := 1 << 30        # hasta el porche, y para bajar de él
 const CLIMB_TOP := 1 << 31          # hasta el tejado de la casa
@@ -170,7 +170,8 @@ static func _ground(p: Vector3) -> Vector3:
 
 func _connect(level: Node3D, cost: float) -> void:
 	if house.has_volume() and not house.has_point(center()):
-		layer = OUTBUILDINGS
+		# Sus ventanas no pueden ir con las puertas: quien solo usa puertas (civiles, los que se arrastran) intentaría pasar por ellas.
+		layer = PORCH_WINDOWS[0] if is_window else OUTBUILDINGS
 	elif is_window and center().y > 3.0:
 		layer = PORCH_WINDOWS[all.size() % 2]
 	else:

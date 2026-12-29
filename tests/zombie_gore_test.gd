@@ -257,4 +257,4 @@ func test_leave() -> void:
 	game.queue_free()
 	await _frames(4)
 	Explore.with_zombies = false
-	check(Gore.stain_life == GoreConfig.STAIN_LIFE and Dismember.piece_life == GoreConfig.PIECE_LIFE, "Campaña: al salir recupera sus tiempos de siempre")
+	check(not Gore.infected and Gore.stain_life == GoreConfig.STAIN_LIFE and Dismember.piece_life == GoreConfig.PIECE_LIFE, "Campaña: al salir recupera sus tiempos de siempre")

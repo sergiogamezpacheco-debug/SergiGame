@@ -10,6 +10,24 @@ la guardia se le ve apagado en el trono (`_put_sleeper`: solo una figura); el je
 - `scripts/enemies/grandullon_gear.gd`: francotirador plegable (derecha de la espalda) y propulsores (espalda y pantorrillas).
 - `LevelFabrica.arena_only`: su zona. Usa el mapa de caminos de los jefes grandes (`GuardianSerpentino.bake_nav`), calculado para su tamaño. El trono (`THRONE_SCALE`) crece con él.
 
+## Más lento desde la v0.60.0
+
+Sergio pidió que se sintiera pesado y enorme. Mismo daño, avisos y ataques; solo cambia cómo se mueve él.
+
+| Movimiento | Antes | Ahora |
+|---|---|---|
+| Andar (fases 1, 2 y 3) | 3,4 / 3,8 / 4,2 m/s | 1,3 / 1,5 / 1,7 m/s |
+| Girar | 1,7 / 1,9 / 2,1 rad/s | 1,3 / 1,45 / 1,6 rad/s |
+| Empujón | 15 m/s, 0,45 s | 7 m/s, 0,95 s |
+| Embestida blindada | 30 m/s, 26 m | 13 m/s, 18 m |
+| Retroceso explosivo | 26 m/s, 0,6 s | 12 m/s, 0,95 s |
+| Carga propulsada | 36 m/s, 30 m | 15 m/s, 22 m |
+| Bombardeo / lluvia en vuelo | 12 / 11 m/s | 7 / 7 m/s |
+| Colocarse para el descenso | 26-34 m/s | 14-17 m/s |
+| Caza aérea | 40 m/s, 30 m | 19 m/s, 26 m |
+
+No cambian la caída del descenso (46 m/s), las ondas ni los proyectiles: son el golpe, no su paso.
+
 ## Presentación (`scripts/enemies/grandullon_intro.gd`)
 Sentado y apagado → se levanta y se aparta del trono → parpadeo de los ojos → mira a los dos lados → te ve → ruge → combate.
 Unos 15 s; empieza al acercarte a unos 30 m del trono. El jugador no pierde el control ni la cámara. Te ve si estás dentro de lo que abarca su

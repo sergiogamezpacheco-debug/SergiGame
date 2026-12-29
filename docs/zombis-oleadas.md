@@ -34,3 +34,7 @@ EXPLORAR siguen igual; en PROBAR ZOMBIS hay además un botón para cambiar entre
 
 `tests/zombie_waves_test.tscn` (en GitHub Actions; `ONLY=` y `SEED=`). Capturas: `tests/capture_zombie_waves.tscn`
 (`PERF=1` mide el tiempo de CPU por oleada).
+
+## Desde la v0.60.0
+
+Cajas del ejército en cada oleada: ver [zombis-suministros.md](zombis-suministros.md). El HUD avisa cuando un zombi trepa.
