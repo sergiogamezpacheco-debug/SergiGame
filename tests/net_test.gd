@@ -120,6 +120,7 @@ func _suite(where: String) -> void:
 	r[3].leave()
 	await until(func() -> bool: return r[0].members.size() == 3 and r[1].members.size() == 3)
 	check(r[1].members.size() == 3, "Salir de la sala: los demás lo ven irse")
+	await get_tree().create_timer(0.8).timeout
 	# corte de un invitado con la partida empezada
 	r[0].set_phase("match")
 	await until(func() -> bool: return r[2].phase == "match")
@@ -140,6 +141,7 @@ func _suite(where: String) -> void:
 	t = await until(func() -> bool: return (r[1].is_host and r[2].state == NetSession.ROOM and r[1].online_count() == 2) or (r[2].is_host and r[1].state == NetSession.ROOM and r[2].online_count() == 2), 25.0)
 	if r[2].is_host:                      # por internet lo elige el servidor
 		r = [r[0], r[2], r[1]]
+	await until(func() -> bool: return r[2].member(r[1].me)["host"], 4.0)
 	check(t >= 0.0 and saw(r[1], "promoted") != [] and not r[2].is_host and r[2].members.filter(func(m: Dictionary) -> bool: return m["host"])[0]["uid"] == r[1].me, "Se cae el anfitrión: el siguiente ocupa su puesto y el otro lo sigue", "%s | %s" % [log[r[1]], log[r[2]]])
 	print("       relevo en %.1f s" % t)
 	log[r[1]].clear()
