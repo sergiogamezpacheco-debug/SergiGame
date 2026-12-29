@@ -1,6 +1,6 @@
 """Modelos de los enemigos del modo Zombis (assets/models/zombies/).
 
-    python3 tools/gen_zombies.py [normal acorazado perro panzer quimico granjero]     (ver sdf_sculpt.py)
+    python3 tools/gen_zombies.py [normal acorazado perro panzer quimico granjero explosivo]     (ver sdf_sculpt.py)
 
 Cada uno tiene su propia escultura y su propia textura. Un .glb por enemigo, con un nodo por parte del cuerpo colocado
 en su articulación (los mueve Zombie por código y se pueden desmembrar). Miran hacia -Z, con los pies en y = 0.
@@ -562,6 +562,61 @@ def perro():
     return P, painter(mats, [((-0.10, 0.55, -0.03), 0.17, 0.8), ((0, 0.75, -0.60), 0.075, 0.95), ((0, 0.62, -0.34), 0.09, 0.7), ((0.09, 0.64, 0.25), 0.10, 0.9)], 0.35), 1024, False
 
 
+def hivis(p, n):
+    """Chaleco reflectante: naranja con dos bandas grises."""
+    c = np.tile(V((0.86, 0.26, 0.03)), (len(p), 1)) * (0.86 + 0.28 * noise(p, 0.002, 2))[:, None]
+    band = np.maximum(smooth(0.021, 0.017, np.abs(p[:, 1] - 1.36)), smooth(0.021, 0.017, np.abs(p[:, 1] - 1.05)))
+    c = mix(c, (0.72, 0.74, 0.70), band)
+    return mix(c, (0.17, 0.12, 0.08), smooth(0.50, 0.85, fbm(p, 0.10, 4)) * 0.6), 0.9 - 0.4 * band, 0.0
+
+
+def explosivo():
+    """Obrero de cantera infectado: casco amarillo, chaleco reflectante y cartuchos atados al pecho con cinta y cables."""
+    P = human(w=1.04, sleeve=0.75, tris=1.12)
+    h = P["head"]
+    face(h, 1.2, ears=True)
+    tilt = rot(-6, 0, -4)
+    h.add(clipped(ball((0, 1.722, 0.010), (0.101, 0.102, 0.116), tilt), ((0, 1.722, 0), (0, -1, -0.08))), "shell", 0.003)
+    h.add(clipped(disc((0, 1.722, -0.055), 0.112, 0.012, 0.004, tilt), ((0, 0, -0.045), (0, 0, 1))), "shell", 0.005)
+    h.add(cone((0, 1.822, -0.055), (0, 1.822, 0.075), 0.012, 0.012), "shell", 0.010)
+    h.cut(ball((0.075, 1.80, -0.055), (0.034, 0.026, 0.030)), "shell", 0.004)
+    for x in (-1, 1):
+        h.add(cone((x * 0.090, 1.715, 0.0), (x * 0.046, 1.575, -0.045), 0.006, 0.006), "leather", 0.002)
+    b = P["torso"]
+    b.add(clipped(ball((0, 1.24, 0.0), (0.194, 0.27, 0.150)), ((0, 1.455, 0), (0, 1, 0)), ((0, 1.005, 0), (0, -1, 0))), "vest", 0.006)
+    # cartuchos alrededor del cuerpo, en haces
+    for ring_y, n0 in ((1.215, 11),):
+        for i in range(n0):
+            a = np.radians(-100 + 200 * i / (n0 - 1))
+            x, z = np.sin(a) * 0.200, -np.cos(a) * 0.166
+            y = ring_y + (i % 3 - 1) * 0.006
+            b.add(cone((x, y - 0.088, z), (x * 0.985, y + 0.088, z * 0.985), 0.0205, 0.0205), "stick", 0.0015)
+            b.add(cone((x * 0.985, y + 0.088, z * 0.985), (x * 0.96, y + 0.108, z * 0.95), 0.0065, 0.004), "wire", 0.001)
+    for y in (1.165, 1.262):     # cinta americana
+        b.add(clipped(ring((0, y, 0.0), 0.216, 0.0085, None, (1.0, 0.86)), ((0, 0, 0.10), (0, 0, 1))), "tape", 0.004)
+    # caja del detonador, con su piloto
+    b.add(box((0, 1.222, -0.200), (0.092, 0.072, 0.034), 0.006), "dark", 0.002)
+    b.add(ball((0.024, 1.236, -0.219), 0.0105), "lamp", 0.001)
+    b.add(box((-0.017, 1.236, -0.218), (0.036, 0.020, 0.006), 0.002), "screen", 0.001)
+    for x0, x1, m in ((-0.03, -0.13, "wire_r"), (0.0, 0.06, "wire_y"), (0.035, 0.145, "wire_r")):
+        b.add(cone((x0, 1.256, -0.198), ((x0 + x1) / 2, 1.345, -0.186), 0.0048, 0.0048), m, 0.001)
+        b.add(cone(((x0 + x1) / 2, 1.345, -0.186), (x1, 1.318, -0.150), 0.0048, 0.0048), m, 0.001)
+    # correas cruzadas a la espalda y mochila con el resto
+    b.add(box((0, 1.27, 0.165), (0.20, 0.24, 0.085), 0.022), "bag", 0.004)
+    for x in (-0.06, -0.02, 0.02, 0.06):
+        b.add(cone((x, 1.33, 0.165), (x, 1.435, 0.170), 0.0195, 0.0195), "stick", 0.0015)
+    for x in (-1, 1):
+        b.add(clipped(ring((x * 0.098, 1.335, 0.0), 0.128, 0.0095, rot(0, 0, 90), (1.0, 1.0)), ((0, 1.36, 0), (0, -1, 0))), "bag", 0.003)
+    P["hips"].band(box((0, 1.000, 0), (0.5, 0.045, 0.5)), "leather", 0.010)
+    P["hips"].add(box((0.150, 0.955, -0.03), (0.045, 0.10, 0.075), 0.012), "leather", 0.004)
+    bite(P["forearm_r"], (0.262, 1.00, -0.01), (0.026, 0.05, 0.030))
+    P["leg_l"].cut(ball((-0.13, 0.72, -0.070), (0.045, 0.06, 0.035)), "flesh", 0.004)
+    mats = {"skin": skin((0.50, 0.47, 0.38)), "top": cloth((0.30, 0.31, 0.33)), "pants": cloth((0.17, 0.18, 0.22)), "vest": hivis, "shell": plain((0.86, 0.60, 0.05), 0.45, 0, 0.45),
+        "stick": plain((0.70, 0.055, 0.035), 0.65, 0, 0.3), "wire": plain((0.80, 0.74, 0.60), 0.7), "wire_r": plain((0.62, 0.05, 0.04), 0.5), "wire_y": plain((0.80, 0.62, 0.06), 0.5),
+        "tape": plain((0.45, 0.46, 0.47), 0.4, 0, 0.35), "lamp": plain((1.0, 0.10, 0.05), 0.3), "screen": plain((0.35, 0.05, 0.03), 0.3), "bag": cloth((0.22, 0.24, 0.15)), "boot": plain((0.20, 0.13, 0.07), 0.7)}
+    return P, painter(mats, [((0, 1.57, -0.09), 0.07, 1.0), ((0.05, 1.43, -0.10), 0.08, 0.7), ((0.25, 0.95, 0), 0.10, 0.9), ((-0.13, 0.72, -0.07), 0.09, 0.9), ((-0.24, 0.82, 0), 0.07, 0.8)], 0.7), 1024, False
+
+
 def paw(f, x, z):
     f.add(ball((x, 0.040, z - 0.022), (0.029, 0.026, 0.040)), "fur", 0.015)
     for i in range(4):
@@ -572,7 +627,7 @@ def paw(f, x, z):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for name in sys.argv[1:] or ["normal", "acorazado", "perro", "panzer", "quimico", "granjero"]:
+    for name in sys.argv[1:] or ["normal", "acorazado", "perro", "panzer", "quimico", "granjero", "explosivo"]:
         P, paint, size, orm = globals()[name]()
         path = os.path.join(OUT, name)
         n = bake(list(P.values()), paint, size, path + ".glb", path + "_color.png", path + "_orm.png" if orm else None, scale=1.14 if name == "panzer" else 1.0)

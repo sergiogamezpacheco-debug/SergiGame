@@ -27,7 +27,10 @@ EXPLORAR siguen igual; en PROBAR ZOMBIS hay además un botón para cambiar entre
 - **Linterna:** se enciende sola de noche, sin botón y sin sombras. No alumbra los brazos ni el arma.
 - **Abatido:** 60 s en el suelo; los zombis lo dejan y van a por los civiles. Lo reanima otro jugador. Mientras no haya
   multijugador, nadie puede hacerlo.
-- **Muerte definitiva:** qué pasa con la partida **está por decidir**. Hoy se para y lo dice (`PlayerDown.died`).
+- **Muerte definitiva** (v0.61.0, `zombie_squad.gd`): sin ayuda en 60 s, el jugador muere y pasa a espectador (`spectator_view.gd`).
+  Si el equipo completa la oleada, vuelve al empezar la siguiente dentro de la casa, con el 40 % de la vida y sin recuperar munición.
+- **Derrota:** cuando no queda nadie en pie que pueda reanimar. Jugando solo, caer es perder. También si muere un civil.
+- **Descansos** (decididos por Sergio): de 30 a 20 segundos.
 - **Vida:** no se regenera (`Player.health_regen`, activa por defecto, así que la campaña no cambia).
 
 ## Pruebas

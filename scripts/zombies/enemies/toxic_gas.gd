@@ -163,8 +163,15 @@ func passes(from: Vector3, to: Vector3) -> float:
 	var k := 1.0
 	for p in ZombiePortal.all:
 		if p.center().distance_squared_to(from) < 25.0 and p.crosses(from, to):
-			k *= ZombieTypes.GAS_ROOM_FACTOR
+			k *= ZombieTypes.GAS_ROOM_FACTOR * _through_planks(p)
 	return k
+
+
+## Los tablones frenan una parte del gas, según cuántos haya.
+static func _through_planks(p: ZombiePortal) -> float:
+	if p.barricade == null:
+		return 1.0
+	return lerpf(1.0, ZombieTypes.GAS_PLANK_FACTOR, float(p.barricade.count()) / RefugeConfig.PLANKS)
 
 
 func radius_of(p: Dictionary) -> float:
@@ -191,7 +198,7 @@ func _spread() -> void:
 			if passes(at, c + Vector3(0, 1.2 if not g.is_window else 0.7, 0)) <= 0.0:
 				continue
 			_seep[g] = ZombieTypes.GAS_SEEP_EVERY
-			_add(there, p["leak"], 0, power, p["age"], g)
+			_add(there, p["leak"], 0, power * _through_planks(g), p["age"], g)
 			break
 
 

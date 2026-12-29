@@ -151,6 +151,24 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" zombie_waves_out.txt; then echo "Hay errores de script"; exit 1; fi
 
+      - name: Pruebas del equipo (muerte definitiva, espectador, reaparición y derrota)
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/zombie_squad_test.tscn 2>&1 | tee zombie_squad_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" zombie_squad_out.txt; then echo "Hay errores de script"; exit 1; fi
+
+      - name: Pruebas del infectado explosivo
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/zombie_blast_test.tscn 2>&1 | tee zombie_blast_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" zombie_blast_out.txt; then echo "Hay errores de script"; exit 1; fi
+
+      - name: Pruebas del choque con esquinas
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/corner_test.tscn 2>&1 | tee corner_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" corner_out.txt; then echo "Hay errores de script"; exit 1; fi
+
       - name: Pruebas del mapa GRANJA del modo Zombis (recorrido, puertas, ventanas y choques)
         run: |
           godot --headless --fixed-fps 60 --path . res://tests/granja_test.tscn 2>&1 | tee granja_out.txt

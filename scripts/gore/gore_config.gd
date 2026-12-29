@@ -156,6 +156,7 @@ const HEAVY_THROW := 0.35         # los cuerpos blindados salen mucho menos desp
 const BODIES := {
 	"normal": {"blood": 1.0},
 	"granjero": {"blood": 1.0},
+	"explosivo": {"blood": 1.0},
 	"quimico": {"blood": 0.8},
 	"perro": {"blood": 0.6},
 	"acorazado": {"blood": 0.8, "armor": 4, "tint": Color(0.16, 0.18, 0.21)},

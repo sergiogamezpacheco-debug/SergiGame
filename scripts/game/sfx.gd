@@ -146,6 +146,8 @@ func _ready() -> void:
 	_make("blade", 0.1, 1800, 3400, 0.6, 26.0, 0.45)         # hoja gemela
 	_make("blade_launch", 0.25, 700, 2400, 0.5, 9.0, 0.55)   # salen las púas
 	_make("blade_return", 0.3, 2200, 700, 0.5, 7.0, 0.5)     # vuelven las púas
+	_make("bomba_activa", 0.35, 700, 1500, 0.08, 3.0, 0.6)   # infectado explosivo: se activa el detonador
+	_make("bomba_pitido", 0.09, 2050, 2050, 0.0, 9.0, 0.55)  # y cada pitido de la cuenta
 	_make("casing", 0.09, 5200, 4300, 0.05, 45.0, 0.3)       # casquillo contra el suelo
 	_make("rifle_selector", 0.05, 2600, 1500, 0.45, 70.0, 0.5)   # M16: cambio de modo de tiro
 	for f in ["ak47_shot", "m16_shot", "ak47_shot_sil", "m16_shot_sil", "rifle_mag_out", "rifle_mag_in", "rifle_bolt",

@@ -198,6 +198,24 @@ func hit(amount: float, _from: Vector3) -> void:
 		_changed()
 
 
+## Una explosión alcanza a todos los tablones a la vez.
+func blast(amount: float) -> void:
+	var any := false
+	for i in planks.size():
+		if planks[i] == null:
+			continue
+		var p: BarricadePlank = planks[i]
+		var broken := p.hurt(amount)
+		_splinters(p, 16 if broken else 8)
+		any = true
+		if broken:
+			_drop(p, true)
+			planks[i] = null
+	if any:
+		Sfx.play("tablon_roto1", 0.9, _volume(1.0))
+		_changed()
+
+
 func _volume(db: float) -> float:
 	var cam := get_viewport().get_camera_3d()
 	return db - (cam.global_position.distance_to(global_position) * 0.7 if cam else 0.0)

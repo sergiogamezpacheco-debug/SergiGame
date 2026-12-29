@@ -57,8 +57,7 @@ var _short := false               # el camino no llega hasta el objetivo
 var _windows := 0.5               # qué parte de las ventanas tiene en cuenta: así no van todos a la misma
 var _banned := 0
 var _ban_t := 0.0
-var _last_window: ZombiePortal    # la última ventana que ha cruzado y cuándo
-var _window_frame := 0
+var _windows_used := {}            # ventanas que ha cruzado y cuándo (paso de física)
 var _wait := 0.0
 var _side_t := 0.0
 var _side_dir := Vector3.ZERO
@@ -566,7 +565,8 @@ func _query(to: Vector3, layers: int) -> void:
 	NavigationServer3D.query_path(q, r)
 	_pts = r.path
 	_own = r.path_owner_ids
-	_pi = 1 if _pts.size() > 1 else 0
+	# El primer punto es donde ya está, salvo que justo ahí empiece una entrada: saltárselo sería pasar de largo.
+	_pi = 1 if _pts.size() > 1 and _portal_at(0) == null else 0
 	_short = _pts.is_empty() or _pts[-1].distance_to(to) > 2.2
 
 
@@ -625,7 +625,7 @@ func _bashing(p: ZombiePortal) -> int:
 
 func _avoid(p: ZombiePortal) -> void:
 	_banned |= p.layer
-	_ban_t = 6.0
+	_ban_t = maxf(_ban_t, 6.0)
 	_wait = 0.0
 	_repath = 0.0
 
@@ -861,12 +861,15 @@ func _climb(delta: float) -> void:
 	if k >= 1.0:
 		crossed["window"] += 1
 		crossed["climb"] += int(scaling)
-		# Dos veces seguidas por la misma: está yendo y viniendo. Durante un rato usa otra entrada.
+		# Otra vez por la misma, aunque haya pasado antes por otras: está yendo y viniendo. Durante un rato no la usa.
 		var frame := Engine.get_physics_frames()
-		if portal == _last_window and frame - _window_frame < 60 * 14:
+		if frame - int(_windows_used.get(portal, -99999)) < 60 * 14:
 			_avoid(portal)
-		_last_window = portal
-		_window_frame = frame
+			_ban_t = 15.0
+		elif not _sees:
+			# Recién entrado no se da la vuelta por donde vino, si hay otro camino y no ve a nadie.
+			_avoid(portal)
+		_windows_used[portal] = frame
 		_back_to_work()
 
 
@@ -923,9 +926,11 @@ func _step_up(before: Vector3, delta: float) -> void:
 	if test_move(t, up):
 		return
 	t.origin += up
-	if test_move(t, dir * 0.12):
+	# Cuanto más ancho, más hay que adelantarlo para que apoye arriba y no en el canto.
+	var ahead := maxf(0.12, radius * 0.33)
+	if test_move(t, dir * ahead):
 		return
-	t.origin += dir * 0.12
+	t.origin += dir * ahead
 	var col := KinematicCollision3D.new()
 	if not test_move(t, -up * 1.2, col) or col.get_normal().y < 0.7:
 		return

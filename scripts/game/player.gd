@@ -830,6 +830,7 @@ func _physics_process(delta: float) -> void:
 	var intended := velocity
 	var was_on_floor := is_on_floor()
 	move_and_slide()
+	_free_false_contact(intended, before, delta)
 	if was_on_floor and not is_wall_running:
 		_try_step_up(intended, before, delta)
 	if is_on_floor() and velocity.y <= 0.0:
@@ -913,6 +914,36 @@ func _bonus_drop_rate() -> float:
 	if bonus_speed <= 0.0 or _bonus_timer < _bonus_hold:
 		return 0.0
 	return _bonus_start / maxf(_bonus_fade, 0.05)
+
+
+## Fallo del motor: con el centro del jugador alineado a unos 0,1 mm con la arista de una caja, el avance se corta a cero
+## en cualquier dirección y el único choque que da es el suelo, así que no hay pared por la que resbalar y se queda clavado.
+## Solo en ese caso (nada de avance y ningún choque que no sea suelo) se aparta 3 mm a un lado y repite el paso.
+const FALSE_CONTACT_SHIFT := 0.003
+var false_contacts := 0            # veces que ha pasado (pruebas)
+var free_false_contacts := true    # las pruebas lo apagan para ver el fallo
+
+
+func _free_false_contact(intended: Vector3, start: Vector3, delta: float) -> void:
+	var want := Vector2(intended.x, intended.z)
+	if not free_false_contacts or want.length() * delta < 0.01 or get_slide_collision_count() == 0:
+		return
+	if Vector2(global_position.x - start.x, global_position.z - start.z).length() > 0.001:
+		return
+	for i in get_slide_collision_count():
+		if get_slide_collision(i).get_normal().y < 0.7:
+			return
+	false_contacts += 1
+	var side := Vector3(-want.y, 0, want.x).normalized() * FALSE_CONTACT_SHIFT
+	for s: float in [1.0, -1.0]:
+		global_position = start
+		# Por delante de una pared no se pasa: es el mismo barrido con choques de siempre.
+		move_and_collide(side * s)
+		var from := global_position
+		velocity = intended
+		move_and_slide()
+		if Vector2(global_position.x - from.x, global_position.z - from.z).length() > 0.001 or is_on_wall():
+			return
 
 
 ## Sube escalones y bordillos bajos sin frenar: si un obstáculo de menos de STEP_HEIGHT

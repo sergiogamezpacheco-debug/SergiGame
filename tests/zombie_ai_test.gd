@@ -146,7 +146,7 @@ func _watch() -> Watch:
 
 func test_types() -> void:
 	var ids := ZombieTypes.ids("granja")
-	check(ids.size() == 6, "Tipos: hay seis que pueden salir en la granja", str(ids))
+	check(ids.size() == 7, "Tipos: hay siete que pueden salir en la granja", str(ids))
 	for i in ids.size():
 		_spawn(ids[i], Vector3(-6 + i * 3.0, 0, 38), Vector3.BACK)
 	await _frames(30)
@@ -157,12 +157,12 @@ func test_types() -> void:
 	var meshes := {}
 	for z: Zombie in get_tree().get_nodes_in_group("zombies"):
 		meshes[(z.visual.find_children("*", "MeshInstance3D", true, false)[1] as MeshInstance3D).mesh] = true
-	check(meshes.size() == 6, "Tipos: cada uno tiene su propia malla", str(meshes.size()))
+	check(meshes.size() == 7, "Tipos: cada uno tiene su propia malla", str(meshes.size()))
 
 
 func test_reserved() -> void:
-	check(ZombieTypes.TYPES.has("explosivo") and not ZombieTypes.allowed("explosivo") and ZombieTypes.create("explosivo") == null and director.request("explosivo", 3) == 0 and director.spawn("explosivo", Vector3(0, 0, 40)) == null,
-		"Tipos: el explosivo está reservado y no se puede generar")
+	check(ZombieTypes.allowed("explosivo") and director.request("explosivo", 1) == 1, "Tipos: el explosivo ya se puede generar (sus pruebas, en zombie_blast_test)")
+	director.queue.clear()
 	check(ZombieTypes.allowed("granjero", "granja") and not ZombieTypes.allowed("granjero", "otro_mapa") and ZombieTypes.allowed("normal", "otro_mapa"), "Tipos: el granjero solo sale en GRANJA")
 
 
@@ -367,6 +367,10 @@ func test_floors() -> void:
 			z.time_since_seen = minf(z.time_since_seen, 1.0)
 			return _dist(z) < 2.6, 60.0)
 		check(t > 0.0 and z.global_position.y > 3.5, "Plantas: %s entra, sube la escalera y llega arriba" % z.enemy_name, "%s %s %s recolocado %d" % [t, z.global_position, z.state_name(), z.relocations])
+		if id == "explosivo":                 # arriba se activa y estalla: no hay vuelta que probar
+			t = await _until(func() -> bool: return not is_instance_valid(z), 8.0)
+			check(t > 0.0, "Plantas: %s estalla al llegar" % ZombieTypes.TYPES[id]["name"])
+			continue
 		_put_player(level.rooms["cocina"])
 		z.hear(player.global_position)
 		z.last_seen_pos = player.global_position
@@ -425,6 +429,8 @@ func test_attack() -> void:
 	player.invulnerable = false
 	var got := _hits_player()
 	for id in ZombieTypes.ids("granja"):
+		if id == "explosivo":                 # no pega: su explosión se prueba en zombie_blast_test
+			continue
 		got.clear()
 		player.health = player.health_max
 		_put_player(Vector3(0, 0, 25))
@@ -693,7 +699,7 @@ func test_gas_walls() -> void:
 	check(gas.dps_at(at) > 0.0 and gas.dps_at(other) == 0.0, "Gas: una puerta cerrada lo para")
 	(p.node as FarmDoor).force_open(p.a)
 	await _frames(5)
-	check((gas.dps_at(other) > 0.0) == ZombieTypes.GAS_THROUGH_OPENINGS, "Gas: por los huecos abiertos, según el ajuste pendiente de aprobar")
+	check((gas.dps_at(other) > 0.0) == ZombieTypes.GAS_THROUGH_OPENINGS, "Gas: por los huecos abiertos, decidido por Sergio")
 	var w: ZombiePortal = _windows()[0]
 	gas.clear()
 	gas.leave(w.a + Vector3(0, 1.4, 0), 1.0)

@@ -19,7 +19,9 @@ var refuge: ZombieRefuge
 var night: FarmNight
 var supplies: SupplyDrops
 var waves: ZombieWaves
-var down: PlayerDown
+var squad: ZombieSquad
+var down: PlayerDown             # el jugador de este móvil
+var spectator: SpectatorView
 var match_hud: MatchHud
 var player: Player
 var hud: Hud
@@ -99,12 +101,18 @@ func _setup_match() -> void:
 	waves = ZombieWaves.new()
 	add_child(waves)
 	waves.setup(director)
-	down = PlayerDown.new()
-	down.setup(player, hud)
+	squad = ZombieSquad.new()
+	add_child(squad)
+	squad.home = (level.get("rooms") as Dictionary).get("salón", level.player_start)
+	down = squad.add(player, hud)
+	spectator = SpectatorView.new()
+	hud.root.add_child(spectator)
+	spectator.apply_layout(get_viewport().get_visible_rect().size)
+	spectator.setup(squad, down)
 	match_hud = MatchHud.new()
 	hud.root.add_child(match_hud)
 	hud.root.move_child(match_hud, 0)
-	match_hud.setup(waves, refuge, down)
+	match_hud.setup(waves, refuge, down, squad, spectator)
 	match_hud.watch_supplies(supplies)
 	supplies.follow(waves)
 	waves.wave_started.connect(func(n: int) -> void: night.goal = NightConfig.dusk_for(n))
@@ -112,13 +120,14 @@ func _setup_match() -> void:
 	waves.wave_cleared.connect(func(n: int) -> void: night.goal = NightConfig.dusk_for(n + 1))
 	waves.completed.connect(_on_completed)
 	refuge.defeat.connect(func(_who: String) -> void: ZombieSave.record(refuge.game))
-	down.downed.connect(_sync_player)
-	down.revived.connect(_sync_player)
-	down.died.connect(_on_player_died)
+	waves.wave_started.connect(squad.on_wave_started)
+	for s: Signal in [squad.member_downed, squad.member_died, squad.member_back]:
+		s.connect(func(_m: PlayerDown) -> void: _sync_player())
+	squad.lost.connect(_on_squad_lost)
 
 
 func _sync_player() -> void:
-	refuge.game.players["player1"] = {"health": player.health, "alive": not down.dead, "down": down.down}
+	squad.sync(refuge.game)
 
 
 ## Las diez oleadas completadas. El rescate en helicóptero llegará en otra fase: esto no cuenta como rescate.
@@ -128,11 +137,18 @@ func _on_completed() -> void:
 		refuge.civilians.size(), refuge.game.wave, Campaign.format_time(refuge.game.time)], true)
 
 
-## Muerte definitiva. PENDIENTE de que Sergio decida qué le pasa a la partida: de momento se detiene, sin darla por
-## ganada ni por perdida, y al salir se apunta como abandonada.
-func _on_player_died() -> void:
+## No queda ningún jugador en pie: nadie puede reanimar a los demás y se acaba la partida.
+func _on_squad_lost() -> void:
+	if refuge.game.state == "finished":
+		return
 	_sync_player()
-	_show_end("HAS MUERTO", "Nadie te ha reanimado a tiempo. Lo que pasa con la partida a partir de aquí está por decidir.")
+	refuge.game.finish("players_died")
+	ZombieSave.record(refuge.game)
+	var game := refuge.game
+	# Un momento para ver qué ha pasado, igual que con los civiles.
+	await get_tree().create_timer(1.6, false).timeout
+	if is_inside_tree() and refuge.game == game:
+		_show_end("MISIÓN FRACASADA", "Has caído y no queda nadie para reanimarte." if squad.members.size() == 1 else "Ha caído todo el equipo: no queda nadie que pueda reanimar a los demás.")
 
 
 func _show_end(big: String, text: String, good := false) -> void:
@@ -178,7 +194,8 @@ func restart() -> void:
 	get_tree().paused = false
 	if playing:
 		_close_match()
-		down.reset()
+		spectator.stop()
+		squad.reset()
 	projectiles.clear()
 	Gore.instance.clear()
 	GoreBodies.instance.clear()
@@ -217,7 +234,7 @@ func _exit_tree() -> void:
 
 ## Caerse fuera del mapa no debería pasar; si pasa, se vuelve a la entrada.
 func _physics_process(_delta: float) -> void:
-	if playing and not down.down and Engine.get_physics_frames() % 15 == 0:
+	if playing and refuge.game.state != "finished" and Engine.get_physics_frames() % 15 == 0:
 		_sync_player()
 	if player.global_position.y < level.kill_y:
 		player.respawn()

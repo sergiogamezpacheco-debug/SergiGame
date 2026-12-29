@@ -11,6 +11,7 @@ var map_id := ""
 var max_alive := ZombieTypes.MAX_ALIVE
 var points: Array[int] = []       # puntos que se pueden usar ([] = todos)
 var hunt := true                  # al aparecer ya van hacia los jugadores
+var limits := {}                  # tipo -> máximo de ese tipo a la vez (sin poner = solo el máximo general)
 var queue: Array[String] = []
 var kills := 0
 var _timer := 0.0
@@ -44,9 +45,22 @@ func _physics_process(delta: float) -> void:
 	if queue.is_empty() or _timer > 0.0 or alive() >= max_alive or not Enemy.nav_map.is_valid():
 		return
 	_timer = ZombieTypes.SPAWN_EVERY
-	var i := pick_point()
+	var k := _next_in_queue()
+	var i := pick_point() if k >= 0 else -1
 	if i >= 0:
-		spawn(queue.pop_front(), all_points()[i])
+		spawn(queue.pop_at(k), all_points()[i])
+
+
+## El primero de la cola que no pase del tope de su tipo. -1 si todos tienen que esperar.
+func _next_in_queue() -> int:
+	for k in queue.size():
+		if not limits.has(queue[k]) or count_of(queue[k]) < int(limits[queue[k]]):
+			return k
+	return -1
+
+
+func count_of(id: String) -> int:
+	return get_tree().get_nodes_in_group("zombies").filter(func(z: Zombie) -> bool: return z.type == id).size()
 
 
 ## Un punto al azar entre los que valen, sin repetir el último si hay otro. -1 si ahora no vale ninguno.

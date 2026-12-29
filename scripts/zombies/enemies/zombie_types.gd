@@ -57,8 +57,12 @@ const TYPES := {
 		"health": 105.0, "crit": 2.0, "walk": 1.6, "run": 4.7, "sight": 32.0, "hear": 6.0, "climb": 1.6, "flinch": 0.35, "kick": 45.0, "climber": 1.0,
 		"attacks": [{"id": "claw", "damage": 15.0, "range": 1.7, "windup": 0.52, "strike": 0.16, "recover": 0.58}],
 	},
-	# RESERVADO: Sergio aún no ha aprobado cómo explota. Sin guion ni modelo, y el generador lo rechaza.
-	"explosivo": {"name": "Zombi explosivo", "script": "", "maps": [], "enabled": false},
+	"explosivo": {
+		"name": "Infectado explosivo", "script": "res://scripts/zombies/enemies/zombi_explosivo.gd", "maps": [], "enabled": true,
+		"health": 110.0, "crit": 2.0, "walk": 1.6, "run": 4.4, "sight": 32.0, "hear": 6.0, "climb": 1.7, "flinch": 0.4, "kick": 35.0,
+		# Solo lo usa contra los tablones: a la gente no le pega, le estalla (BLAST_*).
+		"attacks": [{"id": "claw", "damage": 12.0, "range": 1.7, "windup": 0.55, "strike": 0.16, "recover": 0.6}],
+	},
 }
 
 # Inteligencia común
@@ -89,7 +93,24 @@ const GAS_MAX_PUFFS := 36          # nubes a la vez en todo el mapa
 const GAS_THROUGH_OPENINGS := true
 const GAS_ROOM_FACTOR := 0.6       # fuerza que le queda al pasar a otra habitación
 const GAS_ROOM_MIN := 0.25         # por debajo de esta fuerza ya no sigue extendiéndose
+const GAS_PLANK_FACTOR := 0.7      # y la que pasa si el hueco está tapiado con todos los tablones: lo frenan, no lo cierran
 const GAS_SEEP_EVERY := 1.1        # segundos entre una bocanada y otra por el mismo hueco
+
+# Infectado explosivo. Decidido por Sergio: unos 2,5 s de aviso, 4 m de radio, menos daño cuanto más lejos y nunca mata de una
+# vez a un civil sano. Los daños son PROVISIONALES
+const BLAST_TRIGGER := 2.8         # metros a los que activa el detonador
+const BLAST_FUSE := 2.5            # segundos desde que se activa
+const BLAST_ARMED_SPEED := 1.5     # m/s mientras cuenta: se le deja atrás andando
+const BLAST_RADIUS := 4.0
+const BLAST_EDGE := 0.15           # parte del daño que llega al borde del radio; en el centro, entero
+const BLAST_COVER := 0.4           # parte que pasa a través de una puerta cerrada o unos tablones; una pared lo para
+const BLAST_PLAYER := 70.0         # daño en el centro a cada uno
+const BLAST_CIVILIAN := 60.0
+const BLAST_ZOMBIE := 160.0
+const BLAST_PLANK := 75.0          # a cada tablón
+const BLAST_DOOR := 130.0
+const BLAST_PER_STEP := 3          # zombis heridos en cada paso de física (reparte el trabajo)
+const BLAST_DEATH_CANCELS := 0.0   # probabilidad (0 a 1) de que matarlo ya activado corte la cuenta
 
 # Aparición
 const MAX_ALIVE := 16              # zombis a la vez
