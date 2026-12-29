@@ -17,7 +17,7 @@ enum State { CHASE, SWIPE_WINDUP, SWIPE, REND, LEAP_WINDUP, LEAP, LAND, RETREAT,
 
 # ------------------------------------------------------------------ valores ajustables
 var health_value := 180.0
-var run_speed := 7.5             # persiguiendo (el jugador corre a 14-20 m/s)
+var run_speed := 7.5             # persiguiendo (el jugador corre a 12 m/s, camina a 8,5)
 var turn_speed := 5.0            # rad/s
 var accel_value := 30.0
 var rest_time := 1.8             # descanso mínimo entre ataques (+ hasta 0,6 s al azar)

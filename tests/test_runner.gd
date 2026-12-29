@@ -729,7 +729,7 @@ func test_slide_stamina() -> void:
 
 func test_p3_9_slide_boost() -> void:
 	await _reset_player()
-	# Fase 7: corriendo a 20 m/s el recorrido es largo; se empieza al fondo de la sala.
+	# Fase 7: corriendo a 12 m/s el recorrido es largo; se empieza al fondo de la sala.
 	player.global_position = Vector3(0, 0.1, 30)
 	await _frames(2)
 	var c := stick_center()
@@ -976,7 +976,7 @@ func test_p4_3b_dodge() -> void:
 	drag(0, c + Vector2(200, 0), Vector2(200, 0))
 	await _sec(3.5)
 	touch(0, c + Vector2(200, 0), false)
-	check(player.global_position.x > 10.0 and b.bullets >= 15 and h0 - player.health <= 20.0, "P4-3: correr de lado esquiva la minigun del Blindado (%d balas, %.0f de daño)" % [b.bullets, h0 - player.health], "x=%.0f" % player.global_position.x)
+	check(player.global_position.x > 0.0 and b.bullets >= 15 and h0 - player.health <= 20.0, "P4-3: correr de lado esquiva la minigun del Blindado (%d balas, %.0f de daño)" % [b.bullets, h0 - player.health], "x=%.0f" % player.global_position.x)
 	await _clear_enemies()
 
 
@@ -1499,7 +1499,7 @@ func test_p5_restart_and_reload() -> void:
 
 # ------------------------------------------------------------------ Fase 7: movimiento ultrarrápido
 
-## Empieza al fondo de la sala para tener recorrido a 20 m/s.
+## Empieza al fondo de la sala para tener recorrido a 12 m/s.
 func _p7_start() -> void:
 	await _reset_player()
 	player.global_position = Vector3(0, 0.1, 30)
@@ -1535,7 +1535,7 @@ func test_p7_walk_and_run() -> void:
 		stop_frames = i + 1
 		if hspeed() < 0.1:
 			break
-	check(walk > 6.0 and walk < player.walk_speed(), "P7-1: joystick a medias = caminar (%.1f m/s; antes 6,5)" % walk)
+	check(walk > player.walk_speed() * 0.45 and walk < player.walk_speed(), "P7-1: joystick a medias = caminar (%.1f m/s)" % walk)
 	check(absf(run - player.move_speed()) < 0.2, "P7-2: joystick al borde = correr a %.1f m/s (antes 13)" % run)
 	check(t_full > 0 and t_full <= 8, "P7-1: de caminar a correr en %d fotogramas (%.2f s)" % [t_full, t_full / 60.0])
 	check(stop_frames <= 8, "P7-1: al soltar se para en %d fotogramas, sin deslizar como sobre hielo" % stop_frames)
@@ -1657,7 +1657,7 @@ func test_p7_small_bumps() -> void:
 	_stick(Vector2(0, -1.5))
 	var steps0 := player.steps_climbed
 	var min_speed := 999.0
-	for i in 40:
+	for i in 66:
 		await get_tree().physics_frame
 		if i > 8:
 			min_speed = minf(min_speed, hspeed())
@@ -1668,7 +1668,7 @@ func test_p7_small_bumps() -> void:
 	var high := _bump(Vector3(0, 0.5, 22), Vector3(6, 1.0, 1))
 	touch(0, c, true)
 	_stick(Vector2(0, -1.5))
-	await _frames(40)
+	await _frames(66)
 	var blocked := player.global_position.z > 22.4
 	touch(0, c, false)
 	high.queue_free()

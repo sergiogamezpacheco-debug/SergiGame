@@ -11,7 +11,7 @@ const SAVE_PATH := "user://settings.cfg"
 ## Subir este número cuando cambien los valores por defecto de los ajustes de prueba:
 ## al cargar una versión anterior se conservan las preferencias del jugador y la
 ## disposición del HUD, pero los valores de prueba vuelven a los nuevos por defecto.
-const SETTINGS_VERSION := 11
+const SETTINGS_VERSION := 12
 const PLAYER_PREFS := ["look_sensitivity", "invert_y", "look_mode", "floating_move_stick",
 	"global_opacity", "slide_hold_ms", "double_tap_window_ms", "show_fps", "tutorial_done", "camera_shake",
 	"fps_limit", "render_scale", "speed_effects",
@@ -64,9 +64,9 @@ const DEFAULTS := {
 	"slide_boost": 12.0,           # m/s que se suman de golpe al empezar a deslizar
 	"slide_burst_time": 0.6,       # segundos en que ese golpe baja hasta la velocidad sostenida
 	"slide_sustain": 0.3,          # parte del golpe que se mantiene mientras sigues deslizando
-	"walk_speed": 14.0,            # caminar: joystick sin llevar al borde (antes no había distinción)
-	"move_speed": 20.0,            # correr: joystick al borde (Fase 7; antes 13)
-	"ground_accel": 220.0,         # m/s² al arrancar o acelerar en el suelo: 0 a 20 m/s en ~0,09 s
+	"walk_speed": 8.5,             # caminar: joystick sin llevar al borde. Siempre menos que correr
+	"move_speed": 12.0,            # correr: joystick al borde. Pedido por Sergio en la v0.63.1 (antes 20)
+	"ground_accel": 220.0,         # m/s² al arrancar o acelerar en el suelo: 0 a 12 m/s en ~0,06 s
 	"over_speed_decel": 35.0,      # m/s² con que se pierde la velocidad sobrante en el suelo
 	"air_accel": 60.0,             # m/s² para ganar velocidad en el aire con el joystick
 	"air_turn": 720.0,             # grados/s que gira la trayectoria en el aire sin perder velocidad
@@ -313,9 +313,12 @@ func load_settings() -> void:
 	var cfg := _open_save()
 	if cfg == null:
 		return
-	var same_version: bool = int(cfg.get_value("meta", "version", 1)) == SETTINGS_VERSION
+	# La versión 12 solo cambia las velocidades de caminar y correr: lo demás se conserva desde la 11.
+	var saved := int(cfg.get_value("meta", "version", 1))
 	for key in DEFAULTS.keys():
-		if same_version or key in PLAYER_PREFS:
+		if saved < 12 and key in ["walk_speed", "move_speed"]:
+			continue
+		if saved >= 11 or key in PLAYER_PREFS:
 			values[key] = cfg.get_value("values", key, DEFAULTS[key])
 	if not values["progression"] is Dictionary or (values["progression"] as Dictionary).is_empty():
 		values["progression"] = {"format": 1}   # hay partida guardada: no es un jugador nuevo (ProgressionData.BEFORE_SHOP)

@@ -548,7 +548,9 @@ func test_trip() -> void:
 	refuge.start(0)
 	var back := 0
 	var log := []
-	for i in 5:
+	# Sin disparar, de vez en cuando lo acorralan (medido: el 7 % de las salidas a 12 m/s, el 2 % a 20). Con cinco salidas el
+	# resultado bailaba de una pasada a otra: se piden las mismas cuatro de cada cinco, pero sobre treinta.
+	for i in 30:
 		director.clear_all()
 		supplies.clear()
 		await _frames(3)
@@ -569,21 +571,24 @@ func test_trip() -> void:
 		var low := player.health
 		var t2 := await _go_to(home, 1.5)
 		player.move_input = Vector2.ZERO
-		var ok := opened and t2 >= 0.0 and player.health > 0.0
+		var ok := opened and t >= 0.0 and t2 >= 0.0 and player.health > 0.0
 		back += int(ok)
 		log.append("%.0f m: %.1f + %.1f s, vida %.0f y %.0f" % [out, t, t2, low, player.health])
 		player.invulnerable = true
 	print("    ", log)
-	check(back >= 4, "se puede ir y volver con diez zombis alrededor y sin disparar", "%d de 5" % back)
+	check(back >= 24, "se puede ir y volver con diez zombis alrededor y sin disparar", "%d de 30" % back)
 
 
 ## El jugador anda por el camino más corto. Segundos, o -1 si no llega.
 func _go_to(p: Vector3, near: float) -> float:
 	var path := NavigationServer3D.map_get_path(Enemy.nav_map, player.global_position, NavigationServer3D.map_get_closest_point(Enemy.nav_map, p), true, ZombiePortal.BASE_LAYER)
 	var i := 1
+	var last := player.global_position
 	for f in 60 * 20:
-		if player.health <= 0.0:
+		# Al morir reaparece en el mismo fotograma con la vida llena: se nota en que ha cambiado de sitio de golpe.
+		if player.health <= 0.0 or last.distance_to(player.global_position) > 5.0:
 			return -1.0
+		last = player.global_position
 		if Vector2(player.global_position.x - p.x, player.global_position.z - p.z).length() < near:
 			return f / 60.0
 		while i < path.size() - 1 and Vector2(player.global_position.x - path[i].x, player.global_position.z - path[i].z).length() < 0.9:

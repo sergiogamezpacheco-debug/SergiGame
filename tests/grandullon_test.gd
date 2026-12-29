@@ -309,6 +309,10 @@ func _dodge(e: Grandullon) -> void:
 			var ray := e._fwd().rotated(Vector3.UP, deg_to_rad(e.bar_arc * 0.5) * e._swing)
 			var gap := rad_to_deg(ray.signed_angle_to(flat, Vector3.UP)) * e._from_side
 			var secs: float = gap / e.bar_arc * float(e._ph(e.bar_time)) + maxf(e.timer - float(e._ph(e.bar_time)), 0.0)
+			# Huyendo de un misil sale por el lado contrario al barrido: a 12 m/s, corriendo en su mismo sentido, cae del salto en las balas.
+			var with := -right * e._from_side
+			if go.dot(with) > 0.0:
+				go = -with
 			if not e._high and secs > 0.0 and secs < 0.24 and player.is_on_floor():
 				player.stop_slide()
 				player.request_jump()

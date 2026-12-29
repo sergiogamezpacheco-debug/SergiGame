@@ -607,7 +607,7 @@ func _ai(delta: float) -> void:
 				_start_dash()
 		State.PERS_CUT_WIND:
 			_stop()
-			face(dir, delta * 2.5)
+			face(dir, delta * 1.5)   # apunta despacio: corriendo de lado a 12 m/s se sale de la franja
 			_show_line(global_position, -global_transform.basis.z, pers_cut_width, pers_cut_len)
 			set_glow(_blade_mat, Color(1, 0.3, 0.06) * (2.0 + 6.0 * absf(sin(anim_time * 26.0))))
 			timer -= delta

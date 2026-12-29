@@ -1,5 +1,10 @@
 # Fase 7: movimiento ultrarrápido
 
+> **Cambio de la v0.63.1 (pedido por Sergio):** correr baja de 20 a **12 m/s** y caminar de 14 a 8,5 m/s, para que siga
+> siendo más lento que correr. El deslizamiento y el wall-run se calculan a partir de correr, así que también bajan.
+> Las cifras de abajo son las de la v0.7.0. Ajustado a la nueva velocidad: el corte de la Persecución del Samurái, la
+> Lluvia del Grandullón, la Danza del Ronin y la puntería del Blindado, que ya no se podían dejar atrás. Además, subir escalones despacio ya no se traba en el canto.
+
 Se ha mejorado el movimiento sobre el proyecto actual. Se conservan los controles, el HUD,
 las armas, los enemigos y los mapas, y no se ha añadido ninguna mecánica nueva aparte de lo pedido.
 Todos los valores son provisionales y se pueden ajustar en el menú de ajustes, en el apartado de pruebas.

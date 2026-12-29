@@ -2,7 +2,7 @@ class_name ZombieTypes
 ## Todos los números de los zombis, juntos. Para equilibrar solo hay que tocar este archivo.
 ##
 ## Los porcentajes y cifras son PROVISIONALES (propuestos por Claude, por confirmar). Ten en cuenta que el jugador
-## camina a 14 m/s y corre a 20, así que ninguno lo alcanza en campo abierto: el peligro es el grupo y la casa.
+## camina a 8,5 m/s y corre a 12, así que ninguno lo alcanza en campo abierto: el peligro es el grupo y la casa.
 ##
 ## AÑADIR UN TIPO: una entrada aquí, un guion que herede de Zombie (o ZombieHuman) y su modelo en
 ## assets/models/zombies/. El generador y la herramienta de pruebas lo enseñan solos.

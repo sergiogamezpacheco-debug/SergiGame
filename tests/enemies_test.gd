@@ -635,5 +635,6 @@ func test_balance() -> void:
 		print("[equilibrio] ", kind, ": velocidad máx. ", snappedf(top, 0.1), " m/s, aceleración ", e.accel, " m/s²")
 		await _free(e)
 	# 3) El jugador corriendo (más rápido que todos ellos) puede dejarlos atrás.
-	check(Desgarrador.SPEED < 14.0 and Condenado.SPEED < 14.0 and Ejecutor.SPEED < 14.0 and Calavera.SPEED < 14.0,
-		"Equilibrio: correr (14-20 m/s) es más rápido que cualquier enemigo persiguiendo")
+	var run := player.move_speed()
+	check(Desgarrador.SPEED < run and Condenado.SPEED < run and Ejecutor.SPEED < run and Calavera.SPEED < run,
+		"Equilibrio: correr (12 m/s) es más rápido que cualquier enemigo persiguiendo")

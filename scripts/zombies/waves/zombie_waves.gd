@@ -138,7 +138,7 @@ func apply_state(s: Dictionary) -> void:
 ## Este móvil pasa a llevar la partida, tal como la dejó el anterior.
 func take_over() -> void:
 	puppet = false
-	_nudge = WaveConfig.NUDGE_EVERY
+	_nudge = 0.2                  # ya: al cambiar de anfitrión pierden a su presa y se quedaban hasta 5 s parados
 	_starved = 0.0
 	_seen.clear()
 	if game == null or game.wave == 0:

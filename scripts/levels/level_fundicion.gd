@@ -433,7 +433,7 @@ func _gameplay() -> void:
 		{"name": "plataformas colgantes del abismo", "start": Vector3(70, 0.1, 10), "yaw": PI, "points": [
 			{"p": Vector3(70, 0, 14.8), "jump": 1}, {"p": Vector3(70, 0, 23.5), "land": true}, {"p": Vector3(72, 0, 25.5), "jump": 1},
 			{"p": Vector3(80, 0, 32), "land": true}, {"p": Vector3(82.5, 0, 31.6), "jump": 1}, {"p": Vector3(92, 0, 30), "land": true},
-			{"p": Vector3(94.5, 0, 29.0), "jump": 1}, {"p": Vector3(106, 0, 22), "land": true}, {"p": Vector3(108.5, 0, 21.0), "jump": 1},
+			{"p": Vector3(94.5, 0, 29.0), "jump": 2}, {"p": Vector3(106, 0, 22), "land": true}, {"p": Vector3(108.5, 0, 21.0), "jump": 1},
 			{"p": Vector3(117, 0, 18), "land": true}]},
 		{"name": "plataforma lateral del crisol", "start": Vector3(146, 0.1, 14), "yaw": PI, "points": [
 			{"p": Vector3(146, 0, 20)}, {"p": Vector3(146, 0, 28)}, {"p": Vector3(166, 0, 31)}], "min_y": 2.5},
