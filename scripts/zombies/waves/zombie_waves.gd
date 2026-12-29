@@ -144,7 +144,7 @@ func _keep_pressure(delta: float) -> void:
 					z.global_position = director.all_points()[i] + Vector3(0, 0.1, 0)
 					z.velocity = Vector3.ZERO
 					_seen[z] = [z.global_position, 0.0]
-		if z.target == null:
+		if z.target == null and z.lure_t <= 0.0:
 			z.hear((prey.pick_random() as Node3D).global_position)
 
 

@@ -1,6 +1,7 @@
 class_name Barricade
 extends Node3D
-## Tablones de un acceso de la casa. Se clavan por dentro. Con uno ya no se puede pasar: los zombis tienen que romperlos
+## Tablones de un acceso de la casa: puertas y ventanas de las dos plantas. Los de la calle se clavan por dentro; los de las
+## puertas interiores, por el lado en el que estés. Con uno ya no se puede pasar: los zombis tienen que romperlos
 ## de uno en uno (hit) o dar un rodeo.
 ##
 ## Habla el idioma de RefugeInteraction: interact_point(), interact_options() e interact().
@@ -12,6 +13,7 @@ const SLOTS := [1, 2, 0, 3]        # orden en que se llenan: primero los del cen
 var portal: ZombiePortal
 var planks: Array = []             # uno por hueco (null = libre)
 var width := 2.0
+var two_sided := false             # puerta interior
 var _low := 0.3
 var _step := 0.55
 var _ghost: BarricadePlank          # el que se está clavando
@@ -28,7 +30,12 @@ func setup(p: ZombiePortal, inside: Vector3) -> void:
 	_low = 0.32 if p.is_window else 0.5
 	_step = (box.size.y - _low - 0.25) / (RefugeConfig.PLANKS - 1)
 	add_to_group("refuge_interact")
-	global_transform = Transform3D(Basis(Vector3.UP, atan2(inside.x, inside.z)), p.center() + inside * 0.24)
+	two_sided = not p.is_outer()
+	_place(inside)
+
+
+func _place(inside: Vector3) -> void:
+	global_transform = Transform3D(Basis(Vector3.UP, atan2(inside.x, inside.z)), portal.center() + inside * 0.24)
 
 
 func count() -> int:
@@ -200,6 +207,14 @@ static var _chip: Mesh
 
 
 func _splinters(p: BarricadePlank, n: int) -> void:
+	var c := splinters(n, Vector3(width * 0.35, 0.05, 0.02))
+	add_child(c)
+	c.position = p.position
+	c.emitting = true
+
+
+## Astillas de madera; quien las pide las coloca y las suelta. Se borran solas.
+static func splinters(n: int, room: Vector3) -> CPUParticles3D:
 	if _chip == null:
 		var m := PrismMesh.new()
 		m.size = Vector3(0.025, 0.13, 0.012)
@@ -211,7 +226,7 @@ func _splinters(p: BarricadePlank, n: int) -> void:
 	c.lifetime = 0.75
 	c.explosiveness = 1.0
 	c.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	c.emission_box_extents = Vector3(width * 0.35, 0.05, 0.02)
+	c.emission_box_extents = room
 	c.direction = Vector3.BACK
 	c.spread = 55.0
 	c.initial_velocity_min = 1.2
@@ -220,15 +235,14 @@ func _splinters(p: BarricadePlank, n: int) -> void:
 	c.angle_max = 360.0
 	c.scale_amount_min = 0.5
 	c.mesh = _chip
-	add_child(c)
-	c.position = p.position
-	c.emitting = true
 	c.finished.connect(c.queue_free)
+	return c
 
 
 ## Los trozos (o el tablón entero) caen al suelo y desaparecen.
 func _drop(p: BarricadePlank, broken := false) -> void:
-	var floor_y := minf(portal.a.y, portal.b.y) - global_position.y + 0.05
+	# el suelo de este lado: el de fuera de una ventana alta está cuatro metros más abajo
+	var floor_y := (portal.a.y if to_local(portal.a).z > to_local(portal.b).z else portal.b.y) - global_position.y + 0.05
 	for s: int in ([-1, 1] if broken else [0]):
 		var mi := MeshInstance3D.new()
 		mi.mesh = BarricadePlank.half_mesh(p.length, p.look, s) if s != 0 else BarricadePlank.plank_mesh(p.length, p.look, p.stage)
@@ -266,9 +280,12 @@ func interact_range() -> float:
 	return RefugeConfig.BOARD_RANGE
 
 
-## Solo desde dentro de la casa.
+## Desde dentro de la casa. En una puerta interior sin tablones, desde cualquiera de los dos lados.
 func interact_options(player: Node3D) -> Array:
 	var l := to_local(player.global_position)
+	if two_sided and l.z < -0.7 and count() == 0 and _ghost == null and absf(l.x) < width * 0.5 + 0.9 and absf(l.y) < 1.5:
+		_place(-global_basis.z)
+		l = to_local(player.global_position)
 	if l.z < 0.3 or absf(l.x) > width * 0.5 + 0.9:
 		return []
 	var out: Array = []

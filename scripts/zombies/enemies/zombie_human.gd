@@ -198,21 +198,25 @@ func _strike_pose(down: bool, side: float) -> void:
 
 func _pose_cross() -> void:
 	match _phase:
-		"push":
-			var shove := absf(sin(_t * PI / ZombieTypes.DOOR_TIME * 2.0))
-			_arms(Vector3(1.45, 0, 0), Vector3(1.45, 0, 0), 0.75 - shove * 0.6, 0.75 - shove * 0.6)
-			_pose["torso"].x = -0.25 - shove * 0.15
+		"kick":
+			_pose_kick()
+		"scale":
+			_pose_scale()
 		"break":
 			var u := fposmod(_t, ZombieTypes.GLASS_TIME) / ZombieTypes.GLASS_TIME
 			var a := 2.7 if u < 0.6 else 1.3
 			_arms(Vector3(a, 0, 0.1), Vector3(a - 0.3, 0, -0.1), 0.5, 0.5)
 			_pose["torso"].x = 0.12 if u < 0.6 else -0.45
 			_rate = 12.0 if u < 0.6 else 32.0
+			if scaling:
+				_hang("arm_r")
 		"bash":
 			var w := float(attack["windup"])
 			if _t < w + float(attack["strike"]):
 				_rate = 9.0 if _t < w else 34.0
 				_strike_pose(_t >= w, _style["side"])
+			if scaling:
+				_hang("arm_l" if _style["side"] > 0.0 else "arm_r")
 		"climb":
 			# Se apoya en el alféizar, mete una pierna y cae dentro.
 			var k := clampf(_t / float(def["climb"]), 0.0, 1.0)
@@ -230,6 +234,58 @@ func _pose_cross() -> void:
 				_arms(Vector3(1.2, 0, 0.4), Vector3(0.9, 0, -0.4), 0.4, 0.5)
 				_legs(0.5, -0.3, 0.7, 0.9)
 				_pose["torso"].x = -0.45
+
+
+## Sube la rodilla, echa el cuerpo atrás y suelta la pierna contra la puerta.
+func _pose_kick() -> void:
+	var leg := "r" if _style["side"] > 0.0 else "l"
+	var other := "l" if leg == "r" else "r"
+	var hit := ZombieTypes.KICK_HIT
+	_pose["leg_" + other] = Vector3(-0.12, 0, 0)
+	_pose["shin_" + other] = Vector3(-0.22, 0, 0)
+	if _t < hit - 0.1:
+		_rate = 11.0
+		_pose["leg_" + leg] = Vector3(1.75, 0, 0)
+		_pose["shin_" + leg] = Vector3(-2.0, 0, 0)
+		_pose["torso"].x = 0.12
+		_lean.x = 0.1
+		_arms(Vector3(0.5, 0, -0.55), Vector3(0.4, 0, 0.55), 0.9, 0.9)
+	elif _t < hit + 0.2:
+		_rate = 40.0
+		_pose["leg_" + leg] = Vector3(1.62, 0, 0)
+		_pose["shin_" + leg] = Vector3(-0.1, 0, 0)
+		_pose["torso"].x = 0.22
+		_lean.x = 0.22
+		_shift.z = -0.12
+		_arms(Vector3(-0.3, 0, -0.8), Vector3(-0.4, 0, 0.8), 0.6, 0.6)
+	else:
+		_rate = 9.0
+
+
+## Pegado a la pared: brazo y pierna contrarios por turnos.
+func _pose_scale() -> void:
+	_rate = 16.0
+	var w := sin(_t * TAU * _climb_speed / 1.5)
+	_lean.x = -0.12
+	_pose["torso"] = Vector3(-0.12, w * 0.22, w * 0.1)
+	_pose["head"] = Vector3(0.65, w * 0.25, float(_style["tilt"]) * 0.5)
+	_arms(Vector3(2.55 + w * 0.42, 0, 0.18), Vector3(2.55 - w * 0.42, 0, -0.18), 0.55 - w * 0.4, 0.55 + w * 0.4)
+	_pose["leg_l"] = Vector3(0.75 - w * 0.65, 0, 0.3)
+	_pose["leg_r"] = Vector3(0.75 + w * 0.65, 0, -0.3)
+	_pose["shin_l"] = Vector3(-1.15 + w * 0.6, 0, 0)
+	_pose["shin_r"] = Vector3(-1.15 - w * 0.6, 0, 0)
+
+
+## Colgado del alféizar con un brazo mientras golpea con el otro.
+func _hang(arm: String) -> void:
+	_pose[arm] = Vector3(2.9, 0, 0.1 if arm == "arm_l" else -0.1)
+	_pose[arm.replace("arm", "forearm")] = Vector3(0.25, 0, 0)
+	_pose["torso"].x = clampf(_pose["torso"].x, -0.2, 0.15)
+	_pose["head"].x = 0.6
+	_pose["leg_l"] = Vector3(0.9, 0, 0.25)
+	_pose["leg_r"] = Vector3(0.3 + sin(anim_time * 3.0) * 0.12, 0, -0.2)
+	_pose["shin_l"] = Vector3(-1.3, 0, 0)
+	_pose["shin_r"] = Vector3(-0.7, 0, 0)
 
 
 func _pose_stun() -> void:

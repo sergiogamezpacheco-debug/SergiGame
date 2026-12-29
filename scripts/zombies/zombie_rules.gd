@@ -25,7 +25,7 @@ const MAP_AMMO := true                  # munición repartida por el mapa
 const MAP_MEDKITS := true               # botiquines repartidos por el mapa
 
 # Ejército
-const ARMY_DROPS := true                # cajas de suministros lanzadas desde helicópteros
+const ARMY_DROPS := true                # cajas de suministros (SupplyDrops); el helicóptero que las suelta llegará en otra fase
 const CRATE_NOISE_ATTRACTS := true      # el ruido de las cajas atrae a los zombis cercanos
 const CRATE_NOISE_RADIUS := 25.0        # PROVISIONAL: metros a los que se oye una caja
 const RESCUE_AFTER_WAVES := true        # al completar las oleadas llega el helicóptero de rescate
@@ -41,7 +41,7 @@ static func briefing() -> Array[String]:
 	if not PLAYER_HEALTH_REGEN:
 		out.append("Tu vida no se recupera sola. Si la pierdes, quedas abatido %d segundos." % int(DOWN_TIME))
 	if ARMY_DROPS:
-		out.append("Próximamente: suministros del ejército.")
+		out.append("El ejército lanza cajas de suministros fuera de la casa: hay que salir a por ellas, y el golpe atrae a los zombis cercanos.")
 	if RESCUE_AFTER_WAVES:
 		out.append("Próximamente: rescate en helicóptero. De momento se acaba tras la última oleada.")
 	return out

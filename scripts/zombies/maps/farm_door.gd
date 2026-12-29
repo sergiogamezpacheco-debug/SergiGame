@@ -1,7 +1,11 @@
 class_name FarmDoor
 extends StaticBody3D
 ## Puerta de dos hojas. Se abre sola hacia el otro lado cuando se acerca el jugador y se cierra cuando se
-## aleja. Los zombis tienen que empujarla (force_open). Al abrirse deja de estorbar en el acto, para no frenar a quien pasa corriendo.
+## aleja. Los civiles la abren (force_open); los zombis la echan abajo a patadas (kick). Al abrirse deja de estorbar en el
+## acto, para no frenar a quien pasa corriendo.
+##
+## RESISTENCIA: cada puerta aguanta `strength` de daño (ver RefugeConfig.DOOR_*). Al agotarse salta, se queda colgando de las
+## bisagras y ya no se puede cerrar hasta la próxima partida, aunque sí tapiar.
 
 const OPEN_AT := 3.4
 const CLOSE_AT := 4.6
@@ -9,13 +13,14 @@ const SPEED := 9.0
 const ANGLE := deg_to_rad(100.0)
 
 signal blocked_changed
+signal burst_open
 
 var is_open := false
 ## Con tablones (Barricade): se cierra y nadie la abre, pero los zombis pueden echar abajo los tablones.
 var barred := false:
 	set(v):
 		barred = v
-		if v and is_open:
+		if v and is_open and not broken:
 			_held = 0.0
 			set_open(false)
 ## Atrancada del todo: ni se abre ni se puede romper.
@@ -25,6 +30,15 @@ var blocked := false:
 		if v and is_open:
 			set_open(false)
 		blocked_changed.emit()
+var strength := 80.0
+var health := 80.0
+var broken := false                # derribada
+var kicks := 0                     # patadas que ha recibido (pruebas)
+var _shake := 0.0
+var _shake_side := 1.0
+var _width := 1.0
+var _height := 2.0
+var _hang := 0.0                   # cuánto se han descolgado las hojas
 var _held := 0.0      # segundos que se queda abierta aunque no esté el jugador: la ha abierto otro
 var _leaves: Array[Node3D] = []
 var _shape: CollisionShape3D
@@ -33,6 +47,8 @@ var _t := 0.0
 
 
 func setup(w: float, h: float, mat: Material, iron: Material) -> void:
+	_width = w
+	_height = h
 	_shape = CollisionShape3D.new()
 	var bs := BoxShape3D.new()
 	bs.size = Vector3(w, h, 0.12)
@@ -74,6 +90,13 @@ static func _leaf_mesh(w: float, h: float) -> Mesh:
 
 
 func _physics_process(delta: float) -> void:
+	if broken or _shake > 0.0:
+		_shake = maxf(_shake - delta * 2.6, 0.0)
+		_t = move_toward(_t, 1.0 if is_open else 0.0, delta * SPEED * 1.6)
+		_hang = move_toward(_hang, 1.0 if broken else 0.0, delta * 2.5)
+		_pose()
+	if broken:
+		return
 	var near := INF
 	var who: Node3D = null
 	for p: Node3D in get_tree().get_nodes_in_group("player"):
@@ -96,7 +119,7 @@ func _physics_process(delta: float) -> void:
 
 ## La abre un zombi (o un civil) desde `from` y se queda abierta un rato: con los zombis, para que pase el grupo.
 func force_open(from: Vector3, hold := 5.0) -> void:
-	if blocked or barred:
+	if blocked or barred or broken:
 		return
 	_held = maxf(_held, hold)
 	if not is_open:
@@ -122,12 +145,59 @@ func set_open(open: bool, side := 0.0) -> void:
 
 func _pose() -> void:
 	var a := ANGLE * smoothstep(0.0, 1.0, _t) * _side
-	_leaves[0].rotation.y = -a
-	_leaves[1].rotation.y = a
+	var jolt := sin(_shake * 46.0) * _shake * _shake * 0.16 * _shake_side
+	_leaves[0].rotation = Vector3(0.05 * _hang, -a - jolt + 0.35 * _hang * _side, 0.075 * _hang)
+	_leaves[1].rotation = Vector3(-0.04 * _hang, a + jolt * 0.8, -0.03 * _hang)
+	_leaves[0].position.y = -0.03 * _hang
+
+
+# ------------------------------------------------------------------ patadas
+
+## Un golpe desde `from`. Devuelve true si con este salta.
+func kick(damage: float, from: Vector3) -> bool:
+	if broken or blocked or is_open:
+		return broken or is_open
+	var side := -signf(to_local(from).z)
+	kicks += 1
+	health -= damage
+	_shake = 1.0
+	_shake_side = side
+	_splinters(8 if health > 0.0 else 26, side)
+	Sfx.play("patada_puerta%d" % (1 + randi() % 2), randf_range(0.92, 1.06), _volume(1.0))
+	if health > 0.0:
+		return false
+	broken = true
+	health = 0.0
+	is_open = true
+	_side = side
+	_shape.set_deferred("disabled", true)
+	Sfx.play("puerta_rota", 1.0, _volume(3.0))
+	burst_open.emit()
+	return true
+
+
+func _volume(db: float) -> float:
+	var cam := get_viewport().get_camera_3d()
+	return db - (cam.global_position.distance_to(global_position) * 0.6 if cam else 0.0)
+
+
+## Astillas hacia el lado contrario al de la patada.
+func _splinters(n: int, side: float) -> void:
+	var p := Barricade.splinters(n, Vector3(_width * 0.35, 0.35, 0.03))
+	p.direction = Vector3(0, 0.25, side)
+	p.initial_velocity_max = 5.0
+	add_child(p)
+	p.position = Vector3(0, minf(1.0, _height * 0.5), 0)
+	p.emitting = true
 
 
 func reset() -> void:
 	blocked = false
+	broken = false
+	health = strength
+	kicks = 0
+	_shake = 0.0
+	_hang = 0.0
 	barred = false
 	is_open = false
 	_held = 0.0

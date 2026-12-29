@@ -27,6 +27,11 @@ const FLEE_RADIUS := 16.0          # hasta dónde huye si lo tienen encima
 const TALK_RANGE := 2.8            # metros a los que se puede hablar con un civil
 const BOARD_RANGE := 2.6           # y poner tablones
 
+# Puertas. Un zombi normal quita 40 por patada (ZombieTypes, "kick")
+const DOOR_OUTER := 150.0          # las de la calle: resistentes, cuatro patadas
+const DOOR_BARN := 110.0           # granero y cobertizo
+const DOOR_INNER := 75.0           # las de dentro: dos patadas
+
 # Barricadas
 const PLANKS := 4                  # tablones por acceso
 const PLANK_HEALTH := 60.0         # un zombi normal quita 14 por golpe
