@@ -23,6 +23,9 @@ var squad: ZombieSquad
 var down: PlayerDown             # el jugador de este móvil
 var spectator: SpectatorView
 var match_hud: MatchHud
+var coop: CoopMatch                     # solo en las partidas en grupo
+var stats := MatchStats.new()
+var _ending := 0                        # partida cuyo final ya se está enseñando
 var kit: FieldKit                       # munición, botiquines y chapas del jugador (null en EXPLORAR)
 var medkit: MedkitHands
 var pickups: Array[MapPickup] = []
@@ -67,7 +70,7 @@ func _ready() -> void:
 	add_child(hud)
 	hud.setup(player)
 	hud.mana_counter.visible = false
-	hud.restart_requested.connect(restart)
+	hud.restart_requested.connect(retry)
 	hud.menu_requested.connect(back_to_menu)
 	hud.replay_tutorial_requested.connect(func() -> void: hud.combat.show_banner("El tutorial está en la campaña"))
 	if not playing:
@@ -92,7 +95,7 @@ func _ready() -> void:
 		marks.setup(supplies)
 		for c in refuge.civilians:
 			NightLights.light_up(c)
-		refuge.defeat_screen.retry.connect(restart)
+		refuge.defeat_screen.retry.connect(retry)
 		refuge.defeat_screen.leave.connect(back_to_menu)
 	if playing:
 		_setup_match()
@@ -126,6 +129,26 @@ func _setup_kit() -> void:
 		if who == player:
 			notes.picked(got))
 	_kit_hud = notes
+	if playing and not NetSession.online():
+		_count_stats()
+
+
+## Jugando solo, el resumen se cuenta aquí. En grupo lo lleva el anfitrión (CoopMatch).
+func _count_stats() -> void:
+	player.weapons.relay = func(_c: Object, res: Dictionary, _at: Vector3, _fx: String, _from: Vector3) -> void:
+		stats.add(ME, "dealt", res["dealt"])
+		if res.get("killed", false):
+			stats.add(ME, "kills", 1)
+	player.damaged.connect(func(amount: float, _from: Vector3) -> void: stats.add(ME, "taken", amount))
+	refuge.hands.worked.connect(func(what: String, _b: Barricade, _s: int, _p: bool) -> void:
+		if what == "clavado":
+			stats.add(ME, "planks", 1))
+	supplies.collected.connect(func(_c: SupplyCrate, _who: Node, got: Array) -> void: _count_loot(got))
+
+
+func _count_loot(got: Array) -> void:
+	for lot: Dictionary in got:
+		stats.add(ME, "loot", int(lot["amount"]))
 
 
 ## Equipo de partida (lleno en la herramienta de pruebas) y botiquines y munición repartidos otra vez por el mapa.
@@ -135,11 +158,16 @@ func _restock() -> void:
 	for p in pickups:
 		if is_instance_valid(p):
 			p.queue_free()
+	if coop and not coop.net.is_host:
+		pickups.clear()                 # llegan con la partida del anfitrión
+		return
 	pickups = MapPickup.scatter(level, ZombieMaps.current)
 	for p in pickups:
 		p.collected.connect(func(who: Node, got: Array) -> void:
 			if who == player:
-				_kit_hud.picked(got))
+				_kit_hud.picked(got)
+				if playing and coop == null:
+					_count_loot(got))
 
 
 func _setup_match() -> void:
@@ -164,11 +192,23 @@ func _setup_match() -> void:
 	# La luz ya va hacia la siguiente durante el descanso.
 	waves.wave_cleared.connect(func(n: int) -> void: night.goal = NightConfig.dusk_for(n + 1))
 	waves.completed.connect(_on_completed)
-	refuge.defeat.connect(func(_who: String) -> void: ZombieSave.record(refuge.game))
+	refuge.ends_here = false
+	refuge.defeat.connect(_on_defeat)
 	waves.wave_started.connect(squad.on_wave_started)
 	for s: Signal in [squad.member_downed, squad.member_died, squad.member_back]:
 		s.connect(func(_m: PlayerDown) -> void: _sync_player())
 	squad.lost.connect(_on_squad_lost)
+	if NetSession.online():
+		coop = CoopMatch.new()
+		coop.name = "coop"
+		coop.x = self
+		add_child(coop)
+		coop.setup(self)
+		hud.pauses = false
+		player.global_position = coop.start_point(coop.net.slot(coop.net.me))
+		coop.ready_to_play.connect(_begin)
+		coop.restart_requested.connect(restart)
+		coop.finished.connect(func(result: String, _s: Dictionary) -> void: _on_remote_end(result))
 
 
 func _sync_player() -> void:
@@ -176,10 +216,47 @@ func _sync_player() -> void:
 	refuge.game.players["player1"].merge({"medkits": float(kit.medkits), "plates": float(kit.plates)})
 
 
-## Las diez oleadas completadas. El rescate en helicóptero llegará en otra fase: esto no cuenta como rescate.
+const ME := "yo"
+
+
+func _on_defeat(who: String) -> void:
+	ZombieSave.record(refuge.game)
+	_end("MISIÓN FRACASADA", "%s ha muerto. Los civiles no pueden defenderse: protégelos a todos." % who, false, 1.6)
+
+
+## Enseña el final una sola vez por partida, con un momento para ver qué ha pasado.
+func _end(big: String, text: String, good := false, delay := 0.0) -> void:
+	if _ending == refuge.game.get_instance_id():
+		return
+	_ending = refuge.game.get_instance_id()
+	var game := refuge.game
+	refuge.hands.stop()
+	if coop:
+		player.invulnerable = true      # detrás del resumen la partida no se para
+		coop.finish(game.result)
+	if delay > 0.0:
+		await get_tree().create_timer(delay, false).timeout
+	if is_inside_tree() and refuge.game == game:
+		_show_end(big, text, good)
+
+
+## El anfitrión da la partida por terminada.
+func _on_remote_end(result: String) -> void:
+	if refuge.game.state != "finished":
+		_sync_player()
+		refuge.game.finish(result)
+		ZombieSave.record(refuge.game)
+	match result:
+		"players_died": _end("MISIÓN FRACASADA", "Ha caído todo el equipo: no queda nadie que pueda reanimar a los demás.", false, 1.6)
+		"survived": _on_completed()
+		"civilian_died": _end("MISIÓN FRACASADA", "Ha muerto un civil.", false, 1.6)
+		_: _end("PARTIDA TERMINADA", "")
+
+
+## Las diez oleadas completadas.
 func _on_completed() -> void:
 	ZombieSave.record(refuge.game)
-	_show_end("OLEADAS COMPLETADAS", "Los %d civiles siguen vivos tras %d oleadas, en %s. El rescate en helicóptero llegará más adelante." % [
+	_end("OLEADAS COMPLETADAS", "Los %d civiles siguen vivos tras %d oleadas, en %s. El rescate en helicóptero llegará más adelante." % [
 		refuge.civilians.size(), refuge.game.wave, Campaign.format_time(refuge.game.time)], true)
 
 
@@ -190,17 +267,15 @@ func _on_squad_lost() -> void:
 	_sync_player()
 	refuge.game.finish("players_died")
 	ZombieSave.record(refuge.game)
-	var game := refuge.game
-	# Un momento para ver qué ha pasado, igual que con los civiles.
-	await get_tree().create_timer(1.6, false).timeout
-	if is_inside_tree() and refuge.game == game:
-		_show_end("MISIÓN FRACASADA", "Has caído y no queda nadie para reanimarte." if squad.members.size() == 1 else "Ha caído todo el equipo: no queda nadie que pueda reanimar a los demás.")
+	_end("MISIÓN FRACASADA", "Has caído y no queda nadie para reanimarte." if squad.members.size() == 1 else "Ha caído todo el equipo: no queda nadie que pueda reanimar a los demás.", false, 1.6)
 
 
 func _show_end(big: String, text: String, good := false) -> void:
 	hud.router.set_enabled(false)
+	hud.close_menus()
 	refuge.defeat_screen.show_end(big, text, good)
-	get_tree().paused = true
+	refuge.defeat_screen.board(stats, refuge.game, coop)
+	get_tree().paused = coop == null
 
 
 ## Una partida que se deja a medias cuenta como abandonada (si llegó a empezar alguna oleada).
@@ -226,15 +301,29 @@ func _finish_loading() -> void:
 	screen.finish()
 	if kit:
 		_restock()
-	if playing:
+	if coop:
+		coop.loaded()
+	elif playing:
 		_begin()
 
 
 func _begin() -> void:
 	night.reset()
 	match_hud.reset()
+	if coop == null:
+		stats.reset()
+		stats.row(ME)["name"] = "Tú"
 	_sync_player()
 	waves.start(refuge.game)
+
+
+## Otra partida desde el resumen. En grupo la pide el anfitrión y empieza para todos.
+func retry() -> void:
+	if coop:
+		if not coop.net.is_host:
+			return
+		coop.again()
+	restart()
 
 
 ## REINICIAR NIVEL: el jugador vuelve a la entrada, con las puertas cerradas y los cristales enteros.
@@ -254,13 +343,18 @@ func restart() -> void:
 	if level.has_method("reset_movables"):
 		level.call("reset_movables")
 	player.respawn()
+	if coop:
+		player.invulnerable = false
+		player.global_position = coop.start_point(coop.net.slot(coop.net.me))
 	abilities.restart()
 	hud.router.set_enabled(true)
 	if refuge:
 		refuge.start(RefugeConfig.CIVILIANS.size() if playing else ZombieRefuge.wanted)
 	if kit:
 		_restock()
-	if playing:
+	if coop:
+		coop.loaded()
+	elif playing:
 		_begin()
 
 
@@ -270,6 +364,8 @@ func back_to_menu() -> void:
 	_leaving = true
 	_close_match()
 	Settings.save_settings()
+	if coop:
+		coop.net.leave()
 	MainMenu.open_screen = "zombies"
 	get_tree().paused = false
 	MainMenu.change_scene(get_tree(), MENU)

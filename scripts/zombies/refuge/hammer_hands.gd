@@ -5,6 +5,8 @@ extends Node3D
 ## arma, alejarse o recibir un golpe lo interrumpe.
 
 signal finished(done: bool)
+## Para las partidas en grupo: qué pasa ("empieza", "deja", "clavado") y dónde.
+signal worked(what: String, b: Barricade, slot: int, plated: bool)
 
 const BLOWS := 6
 const LIFT := 0.4                  # segundos que tarda en llevar el tablón a su sitio
@@ -54,6 +56,7 @@ func start(b: Barricade) -> bool:
 	blows = 0
 	_drop = 1.0
 	b.begin(slot, plated)
+	worked.emit("empieza", b, slot, plated)
 	visible = true
 	player.arms.visible = false
 	set_process(true)
@@ -65,6 +68,7 @@ func start(b: Barricade) -> bool:
 func stop() -> void:
 	if target:
 		target.cancel()
+		worked.emit("deja", target, slot, _plated)
 		_end(false)
 
 
@@ -95,6 +99,7 @@ func _process(delta: float) -> void:
 	_pose()
 	if time >= RefugeConfig.PLACE_TIME:
 		target.finish(slot)
+		worked.emit("clavado", target, slot, _plated)
 		if _plated:
 			FieldKit.of(player).spend_plate()
 		_end(true)

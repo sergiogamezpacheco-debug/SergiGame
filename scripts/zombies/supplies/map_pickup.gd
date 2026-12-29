@@ -44,6 +44,10 @@ func interact(what: String, who: Node3D) -> void:
 		return
 	Sfx.play("rifle_mag_in", 0.9, 0.0)
 	collected.emit(who, got)
+	_check()
+
+
+func _check() -> void:
 	if loot.is_empty():
 		remove_from_group("refuge_interact")
 		queue_free()
@@ -51,6 +55,22 @@ func interact(what: String, who: Node3D) -> void:
 
 func state() -> Dictionary:
 	return {"id": id, "at": global_position, "loot": loot.state()}
+
+
+func apply_state(s: Dictionary) -> void:
+	loot.apply_state(s["loot"])
+	_check()
+
+
+## Uno igual que el del anfitrión, en el móvil de un invitado.
+static func copy_of(level: Node3D, s: Dictionary) -> MapPickup:
+	var p := MapPickup.new()
+	p.id = int(s["id"])
+	level.add_child(p)
+	p.setup(s["loot"]["lots"][0])
+	p.loot.version = int(s["loot"]["version"])
+	p.global_position = s["at"]
+	return p
 
 
 # ------------------------------------------------------------------ repartirlos

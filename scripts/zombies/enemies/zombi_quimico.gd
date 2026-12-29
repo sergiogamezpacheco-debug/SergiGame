@@ -13,7 +13,12 @@ func _init() -> void:
 
 func _on_damaged(dmg: float) -> void:
 	super(dmg)
-	leak = clampf((max_health - health) / (max_health * 0.85), 0.12, 1.0)
+	update_leak()
+
+
+func update_leak() -> void:
+	if health < max_health:
+		leak = clampf((max_health - health) / (max_health * 0.85), 0.12, 1.0)
 
 
 func _physics_process(delta: float) -> void:

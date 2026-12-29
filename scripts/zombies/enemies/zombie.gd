@@ -18,6 +18,14 @@ static var _models: Dictionary = {}
 ## Las pruebas fijan aquí qué parte trepa (-1 = la de cada tipo). A los que no saben nunca les afecta.
 static var climb_share := -1.0
 
+## PARTIDAS EN GRUPO: uno de los móviles (el anfitrión) mueve a los zombis de verdad; en los demás son marionetas (`puppet`):
+## van donde dice el anfitrión, se animan igual y los golpes que reciben se le mandan a él (`relay`). Los lleva CoopMatch.
+static var relay := Callable()    # (zombi, qué, valores)
+## Mientras se repiten los disparos de otro jugador, que solo son para verlos, nada les hace daño.
+static var muted := false
+var puppet := false
+var net_id := 0
+
 var type := "normal"
 var def: Dictionary
 var state := State.IDLE
@@ -151,6 +159,13 @@ static func valid_target(n: Variant) -> bool:
 	if (n as Node).has_method("can_be_targeted") and not n.call("can_be_targeted"):
 		return false
 	return not "health" in n or float(n.get("health")) > 0.0
+
+
+## ¿Tiene los pies en el suelo? De un jugador de otro móvil se sabe por lo que manda.
+static func on_ground(n: Node3D) -> bool:
+	if n is RemotePlayer:
+		return (n as RemotePlayer).grounded
+	return not n is CharacterBody3D or (n as CharacterBody3D).is_on_floor()
 
 
 ## Punto del cuerpo al que mira y ataca.
@@ -916,6 +931,9 @@ func _track_stuck(delta: float, wanted: float, before: Vector3) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if puppet and alive:
+		_puppet_step(delta)
+		return
 	var before := global_position
 	var want := Vector3.ZERO
 	super(delta)
@@ -927,6 +945,73 @@ func _physics_process(delta: float) -> void:
 	_place_head()
 	_stride += Vector2(global_position.x - before.x, global_position.z - before.z).length()
 	_animate(delta)
+
+
+## Marioneta: el sitio, el estado y el tiempo se los pone CoopMatch; aquí solo se anima.
+func _puppet_step(delta: float) -> void:
+	anim_time += delta
+	_t += delta
+	_stagger = maxf(_stagger - delta, 0.0)
+	if _flash > 0.0:
+		_flash -= delta
+		_glow_dirty = true
+	if _glow_dirty:
+		var k := clampf(_flash / 0.12, 0.0, 1.0)
+		for m: StandardMaterial3D in _mats:
+			m.emission = (_glow[m] as Color) + Color(1, 1, 1) * k * 1.5
+		_glow_dirty = false
+	_jolt = _jolt.move_toward(Vector3.ZERO, delta * 1.5)
+	_drop = move_toward(_drop, _drop_goal, delta * 4.0)
+	visual.position = _jolt + bob - Vector3(0, _drop, 0)
+	_talk(delta)
+	_place_head()
+	_animate(delta)
+
+
+## Marioneta: pasa al estado que manda el anfitrión, con los mismos avisos y sonidos que si lo hubiera decidido ella.
+func puppet_state(s: State, phase: String, t: float, attack_index: int) -> void:
+	if s != state:
+		if state == State.ATTACK:
+			_strike_end()
+		if s == State.CHASE and state in [State.IDLE, State.INVESTIGATE]:
+			_voice("zombi_alerta", -2.0)
+		state = s
+	if attack_index < attacks().size():
+		attack = attacks()[attack_index]
+	if phase != _phase:
+		var was := _phase
+		_phase = phase
+		_landed = false
+		if s == State.ATTACK:
+			if phase == "windup":
+				_voice("zombi_ataque", 0.0, true)
+				_attack_begin()
+			elif phase == "strike":
+				_strike_begin()
+			elif was == "strike":
+				_strike_end()
+		_t = t
+	elif absf(_t - t) > 0.25:
+		_t = t
+
+
+## Marioneta que pasa a decidir por su cuenta: su móvil es ahora el anfitrión.
+func take_over() -> void:
+	if not puppet:
+		return
+	puppet = false
+	scaling = false
+	uses_gravity = true
+	velocity = Vector3.ZERO
+	_strike_end()
+	portal = null
+	target = null
+	aware = false
+	var ground := NavigationServer3D.map_get_closest_point(nav_map, global_position) if nav_map.is_valid() else global_position
+	if ground.distance_to(global_position) < 5.0:
+		global_position = ground + Vector3(0, 0.05, 0)
+	goal = ground
+	_enter(State.INVESTIGATE)
 
 
 ## Peldaños y bordillos: los sube sin frenar.
@@ -970,6 +1055,8 @@ func _animate(_delta: float) -> void:
 
 ## Las zonas con protección dejan pasar solo una parte del daño; las demás lo reciben entero.
 func apply_damage(amount: float, point: Vector3, shape_idx: int) -> Dictionary:
+	if muted:
+		return {}
 	armor_multiplier = 1.0
 	var zone := ""
 	if def.has("armor") and Dismember.instance:
@@ -996,8 +1083,40 @@ func hit_zone(point: Vector3) -> String:
 
 
 func apply_area_damage(amount: float, point: Vector3) -> Dictionary:
+	if muted:
+		return {}
 	armor_multiplier = def.get("blast", 1.0)
 	return super(amount, point)
+
+
+## Marioneta: se ve el golpe, pero la vida la lleva el anfitrión y aquí nunca muere por esto.
+func _take(dmg: float, point: Vector3, crit: bool) -> Dictionary:
+	if not puppet:
+		return super(dmg, point, crit)
+	_flash = 0.12
+	_jolt = (global_position - point).normalized() * 0.12
+	_flinch_t = 0.22
+	return {"dealt": dmg, "crit": crit, "killed": false}
+
+
+func knockback(vel: Vector3, stagger: float) -> void:
+	if muted:
+		return
+	if puppet:
+		if relay.is_valid():
+			relay.call(self, "empuja", [vel, stagger])
+		return
+	super(vel, stagger)
+
+
+func immobilize(t: float) -> void:
+	if muted:
+		return
+	if puppet:
+		if relay.is_valid():
+			relay.call(self, "clava", [t])
+		return
+	super(t)
 
 
 func _on_damaged(dmg: float) -> void:

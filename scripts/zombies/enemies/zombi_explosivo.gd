@@ -71,13 +71,14 @@ func _pick_attack(_dist: float, _dy: float) -> Dictionary:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
-	if alive and not is_armed() and _close_enough():
+	if alive and not puppet and not is_armed() and _close_enough():
 		arm()
 	_signals(delta)
 	if is_armed():
 		fuse -= delta
-		if fuse <= 0.0:
+		if fuse <= 0.0 and not puppet:
 			_explode()
+		fuse = maxf(fuse, 0.0) if puppet else fuse
 
 
 ## Con alguien a su alcance y a la vista, también por entre los tablones. Trepando o entrando por una ventana, no.
@@ -142,10 +143,16 @@ func _explode() -> void:
 	if alive:
 		die()
 	exploded.emit(at)
+	ZombieBlast.explode(self, at)
+	vanish(at)
+
+
+## Lo que se ve en el sitio donde estaba. En una marioneta es lo único que pasa: el daño lo reparte el anfitrión.
+func vanish(at: Vector3) -> void:
+	fuse = -1.0
 	if _ring:
 		_ring.queue_free()
 		_ring = null
-	ZombieBlast.explode(self, at)
 	# Del cuerpo no queda más que lo que haya saltado.
 	visual.visible = false
 	if GoreBodies.instance:
@@ -157,7 +164,7 @@ func _explode() -> void:
 
 func _on_death() -> void:
 	super()
-	if is_armed() and randf() < ZombieTypes.BLAST_DEATH_CANCELS:
+	if is_armed() and not puppet and randf() < ZombieTypes.BLAST_DEATH_CANCELS:
 		fuse = -1.0
 		if _ring:
 			_ring.queue_free()

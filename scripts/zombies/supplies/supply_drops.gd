@@ -10,10 +10,13 @@ signal collected(crate: SupplyCrate, who: Node, got: Array)
 ## Un helicóptero viene de camino; `spots` es dónde va a soltar las cajas.
 signal flight(spots: Array)
 signal lost(crate: SupplyCrate)
+## Ha salido un helicóptero: dónde suelta y por qué lado llega (para que los demás móviles vean el mismo).
+signal took_off(spots: Array, angle: float)
 
 var level: LevelBase
 var night: Node                        # para encender el foco del helicóptero
 var player: Player
+var puppet := false                    # en el móvil de un invitado: solo enseña lo que manda el anfitrión
 var crates: Array[SupplyCrate] = []
 var _pending: Array[Vector2] = []       # viajes de esta oleada: segundos que faltan y cajas que trae
 var _spots: Array[Vector3] = []
@@ -35,7 +38,7 @@ func follow(waves: ZombieWaves) -> void:
 
 
 func schedule(wave: int) -> void:
-	if not ZombieRules.ARMY_DROPS:
+	if puppet or not ZombieRules.ARMY_DROPS:
 		return
 	# Las cajas de una oleada vienen en el mismo viaje.
 	_pending.append(Vector2(randf_range(SupplyConfig.DELAY[0], SupplyConfig.DELAY[1]), int(SupplyConfig.PER_WAVE[clampi(wave, 1, SupplyConfig.PER_WAVE.size()) - 1])))
@@ -56,6 +59,8 @@ func clear() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if puppet:
+		return
 	for i in range(_pending.size() - 1, -1, -1):
 		_pending[i].x -= delta
 		if _pending[i].x <= 0.0 and waiting().size() < SupplyConfig.MAX_AT_ONCE:
@@ -73,14 +78,22 @@ func fly(n := 1) -> bool:
 			return false
 		at.append(p)
 		_remember(p)
+	launch(at, randf() * TAU)
+	return true
+
+
+## El helicóptero en sí. En una marioneta las cajas llegan aparte, con su contenido (apply_state).
+func launch(at: Array[Vector3], angle: float) -> void:
 	var h := SupplyHelicopter.new()
 	level.add_child(h)
-	h.setup(at, level.get("M"), night)
-	h.release.connect(func(p: Vector3) -> void: drop(p))
+	h.setup(at, level.get("M"), night, angle)
+	h.release.connect(func(p: Vector3) -> void:
+		if not puppet:
+			drop(p))
 	helis = helis.filter(func(o: Variant) -> bool: return is_instance_valid(o))
 	helis.append(h)
 	flight.emit(at)
-	return true
+	took_off.emit(at, angle)
 
 
 ## Cajas en el aire o en el suelo, sin abrir.
@@ -94,12 +107,17 @@ func drop(at := Vector3.INF) -> SupplyCrate:
 		at = pick()
 	if at == Vector3.INF:
 		return null
-	var c := SupplyCrate.new()
-	c.id = _next_id
-	_next_id += 1
-	level.add_child(c)
 	var kind := pick_kind()
-	c.setup(at, level.get("M"), contents(kind), kind["name"])
+	_next_id += 1
+	return _add(_next_id - 1, at, contents(kind), kind["name"])
+
+
+func _add(id: int, at: Vector3, what: Array, kind_name: String) -> SupplyCrate:
+	var c := SupplyCrate.new()
+	c.id = id
+	c.puppet = puppet
+	level.add_child(c)
+	c.setup(at, level.get("M"), what, kind_name)
 	c.landed.connect(_on_landed)
 	c.opened.connect(func(x: SupplyCrate) -> void: opened.emit(x))
 	c.collected.connect(func(x: SupplyCrate, who: Node, got: Array) -> void: collected.emit(x, who, got))
@@ -247,6 +265,8 @@ static func side_name(p: Vector3) -> String:
 ## El golpe solo lo oyen los que están cerca. Van los que no hacen nada mejor y parte de los que ya persiguen a alguien, si no
 ## lo tienen encima. No crea zombis nuevos.
 func _on_landed(c: SupplyCrate) -> void:
+	if puppet:
+		return                    # el aviso llega del anfitrión, que sabe cuántos lo han oído
 	var heard := 0
 	if ZombieRules.CRATE_NOISE_ATTRACTS:
 		for z: Zombie in get_tree().get_nodes_in_group("zombies"):
@@ -255,6 +275,36 @@ func _on_landed(c: SupplyCrate) -> void:
 	landed.emit(c, heard)
 
 
-## El estado de todas, para los demás jugadores cuando haya red.
+## El estado de todas, para los demás jugadores. Las que se acaban de vaciar siguen un momento, para que se enteren.
 func state() -> Array:
-	return waiting().map(func(c: SupplyCrate) -> Dictionary: return c.state())
+	return crates.filter(func(c: Variant) -> bool: return is_instance_valid(c)).map(func(c: SupplyCrate) -> Dictionary: return c.state())
+
+
+func apply_state(all: Array) -> void:
+	for s: Dictionary in all:
+		var mine: SupplyCrate = find(int(s["id"]))
+		if mine == null and not s["taken"]:
+			mine = _add(int(s["id"]), s["at"], s["loot"]["lots"], str(s["kind"]))
+			mine.loot.version = int(s["loot"]["version"])
+			mine.rotation.y = float(s["yaw"])
+			mine.position.y = mine.ground.y + float(s["y"])
+			_next_id = maxi(_next_id, mine.id + 1)
+		if mine:
+			mine.apply_state(s)
+	for c in crates:
+		if is_instance_valid(c) and not c.taken and not all.any(func(s: Dictionary) -> bool: return int(s["id"]) == c.id):
+			c.apply_state(c.state().merged({"taken": true}, true))
+
+
+func find(id: int) -> SupplyCrate:
+	for c: Variant in crates:
+		if is_instance_valid(c) and (c as SupplyCrate).id == id:
+			return c
+	return null
+
+
+## Este móvil pasa a llevarlas de verdad.
+func take_over() -> void:
+	puppet = false
+	for c in waiting():
+		c.puppet = false

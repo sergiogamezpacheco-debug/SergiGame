@@ -164,14 +164,18 @@ func _ready() -> void:
 		_streams[f] = load("res://assets/sounds/%s.wav" % f)
 
 
+## Se suma a todo lo que suena (los disparos de otros jugadores suenan según lo lejos que estén).
+var offset_db := 0.0
+
+
 func play(name: String, pitch := 1.0, volume_db := 0.0) -> void:
-	if not enabled or not _streams.has(name):
+	if not enabled or not _streams.has(name) or offset_db < -34.0:
 		return
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
 	p.stream = _streams[name]
 	p.pitch_scale = pitch * randf_range(0.95, 1.05)
-	p.volume_db = volume_db
+	p.volume_db = volume_db + offset_db
 	p.play()
 
 

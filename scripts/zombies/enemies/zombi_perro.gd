@@ -78,6 +78,9 @@ func _strike_begin() -> void:
 	if attack["id"] != "pounce":
 		Sfx.play("claw", 1.3, _volume(-6.0))
 		return
+	if puppet:
+		Sfx.play("dodge", 1.1, _volume(-3.0))
+		return
 	var to := (target.global_position - global_position).slide(Vector3.UP)
 	face(to, 0.6)
 	_leap = -global_basis.z * clampf(to.length() / float(attack["strike"]) * 1.1, 7.0, 13.5)

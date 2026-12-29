@@ -53,7 +53,7 @@ func _attack_move(delta: float) -> void:
 func _connects() -> bool:
 	if attack["id"] != "stomp":
 		return super()
-	if target.has_method("is_on_floor") and not target.call("is_on_floor"):
+	if not on_ground(target):
 		return false
 	return in_reach(target, float(attack["radius"]), -1.0)
 

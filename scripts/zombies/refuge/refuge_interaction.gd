@@ -16,6 +16,8 @@ var busy: Array[Callable] = []     # otras cosas que ocupan las manos (un botiqu
 var focus: Node3D                  # con quién se puede interactuar ahora
 var options: Array = []
 var open := false
+## En el móvil de un invitado lo que se pide lo hace el anfitrión: (con quién, qué) -> true si ya se lo ha mandado.
+var relay := Callable()
 var _t := 0.0
 var _menu_left := 0.0
 var _pressed := -1
@@ -148,7 +150,7 @@ func choose(o: Dictionary) -> void:
 	Sfx.play("rifle_selector", 0.9, -6.0)
 	if who is Barricade and o["id"] == "place":
 		hands.start(who)
-	else:
+	elif not relay.is_valid() or not relay.call(who, o["id"]):
 		who.call("interact", o["id"], player)
 	used.emit(who, o["id"])
 

@@ -21,6 +21,8 @@ var hands: HammerHands
 var interaction: RefugeInteraction
 var markers: CivilianMarkers
 var defeat_screen: DefeatScreen
+## En una partida el final lo enseña zombie_explore, con el resumen.
+var ends_here := true
 var _lost := false
 
 
@@ -121,6 +123,8 @@ func _on_died(c: Civilian) -> void:
 	hands.stop()
 	game.finish("civilian_died")
 	defeat.emit(String(c.who["name"]))
+	if not ends_here:
+		return
 	# Un momento para ver qué ha pasado antes de parar el juego.
 	await get_tree().create_timer(1.6, false).timeout
 	if _lost and is_inside_tree():

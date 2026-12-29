@@ -12,6 +12,7 @@ signal downed
 signal revived
 signal died
 signal respawned
+signal rescued(who: Player)
 
 const EYE := 0.42
 
@@ -20,6 +21,8 @@ var hud: Hud
 var down := false
 var dead := false
 var left := 0.0
+var title := ""                 # su nombre en las partidas en grupo
+var away := false                # se ha quedado sin conexión: no cuenta hasta que vuelva
 var _controls: Array = []
 
 
@@ -32,7 +35,7 @@ func setup(p: Player, p_hud: Hud = null) -> void:
 
 
 func standing() -> bool:
-	return not down and not dead and player.health > 0.0
+	return not down and not dead and not away and player.health > 0.0
 
 
 func fall() -> void:
@@ -54,13 +57,23 @@ func fall() -> void:
 		for c: Control in _controls:
 			c.visible = c == hud.look_zone
 		hud.router.controls = hud.router.controls.filter(func(c: Control) -> bool: return c == hud.look_zone)
+	_lie(true)
 	add_to_group("refuge_interact")
 	Sfx.play("hurt", 0.6)
 	downed.emit()
 
 
+func _lie(on: bool) -> void:
+	if player is RemotePlayer:
+		(player as RemotePlayer).lie(on)
+
+
 ## Se acabó el tiempo: su cuerpo deja de estorbar, de abrir puertas y de contar para los zombis.
 func _die() -> void:
+	if dead:
+		return
+	if not down:
+		fall()
 	down = false
 	dead = true
 	left = 0.0
@@ -78,6 +91,7 @@ func reset() -> void:
 	dead = false
 	left = 0.0
 	remove_from_group("refuge_interact")
+	_lie(false)
 	player.add_to_group("player")
 	player.collision_layer = WeaponController.LAYER_PLAYER
 	player.weapons.locked = false
@@ -107,6 +121,8 @@ func respawn_at(at: Vector3) -> void:
 		return
 	reset()
 	player.global_position = at + Vector3(0, 0.1, 0)
+	if player is RemotePlayer:
+		(player as RemotePlayer).move.push(player.global_position, player.yaw)
 	player.velocity = Vector3.ZERO
 	player.pitch = 0.0
 	player.add_look(0.0, 0.0)
@@ -122,7 +138,7 @@ func _physics_process(delta: float) -> void:
 	player.camera.position.y = move_toward(player.camera.position.y, EYE, delta * 3.0)
 	if down:
 		left = maxf(left - delta, 0.0)
-		if left <= 0.0:
+		if left <= 0.0 and NetSession.authority():
 			_die()
 
 
@@ -137,11 +153,12 @@ func interact_range() -> float:
 
 
 func interact_options(who: Player) -> Array:
-	if not down or who == player or who.health <= 0.0:
+	if not down or away or who == player or who.health <= 0.0:
 		return []
 	return [{"id": "revive", "text": "REANIMAR", "sub": "%d s" % ceili(left), "direct": true}]
 
 
 func interact(id: String, who: Player) -> void:
-	if id == "revive" and who != player and who.health > 0.0:
+	if id == "revive" and down and who != player and who.health > 0.0:
 		revive()
+		rescued.emit(who)

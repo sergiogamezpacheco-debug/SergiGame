@@ -237,7 +237,7 @@ func _physics_process(delta: float) -> void:
 	_tick += delta
 	if _tick >= TICK:
 		_tick = 0.0
-		if not puffs.is_empty():
+		if not puffs.is_empty() and NetSession.authority():
 			for t in Zombie.targets_in(get_tree()):
 				var dps := dps_at(Zombie.chest(t))
 				if dps > 0.0:

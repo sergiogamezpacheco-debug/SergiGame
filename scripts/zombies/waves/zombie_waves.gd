@@ -12,6 +12,8 @@ var director: ZombieDirector
 var game: ZombieMatch
 var left := 0.0                # segundos que quedan de preparación o descanso
 var sides: Array[int] = []     # lados por los que llega esta oleada
+var puppet := false            # en el móvil de un invitado: solo cuenta lo que dice el anfitrión
+var net_remaining := 0
 var _nudge := 0.0
 var _starved := 0.0
 var _seen := {}                # id del zombi -> [sitio, segundos sin moverse de él]
@@ -35,6 +37,8 @@ func start(p_game: ZombieMatch) -> void:
 
 
 func remaining() -> int:
+	if puppet:
+		return net_remaining
 	return director.queue.size() + director.alive()
 
 
@@ -53,9 +57,9 @@ func _physics_process(delta: float) -> void:
 		var now := ceili(left)
 		if now != before and now > 0 and now <= WaveConfig.WARNING:
 			countdown.emit(now)
-		if left <= 0.0:
+		if left <= 0.0 and not puppet:
 			begin(game.wave + 1)
-	elif game.state == "wave":
+	elif game.state == "wave" and not puppet:
 		if remaining() == 0:
 			_end_wave()
 		else:
@@ -86,6 +90,54 @@ func _end_wave() -> void:
 		return
 	left = WaveConfig.rest(n)
 	game.set_state("rest")
+
+
+# ------------------------------------------------------------------ en grupo
+
+## Lo que necesita saber otro móvil; `queue` y `sides`, por si tiene que seguir él con la partida.
+func state() -> Dictionary:
+	var types := ZombieTypes.TYPES.keys()
+	var waiting := PackedByteArray()
+	for id in director.queue:
+		waiting.append(types.find(id))
+	return {"wave": game.wave, "state": game.state, "left": left, "time": game.time, "remaining": remaining(), "queue": waiting, "sides": sides}
+
+
+func apply_state(s: Dictionary) -> void:
+	net_remaining = int(s["remaining"])
+	game.time = float(s["time"])
+	if absf(left - float(s["left"])) > 0.4:
+		left = float(s["left"])
+	var types := ZombieTypes.TYPES.keys()
+	director.queue.clear()
+	for i: int in s["queue"]:
+		director.queue.append(types[i])
+	sides.assign(s["sides"])
+	var n := int(s["wave"])
+	var was := game.state
+	if n != game.wave:
+		game.set_wave(n)
+		if s["state"] == "wave":
+			game.set_state("wave")
+			wave_started.emit(n)
+	if s["state"] != was and s["state"] != "finished":
+		if was == "wave" and s["state"] in ["rest", "rescue"]:
+			wave_cleared.emit(n)
+		game.set_state(s["state"])
+
+
+## Este móvil pasa a llevar la partida, tal como la dejó el anterior.
+func take_over() -> void:
+	puppet = false
+	_nudge = WaveConfig.NUDGE_EVERY
+	_starved = 0.0
+	_seen.clear()
+	if game == null or game.wave == 0:
+		return
+	var w := WaveConfig.wave(game.wave)
+	director.points = points_of(sides)
+	director.max_alive = w["alive"]
+	director.limits = {"explosivo": WaveConfig.EXPLOSIVES_AT_ONCE}
 
 
 # ------------------------------------------------------------------ por dónde llegan

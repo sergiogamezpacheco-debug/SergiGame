@@ -111,7 +111,7 @@ func can_be_targeted() -> bool:
 
 
 func take_damage(amount: float, from: Vector3) -> void:
-	if not alive or protected or amount <= 0.0:
+	if not alive or protected or puppet or amount <= 0.0:
 		return
 	health = maxf(health - amount, 0.0)
 	fear = maxf(fear, RefugeConfig.CALM_AFTER)
@@ -146,11 +146,19 @@ func _voice(what: String) -> void:
 
 # ------------------------------------------------------------------ cada fotograma
 
+## En los móviles de los invitados el civil es una marioneta: va donde dice el anfitrión (CoopMatch).
+var puppet := false
+var move := NetMotion.new()
+
+
 func _physics_process(delta: float) -> void:
 	_cry -= delta
 	_hurt_cry -= delta
 	if not alive:
 		body.animate(delta)
+		return
+	if puppet:
+		_puppet_step(delta)
 		return
 	_look_t -= delta
 	if _look_t <= 0.0:
@@ -161,6 +169,56 @@ func _physics_process(delta: float) -> void:
 	breath = clampf(breath + (-delta if fear > 0.0 and _speed > RefugeConfig.TIRED else delta * 0.4), 0.0, RefugeConfig.BREATH)
 	_move(delta)
 	_animate(delta)
+
+
+func _puppet_step(delta: float) -> void:
+	_look_t -= delta
+	if _look_t <= 0.0:
+		_look_t = 0.2
+		var was := fear
+		_look_around()             # para el aviso de peligro y el grito
+		fear = was
+	move.step(delta)
+	global_position = move.pos
+	rotation.y = move.yaw
+	_speed = move.speed
+	_moving = _speed > 0.3
+	_animate(delta, false)
+
+
+## Lo que manda el anfitrión.
+func apply_net(at: Vector3, yaw: float, scared: bool, hp: float, p_order: String, p_leader: Node3D) -> void:
+	move.push(at, yaw)
+	fear = 1.0 if scared else 0.0
+	leader = p_leader
+	if p_order != order:
+		order = p_order
+		order_changed.emit(order)
+	if hp < health - 0.4:
+		hurt.emit(health - hp)
+		if health - hp > 3.0:
+			body.flinch(1.0)
+		if _hurt_cry <= 0.0:
+			_hurt_cry = 0.9
+			_voice("dolor")
+	health = hp
+
+
+## Ha muerto en el móvil del anfitrión.
+func net_death() -> void:
+	if alive:
+		health = 0.0
+		_die(global_position + global_basis.z)
+
+
+## Este móvil pasa a llevarlo de verdad.
+func take_over() -> void:
+	puppet = false
+	post = _ground(global_position)
+	goal = post
+	_pts = PackedVector3Array()
+	_seat = Vector3.INF
+	_seat_t = 0.0
 
 
 ## Los zombis que le dan miedo: los que ve cerca y los que tiene encima aunque haya algo en medio.
@@ -226,7 +284,7 @@ func _decide(delta: float) -> void:
 
 
 func _on_ground(n: Node3D) -> bool:
-	return not n is CharacterBody3D or (n as CharacterBody3D).is_on_floor()
+	return Zombie.on_ground(n)
 
 
 # ------------------------------------------------------------------ dónde esconderse
@@ -452,7 +510,7 @@ func _face(dir: Vector3, delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-10.0 * delta))
 
 
-func _animate(delta: float) -> void:
+func _animate(delta: float, turns := true) -> void:
 	body.speed = _speed if _moving else 0.0
 	body.scared = fear > 0.0
 	hidden = fear > 0.0 and not _moving
@@ -464,7 +522,7 @@ func _animate(delta: float) -> void:
 			var to := to_local(watch.global_position)
 			var a := atan2(-to.x, -to.z)
 			body.look = clampf(a, -0.9, 0.9)
-			if absf(a) > 0.9:
+			if absf(a) > 0.9 and turns:
 				_face(watch.global_position - global_position, delta * 0.4)
 	var cam := get_viewport().get_camera_3d()
 	# Lejos no hace falta moverle las articulaciones.
@@ -483,6 +541,7 @@ func reset(at: Vector3) -> void:
 	leader = null
 	fear = 0.0
 	breath = RefugeConfig.BREATH
+	move = NetMotion.new()
 	goal = Vector3.INF
 	_seat = Vector3.INF
 	threats.clear()

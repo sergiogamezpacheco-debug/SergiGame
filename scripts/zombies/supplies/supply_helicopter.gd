@@ -38,7 +38,7 @@ static var _blur: ArrayMesh
 static var _loop: AudioStreamWAV
 
 
-func setup(at: Array[Vector3], mats: Dictionary, night: Node = null) -> void:
+func setup(at: Array[Vector3], mats: Dictionary, night: Node = null, from_angle := -1.0) -> void:
 	stops = at
 	_night = night
 	name = "helicoptero"
@@ -57,7 +57,7 @@ func setup(at: Array[Vector3], mats: Dictionary, night: Node = null) -> void:
 			rope.transform = Kit.span(from, to)
 			box.add_child(rope)
 		_loads.append(box)
-	var a := randf() * TAU
+	var a := from_angle if from_angle >= 0.0 else randf() * TAU
 	position = _over(0) + Vector3(cos(a), 0, sin(a)) * SupplyConfig.HELI_FROM + Vector3(0, 9, 0)
 	var way := _over(0) - position
 	velocity = way.normalized() * SupplyConfig.HELI_SPEED

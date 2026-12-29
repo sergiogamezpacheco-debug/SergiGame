@@ -13,6 +13,7 @@ var points: Array[int] = []       # puntos que se pueden usar ([] = todos)
 var hunt := true                  # al aparecer ya van hacia los jugadores
 var limits := {}                  # tipo -> máximo de ese tipo a la vez (sin poner = solo el máximo general)
 var queue: Array[String] = []
+var puppet := false               # en el móvil de un invitado: los zombis llegan del anfitrión
 var kills := 0
 var _timer := 0.0
 var _last := -1
@@ -42,6 +43,8 @@ func request(id: String, n := 1) -> int:
 
 func _physics_process(delta: float) -> void:
 	_timer -= delta
+	if puppet:
+		return
 	if queue.is_empty() or _timer > 0.0 or alive() >= max_alive or not Enemy.nav_map.is_valid():
 		return
 	_timer = ZombieTypes.SPAWN_EVERY
@@ -103,6 +106,13 @@ func in_view(p: Vector3) -> bool:
 	var cam := level.get_viewport().get_camera_3d()
 	if cam == null:
 		return false
+	for r: RemotePlayer in get_tree().get_nodes_in_group("remote_players"):
+		if not r.away and _in_view_of(r.camera, p):
+			return true
+	return _in_view_of(cam, p)
+
+
+func _in_view_of(cam: Camera3D, p: Vector3) -> bool:
 	var space := level.get_world_3d().direct_space_state
 	for h: float in [0.3, 1.0, 1.8]:
 		var at := p + Vector3(0, h, 0)
@@ -127,6 +137,19 @@ func spawn(id: String, at: Vector3) -> Zombie:
 			var to: Vector3 = (prey.pick_random() as Node3D).global_position
 			z.face(to - at, TAU)
 			z.hear(to)
+	spawned.emit(z)
+	return z
+
+
+## Uno que ya existe en el móvil del anfitrión.
+func spawn_puppet(id: String, at: Vector3, net_id: int) -> Zombie:
+	var z := ZombieTypes.create(id)
+	z.puppet = true
+	z.net_id = net_id
+	z.player = get_tree().get_first_node_in_group("player")
+	z.position = at
+	level.add_child(z)
+	z.killed.connect(_on_killed)
 	spawned.emit(z)
 	return z
 
