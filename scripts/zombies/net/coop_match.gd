@@ -270,6 +270,8 @@ func _remove(uid: String) -> void:
 	var r: RemotePlayer = remotes[uid]
 	var d: PlayerDown = downs[uid]
 	_drop_work(uid)
+	if x.rescue:
+		x.rescue.forget(uid)
 	remotes.erase(uid)
 	downs.erase(uid)
 	x.supplies.kits.erase(kits.get(uid))
@@ -363,6 +365,7 @@ func full_state(uid := "") -> Dictionary:
 	var out := {"map": ZombieMaps.current, "waves": x.waves.state(), "night": [x.night.dusk, x.night.goal, x.night.spots_on],
 		"house": house_state(), "crates": x.supplies.state(), "who": who, "limbs": limbs, "stats": stats.state(),
 		"pickups": _pickups().map(func(p: MapPickup) -> Dictionary: return p.state()),
+		"rescue": x.rescue.state() if x.rescue else [0],
 		"civilians": x.refuge.civilians.map(func(c: Civilian) -> Array: return [c.alive, c.health, c.global_position])}
 	if kits.has(uid):
 		out["kit"] = (kits[uid] as FieldKit).state()
@@ -401,6 +404,8 @@ func _apply_full(s: Dictionary) -> void:
 		else:
 			c.health = s["civilians"][i][1]
 	stats.apply_state(s["stats"])
+	if x.rescue:
+		x.rescue.apply_state(s["rescue"])
 	for u: String in s["who"]:
 		if not downs.has(u):
 			continue
@@ -621,6 +626,9 @@ func _from_guest(uid: String, kind: String, a: Array) -> void:
 		"municion":
 			if _is(a, [TYPE_DICTIONARY]):
 				_mirror_ammo(kits[uid], a[0])
+		"bajar":
+			if x.rescue:
+				x.rescue.unboard(uid)
 		"cargado":
 			_loaded[uid] = true
 			if playing:
@@ -848,7 +856,10 @@ func _event(e: Array) -> void:
 			var c: SupplyCrate = x.supplies.find(e[1])
 			if c:
 				x.supplies.landed.emit(c, e[2])
-		"extra": extra.emit(e[1], e[2])
+		"extra":
+			if e[1] == "rescate" and x.rescue:
+				x.rescue.apply_state(e[2])
+			extra.emit(e[1], e[2])
 
 
 ## Para lo que se añada encima (el rescate): el anfitrión lo manda con tell() y aquí sale esta señal en todos.

@@ -6,6 +6,7 @@ extends Control
 const DANGER_EVERY := 6.0
 
 var waves: ZombieWaves
+var rescue: Rescue
 var refuge: ZombieRefuge
 var down: PlayerDown
 var squad: ZombieSquad
@@ -32,7 +33,7 @@ func setup(p_waves: ZombieWaves, p_refuge: ZombieRefuge, p_down: PlayerDown, p_s
 			say("%s ABATIDO" % squad.name_of(m), "Acércate y reanímalo: tiene %d segundos" % int(ZombieRules.DOWN_TIME), Color(1.0, 0.35, 0.25), 2.6, 0.055))
 	squad.member_died.connect(func(m: PlayerDown) -> void:
 		if m != down:
-			say("%s HA MUERTO" % squad.name_of(m), "Volverá en la próxima oleada", Color(1.0, 0.35, 0.25), 2.6, 0.055))
+			say("%s HA MUERTO" % squad.name_of(m), "El rescate sigue sin él" if waves.game.state == "rescue" else "Volverá en la próxima oleada", Color(1.0, 0.35, 0.25), 2.6, 0.055))
 	name = "match_hud"
 	add_to_group("climb_watch")
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -106,6 +107,7 @@ func status() -> Array[String]:
 	match g.state:
 		"preparing": return ["PREPÁRATE", "Oleada 1 en %s" % clock(waves.left)]
 		"rest": return ["DESCANSO", "Oleada %d en %s" % [g.wave + 1, clock(waves.left)]]
+		"rescue": return rescue.hud.status() if rescue else (["", ""] as Array[String])
 		"wave":
 			var n := waves.remaining()
 			return ["OLEADA %d/%d" % [g.wave, WaveConfig.count()], "Queda 1 zombi" if n == 1 else "Quedan %d zombis" % n]
@@ -156,7 +158,7 @@ func _status() -> void:
 	var w := _u * 0.42
 	var r := Rect2(size.x * 0.5 - w * 0.5, _u * 0.018, w, _u * 0.098)
 	_box(r, Color(0.05, 0.03, 0.03, 0.62), Color(0, 0, 0, 0))
-	var calm := waves.resting()
+	var calm := waves.resting() or waves.game.state == "rescue"
 	_text(s[0], Vector2(size.x * 0.5, r.position.y + _u * 0.03), 0.038, ZombieMenu.GREEN if calm else Color(1.0, 0.45, 0.25))
 	_text(s[1], Vector2(size.x * 0.5, r.position.y + _u * 0.07), 0.031, Color.WHITE)
 
@@ -195,7 +197,7 @@ func _downed() -> void:
 func _watching() -> void:
 	var c := Vector2(size.x * 0.5, size.y * 0.70)
 	_text("OBSERVAS A %s" % squad.name_of(spectator.watched), c, 0.045, Color.WHITE)
-	_text("Has muerto. Vuelves al empezar la próxima oleada", c + Vector2(0, _u * 0.05), 0.032, UiTheme.AMBER)
+	_text("Has muerto. Tu equipo puede completar el rescate" if waves.game.state == "rescue" else "Has muerto. Vuelves al empezar la próxima oleada", c + Vector2(0, _u * 0.05), 0.032, UiTheme.AMBER)
 
 
 ## Segundos que le quedan a cada infectado explosivo ya activado.

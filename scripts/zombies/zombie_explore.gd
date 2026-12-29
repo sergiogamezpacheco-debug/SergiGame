@@ -25,6 +25,7 @@ var squad: ZombieSquad
 var down: PlayerDown             # el jugador de este móvil
 var spectator: SpectatorView
 var match_hud: MatchHud
+var rescue: Rescue                      # null si el mapa no tiene dónde aterrizar
 var coop: CoopMatch                     # solo en las partidas en grupo
 var stats := MatchStats.new()
 var _ending := 0                        # partida cuyo final ya se está enseñando
@@ -193,7 +194,14 @@ func _setup_match() -> void:
 	waves.wave_started.connect(func(n: int) -> void: night.goal = NightConfig.dusk_for(n))
 	# La luz ya va hacia la siguiente durante el descanso.
 	waves.wave_cleared.connect(func(n: int) -> void: night.goal = NightConfig.dusk_for(n + 1))
-	waves.completed.connect(_on_completed)
+	waves.completed.connect(_on_waves_done)
+	if Rescue.possible(level):
+		waves.rescue = true
+		rescue = Rescue.new()
+		add_child(rescue)
+		rescue.setup(self)
+		rescue.completed.connect(_on_rescued)
+		match_hud.rescue = rescue
 	refuge.ends_here = false
 	refuge.defeat.connect(_on_defeat)
 	waves.wave_started.connect(squad.on_wave_started)
@@ -254,14 +262,32 @@ func _on_remote_end(result: String) -> void:
 	match result:
 		"players_died": _end("MISIÓN FRACASADA", "Ha caído todo el equipo: no queda nadie que pueda reanimar a los demás.", false, 1.6)
 		"survived": _on_completed()
+		"rescued": _on_rescued()
 		"civilian_died": _end("MISIÓN FRACASADA", "Ha muerto un civil.", false, 1.6)
 		_: _end("PARTIDA TERMINADA", "")
 
 
-## Las diez oleadas completadas.
+func _on_waves_done() -> void:
+	if rescue:
+		rescue.start()
+	else:
+		_on_completed()
+
+
+## El helicóptero se va con todos dentro.
+func _on_rescued() -> void:
+	if refuge.game.state != "finished":
+		_sync_player()
+		refuge.game.finish("rescued")
+		ZombieSave.record(refuge.game)
+	rescue._black.color.a = 1.0
+	_end("MISIÓN CUMPLIDA", "Los %d civiles están a salvo." % stats.rescued, true)
+
+
+## Las oleadas completadas en un mapa sin zona de rescate.
 func _on_completed() -> void:
 	ZombieSave.record(refuge.game)
-	_end("OLEADAS COMPLETADAS", "Los %d civiles siguen vivos tras %d oleadas, en %s. El rescate en helicóptero llegará más adelante." % [
+	_end("OLEADAS COMPLETADAS", "Los %d civiles siguen vivos tras %d oleadas, en %s." % [
 		refuge.civilians.size(), refuge.game.wave, Campaign.format_time(refuge.game.time)], true)
 
 
@@ -355,6 +381,8 @@ func restart() -> void:
 	get_tree().paused = false
 	if playing:
 		_close_match()
+		if rescue:
+			rescue.reset()
 		spectator.stop()
 		squad.reset()
 	projectiles.clear()

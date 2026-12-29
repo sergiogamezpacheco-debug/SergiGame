@@ -158,6 +158,8 @@ static func valid_target(n: Variant) -> bool:
 		return false
 	if (n as Node).has_method("can_be_targeted") and not n.call("can_be_targeted"):
 		return false
+	if (n as Node).has_meta("riding"):
+		return false                    # dentro del helicóptero
 	return not "health" in n or float(n.get("health")) > 0.0
 
 

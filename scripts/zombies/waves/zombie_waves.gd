@@ -19,6 +19,10 @@ var _starved := 0.0
 var _seen := {}                # id del zombi -> [sitio, segundos sin moverse de él]
 
 
+## Tras la última oleada viene el rescate (Rescue); sin él, la partida acaba ahí.
+var rescue := false
+
+
 func setup(p_director: ZombieDirector) -> void:
 	director = p_director
 	director.spawned.connect(func(_z: Zombie) -> void: _starved = 0.0)
@@ -59,6 +63,8 @@ func _physics_process(delta: float) -> void:
 			countdown.emit(now)
 		if left <= 0.0 and not puppet:
 			begin(game.wave + 1)
+	elif game.state == "rescue" and not puppet:
+		_keep_pressure(delta)
 	elif game.state == "wave" and not puppet:
 		if remaining() == 0:
 			_end_wave()
@@ -85,7 +91,10 @@ func _end_wave() -> void:
 	var n := game.wave
 	wave_cleared.emit(n)
 	if n >= WaveConfig.count():
-		game.finish("survived")
+		if rescue:
+			game.set_state("rescue")
+		else:
+			game.finish("survived")
 		completed.emit()
 		return
 	left = WaveConfig.rest(n)

@@ -89,6 +89,9 @@ func board(who: Node3D, seat_index: int, at_once := false) -> void:
 		return
 	riders[who] = seat_index
 	_in[who] = [1.0 if at_once else 0.0, who.global_position]
+	who.set_meta("riding", true)
+	if who is Civilian:
+		(who as Civilian).ride(true)
 	if who is Player:
 		var p := who as Player
 		p.stop_slide()
@@ -112,6 +115,9 @@ func unboard(who: Node3D) -> void:
 	_in.erase(who)
 	if not is_instance_valid(who):
 		return
+	who.remove_meta("riding")
+	if who is Civilian:
+		(who as Civilian).ride(false)
 	who.global_position = at + Vector3(0, 0.1, 0)
 	if who is Player:
 		var p := who as Player

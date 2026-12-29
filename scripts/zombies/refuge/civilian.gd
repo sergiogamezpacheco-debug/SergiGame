@@ -27,6 +27,8 @@ var leader: Node3D                 # a quién sigue
 var protected := false             # la herramienta de pruebas: DAÑO: NO
 var post := Vector3.ZERO           # donde le han dicho que se quede
 var body: CivilianBody
+var riding := false                # sentado en el helicóptero: a salvo
+var errand := Vector3.INF          # va derecho a un sitio (el helicóptero del rescate), con miedo o sin él
 var hidden := false                # a cubierto, sin zombis a la vista
 
 var goal := Vector3.INF
@@ -92,7 +94,7 @@ func interact_range() -> float:
 
 ## El botón abre las órdenes; la actual sale marcada.
 func interact_options(_player: Node3D) -> Array:
-	if not alive:
+	if not alive or riding:
 		return []
 	var out: Array = [{"id": "", "text": "INTERACTUAR", "sub": String(who["name"]).to_upper(), "direct": false}]
 	for o: String in ORDERS:
@@ -111,7 +113,7 @@ func can_be_targeted() -> bool:
 
 
 func take_damage(amount: float, from: Vector3) -> void:
-	if not alive or protected or puppet or amount <= 0.0:
+	if not alive or protected or puppet or riding or amount <= 0.0:
 		return
 	health = maxf(health - amount, 0.0)
 	fear = maxf(fear, RefugeConfig.CALM_AFTER)
@@ -157,6 +159,9 @@ func _physics_process(delta: float) -> void:
 	if not alive:
 		body.animate(delta)
 		return
+	if riding:
+		body.animate(delta)
+		return
 	if puppet:
 		_puppet_step(delta)
 		return
@@ -188,6 +193,8 @@ func _puppet_step(delta: float) -> void:
 
 ## Lo que manda el anfitrión.
 func apply_net(at: Vector3, yaw: float, scared: bool, hp: float, p_order: String, p_leader: Node3D) -> void:
+	if riding:
+		return
 	move.push(at, yaw)
 	fear = 1.0 if scared else 0.0
 	leader = p_leader
@@ -257,6 +264,9 @@ func _nearest(p: Vector3) -> float:
 
 func _decide(delta: float) -> void:
 	_seat_t -= delta
+	if errand != Vector3.INF:
+		goal = errand
+		return
 	if fear > 0.0:
 		var near := _nearest(global_position)
 		var gas := _gas_at(global_position) > 0.0
@@ -444,7 +454,7 @@ func _in_doorway() -> bool:
 
 
 func _pace() -> float:
-	if fear > 0.0:
+	if fear > 0.0 or errand != Vector3.INF:
 		return lerpf(RefugeConfig.TIRED, RefugeConfig.RUN, clampf(breath / 1.5, 0.0, 1.0))
 	if order == "follow" and is_instance_valid(leader):
 		return lerpf(RefugeConfig.WALK, RefugeConfig.RUN, clampf((global_position.distance_to(leader.global_position) - 4.0) / 4.0, 0.0, 1.0))
@@ -530,7 +540,28 @@ func _animate(delta: float, turns := true) -> void:
 		body.animate(delta)
 
 
+## Sube al helicóptero o baja de él. Dónde va sentado lo pone TransportHeli.
+func ride(on: bool) -> void:
+	riding = on
+	body.seated = on
+	body.speed = 0.0
+	body.scared = false
+	body.cower = 0.0
+	body.look = 0.0
+	hidden = false
+	errand = Vector3.INF
+	threats.clear()
+	fear = 0.0
+	_speed = 0.0
+	_moving = false
+	_pts = PackedVector3Array()
+	if not on:
+		move = NetMotion.new()
+		goal = Vector3.INF
+
+
 func reset(at: Vector3) -> void:
+	ride(false)
 	if not alive:
 		add_to_group(Zombie.TARGET_GROUP)
 		add_to_group("refuge_interact")
