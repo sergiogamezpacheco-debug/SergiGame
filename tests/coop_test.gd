@@ -465,7 +465,7 @@ func test_anfitrion() -> void:
 	var p0: Dictionary = a
 	await wait(1.5)
 	var p1: Dictionary = await ask(1, "zombies()")
-	check(p0.keys().any(func(k: Variant) -> bool: return p1.has(k) and (p1[k][0] as Vector3).distance_to(p0[k][0]) > 0.3), "...que siguen moviéndose")
+	check(p0.keys().any(func(k: Variant) -> bool: return p1.has(k) and (p1[k][0] as Vector3).distance_to(p0[k][0]) > 0.3), "...que siguen moviéndose", [p0, p1])
 	peers.remove_at(0)
 	pids.remove_at(0)
 	uid.remove_at(0)

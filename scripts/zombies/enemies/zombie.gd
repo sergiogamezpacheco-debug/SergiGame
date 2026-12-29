@@ -562,7 +562,9 @@ func spread_out(move: Vector3, delta: float) -> Vector3:
 func _plan(to: Vector3, delta: float) -> void:
 	_repath -= delta
 	var moved := to.distance_to(_path_to)
-	if _pts.size() > 0 and _repath > 0.0 and not (moved > 1.5 and _repath < 0.35):
+	# Con el camino acabado y otro destino hay que buscar camino ya: con el viejo creía haber llegado y se quedaba quieto.
+	var done := _pi >= _pts.size() and moved > 1.5
+	if _pts.size() > 0 and _repath > 0.0 and not done and not (moved > 1.5 and _repath < 0.35):
 		return
 	if not nav_map.is_valid():
 		_pts = PackedVector3Array([to])
