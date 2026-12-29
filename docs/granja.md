@@ -46,7 +46,7 @@ La textura `assets/textures/granja.png` la genera `tools/gen_farm_textures.py` (
 `tests/granja_test.tscn` (en GitHub Actions; `ONLY=rooms,doors` lanza solo algunas). Capturas:
 `tests/capture_granja.tscn` y `tests/capture_zombies.tscn`.
 
-**Límite conocido del motor:** si el jugador choca con su centro alineado a menos de 0,2 mm con la arista de una caja,
-Godot lo deja clavado. No depende de este mapa y no se ha tocado, porque es del movimiento del jugador.
+**Choque con aristas (corregido en la v0.61.0):** si el jugador choca con su centro alineado a unos 0,1 mm de la arista de una
+caja, Godot no lo deja avanzar y solo informa del suelo. `Player._free_false_contact` lo detecta y lo aparta 3 mm.
 
 La Fase 5 añadió farolas, focos, interruptores y una alambrada rota: [zombis-oleadas.md](zombis-oleadas.md).

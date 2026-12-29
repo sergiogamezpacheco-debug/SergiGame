@@ -93,7 +93,7 @@ func _place() -> void:
 
 func _button() -> Rect2:
 	var s := Vector2(unit * 0.44, unit * 0.11)
-	return Rect2(Vector2(screen.x * 0.5 - s.x * 0.5, screen.y * 0.86 - s.y * 0.5), s)
+	return Rect2(Vector2(screen.x * 0.5 - s.x * 0.5, screen.y * 0.89 - s.y * 0.5), s)
 
 
 func _others() -> int:

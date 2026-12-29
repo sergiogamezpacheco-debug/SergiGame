@@ -42,9 +42,18 @@ Reposo, investigación, persecución, ataque, entrada (puerta o ventana), aturdi
   75) y cada tipo pega lo suyo (`kick`). Con tablones, primero caen los tablones. El perro embiste.
 - Una puerta derribada no se vuelve a cerrar hasta reiniciar.
 
-## Pendiente de aprobar
+- Los tablones de una ventana rota frenan parte del gas (`GAS_PLANK_FACTOR`), pero no lo paran.
 
-- `explosivo`: reservado en la tabla, con `enabled: false`. Sin guion ni modelo, y el generador lo rechaza.
+## Infectado explosivo (v0.61.0)
+
+- Obrero de cantera con casco amarillo, chaleco naranja y cartuchos atados al pecho. `zombi_explosivo.gd`, `zombie_blast.gd` y los
+  números `BLAST_*` de `ZombieTypes`.
+- A 2,8 m de alguien a la vista activa el detonador: 2,5 s de cuenta, pitidos cada vez más seguidos, piloto rojo, círculo con el
+  alcance y segundos en pantalla. Mientras cuenta anda a 1,5 m/s.
+- Radio de 4 m y daño lineal: entero en el centro, el 15 % en el borde. Una pared lo para; una puerta cerrada o los tablones dejan
+  pasar el 40 %. A un civil sano nunca lo mata.
+- Muerto antes de activarse no explota. Ya activado, la cuenta sigue (`BLAST_DEATH_CANCELS` permite cambiarlo).
+- En las oleadas: `EXPLOSIVE`, `EXPLOSIVES` y `EXPLOSIVES_AT_ONCE` en `WaveConfig`. Hoy, de 1 a 3 desde la quinta y nunca dos a la vez.
 
 ## Pruebas
 

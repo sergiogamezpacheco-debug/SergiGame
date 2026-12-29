@@ -50,21 +50,7 @@ static func explode(by: Zombie, at: Vector3) -> void:
 		t.call("take_damage", amount, at)
 		if t is Player:
 			(t as Player).add_shake(0.5 * b[1])
-	for o: Array in others:
-		var z: Zombie = o[0]
-		var push: Vector3 = (z.global_position - at).slide(Vector3.UP).normalized() * 6.0 * float(o[1])
-		var res := z.apply_area_damage(ZombieTypes.BLAST_ZOMBIE * float(o[1]), at)
-		var c := z.global_position + Vector3(0, 0.9, 0)
-		var hit := c + (at - c).limit_length(z.radius)
-		# Igual que las explosiones del jugador: sangre, heridas, miembros y la muerte que toca.
-		if Gore.instance:
-			Gore.instance.hit(z, hit, at, "misiles", res)
-		if Wounds.instance:
-			Wounds.instance.hit(z, hit, at, (hit - at).normalized(), "misiles", res)
-		if Dismember.instance:
-			Dismember.instance.hit(z, hit, at, (hit - at).normalized(), "misiles", res)
-		if not res.get("killed", false):
-			z.knockback(push, 0.6)
+	_hurt_zombies(tree, others, at)
 	for p in ZombiePortal.all:
 		var c := p.center()
 		var k := falloff(Vector2(c.x - at.x, c.z - at.z).length())
@@ -78,6 +64,31 @@ static func explode(by: Zombie, at: Vector3) -> void:
 		else:
 			(p.node as FarmDoor).kick(ZombieTypes.BLAST_DOOR * k, at)
 	_show(by, at)
+
+
+## A un grupo grande lo alcanza en varios pasos seguidos (centésimas de segundo), para que no dé un tirón en el móvil.
+static func _hurt_zombies(tree: SceneTree, others: Array, at: Vector3) -> void:
+	others.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1])
+	for i in others.size():
+		if i > 0 and i % ZombieTypes.BLAST_PER_STEP == 0:
+			await tree.physics_frame
+		var o: Array = others[i]
+		var z: Zombie = o[0] if is_instance_valid(o[0]) else null
+		if z == null or not z.alive:
+			continue
+		var push: Vector3 = (z.global_position - at).slide(Vector3.UP).normalized() * 6.0 * float(o[1])
+		var res := z.apply_area_damage(ZombieTypes.BLAST_ZOMBIE * float(o[1]), at)
+		var c := z.global_position + Vector3(0, 0.9, 0)
+		var hit := c + (at - c).limit_length(z.radius)
+		# Igual que las explosiones del jugador: sangre, heridas, miembros y la muerte que toca.
+		if Gore.instance:
+			Gore.instance.hit(z, hit, at, "misiles", res)
+		if Wounds.instance:
+			Wounds.instance.hit(z, hit, at, (hit - at).normalized(), "misiles", res)
+		if Dismember.instance:
+			Dismember.instance.hit(z, hit, at, (hit - at).normalized(), "misiles", res)
+		if not res.get("killed", false):
+			z.knockback(push, 0.6)
 
 
 static func _show(by: Zombie, at: Vector3) -> void:

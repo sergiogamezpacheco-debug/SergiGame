@@ -109,6 +109,7 @@ const BLAST_CIVILIAN := 60.0
 const BLAST_ZOMBIE := 160.0
 const BLAST_PLANK := 75.0          # a cada tablón
 const BLAST_DOOR := 130.0
+const BLAST_PER_STEP := 3          # zombis heridos en cada paso de física (reparte el trabajo)
 const BLAST_DEATH_CANCELS := 0.0   # probabilidad (0 a 1) de que matarlo ya activado corte la cuenta
 
 # Aparición

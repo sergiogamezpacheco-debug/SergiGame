@@ -69,7 +69,7 @@ func test_config() -> void:
 		ok = ok and GoreConfig.BODIES.has(id)
 	for fx: String in GoreConfig.WEAPON_KIND:
 		ok = ok and GoreConfig.DEATHS.has(GoreConfig.WEAPON_KIND[fx]) and GoreConfig.CUTS.has(fx)
-	check(ok, "Apartado: los seis zombis y todas las armas tienen su gore en GoreConfig")
+	check(ok, "Apartado: los siete zombis y todas las armas tienen su gore en GoreConfig")
 	check(is_same(Gore.PROFILES, GoreConfig.IMPACTS) and Gore.stain_life == GoreConfig.ZOMBIE_STAIN_LIFE, "Apartado: sangre y tiempos salen de GoreConfig")
 
 

@@ -138,7 +138,7 @@ func _draw() -> void:
 	_bombs()
 	if down.down:
 		_downed()
-	elif spectator.active():
+	elif spectator.active() and is_instance_valid(spectator.watched):
 		_watching()
 
 

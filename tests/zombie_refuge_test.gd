@@ -683,6 +683,26 @@ func test_gas() -> void:
 			top = maxf(top, gas.dps_at(inn))
 		check(top > 0.0, "%s: abierta o rota, pasa" % kind)
 		check(top < gas.dps_at(out), "%s: y dentro es más débil" % kind, "%.2f contra %.2f" % [top, gas.dps_at(out)])
+	# Los tablones en una ventana rota lo frenan, pero no lo paran.
+	var w := _entry("window")
+	(w.portal.node as FarmWindow).smash()
+	var there := w.global_position - w.global_basis.z * 1.4
+	there.y = _outside(w, 1.4).y + 1.1
+	var here := w.global_position + w.global_basis.z * 1.6 + Vector3(0, 1.0, 0)
+	_put_player(Vector3(0, 0, 40))
+	var tops := []
+	for planks: int in [0, 4]:
+		_board(w, planks)
+		gas.clear()
+		await _frames(4)
+		var top := 0.0
+		for i in 120:
+			if i % 20 == 0:
+				gas.leave(there, 1.0)
+			await get_tree().physics_frame
+			top = maxf(top, gas.dps_at(here))
+		tops.append(top)
+	check(w.count() == 4 and tops[1] > 0.0 and tops[1] < tops[0], "ventana rota y tapiada: el gas entra, pero menos", str(tops))
 	# De habitación en habitación se apaga: nunca llega a la otra punta de la casa.
 	check(ZombieTypes.GAS_ROOM_FACTOR < 1.0 and gas.puffs.size() < 60, "la nube no crece sin límite", str(gas.puffs.size()))
 	gas.clear()

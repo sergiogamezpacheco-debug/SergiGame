@@ -4,7 +4,7 @@ extends Node
 
 const MainScript := preload("res://scripts/main.gd")
 const Explore := preload("res://scripts/zombies/zombie_explore.gd")
-const TESTS := ["config", "start", "rests", "all_waves", "spawns", "nudge", "defeat", "down", "revive", "bleed_out", "regen", "night", "moon",
+var tests := ["config", "start", "rests", "all_waves", "spawns", "nudge", "defeat", "down", "revive", "bleed_out", "regen", "night", "moon",
 	"lamps", "spots", "torch", "civil_light", "wire", "hud", "leave", "night_shader"]
 
 var failures := 0
@@ -68,7 +68,7 @@ func _run() -> void:
 	check(await _until(func() -> bool: return waves.game != null, 20.0) >= 0.0, "Carga: la partida empieza sola al terminar de cargar")
 	await _frames(30)
 	var only := OS.get_environment("ONLY")
-	for t: String in TESTS:
+	for t: String in tests:
 		if only == "" or t in only.split(","):
 			await _clean()
 			await call("test_" + t)
@@ -108,7 +108,7 @@ func test_config() -> void:
 	var good := true
 	var kinds := {}
 	for n in range(1, 11):
-		for k: String in WaveConfig.wave(n)["zombies"]:
+		for k: String in WaveConfig.zombies(n):
 			kinds[k] = true
 			good = good and ZombieTypes.allowed(k, "granja")
 		if n > 1:
@@ -117,7 +117,11 @@ func test_config() -> void:
 		if n > 1 and n < 10:
 			good = good and WaveConfig.rest(n) < WaveConfig.rest(n - 1) and WaveConfig.rest(n) >= 20.0
 	check(good, "Oleadas: cada una trae más zombis, aprieta más y deja menos descanso, nunca por debajo de 20 s")
-	check(kinds.size() == 6 and not kinds.has("explosivo"), "Oleadas: salen los seis tipos y nunca el explosivo", str(kinds.keys()))
+	check(kinds.size() == 7, "Oleadas: salen los seis tipos de siempre y el explosivo", str(kinds.keys()))
+	var bombs := range(1, 11).map(func(n: int) -> int: return WaveConfig.zombies(n).get("explosivo", 0))
+	check(bombs == WaveConfig.EXPLOSIVES and bombs.slice(0, 4).max() == 0 and bombs.max() <= 3, "Oleadas: los explosivos son pocos y no salen en las primeras", str(bombs))
+	check(range(1, 10).map(func(n: int) -> float: return WaveConfig.rest(n)).max() == 30.0 and WaveConfig.rest(9) == 20.0, "Oleadas: el descanso va de 30 a 20 segundos")
+	check(ZombieRules.MAX_PLAYERS == 4 and ZombieRules.CRATE_NOISE_RADIUS == 25.0, "Reglas: cuatro jugadores y 25 m de ruido de las cajas")
 	var o := WaveConfig.order(10, "otro_mapa")
 	check(not "granjero" in o and o.size() == WaveConfig.total(10) - 8, "Oleadas: fuera de la granja no saldría el granjero")
 	o = WaveConfig.order(10, "granja")
@@ -184,7 +188,7 @@ func test_all_waves() -> void:
 			most[0] = maxi(most[0], director.alive())
 			if limit % 45 == 0 and (director.alive() >= director.max_alive or director.queue.is_empty()):
 				_kill_all()
-		if made != WaveConfig.wave(n)["zombies"]:
+		if made != WaveConfig.zombies(n):
 			bad.append("oleada %d: %s" % [n, made])
 		if most[0] > int(WaveConfig.wave(n)["alive"]):
 			bad.append("oleada %d: %d a la vez" % [n, most[0]])
@@ -249,6 +253,20 @@ func test_defeat() -> void:
 		and ZombieSave.stats()["games"] == before + 1, "Derrota: REINTENTAR empieza de cero y no la cuenta dos veces")
 
 
+## Un compañero de mentira, como el que añadirá el multijugador.
+func _friend(at: Vector3) -> PlayerDown:
+	var f := Player.new()
+	add_child(f)
+	f.global_position = at + Vector3(0, 0.05, 0)
+	f.invulnerable = true
+	return game.squad.add(f)
+
+
+func _bye(m: PlayerDown) -> void:
+	game.squad.members.erase(m)
+	m.player.queue_free()
+
+
 func _fall() -> void:
 	player.invulnerable = false
 	player.take_damage(9999.0, player.global_position + Vector3(1, 0, 0))
@@ -264,6 +282,7 @@ func test_down() -> void:
 	check(z.target == player, "Abatido: antes de caer, el zombi va a por el jugador")
 	var deaths := player.deaths
 	var at := player.global_position
+	var mate := _friend(level.rooms["salón"])
 	_fall()
 	await _frames(40)
 	var d: PlayerDown = game.down
@@ -287,19 +306,18 @@ func test_down() -> void:
 	game.hud.router.handle_touch(4, s * Vector2(0.8, 0.4), false)
 	check(absf(player.yaw - yaw) > 0.05, "Abatido: sí puede mirar alrededor")
 	check(await _until(func() -> bool: return z.target != player, 6.0) >= 0.0, "Abatido: los zombis lo dejan")
+	_bye(mate)
 
 
 func test_revive() -> void:
 	waves.begin(1)
 	director.queue.clear()
 	director.spawn("normal", Vector3(-57, 0, 8))
+	var mate := _friend(player.global_position + Vector3(0, 0, 1.6))
+	var friend := mate.player
 	_fall()
 	await _frames(20)
 	var d: PlayerDown = game.down
-	var friend := Player.new()
-	add_child(friend)
-	friend.global_position = player.global_position + Vector3(0, 0, 1.6)
-	friend.invulnerable = true
 	check(d.is_in_group("refuge_interact") and d.interact_options(player).is_empty() and d.interact_options(friend).size() == 1, "Reanimar: solo se le ofrece a otro jugador")
 	# El mismo botón INTERACTUAR, manejado por el compañero.
 	var button := RefugeInteraction.new()
@@ -326,10 +344,11 @@ func test_revive() -> void:
 	player.weapons.trigger_up()
 	check(player.weapons.shots_fired > 0, "Reanimar: puede volver a disparar")
 	button.queue_free()
-	friend.queue_free()
+	_bye(mate)
 	await _frames(3)
 
 
+## Jugando solo no hay quien reanime: caer es perder.
 func test_bleed_out() -> void:
 	waves.begin(1)
 	director.queue.clear()
@@ -337,14 +356,13 @@ func test_bleed_out() -> void:
 	var games: int = ZombieSave.stats()["games"]
 	_fall()
 	var d: PlayerDown = game.down
-	var t := await _until(func() -> bool: return d.dead, 65.0)
-	check(absf(t - 60.0) < 0.5, "Abatido: sin ayuda, muere a los 60 segundos", str(t))
-	check(get_tree().paused and refuge.defeat_screen.title.text == "HAS MUERTO" and waves.game.result == "" and not waves.game.players["player1"]["alive"],
-		"Muerte definitiva: se avisa y la partida no se da por ganada ni por perdida")
+	check(waves.game.state == "finished" and waves.game.result == "players_died", "Solo: al caer no queda nadie que reanime y se pierde")
+	var t := await _until(func() -> bool: return get_tree().paused, 4.0)
+	check(t > 1.0 and t < 2.5 and refuge.defeat_screen.title.text == "MISIÓN FRACASADA", "Solo: tras un momento sale la pantalla de derrota", str(t))
 	refuge.defeat_screen.retry.emit()
 	await _frames(5)
-	check(ZombieSave.stats()["games"] == games + 1 and ZombieSave.last_match().result == "abandoned" and not d.dead and player.health == player.health_max
-		and not player.weapons.locked, "Muerte definitiva: se puede empezar otra partida con normalidad")
+	check(ZombieSave.stats()["games"] == games + 1 and ZombieSave.last_match().result == "players_died" and not d.down and not d.dead and player.health == player.health_max
+		and not player.weapons.locked and waves.game.state == "preparing", "Solo: cuenta como una sola partida y se puede empezar otra")
 
 
 func test_regen() -> void:

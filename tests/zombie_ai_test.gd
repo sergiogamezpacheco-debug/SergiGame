@@ -161,8 +161,8 @@ func test_types() -> void:
 
 
 func test_reserved() -> void:
-	check(ZombieTypes.TYPES.has("explosivo") and not ZombieTypes.allowed("explosivo") and ZombieTypes.create("explosivo") == null and director.request("explosivo", 3) == 0 and director.spawn("explosivo", Vector3(0, 0, 40)) == null,
-		"Tipos: el explosivo está reservado y no se puede generar")
+	check(ZombieTypes.allowed("explosivo") and director.request("explosivo", 1) == 1, "Tipos: el explosivo ya se puede generar (sus pruebas, en zombie_blast_test)")
+	director.queue.clear()
 	check(ZombieTypes.allowed("granjero", "granja") and not ZombieTypes.allowed("granjero", "otro_mapa") and ZombieTypes.allowed("normal", "otro_mapa"), "Tipos: el granjero solo sale en GRANJA")
 
 
@@ -693,7 +693,7 @@ func test_gas_walls() -> void:
 	check(gas.dps_at(at) > 0.0 and gas.dps_at(other) == 0.0, "Gas: una puerta cerrada lo para")
 	(p.node as FarmDoor).force_open(p.a)
 	await _frames(5)
-	check((gas.dps_at(other) > 0.0) == ZombieTypes.GAS_THROUGH_OPENINGS, "Gas: por los huecos abiertos, según el ajuste pendiente de aprobar")
+	check((gas.dps_at(other) > 0.0) == ZombieTypes.GAS_THROUGH_OPENINGS, "Gas: por los huecos abiertos, decidido por Sergio")
 	var w: ZombiePortal = _windows()[0]
 	gas.clear()
 	gas.leave(w.a + Vector3(0, 1.4, 0), 1.0)
