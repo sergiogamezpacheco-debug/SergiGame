@@ -33,6 +33,9 @@ func _ready() -> void:
 	add_child(p)
 	p.invulnerable = true
 	await get_tree().physics_frame
+	# El fallo del motor depende del paso por fotograma: este barrido lo reproduce al ritmo con que se encontró (20 m/s).
+	var run: float = Settings.values["move_speed"]
+	Settings.values["move_speed"] = 20.0
 	p.free_false_contacts = false
 	var before := await _sweep()
 	p.free_false_contacts = true
@@ -40,6 +43,9 @@ func _ready() -> void:
 	var after := await _sweep()
 	print("    sin el arreglo: %d clavados de %d; con él: %d (corregidos %d pasos)" % [before["stuck"], before["n"], after["stuck"], p.false_contacts])
 	check(before["stuck"] > 0, "el barrido reproduce el fallo del motor")
+	Settings.values["move_speed"] = run
+	var now := await _sweep()
+	check(now["stuck"] == 0, "a la velocidad de correr de ahora (%.0f m/s) tampoco se queda clavado" % run)
 	check(after["stuck"] == 0, "con el arreglo no se queda clavado nunca", str(after["where"]))
 	check(after["inside"] == 0, "y no se mete dentro de la caja", str(after["inside"]))
 	# Lejos de esa alineación, el recorrido es el mismo al milímetro.

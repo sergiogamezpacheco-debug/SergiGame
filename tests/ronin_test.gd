@@ -146,7 +146,7 @@ func _dodge(e: RoninCarmesi, delta := 1.0 / 60.0) -> void:
 		var out := float(c["r"]) + 0.8 - from.length()
 		if out <= 0.0:
 			continue
-		if float(c["t"]) > 0.0 and out / 17.0 < float(c["t"]) + 0.05:
+		if float(c["t"]) > 0.0 and out / 10.2 < float(c["t"]) + 0.05:
 			if _goal == Vector3.INF:
 				_goal = p + (from.normalized() if from.length() > 0.3 else Vector3.RIGHT) * (out + 1.5)
 		elif float(c["t"]) <= 0.0:
@@ -430,7 +430,7 @@ func test_river() -> void:
 	await _frames(3)
 	player.move_input = Vector2(d.x, -d.z)
 	var jumped := false
-	for i in 60:
+	for i in 100:
 		await get_tree().physics_frame
 		if not jumped and (player.global_position - mid).dot(d) > -4.5:
 			jumped = true

@@ -37,6 +37,7 @@ const WALL_JUMP_PUSH := 7.0
 const SLIDE_OVER_RUN := 4.0
 const RUN_THRESHOLD := 0.85   # joystick por debajo = caminar (proporcional); al borde = correr
 const RUN_FULL := 0.95        # entre ambos se pasa suavemente de caminar a correr
+const STEP_REACH := 0.34       # avance mínimo con que se comprueba si un canto es un escalón
 const STEP_HEIGHT := 0.45     # escalones y bordillos que se suben sin frenar
 
 const STAMINA_MAX := 100.0
@@ -962,18 +963,27 @@ func _try_step_up(intended: Vector3, start: Vector3, delta: float) -> void:
 	if test_move(t, up):
 		return
 	t.origin += up
-	if test_move(t, rest):
-		return
-	t.origin += rest
 	var col := KinematicCollision3D.new()
-	if not test_move(t, -up * 1.2, col):
-		return  # no hay suelo al otro lado: no es un escalón
-	if col.get_normal().y < 0.7:
+	if not _step_lands(t, rest, col):
 		return
+	if col.get_normal().y < 0.7:
+		# Despacio se avanza tan poco que la cápsula solo roza el canto del escalón y parece una pared:
+		# se prueba con un paso más largo (el que se daba por fotograma corriendo a 20 m/s).
+		rest = rest.normalized() * STEP_REACH
+		if want.length() >= STEP_REACH or not _step_lands(t, rest, col) or col.get_normal().y < 0.7:
+			return
+	t.origin += rest
 	global_position = t.origin + col.get_travel()
 	velocity.x = intended.x
 	velocity.z = intended.z
 	steps_climbed += 1
+
+
+## Desde lo alto del escalón (t): ¿se puede avanzar "rest" y hay suelo debajo? El choque con ese suelo queda en col.
+func _step_lands(t: Transform3D, rest: Vector3, col: KinematicCollision3D) -> bool:
+	if test_move(t, rest):
+		return false
+	return test_move(t.translated(rest), Vector3(0, -STEP_HEIGHT * 1.2, 0), col)
 
 
 var spawn_point := SPAWN_POINT

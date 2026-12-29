@@ -10,7 +10,7 @@ Objetivo: un combate frenético pero justo. No se ha tocado la vida ni el daño 
   - Al rodear una pared u obstáculo maniobran sin suavizar. Con el suavizado se quedaban atascados yendo y viniendo junto a la rampa del foso y las barreras de la cinta (lo detectaron las pruebas del mapa).
 - **No atraviesan al jugador** (antes solo chocaban con las paredes). Entre ellos no chocan: lo probé y en grupo se atascaban en la Fundición. Excepción: el salto del Desgarrador pasa por encima, para que se pueda esquivar deslizándose por debajo.
 - **Puntería:** ningún enemigo apunta a donde vas a estar, solo a donde estás. Si te mueves, los disparos fallan. El láser del Ejecutor te sigue más despacio de lo que corres.
-- **Velocidad:** correr (14–20 m/s) es más rápido que cualquier enemigo persiguiéndote.
+- **Velocidad:** correr (12 m/s) es más rápido que cualquier enemigo persiguiéndote.
 
 ## Por enemigo
 

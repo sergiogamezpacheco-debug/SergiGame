@@ -329,7 +329,7 @@ func _pose_body() -> void:
 		pose = "run"
 		var back := flat.y < -0.1
 		turn = clampf(-atan2(flat.x, absf(flat.y)), -0.9, 0.9) * (-1.0 if back else 1.0)
-		model.stride_scale = clampf(speed / 14.0, 0.4, 1.0)
+		model.stride_scale = clampf(speed / float(Settings.get_value("move_speed")), 0.4, 1.0)
 		model.stride_speed = clampf(speed / 5.5, 1.0, 3.2) * (-1.0 if back else 1.0)
 	if pose != model.pose:
 		model.set_pose(pose)

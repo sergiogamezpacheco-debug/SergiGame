@@ -236,7 +236,7 @@ func test_windows() -> void:
 		var whole := not e.broken
 		player.request_jump()
 		for i in 60:
-			_steer(e.to_global(Vector3(0, 0, 3)), 0.5)
+			_steer(e.to_global(Vector3(0, 0, 3)), 0.82)
 			await get_tree().physics_frame
 			if e.to_local(player.global_position).z > 0.8:
 				break
@@ -319,7 +319,7 @@ func _go_and_back(p: Vector3, a: float) -> Dictionary:
 		await get_tree().physics_frame
 	var q := player.global_position
 	var back := 0.0
-	for i in 8:
+	for i in 14:                 # a 12 m/s, lo mismo que 8 fotogramas a 20
 		_steer(player.global_position - Vector3(sin(a), 0, cos(a)))
 		await get_tree().physics_frame
 		back = maxf(back, player.global_position.distance_to(q))
