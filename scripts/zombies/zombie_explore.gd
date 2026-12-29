@@ -11,6 +11,8 @@ const MENU := "res://menu.tscn"
 ## Lo pone el menú antes de abrir la escena.
 static var with_zombies := false
 static var playing := false
+## Viene del helipuerto: se ve marcharse al helicóptero que los ha traído.
+static var arriving := false
 
 var level: LevelBase
 var director: ZombieDirector
@@ -208,6 +210,9 @@ func _setup_match() -> void:
 		player.global_position = coop.start_point(coop.net.slot(coop.net.me))
 		coop.ready_to_play.connect(_begin)
 		coop.restart_requested.connect(restart)
+		coop.room_ended.connect(func(why: String) -> void:
+			ZombieMenu.notice = why
+			back_to_menu())
 		coop.finished.connect(func(result: String, _s: Dictionary) -> void: _on_remote_end(result))
 
 
@@ -315,6 +320,25 @@ func _begin() -> void:
 		stats.row(ME)["name"] = "Tú"
 	_sync_player()
 	waves.start(refuge.game)
+	if arriving:
+		arriving = false
+		_show_arrival()
+
+
+## El helicóptero que los ha dejado allí se va por encima de la granja.
+func _show_arrival() -> void:
+	var h := TransportHeli.new()
+	add_child(h)
+	h.setup(Transform3D(Basis(Vector3.UP, 0.12), level.player_start + Vector3(9, 0, 9)))
+	h.dusk = night.dusk
+	h.doors = 0.0
+	h.doors_goal = 0.0
+	h.power = 1.0
+	h.leave()
+	h.time = 4.6
+	await get_tree().create_timer(12.0, false).timeout
+	if is_instance_valid(h):
+		h.queue_free()
 
 
 ## Otra partida desde el resumen. En grupo la pide el anfitrión y empieza para todos.

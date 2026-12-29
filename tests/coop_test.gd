@@ -106,9 +106,11 @@ func _start() -> void:
 		await ask(i, "join('%s', 'J%d', %s)" % [code, i + 1, str(ARMS[i])])
 		check(await until(i, "net.state == 2", 15.0) >= 0.0, "El juego %d entra en la sala" % (i + 1))
 	uid = await all("net.me")
-	for i in n:
+	if not OS.get_environment("SALTAR") == "1":
+		await _heliport()
+	for i in n if OS.get_environment("SALTAR") == "1" else 0:
 		tell(i, "play()")
-	for i in n:
+	for i in n if OS.get_environment("SALTAR") == "1" else 0:
 		while peers[i].get_available_packet_count() == 0:
 			await get_tree().process_frame
 		peers[i].get_var()
@@ -117,6 +119,47 @@ func _start() -> void:
 			tests.clear()                 # sin partida no hay nada que probar
 	await ask(0, "set_on(x.waves, 'process_mode', 4)")
 	await wait(0.5)
+
+
+## El helipuerto entero: llegar, verse, subir, bajar, la orden del anfitrión, el que se queda fuera y el viaje.
+func _heliport() -> void:
+	for i in n:
+		tell(i, "heliport()")
+	for i in n:
+		while peers[i].get_available_packet_count() == 0:
+			await get_tree().process_frame
+		peers[i].get_var()
+	for i in n:
+		await until(i, "x != null and x._black.color.a < 0.05", 15.0)
+	check((await all("x.remotes.size()")).all(func(v: Variant) -> bool: return v == n - 1), "Helipuerto: cada uno ve a sus compañeros")
+	await ask(1, "put(Vector3(-4, 0, 6))")
+	await wait(0.6)
+	check(near(await ask(1, "p.global_position"), await ask(0, "x.remotes['%s'].global_position" % uid[1]), 0.3), "Helipuerto: se ven moverse")
+	await ask(1, "net.send('subir')")
+	await wait(0.4)
+	check((await ask(0, "x._seats.size()")) == 0, "Helipuerto: desde lejos no se puede subir")
+	await ask(1, "put(x.heli.door_point(1.0))")
+	await wait(0.5)
+	await ask(1, "net.send('subir')")
+	check(await until(1, "x.heli.is_seated(p)", 5.0) >= 0.0, "Embarque: el invitado sube y se sienta")
+	check(await ask(0, "x.heli.riders.has(x.remotes['%s'])" % uid[1]) == true and near(await ask(0, "x.remotes['%s'].global_position" % uid[1]), await ask(1, "p.global_position"), 0.3), "Embarque: los demás lo ven sentado en el mismo sitio")
+	await ask(1, "net.send('bajar')")
+	check(await until(1, "not x.heli.riders.has(p) and p.is_physics_processing()", 3.0) >= 0.0, "Embarque: puede bajar")
+	await ask(1, "x.take_off()")
+	check((await ask(1, "x.stage")) == 0, "Solo el anfitrión da la salida")
+	await ask(0, "put(x.heli.door_point(-1.0))")
+	await ask(0, "x._board(net.me)")
+	await until(0, "x.heli.is_seated(p)", 4.0)
+	await ask(0, "x.take_off()")
+	check(await until(1, "x.stage == 1", 2.0) >= 0.0, "Falta uno por subir: cuenta atrás para todos")
+	var t := await until(1, "x.heli.is_seated(p)", 14.0)
+	check(t > 6.0, "Nadie se queda fuera: al acabar la cuenta va a su asiento", t)
+	check(await until(0, "x.stage == 3", 6.0) >= 0.0 and await until(1, "x.stage == 3", 2.0) >= 0.0, "Despegue: portones cerrados y cinemática para todos")
+	await wait(6.0)
+	var h := await all("x.heli.height()")
+	check(h[0] > 8.0 and absf(h[0] - h[1]) < 2.5, "Despegue: todos lo ven a la misma altura", h)
+	for i in n:
+		check(await until(i, "coop != null", 25.0) >= 0.0, "Viaje: el juego %d llega a la granja" % (i + 1))
 
 
 func near(a: Variant, b: Variant, d: float) -> bool:

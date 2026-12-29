@@ -17,6 +17,8 @@ signal finished(result: String, stats: Dictionary)
 signal restart_requested
 signal connection_lost
 signal connection_back
+## La sala se ha acabado para este móvil.
+signal room_ended(why: String)
 
 const SNAP_EVERY := 1.0 / 15.0
 const WORLD_EVERY := 0.15
@@ -38,6 +40,7 @@ var downs := {}                     # uid -> PlayerDown (también el propio)
 var kits := {}                      # uid -> FieldKit (solo sirve al anfitrión)
 var playing := false                # la partida ha empezado en este móvil
 var missing := false                # sin conexión ahora mismo
+static var rejoining := false       # lo pone el menú al volver a una partida a medias
 var fresh := false                  # acaba de entrar en una partida ya empezada: hay que devolverle su munición
 var snapshots := 0                  # recibidas (pruebas)
 var _hosting := false
@@ -87,6 +90,9 @@ func setup(scene: Node) -> void:
 		if not net.is_host:
 			net.send("cargado"))
 	net.promoted.connect(_become_host)
+	net.ended.connect(func(why: String) -> void: room_ended.emit(why))
+	fresh = rejoining
+	rejoining = false
 	x.player.damaged.connect(func(amount: float, _from: Vector3) -> void:
 		if net.is_host:
 			stats.add(net.me, "taken", amount))
@@ -339,6 +345,7 @@ func begin() -> void:
 	_ev.clear()
 	_zombies.clear()
 	ready_to_play.emit()
+	net.set_patience(NetSession.SILENCE)
 	net.send("todo", [full_state()])
 
 
@@ -370,6 +377,7 @@ func _apply_full(s: Dictionary) -> void:
 	if not playing:
 		playing = true
 		_ended = false
+		net.set_patience(NetSession.SILENCE)
 		ready_to_play.emit()
 	x.waves.apply_state(s["waves"])
 	var n: Array = s["night"]
@@ -1054,6 +1062,12 @@ func _physics_process(delta: float) -> void:
 		_host_tick(delta)
 	elif playing:
 		_guest_tick(delta)
+	elif _loaded.has(net.me):
+		# El anfitrión puede no haber terminado de cargar cuando se le avisó.
+		_wait += delta
+		if _wait > 1.5:
+			_wait = 0.0
+			net.send("cargado")
 
 
 func _guest_tick(delta: float) -> void:

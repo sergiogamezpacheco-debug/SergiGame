@@ -9,6 +9,7 @@ const STATS := {"games": 0, "wins": 0, "best_wave": 0, "best_time": 0.0, "total_
 static var _stats := {}
 static var _last := {}
 static var _map := ""
+static var _name := ""
 static var _loaded := false
 
 
@@ -42,6 +43,20 @@ static func selected_map() -> String:
 	return _map
 
 
+## Cómo lo ven los demás en las salas.
+static func player_name() -> String:
+	_load()
+	return _name if _name != "" else "Jugador"
+
+
+static func set_player_name(n: String) -> void:
+	_load()
+	n = n.strip_edges().left(12)
+	if n != _name:
+		_name = n
+		_write()
+
+
 static func select_map(id: String) -> void:
 	_load()
 	if id != _map:
@@ -61,6 +76,7 @@ static func _load() -> void:
 	_stats = STATS.duplicate()
 	_last = {}
 	_map = ""
+	_name = ""
 	# Si falta o está dañado, vale el temporal o la copia anterior, igual que en Settings.
 	for path: String in [PATH, PATH + ".tmp", PATH + ".bak"]:
 		if not FileAccess.file_exists(path):
@@ -75,6 +91,7 @@ static func _load() -> void:
 		var last: Variant = cfg.get_value("match", "last", {})
 		_last = last if last is Dictionary else {}
 		_map = str(cfg.get_value("maps", "selected", ""))
+		_name = str(cfg.get_value("player", "name", "")).left(12)
 		return
 
 
@@ -85,6 +102,7 @@ static func _write() -> void:
 		cfg.set_value("stats", key, _stats[key])
 	cfg.set_value("match", "last", _last)
 	cfg.set_value("maps", "selected", _map)
+	cfg.set_value("player", "name", _name)
 	# Se escribe aparte y se cambia el nombre al final: un cierre a mitad no estropea lo guardado.
 	if cfg.save(PATH + ".tmp") != OK:
 		push_warning("No se ha podido guardar el modo Zombis")

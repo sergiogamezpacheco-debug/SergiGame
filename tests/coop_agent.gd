@@ -31,7 +31,7 @@ func _ready() -> void:
 	_peer.input_buffer_max_size = 1 << 20
 	Settings.reset_all()
 	Settings.values["tutorial_done"] = true
-	MainMenu.scene_changer = func(_p: String) -> void: notes.append("menú")
+	MainMenu.scene_changer = _change
 	CrashReport.previous_unclean = false
 	Explore.keyboard_debug = false
 	net = NetSession.open(get_tree())
@@ -62,6 +62,33 @@ func join(code: String, n: String, weapons: Array) -> void:
 	net.join(code, profile(n, weapons))
 
 
+func _change(path: String) -> void:
+	if path == MainMenu.ZOMBIE_EXPLORE_SCENE and lobby:
+		notes.append("granja")
+		lobby.queue_free()
+		lobby = null
+		p = null
+		x = null
+		await get_tree().process_frame
+		play()
+	else:
+		notes.append("menú")
+
+
+var lobby: Node3D
+
+
+## Entra al helipuerto, como desde el menú.
+func heliport() -> void:
+	(load("res://scripts/main.gd") as GDScript).set("level_kind", "zombis")
+	ZombieMaps.current = "granja"
+	lobby = (load("res://zombie_lobby.tscn") as PackedScene).instantiate()
+	lobby.keyboard_debug = false
+	get_tree().root.add_child(lobby)
+	x = lobby
+	p = lobby.player
+
+
 func play() -> void:
 	if net.is_host:
 		net.set_phase("match")
@@ -73,6 +100,8 @@ func play() -> void:
 	get_tree().root.add_child(x)
 	coop = x.coop
 	p = x.player
+	if coop == null:
+		return
 	coop.finished.connect(func(r: String, _s: Dictionary) -> void: notes.append("final: " + r))
 
 
@@ -158,7 +187,7 @@ func quit() -> void:
 func _physics_process(_d: float) -> void:
 	if p == null or not is_instance_valid(p):
 		return
-	if god:
+	if god and coop:
 		p.invulnerable = true
 	if walk != Vector3.INF:
 		var d := walk - p.global_position

@@ -31,6 +31,9 @@ const OPEN_TIME := 8.0
 const ROOM_GRACE := 10.0                            # en el helipuerto, lo que se guarda el sitio de quien se cae
 
 static var instance: NetSession
+
+## Lo que se espera ahora mismo. Al cargar un mapa el juego se queda parado unos segundos y no puede contestar.
+var silence := SILENCE
 ## Para volver a entrar después de cerrar la partida: {code}. Vacío si no hay ninguna a medias.
 static var pending := {}
 
@@ -100,6 +103,7 @@ static func _print_of(key: PackedByteArray) -> String:
 
 func create(profile: Dictionary, by_net: bool) -> void:
 	leave()
+	pending = {}
 	_profile = _tidy(profile)
 	is_host = true
 	state = OPENING
@@ -125,6 +129,7 @@ func create(profile: Dictionary, by_net: bool) -> void:
 
 func join(p_code: String, profile: Dictionary) -> void:
 	leave()
+	pending = {}
 	_profile = _tidy(profile)
 	is_host = false
 	code = RoomCode.clean(p_code)
@@ -208,6 +213,7 @@ func _clear(slowly := false) -> void:
 	_kicks.clear()
 	ping.clear()
 	_goodbye = false
+	silence = SILENCE
 	phase = "room"
 	code = ""
 
@@ -293,6 +299,12 @@ func set_phase(p: String) -> void:
 				if not m["online"]:
 					members.erase(m)
 		_share()
+
+
+func set_patience(seconds: float) -> void:
+	silence = seconds
+	if _link is LanLink:
+		(_link as LanLink).set_patience(seconds)
 
 
 func _share() -> void:
@@ -621,7 +633,7 @@ func _process(real: float) -> void:
 	var now := Time.get_ticks_msec()
 	var delta := (now - _tick_ms) / 1000.0
 	_tick_ms = now
-	if delta > SILENCE * 0.8 and is_host and members.size() > 1:
+	if delta > silence * 0.8 and is_host and members.size() > 1:
 		_gap = true
 		_down_t = 0.0
 	if delta > 0.5:
@@ -650,13 +662,13 @@ func _watch(delta: float) -> void:
 			_kicks.remove_at(i)
 	if not is_host:
 		_heard["host"] = float(_heard.get("host", 0.0)) + delta
-		if _heard["host"] > SILENCE:
+		if _heard["host"] > silence:
 			_lose()
 		return
 	for id: int in _ids.keys():
 		var uid: String = _ids[id]
 		_heard[uid] = float(_heard.get(uid, 0.0)) + delta
-		if _heard[uid] > SILENCE:
+		if _heard[uid] > silence:
 			_ids.erase(id)
 			_link.kick(id)
 			_drop(uid)

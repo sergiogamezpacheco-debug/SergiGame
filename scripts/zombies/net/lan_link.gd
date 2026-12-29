@@ -8,6 +8,7 @@ const PORT := 24690
 const TIMEOUT := 6000                               # ms sin noticias para dar a alguien por perdido
 
 var port := 0
+var _wait := TIMEOUT
 var _peer: ENetMultiplayerPeer
 var _server := false
 var _alive := false
@@ -49,12 +50,20 @@ func _wire() -> void:
 func _on_connected(who: int) -> void:
 	var p := _peer.get_peer(who)
 	if p:
-		p.set_timeout(32, TIMEOUT / 2, TIMEOUT)
+		p.set_timeout(32, _wait / 2, _wait)
 	if _server:
 		peer_joined.emit(who)
 	elif who == HOST:
 		id = _peer.get_unique_id()
 		opened.emit(id)
+
+
+func set_patience(seconds: float) -> void:
+	_wait = int(seconds * 1000.0)
+	if _peer and _alive:
+		for p in _peer.host.get_peers():
+			if p.is_active():
+				p.set_timeout(32 if seconds < 10.0 else 4096, _wait / 2, _wait)
 
 
 func _on_disconnected(who: int) -> void:

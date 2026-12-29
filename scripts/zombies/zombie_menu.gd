@@ -6,6 +6,8 @@ extends Control
 signal back_requested
 signal explore_requested(map: String, zombies: bool)
 signal play_requested(map: String)
+## La sala está abierta: hay que ir al helipuerto.
+signal room_ready
 
 const GREEN := Color(0.62, 0.86, 0.32)
 const RESULT_NAMES := {"rescued": "Rescatados", "civilian_died": "Murió un civil",
@@ -14,6 +16,12 @@ const RESULT_NAMES := {"rescued": "Rescatados", "civilian_died": "Murió un civi
 var u := 720.0
 var page := ""
 var _pages := {}
+## Por qué se ha acabado una sala; se enseña al volver.
+static var notice := ""
+var _status := {}                      # página -> línea de estado
+var _name_edit := {}
+var _code_edit: LineEdit
+var _busy := false
 
 
 func setup(unit: float) -> void:
@@ -27,12 +35,32 @@ func setup(unit: float) -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
 	_build_home()
+	_build_page("create", "CREAR SALA")
+	_build_page("join", "UNIRSE A UNA SALA")
 	_build_page("maps", "MAPAS")
 	_build_page("stats", "ESTADÍSTICAS")
 
 
+## La última partida se cortó y puede que siga: se ofrece volver.
+func _offer_return() -> void:
+	var b: Button = find_child("VOLVER_A_LA_PARTIDA", true, false)
+	if b:
+		b.visible = not NetSession.pending.is_empty()
+
+
+func _return() -> void:
+	show_page("join")
+	_code_edit.text = str(NetSession.pending.get("code", ""))
+	_join()
+
+
 func open() -> void:
+	_offer_return()
 	show_page("home")
+	if notice != "":
+		show_page("join")
+		_say(notice, true)
+		notice = ""
 
 
 func show_page(id: String) -> void:
@@ -42,6 +70,8 @@ func show_page(id: String) -> void:
 	match id:
 		"maps": _fill_maps()
 		"stats": _fill_stats()
+		"create": _fill_create()
+		"join": _fill_join()
 	UiTheme.fade_in(_pages[id]["root"])
 
 
@@ -49,6 +79,8 @@ func show_page(id: String) -> void:
 func back() -> bool:
 	if page == "home":
 		return false
+	if _busy:
+		_stop()
 	show_page("home")
 	return true
 
@@ -66,8 +98,9 @@ func _build_home() -> void:
 	# Una opción sin acción se ve apagada y dice qué le falta.
 	for def: Array in [
 			["JUGAR", func() -> void: play_requested.emit(ZombieMaps.selected()), ""],
-			["CREAR SALA", Callable(), "Próximamente: aún no hay multijugador"],
-			["UNIRSE A UNA SALA", Callable(), "Próximamente: aún no hay multijugador"],
+			["VOLVER A LA PARTIDA", _return, ""],
+			["CREAR SALA", show_page.bind("create"), ""],
+			["UNIRSE A UNA SALA", show_page.bind("join"), ""],
 			["MAPAS", show_page.bind("maps"), ""],
 			["ESTADÍSTICAS", show_page.bind("stats"), ""],
 			["VOLVER", _on_back, ""]]:
@@ -97,6 +130,132 @@ func _option(text: String, action: Callable, note: String) -> Button:
 			box.add_child(l)
 		b.add_child(box)
 	return b
+
+
+# ------------------------------------------------------------------ salas
+
+func _fill_create() -> void:
+	var list := _emptied("create")
+	list.add_child(_name_row("create"))
+	list.add_child(_label("Crea una sala privada y pasa el código a tus amigos. Hasta %d jugadores." % ZombieRules.MAX_PLAYERS, 0.036, UiTheme.DIM))
+	list.add_child(_action("MISMA WIFI", func() -> void: _create(false), "same_wifi"))
+	list.add_child(_label("Todos conectados a la misma wifi, o a la zona wifi que comparta uno de los móviles.", 0.031, UiTheme.DIM))
+	# Solo se ofrece lo que funciona: sin servidor de salas no hay botón de internet.
+	if RelayConfig.available():
+		list.add_child(_action("POR INTERNET", func() -> void: _create(true), "internet"))
+		list.add_child(_label("Cada uno desde su casa. Hace falta conexión a internet.", 0.031, UiTheme.DIM))
+	else:
+		list.add_child(_label("Jugar por internet todavía no está disponible.", 0.031, UiTheme.AMBER))
+	_status["create"] = _label("", 0.036, UiTheme.AMBER)
+	list.add_child(_status["create"])
+
+
+func _fill_join() -> void:
+	var list := _emptied("join")
+	list.add_child(_name_row("join"))
+	list.add_child(_label("Escribe el código que ve el anfitrión en su helipuerto.", 0.036, UiTheme.DIM))
+	_code_edit = _edit("", 9, "CÓDIGO")
+	_code_edit.name = "code"
+	_code_edit.add_theme_font_size_override("font_size", int(u * 0.075))
+	_code_edit.custom_minimum_size = Vector2(0, u * 0.13)
+	_code_edit.text_changed.connect(func(t: String) -> void:
+		var at := _code_edit.caret_column
+		_code_edit.text = t.to_upper()
+		_code_edit.caret_column = at)
+	_code_edit.text_submitted.connect(func(_t: String) -> void: _join())
+	list.add_child(_code_edit)
+	list.add_child(_action("ENTRAR", _join, "enter"))
+	_status["join"] = _label("", 0.036, UiTheme.AMBER)
+	list.add_child(_status["join"])
+
+
+func _name_row(page_id: String) -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", int(u * 0.03))
+	h.add_child(UiTheme.title("TU NOMBRE", int(u * 0.036)))
+	var own := ZombieSave.player_name()
+	var e := _edit("" if own == "Jugador" else own, 12, "Jugador")
+	e.name = "player_name"
+	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	e.text_changed.connect(func(t: String) -> void: ZombieSave.set_player_name(t))
+	_name_edit[page_id] = e
+	h.add_child(e)
+	return h
+
+
+func _edit(text: String, top: int, hint: String) -> LineEdit:
+	var e := LineEdit.new()
+	e.text = text
+	e.max_length = top
+	e.placeholder_text = hint
+	e.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	e.context_menu_enabled = false
+	e.add_theme_font_size_override("font_size", int(u * 0.045))
+	e.custom_minimum_size = Vector2(0, u * 0.095)
+	return e
+
+
+func _action(text: String, f: Callable, id: String) -> Button:
+	var b := UiTheme.button(text, f, Vector2(0, u * 0.115))
+	b.name = id
+	return b
+
+
+func _say(t: String, bad := false) -> void:
+	if _status.has(page):
+		(_status[page] as Label).text = t
+		(_status[page] as Label).add_theme_color_override("font_color", Color(1.0, 0.42, 0.32) if bad else UiTheme.AMBER)
+
+
+func _create(by_net: bool) -> void:
+	if not _busy:
+		_say("Abriendo la sala...")
+		_wire().create(CoopProfile.mine(), by_net)
+
+
+func _join() -> void:
+	if _busy:
+		return
+	var code := RoomCode.clean(_code_edit.text)
+	if code == "":
+		_say("Escribe el código", true)
+		return
+	_code_edit.release_focus()
+	_say("Entrando en la sala...")
+	_wire().join(code, CoopProfile.mine())
+
+
+func _wire() -> NetSession:
+	_busy = true
+	var s := NetSession.open(get_tree())
+	if not s.opened.is_connected(_on_opened):
+		s.opened.connect(_on_opened)
+		s.failed.connect(_on_failed)
+	return s
+
+
+func _unwire() -> void:
+	_busy = false
+	var s := NetSession.instance
+	if is_instance_valid(s) and s.opened.is_connected(_on_opened):
+		s.opened.disconnect(_on_opened)
+		s.failed.disconnect(_on_failed)
+
+
+func _stop() -> void:
+	_unwire()
+	if is_instance_valid(NetSession.instance):
+		NetSession.instance.leave()
+
+
+func _on_opened() -> void:
+	_unwire()
+	room_ready.emit()
+
+
+func _on_failed(why: String) -> void:
+	_unwire()
+	_say(why, true)
 
 
 # ------------------------------------------------------------------ mapas y estadísticas

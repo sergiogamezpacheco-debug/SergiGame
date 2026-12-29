@@ -170,11 +170,22 @@ func test_navigation() -> void:
 	check(OPTIONS.all(func(n: String) -> bool: return _button(n, zombies) != null), "Menú: tiene las seis opciones")
 	check(not menu.mana_counter.visible, "Menú: no enseña el Maná de la campaña")
 	last_scene = ""
-	for n: String in ["CREAR_SALA", "UNIRSE_A_UNA_SALA"]:
-		var b := _button(n, zombies)
-		await _tap(b)
-		check(b.disabled and "Próximamente" in _texts(b) and menu.current == "zombies" and zombies.page == "home" and last_scene == "",
-			"Menú: %s está apagado, lo dice y no hace nada" % n)
+	check(_button("VOLVER_A_LA_PARTIDA", zombies) == null, "Menú: VOLVER A LA PARTIDA solo sale si hay una a medias")
+	for def: Array in [["CREAR_SALA", "create", "MISMA WIFI"], ["UNIRSE_A_UNA_SALA", "join", "ENTRAR"]]:
+		await _tap(_button(def[0], zombies))
+		check(zombies.page == def[1] and _button({"create": "same_wifi", "join": "enter"}[def[1]], zombies) != null and last_scene == "", "Menú: %s abre su pantalla" % def[0])
+		if def[1] == "create":
+			check(RelayConfig.available() == (zombies.find_child("internet", true, false) != null), "Crear sala: POR INTERNET solo sale si hay servidor de salas")
+		else:
+			await _tap(_button("enter", zombies))
+			check("Escribe el código" in _texts(zombies), "Unirse: sin código no intenta nada y lo dice")
+			zombies._code_edit.text = "AAAAAAA"
+			await _tap(_button("enter", zombies))
+			check("no es válido" in _texts(zombies) and last_scene == "", "Unirse: un código mal escrito se avisa", _texts(zombies))
+			zombies._name_edit["join"].text_changed.emit("  Sergio  ")
+			ZombieSave.reload()
+			check(ZombieSave.player_name() == "Sergio", "Salas: el nombre se guarda en el guardado de Zombis")
+		await _tap(_button("back", zombies))
 	for def: Array in [["MAPAS", "maps", "GRANJA"], ["ESTADÍSTICAS", "stats", "Partidas jugadas"]]:
 		await _tap(_button(def[0], zombies))
 		check(zombies.page == def[1] and def[2] in _texts(zombies), "Menú: %s abre su pantalla" % def[0])
@@ -233,7 +244,7 @@ func test_play() -> void:
 	last_scene = ""
 	await _tap(_button("JUGAR", zombies))
 	await _frames(40)
-	check(last_scene == MainMenu.ZOMBIE_EXPLORE_SCENE and MainMenu.ZombieExplore.playing and ZombieMaps.current == "granja", "Menú: JUGAR empieza una partida en la granja", last_scene)
+	check(last_scene == MainMenu.ZOMBIE_LOBBY_SCENE and ZombieMaps.current == "granja", "Menú: JUGAR lleva al helipuerto", last_scene)
 	MainMenu.ZombieExplore.playing = false
 
 
