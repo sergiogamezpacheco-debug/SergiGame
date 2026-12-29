@@ -38,6 +38,11 @@ func _run() -> void:
 	MainMenu.scene_changer = func(p: String) -> void: last_scene = p
 	CrashReport.previous_unclean = false
 	Explore.keyboard_debug = false
+	# partidas de otras pruebas: aquí se comprueba que la visita no apunta ninguna
+	for end: String in ["", ".tmp", ".bak"]:
+		if FileAccess.file_exists(ZombieSave.PATH + end):
+			DirAccess.remove_absolute(ZombieSave.PATH + end)
+	ZombieSave.reload()
 	var file := _campaign_save()
 	MainScript.level_kind = "zombis"
 	ZombieMaps.current = "granja"
@@ -287,11 +292,13 @@ func _sweep(points: Array, name: String) -> void:
 			if r["fell"]:
 				fell.append("%s -> %s" % [p, r["end"]])
 			if r["back"] < 0.4:
-				# El enganche conocido del jugador (ver _grid) exige una alineación exacta: a 5 mm no se repite. Una
-				# trampa de verdad del mapa, sí. Se repite desde cuatro puntos y basta que falle uno para contarlo.
+				# El enganche conocido del jugador (ver _grid) exige una alineación exacta: 5 mm a un lado no se repite.
+				# Una trampa de verdad del mapa, sí. Se repite desde cuatro puntos y basta que falle uno para contarlo.
+				# Se apartan de lado respecto al rumbo: moverse a lo largo de él deja la misma alineación.
 				var again := false
-				for off: Vector3 in [Vector3(0.005, 0, 0), Vector3(-0.005, 0, 0), Vector3(0, 0, 0.005), Vector3(0, 0, -0.005)]:
-					again = again or (await _go_and_back(p + off, TAU * k / 8.0))["back"] < 0.4
+				var side := Vector3(cos(TAU * k / 8.0), 0, -sin(TAU * k / 8.0))
+				for off: float in [0.005, -0.005, 0.01, -0.01]:
+					again = again or (await _go_and_back(p + side * off, TAU * k / 8.0))["back"] < 0.4
 				var note := "%s -> %s, rumbo %d, vuelve %.2f" % [p, r["end"], k, r["back"]]
 				if again:
 					stuck.append(note)

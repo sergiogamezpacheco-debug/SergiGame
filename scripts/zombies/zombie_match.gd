@@ -12,8 +12,9 @@ signal finished(result: String)
 
 ## Preparación, oleada en curso, descanso, helicóptero de rescate y partida terminada.
 const STATES := ["preparing", "wave", "rest", "rescue", "finished"]
-const RESULTS := ["", "rescued", "civilian_died", "players_died", "abandoned"]   # "" = sin terminar
-const PLAYER := {"health": 100.0, "alive": true}
+const RESULTS := ["", "rescued", "civilian_died", "players_died", "abandoned", "survived"]   # "" = sin terminar
+## survived = oleadas completadas. No es un rescate: ese llegará con el helicóptero (rescued).
+const PLAYER := {"health": 100.0, "alive": true, "down": false}
 const CIVILIAN := {"health": 100.0, "alive": true, "hidden": false}
 
 var map := ""

@@ -78,6 +78,9 @@ static var COSMETICS := {
 	"angry_shark": {"name": "Angry Shark", "text": "Blindaje verde oliva de contratista, con visera negra, mandíbula de tiburón y fauces pintadas en las placas. También se ve en los brazos y las piernas durante la partida.",
 		"kind": "personaje", "target": "personaje", "price": 800, "look": {"model": "angry_shark"},
 		"icon": ["res://assets/textures/skins/angry_shark_marcas.png", Rect2(0, 0, 640, 360)]},
+	"unicornio": {"name": "Unicornio", "text": "Blindaje blanco y rosa con cuerno, orejas, crines y cola de arcoíris, y pegatinas de corazones, estrellas y unicornios. También se ve en los brazos y las piernas durante la partida.",
+		"kind": "personaje", "target": "personaje", "price": 900, "look": {"model": "unicornio"},
+		"icon": ["res://assets/textures/skins/unicornio_marcas.png", Rect2(24, 16, 300, 466)]},
 }
 
 const KINDS := {"personaje": "Skin de personaje", "skin": "Skin de arma", "color": "Variante de color", "acabado": "Acabado especial"}

@@ -127,6 +127,12 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" zombie_refuge_out.txt; then echo "Hay errores de script"; exit 1; fi
 
+      - name: Pruebas de las oleadas del modo Zombis (partida, noche, luces y jugador abatido)
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/zombie_waves_test.tscn 2>&1 | tee zombie_waves_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" zombie_waves_out.txt; then echo "Hay errores de script"; exit 1; fi
+
       - name: Pruebas del mapa GRANJA del modo Zombis (recorrido, puertas, ventanas y choques)
         run: |
           godot --headless --fixed-fps 60 --path . res://tests/granja_test.tscn 2>&1 | tee granja_out.txt
@@ -186,6 +192,12 @@ jobs:
           godot --headless --fixed-fps 60 --path . res://tests/guns_test.tscn 2>&1 | tee guns_out.txt
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" guns_out.txt; then echo "Hay errores de script"; exit 1; fi
+
+      - name: Pruebas de la skin del unicornio (menú, tienda y partida)
+        run: |
+          SKIN=unicornio ONLY=skin_menu,skin_play godot --headless --fixed-fps 60 --path . res://tests/guns_test.tscn 2>&1 | tee unicornio_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" unicornio_out.txt; then echo "Hay errores de script"; exit 1; fi
 
       - name: Pruebas de la tienda (compras, cosméticos, guardado)
         run: |

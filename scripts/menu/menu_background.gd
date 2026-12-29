@@ -14,6 +14,7 @@ const BENCH_TILT := 0.12
 const FIT_ZOOM := 0.24
 const FIGURE_ZOOM := 0.5       # el personaje, alto y estrecho, llena más el hueco
 const MAX_TILT := 1.1
+const PALE_LAYER := 4           # un personaje casi blanco: las luces de taller lo quemarían y solo lleva la de frente
 const BENCH_LAYER := 2          # la luz de taller solo alumbra el arma, no la sala
 
 var camera: Camera3D
@@ -26,6 +27,7 @@ var model_yaw := PI + 0.5  # el visor mira a -z: así se ve de frente y algo de 
 var zoom := 0.5            # 0 = lejos (cuerpo entero), 1 = cerca (torso)
 var weapon_yaw := BENCH_YAW     # giro del arma en la personalización
 var weapon_tilt := BENCH_TILT
+var _front: DirectionalLight3D
 var weapon_zoom := FIT_ZOOM         # 0 = entera y con aire, 1 = un detalle
 var _bench: Node3D              # luces y fondo oscuro, solo a la vista en la personalización
 var _stand: Array[Node3D] = []  # expositor y sus luces, que ahí se esconden
@@ -318,6 +320,13 @@ func _dress_model() -> void:
 	model.set_skin(ProtagonistMesh.worn_skin())
 
 
+## El unicornio es más alto (cuerno) y casi blanco: algo más lejos y con menos luz de frente.
+func _fit_figure() -> void:
+	var tall := figure.skin == "unicornio"
+	weapon_zoom = FIGURE_ZOOM - (0.15 if tall else 0.0)
+	_front.light_energy = 0.75 if tall else 1.5
+
+
 func _has_figure() -> bool:
 	return is_instance_valid(figure) and not _holder.is_queued_for_deletion()
 
@@ -326,6 +335,8 @@ func _has_figure() -> bool:
 func show_character(skin: String) -> void:
 	if _has_figure():
 		figure.set_skin(skin)
+		fit_weapon()
+		_fit_figure()
 		return
 	show_weapon(null)
 	_holder = Node3D.new()
@@ -340,9 +351,11 @@ func show_character(skin: String) -> void:
 	front.rotation_degrees = Vector3(-18, -12, 0)
 	front.light_energy = 1.5
 	front.shadow_enabled = false
-	front.light_cull_mask = BENCH_LAYER
+	front.light_cull_mask = BENCH_LAYER | PALE_LAYER
 	front.top_level = true
 	_holder.add_child(front)
+	_front = front
+	_fit_figure()
 	fit_weapon()
 	_holder.position = _center_goal
 	_size = _size_goal
@@ -362,7 +375,7 @@ func fit_weapon() -> void:
 	var box := AABB()
 	for n: Node in _holder.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
-		mi.layers = 1 | BENCH_LAYER
+		mi.layers = 1 | (PALE_LAYER if _has_figure() and figure.skin == "unicornio" else BENCH_LAYER)
 		if mi.mesh == null or not mi.is_visible_in_tree():
 			continue
 		var b := weapon_root.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
@@ -375,7 +388,10 @@ func fit_weapon() -> void:
 func reset_view() -> void:
 	weapon_yaw = BENCH_YAW
 	weapon_tilt = BENCH_TILT
-	weapon_zoom = FIGURE_ZOOM if _has_figure() else FIT_ZOOM
+	if _has_figure():
+		_fit_figure()
+	else:
+		weapon_zoom = FIT_ZOOM
 
 
 ## by: lo arrastrado, en partes del alto de la pantalla.

@@ -246,12 +246,13 @@ func start_game(level_id: String) -> void:
 
 
 ## Visita a un mapa del modo Zombis: no toca el nivel ni el progreso de la campaña.
-func explore_zombie_map(map_id: String, zombies := false) -> void:
+func explore_zombie_map(map_id: String, zombies := false, play := false) -> void:
 	if _busy:
 		return
 	_busy = true
 	ZombieMaps.current = map_id
 	ZombieExplore.with_zombies = zombies
+	ZombieExplore.playing = play
 	MainScript.level_kind = "zombis"
 	_fade_to(ZOMBIE_EXPLORE_SCENE)
 
@@ -915,6 +916,7 @@ func _build_zombies() -> void:
 	_screen("zombies").add_child(zombie_menu)
 	zombie_menu.back_requested.connect(show_screen.bind("home"))
 	zombie_menu.explore_requested.connect(explore_zombie_map)
+	zombie_menu.play_requested.connect(explore_zombie_map.bind(false, true))
 
 
 ## Abre la tienda en un artículo.

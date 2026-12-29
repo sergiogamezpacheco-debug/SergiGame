@@ -45,6 +45,8 @@ var _short := false               # el camino no llega hasta el objetivo
 var _windows := 0.5               # qué parte de las ventanas tiene en cuenta: así no van todos a la misma
 var _banned := 0
 var _ban_t := 0.0
+var _last_window: ZombiePortal    # la última ventana que ha cruzado y cuándo
+var _window_frame := 0
 var _wait := 0.0
 var _side_t := 0.0
 var _side_dir := Vector3.ZERO
@@ -740,6 +742,12 @@ func _climb(delta: float) -> void:
 	global_position = p
 	if k >= 1.0:
 		crossed["window"] += 1
+		# Dos veces seguidas por la misma: está yendo y viniendo. Durante un rato usa otra entrada.
+		var frame := Engine.get_physics_frames()
+		if portal == _last_window and frame - _window_frame < 60 * 14:
+			_avoid(portal)
+		_last_window = portal
+		_window_frame = frame
 		_back_to_work()
 
 

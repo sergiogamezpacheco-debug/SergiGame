@@ -6,6 +6,7 @@ extends Control
 var director: ZombieDirector
 var hud: Hud
 var refuge: ZombieRefuge
+var night: FarmNight
 var counts := {}
 var open_button: Button
 var panel: PanelContainer
@@ -16,9 +17,10 @@ var _t := 0.0
 var _u := 720.0
 
 
-func setup(p_director: ZombieDirector, p_hud: Hud, p_refuge: ZombieRefuge) -> void:
+func setup(p_director: ZombieDirector, p_hud: Hud, p_refuge: ZombieRefuge, p_night: FarmNight) -> void:
 	director = p_director
 	refuge = p_refuge
+	night = p_night
 	hud = p_hud
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -63,8 +65,8 @@ func _build_panel() -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", int(_u * 0.012))
 	v.add_child(h)
-	for b: Array in [["GENERAR", _spawn, "spawn"], ["QUITAR TODOS", director.clear_all, "clear"], ["", _toggle_safe, "safe"]]:
-		var btn := UiTheme.button(b[0], b[1], Vector2(_u * 0.3, _u * 0.09))
+	for b: Array in [["GENERAR", _spawn, "spawn"], ["QUITAR TODOS", director.clear_all, "clear"], ["", _toggle_safe, "safe"], ["", _next_hour, "hour"]]:
+		var btn := UiTheme.button(b[0], b[1], Vector2(_u * 0.27, _u * 0.09))
 		btn.name = b[2]
 		btn.add_theme_font_size_override("font_size", int(_u * 0.03))
 		h.add_child(btn)
@@ -113,6 +115,13 @@ func _refresh() -> void:
 	(_labels["civilians"] as Label).text = str(refuge.civilians.size())
 	var safe := panel.find_child("safe", true, false) as Button
 	safe.text = "DAÑO: NO" if hud.player.invulnerable else "DAÑO: SÍ"
+	(panel.find_child("hour", true, false) as Button).text = FarmNight.title_for(night.dusk).to_upper()
+
+
+## Día, atardecer y noche, al momento (en la partida lo marcan las oleadas).
+func _next_hour() -> void:
+	night.jump_to(0.5 if night.dusk < 0.4 else (1.0 if night.dusk < 0.9 else 0.0))
+	_refresh()
 
 
 func toggle() -> void:

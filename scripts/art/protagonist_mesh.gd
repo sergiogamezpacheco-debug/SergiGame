@@ -42,7 +42,7 @@ static func part(name: String, skin := "") -> ArrayMesh:
 	var key := name + "|" + skin
 	if not _meshes.has(key):
 		var b := FacetBuilder.new()
-		match "" if skin == "angry_shark" and AngrySharkMesh.build(b, name) else name:
+		match "" if _own(b, name, skin) else name:
 			"head": _head(b)
 			"torso": _torso(b)
 			"antenna": _antenna(b)
@@ -61,6 +61,14 @@ static func part(name: String, skin := "") -> ArrayMesh:
 	return _meshes[key]
 
 
+## Verdadero si el aspecto tiene su propia versión de la pieza (y la deja construida).
+static func _own(b: FacetBuilder, name: String, skin: String) -> bool:
+	match skin:
+		"angry_shark": return AngrySharkMesh.build(b, name)
+		"unicornio": return UnicornMesh.build(b, name)
+	return false
+
+
 ## Crea la pieza en la escena con sus dos materiales.
 static func instance(parent: Node3D, name: String, light: Material, skin := "") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -77,8 +85,12 @@ static func dress(mi: MeshInstance3D, name: String, light: Material, skin := "")
 	for s in mi.mesh.get_surface_count():
 		var m := light
 		match mi.mesh.surface_get_name(s):
-			"solido": m = AngrySharkMesh.solid_material() if skin == "angry_shark" else solid_material()
-			"marca": m = AngrySharkMesh.mark_material()
+			"solido":
+				match skin:
+					"angry_shark": m = AngrySharkMesh.solid_material()
+					"unicornio": m = UnicornMesh.solid_material()
+					_: m = solid_material()
+			"marca": m = UnicornMesh.mark_material() if skin == "unicornio" else AngrySharkMesh.mark_material()
 		mi.set_surface_override_material(s, m)
 
 

@@ -628,6 +628,10 @@ var invulnerable := false  # solo para pruebas
 ## recibe (cantidad, origen) y devuelve la cantidad final.
 var damage_filter := Callable()
 
+## El modo Zombis las cambia en su propio jugador: allí la vida no vuelve sola y, al perderla toda, queda abatido.
+var health_regen := true
+var down_handler := Callable()   # si existe, se llama en vez de reaparecer
+
 
 func take_damage(amount: float, from_position: Vector3) -> void:
 	if health <= 0.0 or invulnerable:
@@ -646,7 +650,9 @@ func take_damage(amount: float, from_position: Vector3) -> void:
 	Sfx.play("hurt")
 	damaged.emit(amount, from_position)
 	_bleed_oil(amount, from_position)
-	if health <= 0.0:
+	if health <= 0.0 and down_handler.is_valid():
+		down_handler.call()
+	elif health <= 0.0:
 		deaths += 1
 		died.emit()
 		respawn()
@@ -710,7 +716,7 @@ func add_bonus_health(amount: float) -> float:
 
 func _update_health(delta: float) -> void:
 	_since_damage += delta
-	if health < health_max and _since_damage >= _cost("health_regen_delay"):
+	if health_regen and health < health_max and _since_damage >= _cost("health_regen_delay"):
 		health = minf(health + _cost("health_regen_rate") * delta, health_max)
 
 

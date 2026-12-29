@@ -76,6 +76,15 @@ func get_weapon(i: int) -> Weapon:
 	return weapons[clampi(i, 0, weapons.size() - 1)]
 
 
+## Sin armas mientras dure (jugador abatido en el modo Zombis).
+var locked := false:
+	set(v):
+		if v and trigger_held:
+			trigger_up()
+		locked = v
+		buffered_press = 0.0
+
+
 ## Munición llena en todas las armas (al empezar, reaparecer o reiniciar).
 func refill_all() -> void:
 	for w in weapons:
@@ -84,7 +93,7 @@ func refill_all() -> void:
 
 ## Recarga manual del arma actual (tocar el contador de munición).
 func reload() -> bool:
-	if weapon().start_reload():
+	if not locked and weapon().start_reload():
 		reload_started.emit(current)
 		return true
 	return false
@@ -94,7 +103,7 @@ func reload() -> bool:
 ## Los brazos hacen una animación corta de cambio (first_person_arms.gd).
 func select(index: int) -> void:
 	index = clampi(index, 0, weapons.size() - 1)
-	if index == current:
+	if index == current or locked:
 		return
 	var old := weapon()
 	if trigger_held:
@@ -110,6 +119,8 @@ func select(index: int) -> void:
 
 ## Llamado desde el gesto táctil: el disparo sale en ese mismo instante.
 func trigger_down() -> void:
+	if locked:
+		return
 	trigger_held = true
 	var w := weapon()
 	w.trigger_pressed(self)
@@ -125,7 +136,7 @@ func trigger_down() -> void:
 ## Botón especial (Matadora, Hojas gemelas).
 func special() -> void:
 	var w := weapon()
-	if w.has_special:
+	if w.has_special and not locked:
 		w.special_pressed(self)
 
 
