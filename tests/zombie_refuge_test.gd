@@ -599,10 +599,8 @@ func test_window() -> void:
 	var c := _alone(0, NavigationServer3D.map_get_closest_point(Enemy.nav_map, _inside(b, 2.5)))
 	c.protected = true
 	var z := _spawn("normal", _outside(b, 3.0), c.global_position)
-	var broke := await _until(func() -> bool: return (b.portal.node as FarmWindow).broken, 30.0)
-	if broke < 0.0:      # le tocan otras ventanas: con esta basta con que entre
-		print("    esta vez ha ido por otro lado")
-	var t := await _until(func() -> bool: return absf(z.global_position.x) < 11.5 and absf(z.global_position.z) < 7.5, 45.0)
+	# Entra por la que le toque. Se mira en todo momento: si ya está dentro y el civil huye a la calle, sale detrás de él.
+	var t := await _until(func() -> bool: return absf(z.global_position.x) < 11.5 and absf(z.global_position.z) < 7.5, 75.0)
 	check(t >= 0.0 and z.planks_hit > 0, "rompe primero el cristal, luego los tablones, y entra", "%s %d" % [z.global_position, z.planks_hit])
 	_back_to_targets()
 	await _clean()

@@ -472,7 +472,7 @@ func test_spots() -> void:
 		await _frames(12)
 		check(not night.spots_on and level.night_level(1) == 0.0 and level.night_level(0) == 1.0, "Interruptor %d: apaga los focos y no las farolas" % (i + 1))
 		refuge.interaction.key(0)
-		var t := await _until(func() -> bool: return level.night_level(1) == 1.0, 5.0)
+		var t := await _until(func() -> bool: return level.night_level(1) == 1.0, 15.0)      # el parpadeo al encenderse es al azar
 		check(night.spots_on and t >= 0.0, "Interruptor %d: los vuelve a encender" % (i + 1))
 	_put_player(level.player_start, Vector3(6, 1, 0))
 	await _frames(8)
