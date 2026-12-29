@@ -218,6 +218,7 @@ func test_limit() -> void:
 	var most := 0
 	for i in 600:
 		await get_tree().physics_frame
+		get_tree().call_group("zombies", "set_physics_process", false)      # quietos: que ninguno llegue a estallar
 		most = maxi(most, director.count_of("explosivo"))
 	check(most == 1 and director.count_of("normal") == 2 and director.queue.size() == 2, "Aparición: nunca más de uno a la vez, y los demás no se quedan esperando", "%d, cola %s" % [most, director.queue])
 	director.clear_all()
