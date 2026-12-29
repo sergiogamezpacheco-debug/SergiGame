@@ -1,13 +1,17 @@
 class_name PlayerDown
 extends Node3D
-## Jugador abatido: cae al suelo, no puede combatir ni moverse y tiene ZombieRules.DOWN_TIME segundos para que otro jugador
-## se acerque y lo reanime (botón INTERACTUAR, igual que con los civiles). Los zombis lo dejan y van a por los demás.
+## Un jugador de la partida: en pie, abatido o muerto.
+##   ABATIDO  cae al suelo, solo puede mirar y tiene ZombieRules.DOWN_TIME segundos para que otro lo reanime (botón
+##            INTERACTUAR, igual que con los civiles). Los zombis lo dejan y van a por los demás.
+##   MUERTO   se acabó el tiempo: mira a sus compañeros (SpectatorView) y vuelve al empezar la oleada siguiente.
+## Quién vuelve, cuándo y si la partida se pierde lo decide ZombieSquad, que lleva a todos los jugadores.
 ##
-## Qué pasa con la partida cuando muere del todo NO está decidido: aquí solo se avisa con `died`.
+## Funciona sin interfaz (hud = null): así son los jugadores que no son el de este móvil.
 
 signal downed
 signal revived
 signal died
+signal respawned
 
 const EYE := 0.42
 
@@ -19,12 +23,16 @@ var left := 0.0
 var _controls: Array = []
 
 
-func setup(p: Player, p_hud: Hud) -> void:
+func setup(p: Player, p_hud: Hud = null) -> void:
 	player = p
 	hud = p_hud
 	p.add_child(self)
 	p.down_handler = fall
 	process_physics_priority = -10      # antes que el jugador: anula lo que pidan los controles
+
+
+func standing() -> bool:
+	return not down and not dead and player.health > 0.0
 
 
 func fall() -> void:
@@ -37,36 +45,52 @@ func fall() -> void:
 	player.weapons.locked = true
 	player.arms.visible = false
 	player.body.visible = false
-	hud.crosshair.visible = false
-	hud.combat.visible = false
-	# Queda solo la cámara: mirar alrededor sí se puede.
-	hud.router.release_all()
-	_controls = hud.router.controls.duplicate()
-	for c: Control in _controls:
-		c.visible = c == hud.look_zone
-	hud.router.controls = hud.router.controls.filter(func(c: Control) -> bool: return c == hud.look_zone)
+	if hud:
+		hud.crosshair.visible = false
+		hud.combat.visible = false
+		# Queda solo la cámara: mirar alrededor sí se puede.
+		hud.router.release_all()
+		_controls = hud.router.controls.duplicate()
+		for c: Control in _controls:
+			c.visible = c == hud.look_zone
+		hud.router.controls = hud.router.controls.filter(func(c: Control) -> bool: return c == hud.look_zone)
 	add_to_group("refuge_interact")
 	Sfx.play("hurt", 0.6)
 	downed.emit()
 
 
-## Vuelve a estar de pie (reanimado o partida nueva).
+## Se acabó el tiempo: su cuerpo deja de estorbar, de abrir puertas y de contar para los zombis.
+func _die() -> void:
+	down = false
+	dead = true
+	left = 0.0
+	remove_from_group("refuge_interact")
+	player.remove_from_group("player")
+	player.collision_layer = 0
+	died.emit()
+
+
+## Vuelve a estar de pie (reanimado, reaparecido o partida nueva). No toca su munición.
 func reset() -> void:
 	if not down and not dead:
 		return
 	down = false
 	dead = false
+	left = 0.0
 	remove_from_group("refuge_interact")
+	player.add_to_group("player")
+	player.collision_layer = WeaponController.LAYER_PLAYER
 	player.weapons.locked = false
 	player.arms.visible = true
 	player.body.visible = true
-	hud.crosshair.visible = true
-	hud.combat.visible = true
 	player.camera.position.y = Player.EYE_STAND
-	hud.router.release_all()
-	hud.router.controls.assign(_controls)
-	for c: Control in _controls:
-		c.visible = true
+	if hud:
+		hud.crosshair.visible = true
+		hud.combat.visible = true
+		hud.router.release_all()
+		hud.router.controls.assign(_controls)
+		for c: Control in _controls:
+			c.visible = true
 
 
 func revive() -> void:
@@ -75,6 +99,19 @@ func revive() -> void:
 	reset()
 	player.health = player.health_max * ZombieRules.REVIVE_HEALTH
 	revived.emit()
+
+
+## Empieza otra oleada y seguía muerto: aparece en `at` con parte de la vida y la munición que le quedaba.
+func respawn_at(at: Vector3) -> void:
+	if not dead:
+		return
+	reset()
+	player.global_position = at + Vector3(0, 0.1, 0)
+	player.velocity = Vector3.ZERO
+	player.pitch = 0.0
+	player.add_look(0.0, 0.0)
+	player.health = player.health_max * ZombieRules.RESPAWN_HEALTH
+	respawned.emit()
 
 
 func _physics_process(delta: float) -> void:
@@ -86,10 +123,7 @@ func _physics_process(delta: float) -> void:
 	if down:
 		left = maxf(left - delta, 0.0)
 		if left <= 0.0:
-			down = false
-			dead = true
-			remove_from_group("refuge_interact")
-			died.emit()
+			_die()
 
 
 # ------------------------------------------------------------------ que otro lo reanime (ver RefugeInteraction)
@@ -103,7 +137,7 @@ func interact_range() -> float:
 
 
 func interact_options(who: Player) -> Array:
-	if not down or who == player:
+	if not down or who == player or who.health <= 0.0:
 		return []
 	return [{"id": "revive", "text": "REANIMAR", "sub": "%d s" % ceili(left), "direct": true}]
 

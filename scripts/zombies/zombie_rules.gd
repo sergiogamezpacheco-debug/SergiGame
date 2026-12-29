@@ -5,7 +5,7 @@ class_name ZombieRules
 ## Las reglas las fijó Sergio. Las oleadas y los descansos están en WaveConfig. Los números marcados PROVISIONAL son una propuesta por confirmar.
 
 # Partida
-const MAX_PLAYERS := 4                  # PROVISIONAL: jugadores por partida
+const MAX_PLAYERS := 4                  # jugadores por partida
 
 # Zombis
 const ZOMBIES_ATTACK_PLAYERS := true
@@ -19,7 +19,8 @@ const CIVILIAN_DEATHS_TO_FAIL := 1      # con una sola muerte la misión fracasa
 # Jugadores y recursos
 const PLAYER_HEALTH_REGEN := false      # en la campaña la vida sí se recupera sola; aquí no
 const DOWN_TIME := 60.0                 # segundos abatido, esperando a que otro jugador lo reanime
-const REVIVE_HEALTH := 0.4              # PROVISIONAL: parte de la vida con la que se levanta
+const REVIVE_HEALTH := 0.4              # parte de la vida con la que se levanta
+const RESPAWN_HEALTH := 0.4             # y con la que vuelve, en la oleada siguiente, quien murió del todo
 const REVIVE_RANGE := 2.4               # PROVISIONAL: metros a los que se puede reanimar
 const MAP_AMMO := true                  # munición repartida por el mapa
 const MAP_MEDKITS := true               # botiquines repartidos por el mapa
@@ -27,7 +28,7 @@ const MAP_MEDKITS := true               # botiquines repartidos por el mapa
 # Ejército
 const ARMY_DROPS := true                # cajas de suministros (SupplyDrops); el helicóptero que las suelta llegará en otra fase
 const CRATE_NOISE_ATTRACTS := true      # el ruido de las cajas atrae a los zombis cercanos
-const CRATE_NOISE_RADIUS := 25.0        # PROVISIONAL: metros a los que se oye una caja
+const CRATE_NOISE_RADIUS := 25.0        # metros a los que se oye una caja
 const RESCUE_AFTER_WAVES := true        # al completar las oleadas llega el helicóptero de rescate
 
 
@@ -39,7 +40,7 @@ static func briefing() -> Array[String]:
 	else:
 		out.append("Si mueren %d civiles, la misión fracasa." % CIVILIAN_DEATHS_TO_FAIL)
 	if not PLAYER_HEALTH_REGEN:
-		out.append("Tu vida no se recupera sola. Si la pierdes, quedas abatido %d segundos." % int(DOWN_TIME))
+		out.append("Tu vida no se recupera sola. Si caes y no queda nadie en pie para reanimarte, se pierde.")
 	if ARMY_DROPS:
 		out.append("Sal a por las cajas del ejército. Hacen ruido.")
 	if RESCUE_AFTER_WAVES:

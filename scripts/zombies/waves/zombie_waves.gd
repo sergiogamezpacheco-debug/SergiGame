@@ -67,6 +67,7 @@ func begin(n: int) -> void:
 	sides = _pick_sides(w["fronts"])
 	director.points = points_of(sides)
 	director.max_alive = w["alive"]
+	director.limits = {"explosivo": WaveConfig.EXPLOSIVES_AT_ONCE}
 	director.queue = WaveConfig.order(n, director.map_id)
 	_starved = 0.0
 	_nudge = WaveConfig.NUDGE_EVERY

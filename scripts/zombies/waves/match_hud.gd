@@ -8,6 +8,8 @@ const DANGER_EVERY := 6.0
 var waves: ZombieWaves
 var refuge: ZombieRefuge
 var down: PlayerDown
+var squad: ZombieSquad
+var spectator: SpectatorView
 var notice := ""
 var notice_sub := ""
 var _notice_left := 0.0
@@ -19,10 +21,18 @@ var _t := 0.0
 var _u := 720.0
 
 
-func setup(p_waves: ZombieWaves, p_refuge: ZombieRefuge, p_down: PlayerDown) -> void:
+func setup(p_waves: ZombieWaves, p_refuge: ZombieRefuge, p_down: PlayerDown, p_squad: ZombieSquad, p_spectator: SpectatorView) -> void:
 	waves = p_waves
 	refuge = p_refuge
 	down = p_down
+	squad = p_squad
+	spectator = p_spectator
+	squad.member_downed.connect(func(m: PlayerDown) -> void:
+		if m != down:
+			say("%s ABATIDO" % squad.name_of(m), "Acércate y reanímalo: tiene %d segundos" % int(ZombieRules.DOWN_TIME), Color(1.0, 0.35, 0.25), 2.6, 0.055))
+	squad.member_died.connect(func(m: PlayerDown) -> void:
+		if m != down:
+			say("%s HA MUERTO" % squad.name_of(m), "Volverá en la próxima oleada", Color(1.0, 0.35, 0.25), 2.6, 0.055))
 	name = "match_hud"
 	add_to_group("climb_watch")
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -125,8 +135,11 @@ func _draw() -> void:
 		if notice_sub != "":
 			_text(notice_sub, Vector2(size.x * 0.5, size.y * 0.335), 0.034, Color(1, 1, 1, a))
 	_climbers()
+	_bombs()
 	if down.down:
 		_downed()
+	elif spectator.active():
+		_watching()
 
 
 ## Un aviso rojo sobre cada uno que esté en la pared, si se ve.
@@ -182,9 +195,29 @@ func _downed() -> void:
 	draw_arc(c + Vector2(0, _u * 0.02), _u * 0.075, 0, TAU, 40, Color(0, 0, 0, 0.6), _u * 0.016)
 	draw_arc(c + Vector2(0, _u * 0.02), _u * 0.075, -PI * 0.5, -PI * 0.5 + TAU * k, 40, Color(1.0, 0.4, 0.25), _u * 0.012)
 	_text(str(ceili(down.left)), c + Vector2(0, _u * 0.02), 0.06, Color.WHITE)
-	_text("Otro jugador puede acercarse y reanimarte", c + Vector2(0, _u * 0.14), 0.034, Color.WHITE)
-	if waves.game.players.size() == 1:
-		_text("Juegas solo: aún no hay multijugador", c + Vector2(0, _u * 0.185), 0.03, UiTheme.AMBER)
+	_text("Un compañero puede acercarse y reanimarte" if squad.members.size() > 1 else "No queda nadie para reanimarte", c + Vector2(0, _u * 0.14), 0.034, Color.WHITE)
+
+
+## Muerto del todo: a quién se mira y cuándo se vuelve.
+func _watching() -> void:
+	var c := Vector2(size.x * 0.5, size.y * 0.70)
+	_text("OBSERVAS A %s" % squad.name_of(spectator.watched), c, 0.045, Color.WHITE)
+	_text("Has muerto. Vuelves al empezar la próxima oleada", c + Vector2(0, _u * 0.05), 0.032, UiTheme.AMBER)
+
+
+## Segundos que le quedan a cada infectado explosivo ya activado.
+func _bombs() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	for g: String in ["zombies", "dying_enemies"]:
+		for z: Node3D in get_tree().get_nodes_in_group(g):
+			if not "fuse" in z or float(z.get("fuse")) < 0.0:
+				continue
+			var p := z.global_position + Vector3(0, 2.25, 0)
+			if cam.is_position_behind(p) or cam.global_position.distance_to(p) > 40.0:
+				continue
+			_text("%.1f" % float(z.get("fuse")), cam.unproject_position(p), 0.05, Color(1.0, 0.25, 0.15))
 
 
 func _box(r: Rect2, col: Color, border: Color) -> void:
