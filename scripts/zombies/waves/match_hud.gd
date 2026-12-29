@@ -40,22 +40,15 @@ func setup(p_waves: ZombieWaves, p_refuge: ZombieRefuge, p_down: PlayerDown) -> 
 
 ## Cajas del ejército.
 func watch_supplies(s: SupplyDrops) -> void:
-	s.incoming.connect(func(c: SupplyCrate) -> void:
-		say("SUMINISTROS %s" % SupplyDrops.side_name(c.ground), "Caen a %d m de la casa. Habrá que salir a por ellos" % roundi(s.from_house(c.ground)), SupplyMarkers.GREEN, 3.4, 0.055)
+	s.flight.connect(func(spots: Array) -> void:
+		say("HELICÓPTERO EN CAMINO", "Suministros %s" % SupplyDrops.side_name(spots[0]).to_lower() if spots.size() == 1 else "Trae %d cajas" % spots.size(), SupplyMarkers.GREEN, 3.0, 0.055)
 		Sfx.play("warn", 0.7, 0.0))
+	s.incoming.connect(func(c: SupplyCrate) -> void:
+		say("CAJA %s" % SupplyDrops.side_name(c.ground), "Cae a %d m de la casa" % roundi(s.from_house(c.ground)), SupplyMarkers.GREEN, 3.0, 0.05))
 	s.landed.connect(func(_c: SupplyCrate, heard: int) -> void:
-		if heard > 0:
-			say("EL GOLPE HA ATRAÍDO ZOMBIS", "", Color(1.0, 0.45, 0.25), 2.0, 0.044))
-	s.opened.connect(func(_c: SupplyCrate, got: Dictionary) -> void: say("SUMINISTROS RECOGIDOS", supplies_text(got), SupplyMarkers.GREEN, 2.6, 0.055))
+		say("CAJA EN EL SUELO", "El golpe ha atraído zombis" if heard > 0 else "", Color(1.0, 0.45, 0.25) if heard > 0 else SupplyMarkers.GREEN, 2.2, 0.044))
+	s.opened.connect(func(c: SupplyCrate) -> void: say("CAJA %s" % c.kind, SharedLoot.text(c.loot.lots), SupplyMarkers.GREEN, 2.2, 0.044))
 	s.lost.connect(func(_c: SupplyCrate) -> void: say("CAJA PERDIDA", "Nadie la ha recogido a tiempo", Color(0.8, 0.8, 0.8), 2.2, 0.044))
-
-
-static func supplies_text(got: Dictionary) -> String:
-	var out: Array[String] = []
-	if float(got.get("health", 0.0)) >= 1.0:
-		out.append("+%d de vida" % roundi(got["health"]))
-	out.append("cargadores llenos")
-	return ", ".join(out)
 
 
 ## Uno ha empezado a trepar por la casa (lo llama cada zombi, por el grupo "climb_watch").

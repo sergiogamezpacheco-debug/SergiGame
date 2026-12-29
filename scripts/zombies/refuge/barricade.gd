@@ -45,8 +45,9 @@ func count() -> int:
 	return n
 
 
-## Hueco donde iría el siguiente tablón: uno libre o el del más estropeado. -1 si no hace falta ninguno.
-func next_slot() -> int:
+## Hueco donde iría el siguiente tablón: uno libre, el del más estropeado o, si se llevan chapas, uno sin reforzar. -1 si no
+## hace falta ninguno.
+func next_slot(with_plates := false) -> int:
 	for i: int in SLOTS:
 		if planks[i] == null:
 			return i
@@ -56,6 +57,10 @@ func next_slot() -> int:
 		if (planks[i] as BarricadePlank).fraction() < least:
 			least = (planks[i] as BarricadePlank).fraction()
 			worst = i
+	if worst < 0 and with_plates:
+		for i: int in SLOTS:
+			if not (planks[i] as BarricadePlank).reinforced:
+				return i
 	return worst
 
 
@@ -74,10 +79,10 @@ func _length() -> float:
 	return width + 0.5
 
 
-func _make(slot: int) -> BarricadePlank:
+func _make(slot: int, reinforced := false) -> BarricadePlank:
 	var p := BarricadePlank.new()
 	add_child(p)
-	p.setup(_length(), (slot + int(absf(global_position.x) + absf(global_position.z))) % 3)
+	p.setup(_length(), (slot + int(absf(global_position.x) + absf(global_position.z))) % 3, reinforced)
 	p.transform = plank_transform(slot)
 	return p
 
@@ -97,9 +102,9 @@ func is_busy() -> bool:
 
 
 ## El tablón ya está en su sitio, sin sujetar: lo sostiene quien lo clava.
-func begin(slot: int) -> void:
+func begin(slot: int, reinforced := false) -> void:
 	cancel()
-	_ghost = _make(slot)
+	_ghost = _make(slot, reinforced)
 	_ghost_slot = slot
 	_ghost.set_solid(false)
 	if not portal.is_window:
@@ -282,6 +287,8 @@ func interact_range() -> float:
 
 ## Desde dentro de la casa. En una puerta interior sin tablones, desde cualquiera de los dos lados.
 func interact_options(player: Node3D) -> Array:
+	var kit := FieldKit.of(player)
+	var plates := kit.plates if kit else 0
 	var l := to_local(player.global_position)
 	if two_sided and l.z < -0.7 and count() == 0 and _ghost == null and absf(l.x) < width * 0.5 + 0.9 and absf(l.y) < 1.5:
 		_place(-global_basis.z)
@@ -289,8 +296,9 @@ func interact_options(player: Node3D) -> Array:
 	if l.z < 0.3 or absf(l.x) > width * 0.5 + 0.9:
 		return []
 	var out: Array = []
-	if next_slot() >= 0:
-		out.append({"id": "place", "text": "INTERACTUAR", "sub": "COLOCAR TABLÓN  %d/%d" % [count(), planks.size()], "direct": true})
+	if next_slot(plates > 0) >= 0:
+		var what := "COLOCAR TABLÓN" if plates == 0 else ("REFORZAR TABLÓN" if next_slot() < 0 else "TABLÓN REFORZADO")
+		out.append({"id": "place", "text": "INTERACTUAR", "sub": "%s  %d/%d" % [what, count(), planks.size()], "direct": true})
 	if count() > 0:
 		out.append({"id": "remove", "text": "QUITAR", "sub": "", "direct": true})
 	return out

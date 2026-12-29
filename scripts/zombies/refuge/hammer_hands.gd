@@ -22,6 +22,7 @@ var blows := 0
 var _right: Node3D
 var _left: Node3D
 var _drop := 1.0
+var _plated := false               # este tablón lleva una chapa
 
 
 func setup(p: Player) -> void:
@@ -40,16 +41,19 @@ func is_working() -> bool:
 
 
 func start(b: Barricade) -> bool:
-	if is_working() or b.next_slot() < 0 or b.is_busy():
+	var kit := FieldKit.of(player)
+	var plated := kit != null and kit.plates > 0
+	if is_working() or b.next_slot(plated) < 0 or b.is_busy():
 		return false
 	if _right == null:
 		_build()
 	target = b
-	slot = b.next_slot()
+	slot = b.next_slot(plated)
+	_plated = plated
 	time = 0.0
 	blows = 0
 	_drop = 1.0
-	b.begin(slot)
+	b.begin(slot, plated)
 	visible = true
 	player.arms.visible = false
 	set_process(true)
@@ -91,6 +95,8 @@ func _process(delta: float) -> void:
 	_pose()
 	if time >= RefugeConfig.PLACE_TIME:
 		target.finish(slot)
+		if _plated:
+			FieldKit.of(player).spend_plate()
 		_end(true)
 
 

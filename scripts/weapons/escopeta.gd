@@ -10,6 +10,7 @@ var spent := false               # hay un cartucho gastado que expulsar
 var pump_t := 0.0                # segundos desde que empezó la espera de la corredera
 var pumps := 0
 
+var _full := 0                   # cartuchos que tendrá al acabar esta recarga
 var _want_reload := false        # recargar en cuanto acabe la corredera
 var _want_shot := false          # se pulsó disparar para cortar la recarga
 
@@ -125,7 +126,9 @@ func start_reload() -> bool:
 		_want_reload = true
 		return false
 	empty_reload = mag <= 0
-	reload_time = (mag_size - mag) * stat("shell_time")
+	# Con la reserva limitada (modo Zombis) solo entran los que haya.
+	_full = mag_size if reserve_max < 0 else mini(mag_size, mag + reserve)
+	reload_time = (_full - mag) * stat("shell_time")
 	reload_left = reload_time
 	return true
 
@@ -157,8 +160,10 @@ func ammo_tick(delta: float, is_current: bool) -> void:
 	if reload_left < 0.00001:
 		reload_left = 0.0
 	var left := ceili(reload_left / stat("shell_time") - 0.0001)
-	if mag_size - left > mag:
-		mag = mag_size - left
+	if _full - left > mag:
+		if reserve_max >= 0:
+			reserve -= _full - left - mag
+		mag = _full - left
 	if reload_left <= 0.0:
 		_stop_reload()
 

@@ -9,9 +9,12 @@ const T := 0.038
 static var _meshes: Dictionary = {}
 static var _wood: StandardMaterial3D
 static var _iron: StandardMaterial3D
+static var _steel: StandardMaterial3D
 
 var length := 2.0
 var health := RefugeConfig.PLANK_HEALTH
+var max_health := RefugeConfig.PLANK_HEALTH
+var reinforced := false            # con chapas de acero
 var look := 0                      # variante de la veta y de la rotura
 var stage := 0
 var _mesh: MeshInstance3D
@@ -19,7 +22,10 @@ var _shape: CollisionShape3D
 var _jolt := 0.0
 
 
-func setup(p_length: float, p_look: int) -> void:
+func setup(p_length: float, p_look: int, p_reinforced := false) -> void:
+	reinforced = p_reinforced
+	max_health = RefugeConfig.PLANK_REINFORCED if reinforced else RefugeConfig.PLANK_HEALTH
+	health = max_health
 	length = p_length
 	look = p_look
 	_mesh = MeshInstance3D.new()
@@ -31,6 +37,11 @@ func setup(p_length: float, p_look: int) -> void:
 	_shape.shape = bs
 	add_child(_shape)
 	_dress()
+	if reinforced:
+		var s := MeshInstance3D.new()
+		s.mesh = _straps(length)
+		s.visibility_range_end = 60.0
+		_mesh.add_child(s)
 
 
 ## Mientras se está clavando se ve, pero aún no sujeta nada.
@@ -39,7 +50,7 @@ func set_solid(on: bool) -> void:
 
 
 func fraction() -> float:
-	return clampf(health / RefugeConfig.PLANK_HEALTH, 0.0, 1.0)
+	return clampf(health / max_health, 0.0, 1.0)
 
 
 ## Le dan un golpe. true si se ha roto.
@@ -88,6 +99,32 @@ static func iron() -> StandardMaterial3D:
 		_iron.metallic = 0.7
 		_iron.roughness = 0.45
 	return _iron
+
+
+## Dos flejes de acero remachados que abrazan el tablón y una chapa en el centro.
+static func _straps(l: float) -> ArrayMesh:
+	var key := "s%.2f" % l
+	if not _meshes.has(key):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for p: Array in [[-l * 0.30, 0.085], [l * 0.30, 0.085], [0.0, minf(l * 0.24, 0.5)]]:
+			st.append_from(Kit.bbox(Vector3(p[1], H + 0.018, T + 0.016), 0.006), 0, Transform3D(Basis(), Vector3(p[0], 0, 0)))
+			for sx: float in [-1.0, 1.0]:
+				for y: float in [-0.065, 0.065]:
+					st.append_from(Kit.cyl(0.011, 0.008, 0.010, 6), 0, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(p[0] + sx * (float(p[1]) * 0.5 - 0.02), y, T * 0.5 + 0.012)))
+		var m := st.commit()
+		m.surface_set_material(0, steel())
+		_meshes[key] = m
+	return _meshes[key]
+
+
+static func steel() -> StandardMaterial3D:
+	if _steel == null:
+		_steel = StandardMaterial3D.new()
+		_steel.albedo_color = Color(0.43, 0.45, 0.46)
+		_steel.metallic = 0.65
+		_steel.roughness = 0.42
+	return _steel
 
 
 static func plank_mesh(l: float, look: int, stage: int) -> ArrayMesh:

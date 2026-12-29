@@ -21,6 +21,10 @@ var supplies: SupplyDrops
 var waves: ZombieWaves
 var down: PlayerDown
 var match_hud: MatchHud
+var kit: FieldKit                       # munición, botiquines y chapas del jugador (null en EXPLORAR)
+var medkit: MedkitHands
+var pickups: Array[MapPickup] = []
+var _kit_hud: KitHud
 var player: Player
 var hud: Hud
 var abilities: AbilityRunner
@@ -78,6 +82,8 @@ func _ready() -> void:
 		supplies = SupplyDrops.new()
 		add_child(supplies)
 		supplies.setup(level, player)
+		supplies.night = night
+		_setup_kit()
 		var marks := SupplyMarkers.new()
 		hud.root.add_child(marks)
 		hud.root.move_child(marks, 0)
@@ -93,6 +99,45 @@ func _ready() -> void:
 		hud.add_child(panel)
 		panel.setup(director, hud, refuge, night, supplies)
 	_finish_loading()
+
+
+## Lo que lleva encima el jugador. Es suyo y de esta partida: la campaña ni lo lee ni lo guarda.
+func _setup_kit() -> void:
+	kit = FieldKit.new()
+	kit.setup("player1", player.weapons.weapons, player)
+	supplies.kits = [kit]
+	medkit = MedkitHands.new()
+	player.camera.add_child(medkit)
+	medkit.setup(player)
+	medkit.others.append(refuge.hands.is_working)
+	refuge.interaction.busy.append(medkit.is_working)
+	var button := MedkitButton.new()
+	button.setup(kit, medkit)
+	hud.router.add_touch_control(button)
+	hud.router.controls.erase(button)       # por delante de la zona de cámara
+	hud.router.controls.push_front(button)
+	var notes := KitHud.new()
+	hud.root.add_child(notes)
+	hud.root.move_child(notes, 0)
+	notes.setup(player, kit, medkit)
+	supplies.collected.connect(func(_c: SupplyCrate, who: Node, got: Array) -> void:
+		if who == player:
+			notes.picked(got))
+	_kit_hud = notes
+
+
+## Equipo de partida (lleno en la herramienta de pruebas) y botiquines y munición repartidos otra vez por el mapa.
+func _restock() -> void:
+	medkit.stop()
+	kit.reset(not playing)
+	for p in pickups:
+		if is_instance_valid(p):
+			p.queue_free()
+	pickups = MapPickup.scatter(level, ZombieMaps.current)
+	for p in pickups:
+		p.collected.connect(func(who: Node, got: Array) -> void:
+			if who == player:
+				_kit_hud.picked(got))
 
 
 func _setup_match() -> void:
@@ -118,7 +163,8 @@ func _setup_match() -> void:
 
 
 func _sync_player() -> void:
-	refuge.game.players["player1"] = {"health": player.health, "alive": not down.dead, "down": down.down}
+	refuge.game.players["player1"] = {"health": player.health, "alive": not down.dead, "down": down.down,
+		"medkits": float(kit.medkits), "plates": float(kit.plates)}
 
 
 ## Las diez oleadas completadas. El rescate en helicóptero llegará en otra fase: esto no cuenta como rescate.
@@ -162,6 +208,8 @@ func _finish_loading() -> void:
 	if director:
 		director.clear_all()
 	screen.finish()
+	if kit:
+		_restock()
 	if playing:
 		_begin()
 
@@ -193,6 +241,8 @@ func restart() -> void:
 	hud.router.set_enabled(true)
 	if refuge:
 		refuge.start(RefugeConfig.CIVILIANS.size() if playing else ZombieRefuge.wanted)
+	if kit:
+		_restock()
 	if playing:
 		_begin()
 
@@ -247,3 +297,4 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_E: player.dodge(1)
 			KEY_F when refuge != null: refuge.interaction.key(0)
 			KEY_G when refuge != null: refuge.interaction.key(1)
+			KEY_H when medkit != null: medkit.start()

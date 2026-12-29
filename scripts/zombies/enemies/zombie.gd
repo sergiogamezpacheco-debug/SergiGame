@@ -33,6 +33,7 @@ var climber := false              # sabe trepar por las paredes
 var scaling := false              # está en la pared (subiendo, bajando o colgado de una ventana)
 var damage_scale := 1.0
 
+var _left_prey := false           # ha dejado de perseguir a alguien por ese ruido
 var lure_t := 0.0                 # segundos que le quedan distraído por un ruido
 
 var _phase := ""                  # "windup", "strike", "recover" en un ataque; "kick", "scale", "break", "bash", "climb" en una entrada
@@ -203,6 +204,8 @@ func _update_perception(delta: float) -> void:
 		var d := global_position.distance_to(n.global_position)
 		if d > sight_range:
 			continue
+		if _left_prey and d > float(def["hear"]):
+			continue
 		var sees := _sees_target(n)
 		if not sees and (d > float(def["hear"]) or absf(n.global_position.y - global_position.y) > 2.5):
 			continue
@@ -248,9 +251,17 @@ func hear(at: Vector3) -> void:
 
 
 ## Le llama la atención un ruido (una caja del ejército). Durante unos segundos nadie lo reorienta hacia la casa. false si está ocupado.
-func lure(at: Vector3, seconds: float) -> bool:
-	if not alive or state in [State.CHASE, State.ATTACK, State.CROSS, State.STUNNED]:
+## Con `leave_prey`, deja incluso a quien persigue si no lo tiene cerca, y no vuelve a por nadie que no se le ponga al lado.
+func lure(at: Vector3, seconds: float, leave_prey := false) -> bool:
+	if not alive or state in [State.ATTACK, State.CROSS, State.STUNNED]:
 		return false
+	if state == State.CHASE:
+		if not leave_prey or target == null or global_position.distance_to(target.global_position) < SupplyConfig.LURE_KEEP:
+			return false
+		target = null
+		aware = false
+		_enter(State.INVESTIGATE)
+		_left_prey = true
 	hear(at)
 	lure_t = seconds
 	return true
@@ -270,6 +281,8 @@ func _ai(delta: float) -> void:
 	_t += delta
 	_ban_t -= delta
 	lure_t -= delta
+	if lure_t <= 0.0:
+		_left_prey = false
 	if _ban_t <= 0.0:
 		_banned = 0
 	for k: String in _cool:
@@ -983,6 +996,7 @@ func apply_area_damage(amount: float, point: Vector3) -> Dictionary:
 
 
 func _on_damaged(dmg: float) -> void:
+	_left_prey = false
 	_flinch_t = 0.22
 	if not aware or target == null:
 		aware = false
