@@ -28,8 +28,9 @@ func _ready() -> void:
 		await _launch()
 	await _start()
 	var only := OS.get_environment("ONLY")
-	if only == "capturas":
-		tests.append("capturas")
+	for t: String in ["capturas", "diez", "coste"]:          # solo si se piden
+		if t in only.split(","):
+			tests.append(t)
 	for t: String in tests:
 		if only == "" or t in only.split(","):
 			await call("test_" + t)
@@ -594,6 +595,56 @@ func test_capturas() -> void:
 	await until(0, "x.refuge.defeat_screen.visible", 10.0)
 	await wait(1.2)
 	await ask(0, "shot('rescate_resultados')")
+
+
+## Las diez oleadas seguidas y el rescate, sin tocar la lista de zombis de ninguna. Los descansos, de un segundo.
+func test_diez() -> void:
+	for i in n:
+		await ask(i, "speed(2.0)")
+		await ask(i, "put(Vector3(%d, 0, 16), Vector3(0, 1, 40))" % (i * 3 - 5))
+		await ask(i, "set_on(self, 'aim', true)")
+		await ask(i, "set_on(self, 'fire', true)")
+	await ask(0, "x.refuge.protect(true)")
+	await ask(0, "set_on(self, 'rushing', true)")
+	await ask(0, "set_on(x.waves, 'process_mode', 0)")
+	var bad := []
+	for w in range(1, 11):
+		for i in n:
+			if await until(i, "x.refuge.game.wave == %d" % w, 45.0) < 0.0:
+				bad.append("juego %d, oleada %d" % [i + 1, w])
+		await until(0, "x.director.alive() > 4", 10.0)
+		await wait(0.6)
+		var c := await all("zombies().size()")
+		if (c.max() as int) - (c.min() as int) > 3:
+			bad.append("oleada %d, zombis %s" % [w, c])
+	check(bad.is_empty(), "Diez oleadas seguidas: los %d juegos van a la vez y ven los mismos zombis" % n, bad)
+	for i in n:
+		check(await until(i, "x.rescue.stage >= 1", 45.0) >= 0.0, "Tras la décima empieza el rescate en el juego %d" % (i + 1))
+	await wait(0.5)
+	var s := await all("x.stats.state()['rows']")
+	check(s.all(func(v: Variant) -> bool: return str(v) == str(s[0])), "Las mismas estadísticas en todos")
+	for id: String in s[0]:
+		print("      cuenta ", s[0][id])
+	for i in n:
+		await ask(i, "set_on(self, 'fire', false)")
+		await ask(i, "set_on(self, 'aim', false)")
+	await ask(0, "set_on(self, 'rushing', false)")
+
+
+## Lo que cuesta en este ordenador (sin dibujar) y los datos que gasta, con 8, 16 y 24 zombis.
+func test_coste() -> void:
+	await ask(0, "x.refuge.protect(true)")
+	for i in n:
+		await ask(i, "put(Vector3(%d, 0, 16), Vector3(0, 1, 40))" % (i * 3 - 5))
+	for z in [0, 8, 16, 24]:
+		await ask(0, "clear()")
+		for k in z:
+			await ask(0, "spawn('%s', Vector3(%d, 0, %d))" % [["normal", "granjero", "perro", "quimico"][k % 4], k % 8 * 5 - 18, 36 + k / 8 * 5])
+		await wait(1.0)
+		for i in n:
+			await ask(i, "measure_from()")
+		await wait(5.0)
+		print("      zombis %d  [ms, peor, KB/s sube, KB/s baja, MB]  anfitrión %s  invitado %s" % [z, await ask(0, "measured()"), await ask(1, "measured()")])
 
 
 func test_final() -> void:

@@ -187,6 +187,11 @@ func quit() -> void:
 func _physics_process(_d: float) -> void:
 	if p == null or not is_instance_valid(p):
 		return
+	if rushing and x.waves.game:
+		x.waves.left = minf(x.waves.left, 1.0)
+		if x.waves.game.state == "wave" and Engine.get_physics_frames() % 45 == 0 and (x.director.alive() >= x.director.max_alive or x.director.queue.is_empty()):
+			for z: Zombie in get_tree().get_nodes_in_group("zombies"):
+				z.die()
 	if god and coop:
 		p.invulnerable = true
 	if walk != Vector3.INF:
@@ -210,6 +215,10 @@ func _physics_process(_d: float) -> void:
 
 
 func _process(_d: float) -> void:
+	var ms := (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
+	_cost[0] += ms
+	_cost[1] = maxf(_cost[1], ms)
+	_cost[2] += 1
 	_tcp.poll()
 	if _tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		if _tcp.get_status() != StreamPeerTCP.STATUS_CONNECTING:
@@ -263,3 +272,24 @@ func shot(n: String) -> void:
 	await RenderingServer.frame_post_draw
 	DirAccess.make_dir_recursive_absolute("res://build/screens")
 	get_viewport().get_texture().get_image().save_png("res://build/screens/%s.png" % n)
+
+
+var rushing := false                  # oleadas deprisa: descansos de un segundo y zombis que mueren al llegar al máximo
+var _cost: Array = [0.0, 0.0, 0]
+var _from := [0, 0, 0]
+
+
+func measure_from() -> void:
+	_cost = [0.0, 0.0, 0]
+	_from = [net.sent_bytes, net.received_bytes, Time.get_ticks_msec()]
+
+
+## [ms de lógica por fotograma, el peor, KB/s que manda, KB/s que recibe, MB de memoria]
+func measured() -> Array:
+	var s := (Time.get_ticks_msec() - int(_from[2])) / 1000.0
+	return [snappedf(_cost[0] / maxi(_cost[2], 1), 0.01), snappedf(_cost[1], 0.01), snappedf((net.sent_bytes - _from[0]) / s / 1024.0, 0.1),
+		snappedf((net.received_bytes - _from[1]) / s / 1024.0, 0.1), roundi(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)]
+
+
+func speed(k: float) -> void:
+	Engine.time_scale = k
