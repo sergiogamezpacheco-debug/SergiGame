@@ -279,7 +279,7 @@ func _remove(uid: String) -> void:
 	r.queue_free()
 	x.squad.remove(d)
 	for c: Civilian in x.refuge.civilians:
-		if c.leader == r and net.is_host:
+		if c.leader == r and net.is_host and not (x.rescue and x.rescue.stage == Rescue.BOARD):   # en el rescate, siguen a otro
 			c.give_order("stay", null)
 
 
@@ -296,11 +296,11 @@ func _set_away(uid: String, on: bool) -> void:
 		r.collision_layer = 0
 		_drop_work(uid)
 		for c: Civilian in x.refuge.civilians:
-			if c.leader == r and net.is_host:
+			if c.leader == r and net.is_host and not (x.rescue and x.rescue.stage == Rescue.BOARD):   # en el rescate, siguen a otro
 				c.give_order("stay", null)
 	elif not (downs[uid] as PlayerDown).dead:
 		r.add_to_group("player")
-		r.collision_layer = WeaponController.LAYER_PLAYER
+		r.collision_layer = 0 if r.riding else WeaponController.LAYER_PLAYER
 	x.squad.set_away(downs[uid], on)
 
 

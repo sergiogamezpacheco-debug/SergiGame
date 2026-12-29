@@ -3,7 +3,7 @@ extends Node
 ## lo que ve cada uno. Es una prueba automática con juegos conectados de verdad; NO sustituye a probarlo con teléfonos.
 ## Ejecutar:  godot --headless --path . res://tests/coop_test.tscn      ONLY=mueve,...  JUGADORES=4
 
-var tests := ["carga", "mueve", "zombis", "disparo", "armas", "casa", "civiles", "tablones", "cosas", "abatido", "muerto", "oleadas", "corte", "anfitrion", "final"]
+var tests := ["carga", "mueve", "zombis", "disparo", "armas", "casa", "civiles", "tablones", "cosas", "abatido", "muerto", "oleadas", "corte", "rescate", "anfitrion", "final", "relevo"]
 var passed := 0
 var failed := 0
 var server := TCPServer.new()
@@ -464,6 +464,90 @@ func test_anfitrion() -> void:
 	pids.remove_at(0)
 	uid.remove_at(0)
 	n -= 1
+
+
+## Última oleada superada y el helicóptero en tierra, en todos los juegos.
+func _rescue() -> void:
+	for i in n:
+		await ask(i, "p.set('invulnerable', true)")
+	await ask(0, "set_on(x.waves, 'process_mode', 0)")
+	await ask(0, "x.refuge.protect(true)")
+	await ask(0, "x.waves.begin(10)")
+	await ask(0, "x.director.queue.clear()")
+	await ask(0, "clear()")
+	for i in n:
+		check(await until(i, "x.rescue.stage >= 1", 6.0) >= 0.0, "Rescate: el juego %d recibe el aviso" % (i + 1))
+	await ask(0, "x.director.queue.clear()")
+	await ask(0, "set_on(x.rescue, '_flow', -9999.0)")
+	await ask(0, "set_on(x.rescue, 'time', 6.0)")
+	for i in n:
+		await until(i, "x.rescue.heli != null", 4.0)
+	await wait(3.0)
+	var at := await all("x.rescue.heli.global_position")
+	check(at.all(func(v: Variant) -> bool: return near(v, at[0], 16.0)), "Rescate: todos ven venir al helicóptero por el mismo sitio", at)
+	await ask(0, "set_on(x.rescue.heli, 'time', 33.0)")
+	await ask(0, "set_on(x.rescue, 'time', 33.0)")
+	for i in n:
+		check(await until(i, "x.rescue.stage == 3 and x.rescue.heli.on_ground()", 12.0) >= 0.0, "Rescate: en tierra en el juego %d" % (i + 1))
+	for i in 4:
+		await ask(0, "set_on(x.refuge.civilians[%d], 'global_position', x.rescue.heli.door_point(1.0) + Vector3(%d, 0, -6))" % [i, i + 4])
+
+
+func _all_aboard(from := 0) -> void:
+	for i in range(from, n):
+		await ask(i, "put(x.rescue.heli.door_point(%d))" % (1 if i % 2 else -1))
+	await wait(0.5)
+	for i in range(from, n):
+		await ask(i, "use('oporton%d', 'board')" % (1 if i % 2 else -1) if i > 0 else "x.rescue._ask_board(p)")
+
+
+func _victory() -> void:
+	for i in n:
+		check(await until(i, "x.rescue.stage == 5 and x.rescue._cam != null", 12.0) >= 0.0, "Rescate: despega en el juego %d" % (i + 1))
+	for i in n:
+		check(await until(i, "x.refuge.defeat_screen.visible and x.refuge.game.won()", 20.0) >= 0.0, "Rescate: victoria en el juego %d" % (i + 1))
+	var s := await all("[x.stats.rescued, x.stats.survivors]")
+	check(s.all(func(v: Variant) -> bool: return v == [4, n]), "Rescate: el mismo resultado para todos", s)
+
+
+func test_rescate() -> void:
+	await _rescue()
+	await ask(1, "put(x.rescue.heli.door_point(1.0))")
+	await wait(0.5)
+	await ask(1, "use('oporton1', 'board')")
+	check(await until(1, "x.rescue.heli.is_seated(p)", 4.0) >= 0.0, "Rescate: un invitado sube")
+	check(await until(0, "x.rescue.heli.is_seated(remote('%s'))" % uid[1], 3.0) >= 0.0, "...y los demás lo ven dentro")
+	for i in n:
+		check(await until(i, "all_seated()", 15.0) >= 0.0, "Rescate: los cuatro civiles dentro en el juego %d" % (i + 1))
+	await ask(1, "net.send('bajar')")
+	check(await until(1, "not x.rescue.riding(p) and p.is_physics_processing()", 3.0) >= 0.0, "Rescate: puede volver a bajar")
+	await ask(1, "boom()")
+	check(await until(1, "net.state == 2 and not coop.missing and x.rescue.stage == 3", 15.0) >= 0.0, "Rescate: quien se corta vuelve con el rescate a medias")
+	check(await until(1, "all_seated()", 4.0) >= 0.0, "...y ve a los civiles sentados")
+	await _all_aboard()
+	await _victory()
+	await ask(0, "x.retry()")
+	for i in n:
+		check(await until(i, "coop.playing and x.refuge.game.state == 'preparing' and x.rescue.stage == 0 and x.rescue._cam == null", 15.0) >= 0.0, "Otra partida tras el rescate: empieza limpia en el juego %d" % (i + 1))
+
+
+## Se cae el anfitrión con el helicóptero en tierra. Deja la prueba con uno menos.
+func test_relevo() -> void:
+	if n < 3:
+		return
+	await _rescue()
+	await ask(0, "quit()")
+	check(await until(1, "net.is_host", 20.0) >= 0.0, "Relevo durante el rescate: otro lleva la partida")
+	await until(2, "net.state == 2 and not coop.missing", 15.0)
+	for a: Array in [peers, pids, uid]:
+		a.remove_at(0)
+	n -= 1
+	await ask(0, "x.refuge.protect(true)")
+	check((await all("x.rescue.stage")).all(func(v: Variant) -> bool: return v == 3), "...con el helicóptero esperando")
+	await _all_aboard()
+	await wait(4.0)
+	print("      estado ", await all("[x.rescue.stage, x.rescue.missing(), x.rescue.seats, x.rescue.time]"))
+	await _victory()
 
 
 func test_final() -> void:

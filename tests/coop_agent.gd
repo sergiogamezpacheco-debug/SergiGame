@@ -253,3 +253,7 @@ func medkit_pickup() -> String:
 func put_near_board(i: int) -> void:
 	var b: Barricade = x.refuge.barricades[i]
 	put(b.interact_point() + b.global_basis.z.normalized() * 1.0 - Vector3(0, b.interact_point().y - 0.1, 0), b.interact_point())
+
+
+func all_seated() -> bool:
+	return x.rescue.heli != null and x.refuge.civilians.all(func(c: Civilian) -> bool: return x.rescue.heli.is_seated(c))
