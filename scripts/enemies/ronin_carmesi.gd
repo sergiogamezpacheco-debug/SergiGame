@@ -92,8 +92,8 @@ var danza_radius := 9.0
 var danza_cast := 0.55
 var danza_every := [0.8, 0.68, 0.6]
 var danza_wind := 0.62
-var danza_lunge := 22.0             # a 12 m/s te da tiempo a salir del alcance corriendo de lado (era 31, para 20 m/s)
-var danza_reach := 3.0
+var danza_lunge := 18.6             # a 12 m/s te da tiempo a salir del alcance corriendo de lado (era 31, para 20 m/s)
+var danza_reach := 2.6              # (era 3)
 var danza_damage := [22.0, 24.0, 26.0]
 var danza_break := 200.0              # daño que hay que hacerle al verdadero para deshacerla
 # Sepultura roja
