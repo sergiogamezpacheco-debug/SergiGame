@@ -148,6 +148,10 @@ func freeze(id: int) -> void:
 
 func use(id: String, option: String) -> void:
 	var n := coop.target_of(id)
+	if n == null:                    # otro se lo ha llevado ya: se pide igual, como si el toque llegara tarde
+		if not net.is_host:
+			net.send("usa", [id, option])
+		return
 	if net.is_host:
 		n.call("interact", option, p)
 	else:
