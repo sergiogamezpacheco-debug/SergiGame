@@ -168,8 +168,8 @@ func _make_model() -> void:
 	for l: Array in [[Vector3(-1.2, 1.3, -1.6), Color(1, 0.1, 0.08), false], [Vector3(1.2, 1.3, -1.6), Color(0.1, 1, 0.3), false], [Vector3(0, 0.0, 0.8), Color(1, 0.15, 0.1), true], [Vector3(0, 4.35, 9.35), Color(1, 1, 1), true]]:
 		var b := MeshInstance3D.new()
 		var ball := SphereMesh.new()
-		ball.radius = 0.09
-		ball.height = 0.18
+		ball.radius = 0.15
+		ball.height = 0.3
 		ball.radial_segments = 8
 		ball.rings = 4
 		b.mesh = ball
@@ -188,6 +188,32 @@ func _make_model() -> void:
 	_beam.shadow_enabled = false
 	_beam.visible = false
 	add_child(_beam)
+	_beam.add_child(_ray())
+
+
+## El haz del foco a la vista: un cono sin luz propia que se apaga hacia el suelo. Así se localiza de noche.
+func _ray() -> MeshInstance3D:
+	const N := 12
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in N:
+		for k: Array in [[i, 0], [i + 1, 0], [i + 1, 1], [i, 0], [i + 1, 1], [i, 1]]:
+			var a: float = TAU * k[0] / N
+			var r := 0.25 if k[1] == 0 else 4.2
+			st.set_color(Color(0.8, 0.9, 1.0, 0.3 if k[1] == 0 else 0.0))
+			st.add_vertex(Vector3(cos(a) * r, sin(a) * r, -0.3 if k[1] == 0 else -30.0))
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	m.disable_fog = true
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
 
 
 func _part(to: Node3D, mesh: Mesh) -> void:

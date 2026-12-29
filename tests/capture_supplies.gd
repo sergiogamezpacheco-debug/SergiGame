@@ -54,7 +54,7 @@ func _heli() -> void:
 	await _shot("heli_lado", p + f * Vector3(16, -2, 1), p + Vector3(0, -1.6, 0))
 	await _shot("heli_abajo", p + f * Vector3(-7, -14, -9), p)
 	await _wait(75)
-	await _shot("heli_suelta", Vector3(-14, 1.7, 14), p + Vector3(0, -16, 0))
+	await _shot("heli_suelta", Vector3(-20, 1.7, 48), p + Vector3(0, -9, 0))
 	await _wait(200)
 	await _shot("heli_casa", Vector3(-22, 2.0, 46), Vector3(0, 16, 20))
 
@@ -65,7 +65,7 @@ func _night() -> void:
 	var h := _heli_at([Vector3(0, 0, 32)])
 	while h.stage != SupplyHelicopter.HOVER:
 		await _wait(1)
-	await _shot("heli_noche", Vector3(-12, 1.7, 52), Vector3(0, 20, 30))
+	await _shot("heli_noche", Vector3(-20, 3, 54), h.global_position + Vector3(0, -13, 0))
 
 
 func _open() -> void:
@@ -139,18 +139,3 @@ func _hud() -> void:
 	w.stock = mini(w.stock, 2)
 	await _wait(500)
 	await _first("hud_cajas")
-
-
-func _dbg() -> void:
-	game.hud.visible = false
-	var c: SupplyCrate = game.supplies.drop(Vector3(0, 0, 30))
-	c.position.y = 1.0
-	await _wait(14)
-	var at := [Vector3(-4, 1.7, 36), Vector3(0, 1, 30)]
-	c._smoke.visible = false
-	await _shot("d_nosmoke", at[0], at[1])
-	c._smoke.visible = true
-	c._flare.visible = false
-	await _shot("d_noflare", at[0], at[1])
-	c._smoke.color_ramp = null
-	await _shot("d_noramp", at[0], at[1])

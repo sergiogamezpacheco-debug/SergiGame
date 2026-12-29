@@ -133,7 +133,7 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" zombie_house_out.txt; then echo "Hay errores de script"; exit 1; fi
 
-      - name: Pruebas de las cajas del ejército
+      - name: Pruebas de los suministros (munición, helicóptero, cajas y botiquines)
         run: |
           godot --headless --fixed-fps 60 --path . res://tests/zombie_supplies_test.tscn 2>&1 | tee zombie_supplies_out.txt
           test "${PIPESTATUS[0]}" -eq 0
@@ -216,6 +216,12 @@ jobs:
           SKIN=unicornio ONLY=skin_menu,skin_play godot --headless --fixed-fps 60 --path . res://tests/guns_test.tscn 2>&1 | tee unicornio_out.txt
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" unicornio_out.txt; then echo "Hay errores de script"; exit 1; fi
+
+      - name: Pruebas de la skin Reactor Nuclear (menú, tienda y partida)
+        run: |
+          SKIN=reactor ONLY=skin_menu,skin_play godot --headless --fixed-fps 60 --path . res://tests/guns_test.tscn 2>&1 | tee reactor_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" reactor_out.txt; then echo "Hay errores de script"; exit 1; fi
 
       - name: Pruebas de la tienda (compras, cosméticos, guardado)
         run: |

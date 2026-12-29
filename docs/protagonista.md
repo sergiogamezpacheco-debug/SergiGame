@@ -47,3 +47,9 @@ De la imagen de Sergio (el nombre y el precio son propuestas). Malla en `scripts
 `tools/gen_unicornio.py`. Mismas articulaciones y animaciones. La cola va en la articulación de la antena, que esta skin no
 lleva: cuelga a plomo, ondea y se levanta al deslizar. La espalda no sale en la imagen, así que es una propuesta.
 Pruebas y capturas: las de Angry Shark con `SKIN=unicornio` (`guns_test`, `capture_guns`).
+
+## Skin Reactor Nuclear (v0.61.0)
+
+De la imagen de Sergio (el nombre es el suyo; el precio, 1.000, una propuesta). Malla en `scripts/art/reactor_mesh.gd`, y símbolos,
+PMC, franjas, líquido y tela en `tools/gen_reactor.py`. 15.429 triángulos. Reactor y mangueras van con el tronco. La tela va en la
+articulación de la antena: cuelga a plomo y el muslo izquierdo la empuja, para no atravesarla. Pruebas y capturas: `SKIN=reactor`.

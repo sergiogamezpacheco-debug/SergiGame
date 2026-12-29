@@ -1,11 +1,12 @@
-# Modo Zombis: estructura (Fase 1, v0.54.0), mapa GRANJA (Fase 2, v0.55.0) enemigos (Fase 3, v0.57.0), refugio (Fase 4, v0.58.0) y oleadas (Fase 5, v0.59.0)
+# Modo Zombis: estructura (Fase 1, v0.54.0), mapa GRANJA (Fase 2, v0.55.0) enemigos (Fase 3, v0.57.0), refugio (Fase 4, v0.58.0), oleadas (Fase 5, v0.59.0) y suministros (Fase 6, v0.61.0)
 
 Supervivencia cooperativa: proteger a los civiles refugiados en una casa durante unas 10 oleadas, hasta que
 llegue el helicóptero de rescate. **Existen la estructura, el menú, el guardado, un mapa que se
 puede visitar** ([granja.md](granja.md)) **y los zombis, con una herramienta para probarlos** ([zombis-enemigos.md](zombis-enemigos.md)). También
 hay civiles y barricadas ([zombis-civiles-barricadas.md](zombis-civiles-barricadas.md)). Desde la
-Fase 5 se puede jugar: diez oleadas, del día a la noche ([zombis-oleadas.md](zombis-oleadas.md)). Faltan el rescate, los
-suministros, la munición limitada, los botiquines y el multijugador.
+Fase 5 se puede jugar: diez oleadas, del día a la noche ([zombis-oleadas.md](zombis-oleadas.md)). La munición es
+limitada y el ejército lanza cajas desde un helicóptero ([zombis-suministros.md](zombis-suministros.md)). Faltan el rescate y el
+multijugador.
 
 ## Qué hay
 
@@ -40,8 +41,7 @@ Cada sistema es un archivo o una carpeta propia en `scripts/zombies/`. Recibe la
 | Civiles y refugios | `wave_changed`, zombis cercanos | `hidden`, `alive`; `finish("civilian_died")` |
 | Barricadas | zombis cercanos | lo suyo, en el mapa |
 | Oleadas (hecho) | `WaveConfig` | `set_wave()`, `set_state()` |
-| Munición, recursos y botiquines | `MAP_AMMO`, `MAP_MEDKITS` | vida de `players` |
-| Suministros militares | `ARMY_DROPS`, `CRATE_NOISE_*` | lo suyo, en el mapa |
+| Munición, botiquines y suministros (hecho) | `AmmoConfig`, `SupplyConfig`, `CRATE_NOISE_*` | vida, `medkits` y `plates` de `players` |
 | Helicóptero de rescate | `state_changed("rescue")` | `finish("rescued")` |
 | Multijugador y helipuerto de espera | `to_dict()` y `from_dict()` | la partida entera |
 
