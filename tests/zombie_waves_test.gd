@@ -199,8 +199,10 @@ func test_all_waves() -> void:
 	check(bad.is_empty(), "Diez oleadas: salen exactamente los zombis previstos, sin pasar del máximo a la vez", "; ".join(bad))
 	print("      lados usados: ", fronts)
 	check(fronts[0] == 1 and fronts[9] >= 3, "Diez oleadas: al final llegan por casi todos los lados", str(fronts))
-	check(waves.game.result == "survived" and not waves.game.won() and get_tree().paused and refuge.defeat_screen.title.text == "OLEADAS COMPLETADAS",
-		"Diez oleadas: al terminar se dice que se han completado, sin llamarlo rescate", waves.game.result)
+	check(waves.game.state == "rescue" and waves.game.result == "" and game.rescue.stage == Rescue.RADIO and not get_tree().paused,
+		"Diez oleadas: al terminar empieza el rescate, todavía sin victoria", waves.game.state)
+	waves.game.finish("abandoned")
+	ZombieSave.record(waves.game)
 	ZombieSave.reload()
 	check(ZombieSave.stats()["best_wave"] == 10 and ZombieSave.stats()["wins"] == 0, "Diez oleadas: se guardan en las estadísticas")
 

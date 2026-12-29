@@ -6,6 +6,8 @@ static var _glass: StandardMaterial3D
 static var _shards: StandardMaterial3D
 static var _bars: ShaderMaterial
 
+signal smashed
+
 var broken := false
 var _w := 1.0
 var _h := 1.0
@@ -76,6 +78,7 @@ func smash() -> void:
 	if broken:
 		return
 	broken = true
+	smashed.emit()
 	_pane.visible = false
 	_shape.set_deferred("disabled", true)
 	Sfx.play("glass", randf_range(0.9, 1.1), -4.0)

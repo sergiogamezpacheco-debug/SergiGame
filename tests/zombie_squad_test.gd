@@ -168,7 +168,7 @@ func test_last_wave() -> void:
 	var a := _friend(level.rooms["salón"])
 	await _kill(game.down)
 	_kill_all()
-	await _until(func() -> bool: return get_tree().paused, 6.0)
-	check(waves.game.result == "survived", "Última oleada: si el equipo la completa, el muerto también la supera", waves.game.result)
+	await _until(func() -> bool: return waves.game.state == "rescue", 6.0)
+	check(waves.game.state == "rescue" and game.down.dead, "Última oleada: si el equipo la completa empieza el rescate, y el muerto sigue como espectador", waves.game.state)
 	get_tree().paused = false
 	_bye(a)

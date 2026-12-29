@@ -19,6 +19,7 @@ var is_open := false
 var on_ground := false
 var taken := false                # vacía o perdida: ya no cuenta
 var left := SupplyConfig.STAYS
+var puppet := false               # en el móvil de un invitado: se abre, se vacía y se pierde cuando lo dice el anfitrión
 var _chute: Node3D
 var _lid: Node3D
 var _inside: Node3D
@@ -178,10 +179,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if _shape.disabled and not _someone_on_top():
 		_shape.disabled = false
-	left -= delta
+	left = maxf(left - delta, 0.0) if puppet else left - delta
 	if _flare:
 		_flare.light_energy = 1.3 + 0.5 * sin(_t * 13.0) * sin(_t * 7.3)
-	if left <= 0.0:
+	if left <= 0.0 and not puppet:
 		remove_from_group("refuge_interact")
 		taken = true
 		lost.emit(self)
@@ -332,12 +333,7 @@ func interact(what: String, who: Node3D) -> void:
 	if taken or not on_ground:
 		return
 	if what == "open" and not is_open:
-		is_open = true
-		left = maxf(left, SupplyConfig.OPEN_STAYS)
-		Sfx.play("tablon_quita", 0.85, 0.0)
-		_show_loot()
-		create_tween().tween_property(_lid, "rotation:x", -1.9, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-		opened.emit(self)
+		_open()
 	elif what == "take" and is_open and FieldKit.of(who):
 		var got := loot.take(FieldKit.of(who))
 		if got.is_empty():
@@ -346,9 +342,22 @@ func interact(what: String, who: Node3D) -> void:
 		_show_loot()
 		collected.emit(self, who, got)
 		if loot.is_empty():
-			taken = true
-			remove_from_group("refuge_interact")
-			_leave(4.0)
+			_emptied()
+
+
+func _open() -> void:
+	is_open = true
+	left = maxf(left, SupplyConfig.OPEN_STAYS)
+	Sfx.play("tablon_quita", 0.85, 0.0)
+	_show_loot()
+	create_tween().tween_property(_lid, "rotation:x", -1.9, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	opened.emit(self)
+
+
+func _emptied() -> void:
+	taken = true
+	remove_from_group("refuge_interact")
+	_leave(4.0)
 
 
 ## Una cosa por unidad, colocadas en dos filas dentro de la caja.
@@ -370,7 +379,29 @@ func _show_loot() -> void:
 
 
 func state() -> Dictionary:
-	return {"id": id, "at": ground, "open": is_open, "taken": taken, "left": left, "loot": loot.state()}
+	return {"id": id, "at": ground, "open": is_open, "taken": taken, "left": left, "loot": loot.state(), "kind": kind, "yaw": rotation.y, "y": position.y - ground.y}
+
+
+## En una marioneta: lo que ha cambiado en el móvil del anfitrión.
+func apply_state(s: Dictionary) -> void:
+	left = float(s["left"])
+	if not on_ground and float(s["y"]) <= 0.0:
+		position.y = ground.y
+		_land()
+	if s["open"] and not is_open:
+		_open()
+	var was := loot.version
+	loot.apply_state(s["loot"])
+	if is_open and loot.version != was:
+		_show_loot()
+	if s["taken"] and not taken:
+		if loot.is_empty():
+			_emptied()
+		else:
+			remove_from_group("refuge_interact")
+			taken = true
+			lost.emit(self)
+			_leave(0.0)
 
 
 func _leave(wait: float) -> void:

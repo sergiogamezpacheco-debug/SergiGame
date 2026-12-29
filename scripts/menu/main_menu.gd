@@ -8,6 +8,7 @@ const MainScript := preload("res://scripts/main.gd")
 const ZombieExplore := preload("res://scripts/zombies/zombie_explore.gd")
 const GAME_SCENE := "res://main.tscn"
 const ZOMBIE_EXPLORE_SCENE := "res://zombie_explore.tscn"
+const ZOMBIE_LOBBY_SCENE := "res://zombie_lobby.tscn"
 const LEVELS := [
 	{"id": "nivel1", "name": "1 · DESPERTAR", "text": "Complejo industrial infernal abandonado: calderas, turbinas, pasarelas y la gran compuerta."},
 	{"id": "nivel2", "name": "2 · FUNDICIÓN", "text": "Fábrica infernal en marcha: hornos, ríos de metal fundido, prensas y el abismo de colada."},
@@ -40,13 +41,15 @@ static func change_scene(tree: SceneTree, path: String) -> void:
 	if scene_changer.is_valid():
 		scene_changer.call(path)
 		return
-	if path in [GAME_SCENE, ZOMBIE_EXPLORE_SCENE]:
+	if path in [GAME_SCENE, ZOMBIE_EXPLORE_SCENE, ZOMBIE_LOBBY_SCENE]:
 		var level_name := ""
 		for l: Dictionary in LEVELS:
 			if l["id"] == MainScript.level_kind:
 				level_name = l["name"]
 		if path == ZOMBIE_EXPLORE_SCENE:
 			level_name = ZombieMaps.MAPS[ZombieMaps.current]["name"]
+		elif path == ZOMBIE_LOBBY_SCENE:
+			level_name = "HELIPUERTO"
 		LoadingScreen.open(tree, level_name)
 		# Hay que dibujarla antes: construir el nivel bloquea el dibujo.
 		await tree.process_frame
@@ -255,6 +258,20 @@ func explore_zombie_map(map_id: String, zombies := false, play := false) -> void
 	ZombieExplore.playing = play
 	MainScript.level_kind = "zombis"
 	_fade_to(ZOMBIE_EXPLORE_SCENE)
+
+
+## Una partida, sola o en una sala, empieza en el helipuerto.
+func go_to_heliport(map_id: String) -> void:
+	if _busy:
+		return
+	if NetSession.online() and NetSession.instance.phase == "match":
+		CoopMatch.rejoining = true      # vuelve a una partida que ya había empezado
+		explore_zombie_map(map_id, false, true)
+		return
+	_busy = true
+	ZombieMaps.current = map_id
+	MainScript.level_kind = "zombis"
+	_fade_to(ZOMBIE_LOBBY_SCENE)
 
 
 func _fade_to(scene: String) -> void:
@@ -916,7 +933,8 @@ func _build_zombies() -> void:
 	_screen("zombies").add_child(zombie_menu)
 	zombie_menu.back_requested.connect(show_screen.bind("home"))
 	zombie_menu.explore_requested.connect(explore_zombie_map)
-	zombie_menu.play_requested.connect(explore_zombie_map.bind(false, true))
+	zombie_menu.play_requested.connect(go_to_heliport)
+	zombie_menu.room_ready.connect(func() -> void: go_to_heliport(ZombieMaps.selected()))
 
 
 ## Abre la tienda en un artículo.

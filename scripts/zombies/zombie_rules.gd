@@ -44,5 +44,5 @@ static func briefing() -> Array[String]:
 	if ARMY_DROPS:
 		out.append("Munición limitada: sal a por las cajas del ejército. Hacen ruido.")
 	if RESCUE_AFTER_WAVES:
-		out.append("Próximamente: rescate en helicóptero. De momento acaba tras la última oleada.")
+		out.append("Tras la última oleada llega el helicóptero: lleva hasta él a todos los civiles y sube.")
 	return out

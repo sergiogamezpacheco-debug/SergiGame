@@ -62,6 +62,9 @@ func revive() -> void:
 		(parts[j] as Node3D).rotation = Vector3.ZERO
 
 
+var seated := false
+
+
 func animate(delta: float) -> void:
 	_time += delta
 	if _dead >= 0.0:
@@ -72,6 +75,11 @@ func animate(delta: float) -> void:
 	gait += speed * delta * lerpf(4.3, 2.9, run)
 	_rate = 12.0
 	_walk(run)
+	if seated:
+		_limbs(1.45, 1.45, 1.45, 1.45)
+		for a: String in ["l", "r"]:
+			_pose["arm_" + a] = Vector3(0.5, 0, 0.08 if a == "l" else -0.08)
+			_pose["forearm_" + a] = Vector3(0.75, 0, 0)
 	if cower > 0.0:
 		_cower_pose(cower)
 	if _flinch > 0.0:
@@ -82,7 +90,7 @@ func animate(delta: float) -> void:
 	for j: String in JOINTS:
 		var n: Node3D = parts[j]
 		n.rotation = n.rotation.lerp(_pose[j], k)
-	_drop = lerpf(_drop, _foot_drop(), k)
+	_drop = lerpf(_drop, -0.4 if seated else _foot_drop(), k)
 	_root.position.y = _drop
 
 

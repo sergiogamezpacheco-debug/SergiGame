@@ -163,6 +163,30 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" zombie_blast_out.txt; then echo "Hay errores de script"; exit 1; fi
 
+      - name: Pruebas del helipuerto (recorrido, embarque y despegue)
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/heliport_test.tscn 2>&1 | tee heliport_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" heliport_out.txt; then echo "Hay errores de script"; exit 1; fi
+
+      - name: Pruebas del rescate (llegada, extracción, victoria y derrota)
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/rescue_test.tscn 2>&1 | tee rescue_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" rescue_out.txt; then echo "Hay errores de script"; exit 1; fi
+
+      - name: Pruebas de las salas (sesiones conectadas por la red del ordenador)
+        run: |
+          godot --headless --path . res://tests/net_test.tscn 2>&1 | tee net_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" net_out.txt; then echo "Hay errores de script"; exit 1; fi
+
+      - name: Pruebas del cooperativo (tres juegos conectados)
+        run: |
+          JUGADORES=3 godot --headless --path . res://tests/coop_test.tscn 2>&1 | tee coop_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" coop_out.txt; then echo "Hay errores de script"; exit 1; fi
+
       - name: Pruebas del choque con esquinas
         run: |
           godot --headless --fixed-fps 60 --path . res://tests/corner_test.tscn 2>&1 | tee corner_out.txt

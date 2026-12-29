@@ -38,7 +38,7 @@ static var _blur: ArrayMesh
 static var _loop: AudioStreamWAV
 
 
-func setup(at: Array[Vector3], mats: Dictionary, night: Node = null) -> void:
+func setup(at: Array[Vector3], mats: Dictionary, night: Node = null, from_angle := -1.0) -> void:
 	stops = at
 	_night = night
 	name = "helicoptero"
@@ -57,7 +57,7 @@ func setup(at: Array[Vector3], mats: Dictionary, night: Node = null) -> void:
 			rope.transform = Kit.span(from, to)
 			box.add_child(rope)
 		_loads.append(box)
-	var a := randf() * TAU
+	var a := from_angle if from_angle >= 0.0 else randf() * TAU
 	position = _over(0) + Vector3(cos(a), 0, sin(a)) * SupplyConfig.HELI_FROM + Vector3(0, 9, 0)
 	var way := _over(0) - position
 	velocity = way.normalized() * SupplyConfig.HELI_SPEED
@@ -237,7 +237,8 @@ static func _section(s: Array, n: int) -> PackedVector3Array:
 
 
 ## Une secciones con normales suaves. `glass` decide qué caras son cristal.
-static func _loft(st: SurfaceTool, glass_st: SurfaceTool, sections: Array, glass := Callable()) -> void:
+## `door` aparta las caras del portón: dos superficies, izquierda y derecha.
+static func _loft(st: SurfaceTool, glass_st: SurfaceTool, sections: Array, glass := Callable(), door: Array = []) -> void:
 	var n := 24
 	var rows: Array = []
 	for s: Array in sections:
@@ -251,6 +252,8 @@ static func _loft(st: SurfaceTool, glass_st: SurfaceTool, sections: Array, glass
 			var c := [[i, k], [i, (k + 1) % n], [i + 1, (k + 1) % n], [i + 1, k]]
 			var mid := (rows[i][k] + rows[i + 1][(k + 1) % n] as Vector3) * 0.5
 			var to := glass_st if glass.is_valid() and glass.call(mid) else st
+			if not door.is_empty() and is_equal_approx(float(sections[i][0]), DOOR.x) and absf(mid.x) > 0.95 and mid.y > 0.2 and mid.y < 2.15:
+				to = door[0] if mid.x < 0.0 else door[1]
 			for j: int in [0, 2, 1, 0, 3, 2]:
 				to.set_normal(nor.call(c[j][0], c[j][1]))
 				to.add_vertex(rows[c[j][0]][c[j][1]])
@@ -266,7 +269,18 @@ static func _fin(st: SurfaceTool, pts: PackedVector2Array, thick: float, xf: Tra
 	st.append_from(Kit.extrude(pts, thick, "heli%d" % hash(pts)), 0, xf)
 
 
+## De dónde a dónde va el portón (z).
+const DOOR := Vector2(-1.5, 1.6)
+
+
 static func _build() -> void:
+	_body_mesh = make_body()
+	_make_blades()
+
+
+## El fuselaje entero. Con `door`, sale con los portones abiertos y sus caras aparte (TransportHeli).
+static func make_body(door: Array = []) -> ArrayMesh:
+	var open := not door.is_empty()
 	var paint := LootMesh.mat("heli", Color(0.17, 0.19, 0.13), 0.15, 0.62)
 	var dark := LootMesh.mat("heli_dark", Color(0.055, 0.057, 0.055), 0.3, 0.55)
 	var glass := LootMesh.mat("heli_glass", Color(0.035, 0.05, 0.06), 0.75, 0.08)
@@ -282,7 +296,7 @@ static func _build() -> void:
 	# Fuselaje, con el morro acristalado, y la cola que se afila.
 	_loft(p, g, [[-5.45, 0.22, 0.62, 0.92], [-5.25, 0.55, 0.36, 1.12], [-4.75, 0.86, 0.16, 1.36], [-4.25, 1.0, 0.07, 1.58], [-4.1, 1.02, 0.06, 1.66], [-3.55, 1.09, 0.02, 2.05], [-3.05, 1.13, 0.0, 2.3],
 		[-2.9, 1.14, 0.0, 2.33], [-1.5, 1.18, 0.0, 2.42], [1.6, 1.18, 0.0, 2.42], [2.5, 1.08, 0.16, 2.38], [3.4, 0.78, 0.72, 2.26], [4.6, 0.5, 1.2, 2.12], [6.8, 0.33, 1.5, 2.04], [8.6, 0.22, 1.66, 2.0], [9.5, 0.12, 1.75, 1.98]],
-		func(m: Vector3) -> bool: return m.z > -4.1 and m.z < -3.05 and m.y > 1.0)
+		func(m: Vector3) -> bool: return m.z > -4.1 and m.z < -3.05 and m.y > 1.0, door)
 	# Montantes del parabrisas y puertas de la cabina.
 	for x: float in [-0.42, 0.42]:
 		d.append_from(Kit.bbox(Vector3(0.05, 0.05, 1.28), 0.012), 0, Kit.along(Vector3(x, 1.62, -4.16), Vector3(x * 1.05, 2.32, -3.02)))
@@ -290,13 +304,14 @@ static func _build() -> void:
 		g.append_from(Kit.bbox(Vector3(0.05, 0.78, 0.92), 0.02), 0, Transform3D(Basis(), Vector3(x * 1.135, 1.52, -2.42)))
 		d.append_from(Kit.bbox(Vector3(0.03, 1.72, 0.035), 0.0), 0, Transform3D(Basis(), Vector3(x * 1.165, 1.2, -1.82)))
 		# Portón corredizo, con dos ventanas, su raíl y el escalón.
-		for z: float in [-0.92, 0.42]:
+		for z: float in [] if open else [-0.92, 0.42]:
 			g.append_from(Kit.bbox(Vector3(0.05, 0.66, 0.86), 0.03), 0, Transform3D(Basis(), Vector3(x * 1.172, 1.55, z)))
 		d.append_from(Kit.bbox(Vector3(0.05, 0.05, 3.1), 0.01), 0, Transform3D(Basis(), Vector3(x * 1.18, 2.02, 0.2)))
-		d.append_from(Kit.bbox(Vector3(0.025, 1.7, 0.03), 0.0), 0, Transform3D(Basis(), Vector3(x * 1.187, 1.15, 1.12)))
+		if not open:
+			d.append_from(Kit.bbox(Vector3(0.025, 1.7, 0.03), 0.0), 0, Transform3D(Basis(), Vector3(x * 1.187, 1.15, 1.12)))
 		d.append_from(Kit.bbox(Vector3(0.16, 0.05, 1.5), 0.02), 0, Transform3D(Basis(), Vector3(x * 1.16, 0.16, -0.3)))
 		# Franja clara de identificación.
-		w.append_from(Kit.bbox(Vector3(0.02, 0.12, 0.72), 0.0), 0, Transform3D(Basis(), Vector3(x * 1.187, 0.72, 0.42)))
+		w.append_from(Kit.bbox(Vector3(0.02, 0.12, 0.72), 0.0), 0, Transform3D(Basis(), Vector3(x * 1.187, 0.72, 0.42) if not open else Vector3(x * 0.42, 1.68, 6.0)))
 		# Motores, con su toma de aire delante y el escape de lado.
 		_loft_at(p, [[-1.55, 0.26, -0.22, 0.24], [-1.2, 0.36, -0.32, 0.32], [0.9, 0.38, -0.34, 0.34], [1.9, 0.3, -0.26, 0.26]], Vector3(x * 0.78, 2.86, 0.0))
 		d.append_from(Kit.cyl(0.24, 0.2, 0.12, 14), 0, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(x * 0.78, 2.87, -1.58)))
@@ -316,7 +331,12 @@ static func _build() -> void:
 	d.append_from(Kit.torus(0.13, 0.08, TAU, 12, 6), 0, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, 0.72, 7.38)))
 	s.append_from(Kit.cyl(0.1, 0.1, 0.35, 10), 0, Transform3D(Basis(Vector3.BACK, PI * 0.5), TAIL - Vector3(0.17, 0, 0)))
 	d.append_from(Kit.cyl(0.16, 0.2, 0.12, 12), 0, Transform3D(Basis(), Vector3(0, -0.03, 0.2)))      # gancho de carga
-	_body_mesh = _mesh([[p, paint], [g, glass], [d, dark], [s, steel], [w, white]])
+	return _mesh([[p, paint], [g, glass], [d, dark], [s, steel], [w, white]])
+
+
+static func _make_blades() -> void:
+	var dark := LootMesh.mat("heli_dark", Color(0.055, 0.057, 0.055), 0.3, 0.55)
+	var steel := LootMesh.mat("heli_steel", Color(0.30, 0.31, 0.31), 0.7, 0.4)
 	# Cuatro palas con la punta en flecha.
 	var b := SurfaceTool.new()
 	b.begin(Mesh.PRIMITIVE_TRIANGLES)

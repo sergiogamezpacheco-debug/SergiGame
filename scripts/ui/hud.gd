@@ -355,6 +355,10 @@ func _build_settings_panel() -> void:
 	settings_panel.replay_tutorial_requested.connect(_replay_tutorial)
 
 
+## false en las partidas en grupo: el menú se abre, pero la partida sigue para todos.
+var pauses := true
+
+
 func is_paused() -> bool:
 	return pause_panel.visible or settings_panel.visible
 
@@ -368,7 +372,14 @@ func open_pause() -> void:
 	router.set_enabled(false)
 	settings_panel.visible = false
 	UiTheme.fade_in(pause_panel, 0.15)
-	get_tree().paused = true
+	get_tree().paused = pauses
+
+
+## Cierra lo que haya abierto encima de la partida (el resumen final va delante).
+func close_menus() -> void:
+	pause_panel.visible = false
+	settings_panel.visible = false
+	_from_pause = false
 
 
 func resume() -> void:
@@ -389,7 +400,7 @@ func open_settings() -> void:
 	router.set_enabled(false)
 	pause_panel.visible = false
 	settings_panel.open()
-	get_tree().paused = true
+	get_tree().paused = pauses
 
 
 func close_settings() -> void:

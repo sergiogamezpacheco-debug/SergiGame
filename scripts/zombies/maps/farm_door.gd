@@ -176,6 +176,28 @@ func kick(damage: float, from: Vector3) -> bool:
 	return true
 
 
+## Estado para los demás móviles y para las partidas en grupo: [vida, derribada, lado].
+func state() -> Array:
+	return [ceili(health), broken, blocked, int(_side if broken else _shake_side)]
+
+
+func apply_state(s: Array) -> void:
+	var hp := float(s[0])
+	if blocked != s[2]:
+		blocked = s[2]
+	var from := global_position - global_basis.z * float(s[3])
+	if s[1] and not broken:
+		is_open = false
+		blocked = false
+		kick(health + 1.0, from)
+	elif hp < ceili(health):
+		var open := is_open
+		is_open = false
+		kick(health - hp, from)
+		is_open = open
+	health = hp
+
+
 func _volume(db: float) -> float:
 	var cam := get_viewport().get_camera_3d()
 	return db - (cam.global_position.distance_to(global_position) * 0.6 if cam else 0.0)

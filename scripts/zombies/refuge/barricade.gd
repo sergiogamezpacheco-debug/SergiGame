@@ -16,6 +16,7 @@ var width := 2.0
 var two_sided := false             # puerta interior
 var _low := 0.3
 var _step := 0.55
+var helpers := {}                  # otros jugadores que están clavando aquí ahora mismo
 var _ghost: BarricadePlank          # el que se está clavando
 var _ghost_slot := -1
 
@@ -168,10 +169,74 @@ func _changed() -> void:
 
 func _sync_door() -> void:
 	if not portal.is_window:
-		(portal.node as FarmDoor).barred = count() > 0 or _ghost != null
+		(portal.node as FarmDoor).barred = count() > 0 or _ghost != null or not helpers.is_empty()
+
+
+## Alguien de otro móvil empieza o deja de clavar: mientras tanto, la puerta no se abre.
+func set_helper(uid: String, on: bool) -> void:
+	if on:
+		helpers[uid] = true
+	else:
+		helpers.erase(uid)
+	_sync_door()
+
+
+## Pone un tablón ya clavado, sin manos delante. Devuelve el hueco usado, o -1 si no hacía falta ninguno.
+func put(slot: int, plated: bool) -> int:
+	if slot < 0 or slot >= planks.size() or planks[slot] and (planks[slot] as BarricadePlank).fraction() >= 1.0 and not (plated and not (planks[slot] as BarricadePlank).reinforced):
+		slot = next_slot(plated)
+	if slot < 0:
+		return -1
+	if planks[slot]:
+		_drop(planks[slot])
+	planks[slot] = _make(slot, plated)
+	(planks[slot] as BarricadePlank).set_solid(true)
+	Sfx.play("tablon_coloca", 1.0, _volume(-3.0))
+	_changed()
+	return slot
+
+
+## Los tablones, para los demás móviles: por hueco, -1 si está libre o su vida (más 1000 si lleva chapa).
+func state() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for p: BarricadePlank in planks:
+		out.append(-1 if p == null else ceili(p.health) + (1000 if p.reinforced else 0))
+	return out
+
+
+func apply_state(s: PackedInt32Array) -> void:
+	var moved := false
+	for i in mini(s.size(), planks.size()):
+		var p: BarricadePlank = planks[i]
+		if s[i] < 0:
+			if p:
+				_splinters(p, 14)
+				_drop(p, p.fraction() < 0.99)
+				Sfx.play("tablon_roto1" if p.fraction() < 0.99 else "tablon_quita", 1.0, _volume(0.0))
+				planks[i] = null
+				moved = true
+			continue
+		var plated := s[i] >= 1000
+		var hp := float(s[i] % 1000)
+		if p == null or p.reinforced != plated or hp > ceili(p.health):
+			if p:
+				_drop(p)
+			else:
+				Sfx.play("tablon_coloca", 1.0, _volume(-3.0))
+			p = _make(i, plated)
+			p.set_solid(true)
+			planks[i] = p
+			moved = true
+		if hp < ceili(p.health):
+			p.hurt(p.health - hp)
+			_splinters(p, 7)
+			Sfx.play("tablon_golpe%d" % (1 + randi() % 3), randf_range(0.85, 1.05), _volume(-1.0))
+	if moved:
+		_changed()
 
 
 func clear() -> void:
+	helpers.clear()
 	if _ghost:
 		_ghost.queue_free()
 		_ghost = null

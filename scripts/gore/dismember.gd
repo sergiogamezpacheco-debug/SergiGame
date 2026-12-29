@@ -82,9 +82,13 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ decidir
 
+## Avisa de cada parte arrancada (partidas en grupo): enemigo, parte, dirección y fuerza.
+var relay := Callable()
+
+
 ## Impacto con daño. from = de dónde viene. aim = dirección de la mira (golpes cuerpo a cuerpo).
 func hit(e: Enemy, at: Vector3, from: Vector3, aim: Vector3, fx: String, res: Dictionary) -> void:
-	if e.limbs.is_empty() or not GoreConfig.limbs():
+	if e.limbs.is_empty() or not GoreConfig.limbs() or (e is Zombie and (e as Zombie).puppet):
 		return
 	var p: Dictionary = PROFILES.get(fx, DEFAULT_PROFILE)
 	var power := float(res.get("dealt", 0.0)) * float(p["sever"]) / e.max_health
@@ -342,6 +346,8 @@ func sever(e: Enemy, limb: String, dir: Vector3, force: float) -> void:
 	if float(d["stump_r"]) > 0.0:
 		e.add_mesh(LimbCutter.stump(e.biological, d["stump_r"]), Vector3.ZERO, LimbCutter.cut_material(), mark)
 	stats["severed"] += 1
+	if relay.is_valid():
+		relay.call(e, limb, dir, force)
 	var piece := _launch(e, mesh, xf, dir, force, float(d["mass"]))
 	if Wounds.instance:
 		Wounds.instance.sever(e, d, piece, mark.global_transform)

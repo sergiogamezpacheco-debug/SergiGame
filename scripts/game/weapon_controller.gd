@@ -252,10 +252,16 @@ func area_damage(center: Vector3, radius: float, amount: float, fx := "") -> voi
 			target_hit.emit(t)
 
 
+## Avisa de cada golpe que ha hecho daño (partidas en grupo): recibe lo mismo que _report.
+var relay := Callable()
+
+
 ## at/fx: dónde y con qué perfil se dibuja el impacto (sin `at`, no se dibuja). from = de dónde
 ## viene el golpe (por defecto, de la cámara).
 func _report(col: Object, res: Dictionary, at := Vector3.INF, fx := "", from := Vector3.INF) -> void:
 	if res.get("dealt", 0.0) > 0.0:
+		if relay.is_valid():
+			relay.call(col, res, at, fx, from)
 		if at != Vector3.INF and Gore.instance and col is Enemy:
 			var source := camera.global_position if from == Vector3.INF else from
 			Gore.instance.hit(col, at, source, fx, res)
