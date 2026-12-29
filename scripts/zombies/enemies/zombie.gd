@@ -69,6 +69,7 @@ var _slot := 0.0
 var _voice_t := 0.0
 var _blind := 0.0                 # segundos golpeando una barricada sin notar a nadie detrás
 var _flinch_t := 0.0
+var fall_time := 0.75             # lo que tarda en caer al morir
 var _speed := 0.0
 var _stride := 0.0                # avance del paso, según lo que ha andado
 
@@ -1031,10 +1032,18 @@ func _begin_death() -> void:
 	pass
 
 
+## Cómo responde el cuerpo al arma que lo ha matado (GoreConfig.DEATHS). Lo llama GoreBodies nada más morir.
+func react(_kind: String, push: Vector3) -> void:
+	velocity += push.slide(Vector3.UP)
+	if push.y > 0.5:
+		velocity.y = push.y
+		move_and_slide()                # despega ya: en el suelo, la caída le quitaría el impulso
+
+
 ## Se desploma, se queda un rato en el suelo y se hunde.
 func _death_anim(k: float) -> void:
 	var t := k * death_time
-	_collapse(clampf(t / 0.75, 0.0, 1.0))
+	_collapse(clampf(t / fall_time, 0.0, 1.0))
 	visual.position.y -= smoothstep(death_time - 0.8, death_time, t) * 0.7
 	for m: StandardMaterial3D in _mats:
 		m.emission = Color.BLACK

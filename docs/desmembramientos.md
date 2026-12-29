@@ -1,8 +1,8 @@
 # Desmembramientos (v0.26.0)
 
-- `scripts/game/dismember.gd`: decide qué se suelta, lanza las piezas y mantiene las heridas. Lo crea `Fx`
+- `scripts/gore/dismember.gd`: decide qué se suelta, lanza las piezas y mantiene las heridas. Lo crea `Fx`
   y lo llama el `WeaponController` con cada impacto que hace daño, después de `Gore`.
-- `scripts/enemies/limb_cutter.gd`: corta las mallas existentes por un plano y tapa los dos lados con la
+- `scripts/gore/limb_cutter.gd`: corta las mallas existentes por un plano y tapa los dos lados con la
   forma exacta del corte. No hay modelos nuevos: muñón y pieza salen de los mismos triángulos y materiales.
 - Cada enemigo declara sus partes en `_declare_cuts()` (`Enemy.add_cut`) y qué pierde en `_on_limb_lost()`.
 

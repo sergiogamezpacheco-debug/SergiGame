@@ -51,8 +51,11 @@ static var intro_seen_here := false
 var health_value := 6500.0            # Guardián 5600
 var phase_at := [0.65, 0.3]           # vida a la que empiezan las fases 2 y 3
 var model_scale := 2.8                # unos 6,6 m de alto (antes 2,05 y 4,8 m)
-var walk_speed := [3.4, 3.8, 4.2]
-var turn_rate := [1.7, 1.9, 2.1]      # radianes por segundo
+## Velocidades reducidas en la v0.60.0 (Sergio: pesado, enorme y lento). Antes: andar 3,4/3,8/4,2; giro 1,7/1,9/2,1;
+## empujón a 15 m/s; y en GrandullonMoves, embestida 30, retroceso 26, carga 36, bombardeo 12 y caza 40. El daño es el mismo.
+var walk_speed := [1.3, 1.5, 1.7]
+var turn_rate := [1.3, 1.45, 1.6]     # radianes por segundo
+var gait := [1.3, 0.75]               # ritmo del paso: base y por cada m/s
 var rest := [[0.6, 0.95], [0.4, 0.7], [0.25, 0.5]]
 var intro_time := 3.0
 var phase_time := [2.8, 2.6]           # al entrar en la 2 despliega el francotirador
@@ -110,8 +113,8 @@ var cort_missiles := 3
 # Empujón de escudo
 var emp_wind := 0.65
 var emp_range := 7.0                  # a esta distancia deja de avanzar y embiste
-var emp_speed := 15.0
-var emp_time := 0.45
+var emp_speed := 7.0
+var emp_time := 0.95
 var emp_width := 4.0
 var emp_damage := 20.0
 # Cerco
@@ -1550,12 +1553,15 @@ func _zap(at: Vector3) -> void:
 
 func _animate(delta: float) -> void:
 	var spd := Vector2(velocity.x, velocity.z).length()
-	var k := clampf(spd / 2.5, 0.0, 1.0)
+	var k := clampf(spd / 1.1, 0.0, 1.0)
 	model.walk = move_toward(model.walk, k, delta * 4.0)
 	var before := model.stride
-	model.stride += delta * (2.2 + spd * 0.75) * model.walk
+	model.stride += delta * (float(gait[0]) + spd * float(gait[1])) * model.walk
 	if k > 0.5 and floorf(before / PI) != floorf(model.stride / PI):
-		Sfx.play("stomp", 1.5, -13.0)
+		# Cada pisada pesa: suena grave y, de cerca, se nota en la cámara.
+		Sfx.play("stomp", 0.9, -8.0)
+		if player and global_position.distance_to(player.global_position) < 16.0:
+			player.add_shake(0.06)
 	model.pose = _pose_name()
 	if moves.flying:
 		model.walk = 0.0

@@ -1,6 +1,6 @@
 # Heridas visibles y deterioro (v0.28.0)
 
-- `scripts/game/wounds.gd`: coloca las marcas, lleva los estados y las une a los desmembramientos. Lo crea `Fx` y
+- `scripts/gore/wounds.gd`: coloca las marcas, lleva los estados y las une a los desmembramientos. Lo crea `Fx` y
   lo llama el `WeaponController` con cada impacto que hace daño, entre `Gore` y `Dismember`.
 - `assets/textures/heridas.png` (`tools/gen_wounds.py`): 32 marcas, 16 de carne y 16 de metal.
 

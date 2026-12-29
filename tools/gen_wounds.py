@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Genera assets/textures/heridas.png: atlas 8x4 (celdas de 192) con las heridas y daños que
-scripts/game/wounds.gd proyecta sobre los enemigos.
+scripts/gore/wounds.gd proyecta sobre los enemigos.
 
   RGB = color propio de la marca
   A   = 0 fuera, 0,62 dentro y 1 en las zonas que pueden brillar (brasas, filo caliente, veneno)

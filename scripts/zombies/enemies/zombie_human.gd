@@ -305,7 +305,25 @@ func _begin_death() -> void:
 		_fall = 1 if _jolt.normalized().dot(-global_basis.z) < 0.0 else 0
 
 
-## Tres maneras de caer: de bruces, de espaldas o doblándose de lado. Con las rodillas cediendo antes.
+## Según el arma: un tajo lo deja de rodillas antes de caer, una explosión lo voltea en el aire y un disparo fuerte lo
+## tumba hacia donde iba la bala.
+func react(kind: String, push: Vector3) -> void:
+	super(kind, push)
+	if crawling:
+		return
+	var ahead := push.dot(-global_basis.z)
+	match kind:
+		"corte", "fuego":
+			_fall = 4
+			fall_time = 1.25
+		"explosion":
+			_fall = 1 if heavy else 5
+		"potente", "metralla":
+			_fall = 0 if ahead > 0.0 else 1
+			fall_time = 0.55 if not heavy else 0.9
+
+
+## Seis maneras de caer: de bruces, de espaldas, de lado, a rastras, de rodillas y volteado. Con las rodillas cediendo antes.
 func _collapse(k: float) -> void:
 	var drop := k * k
 	var buckle := sin(clampf(k * 1.4, 0.0, 1.0) * PI) * 0.6
@@ -337,10 +355,34 @@ func _collapse(k: float) -> void:
 			_arms(Vector3(2.6, 0, 0.4), Vector3(2.2, 0, -0.4), 0.3, 0.6)
 			_pose["torso"] = Vector3.ZERO
 			_pose["head"] = Vector3(0.0, 0.6, 0)
+		4:
+			var kneel := smoothstep(0.0, 0.35, k)
+			var over := smoothstep(0.55, 1.0, k)
+			_legs(0.0, 0.05, 1.75 * kneel, 1.6 * kneel)
+			_arms(Vector3(0.15, 0, -0.15), Vector3(0.1, 0, 0.15), 0.2, 0.1)
+			_pose["torso"] = Vector3(-0.25 * kneel * (1.0 - over), 0, 0)
+			_pose["head"] = Vector3(-0.4 * kneel, 0.4 * over, 0)
+			lie = Vector3(-PI * 0.5, 0, 0)
+			drop = over
+			y = lerpf(-0.44 * kneel, 0.13, over)
+		5:
+			_arms(Vector3(1.2, 0, -1.3), Vector3(0.8, 0, 1.3), 0.4, 0.5)
+			_legs(0.6, -0.3, 0.7, 0.4)
+	# Últimos espasmos, ya en el suelo.
+	var after := _dying - fall_time
+	if after > 0.0 and after < 2.0 and not heavy:
+		var jerk := sin(_dying * 31.0) * exp(-after * 2.2) * 0.35
+		_pose["forearm_l"].x += jerk
+		_pose["shin_r"].x -= jerk
 	var g := 1.0 - exp(-14.0 * get_physics_process_delta_time())
 	for j: String in JOINTS:
 		(parts[j] as Node3D).rotation = (parts[j] as Node3D).rotation.lerp(_pose[j], g)
-	if _fall == 3:
+	if _fall == 5:
+		# Voltereta alrededor de la cintura hasta quedar boca arriba.
+		var turn := Basis(Vector3.RIGHT, -PI * 1.5 * (1.0 - (1.0 - k) * (1.0 - k)))
+		visual.basis = turn
+		visual.position = (Vector3(0, lerpf(0.9, 0.13, k * k), 0) - turn * Vector3(0, 0.9, 0)) * model_scale
+	elif _fall == 3:
 		visual.rotation = visual.rotation.lerp(lie, g)
 		visual.position = visual.position.lerp(Vector3(0, 0.12, 0.62) * model_scale, g)
 	else:

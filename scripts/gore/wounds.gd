@@ -16,13 +16,13 @@ extends Node3D
 ## enemigo y en total, y pocas colocaciones por fotograma: el resto espera su turno.
 
 const ATLAS := "res://assets/textures/heridas.png"
-const STATE_2 := 0.66             # por debajo de esta parte de la vida: salud media
-const STATE_3 := 0.33             # salud baja
+const STATE_2 := GoreConfig.STATE_2
+const STATE_3 := GoreConfig.STATE_3
 # Topes según "Efectos visuales" (Bajos, Medios, Altos).
-const MAX_LAYERS := [28, 48, 72]
-const MAX_MARKS := [60, 120, 190]
-const MAX_PER_ENEMY := [16, 30, 42]
-const PER_FRAME := [2, 3, 5]
+const MAX_LAYERS := GoreConfig.MAX_LAYERS
+const MAX_MARKS := GoreConfig.MAX_MARKS
+const MAX_PER_ENEMY := GoreConfig.MAX_PER_ENEMY
+const PER_FRAME := GoreConfig.MARKS_PER_FRAME
 const BUDGET := 1200              # microsegundos por fotograma; pasado el tope, se espera
 const MAX_JOBS := 60
 const FAR := 26.0                 # más lejos: solo la marca principal, sin detalles
@@ -40,42 +40,11 @@ const SCRATCH := [18]
 const TORN := [21, 22]
 const OPEN := [31]
 
-const HEAT := Color(1.0, 0.36, 0.06)
-const VOLT := Color(0.35, 0.8, 1.0)
-const VENOM := Color(0.3, 1.0, 0.08)
+const HEAT := GoreConfig.HEAT
+const VOLT := GoreConfig.VOLT
+const VENOM := GoreConfig.VENOM
 
-## Cada arma: celdas en carne y en metal, tamaño (m), marcas extra repartidas, brillo y segundos
-## que tarda en apagarse. cut = alineada con el tajo. spread = apertura de las marcas extra.
-const PROFILES := {
-	"minigun": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.19},
-	"ak47": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.22},
-	"m16": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.18},
-	"pistola": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.27},
-	"escopeta": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.17},
-	"usc": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.2},
-	"mp7": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.16},
-	"hk416": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.2},
-	"scar": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.25},
-	"ksg": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.17},
-	"kral": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.17},
-	"m4": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.16},
-	"recortada": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.18},
-	"echelon": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.19},
-	"staccato": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.21},
-	"matadora": {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.23},
-	"voltaico": {"flesh": [9], "metal": [24], "size": 0.55, "glow": VOLT, "cool": 2.6},
-	"misiles": {"flesh": [6, 7], "metal": [21, 22], "size": 0.62, "extra": 3, "spread": 0.5, "small": [[0, 1, 2], [18, 16, 27]], "glow": HEAT, "cool": 2.2},
-	"sierra": {"flesh": [5], "metal": [20], "size": 0.42, "cut": true},
-	"katana": {"flesh": [3, 4], "metal": [19], "size": 0.72, "cut": true, "glow": HEAT, "cool": 3.0},
-	"hojas": {"flesh": [3, 4], "metal": [19, 18], "size": 0.42, "cut": true},
-	"infierno": {"flesh": [10, 11], "metal": [25], "size": 0.55, "extra": 2, "spread": 0.35, "small": [[10, 11], [25]], "glow": HEAT, "cool": 5.0, "dry": true},
-	"brazales": {"flesh": [8], "metal": [23], "size": 0.36, "glow": VENOM, "cool": 6.0},
-	"cola": {"flesh": [12], "metal": [26], "size": 0.21, "dry": true},
-	"reventon": {"flesh": [12], "metal": [26], "size": 0.55, "extra": 2, "spread": 0.45, "small": [[12], [26]]},
-	# Daño con el tiempo: empeora de vez en cuando lo que ya tiene quemado o envenenado.
-	"quemadura": {"flesh": [10, 11], "metal": [25], "size": 0.34, "glow": HEAT, "cool": 3.0, "dry": true, "slow": 0.22},
-	"veneno": {"flesh": [8], "metal": [23], "size": 0.26, "glow": VENOM, "cool": 5.0, "slow": 0.3},
-}
+const PROFILES := GoreConfig.WOUNDS
 const DEFAULT_PROFILE := {"flesh": [0, 1, 2], "metal": [16, 17], "size": 0.22}
 
 const SHADER := "
@@ -170,7 +139,7 @@ func hit(e: Enemy, at: Vector3, from: Vector3, aim: Vector3, fx: String, res: Di
 			side = side.normalized() if side.length() > 0.1 else Vector3.RIGHT
 			along = (side + Vector3.UP * randf_range(-0.75, 0.75)).normalized()
 		var main := {"from": start, "dir": dir, "at": at, "cells": [p["flesh"], p["metal"]], "size": size, "along": along,
-			"glow": p.get("glow", Color.BLACK), "cool": p.get("cool", 0.0), "wound": true, "dry": p.get("dry", false)}
+			"glow": p.get("glow", Color.BLACK), "cool": p.get("cool", 0.0), "wound": true, "dry": p.get("dry", false), "plate": GoreBodies.on_armor(e)}
 		_ask(r, main)
 		if e.global_position.distance_to(_eye()) < FAR:
 			for i in roundi(float(p.get("extra", 0)) * Settings.effects_factor()):
@@ -474,7 +443,7 @@ func _mark(r: Dictionary, h: Dictionary, job: Dictionary) -> void:
 	var mat := mi.material_override as StandardMaterial3D
 	# Armas y corazas de los de carne: se abollan, no sangran.
 	var gun: Node = e.parts.get("weapon")
-	var metal := not e.biological or mat.metallic >= 0.5 or (gun != null and (gun == node or gun.is_ancestor_of(node)))
+	var metal: bool = job.get("plate", false) or not e.biological or mat.metallic >= 0.5 or (gun != null and (gun == node or gun.is_ancestor_of(node)))
 	var size: float = job["size"]
 	var spots: Array = r["spots"]
 	if not job.has("spot"):

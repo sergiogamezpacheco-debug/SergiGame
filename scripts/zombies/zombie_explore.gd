@@ -33,6 +33,8 @@ func _ready() -> void:
 	print("[zombis] visitando el mapa: ", id)
 	level = ZombieMaps.create(id)
 	add_child(level)
+	Gore.stain_life = GoreConfig.ZOMBIE_STAIN_LIFE
+	Dismember.piece_life = GoreConfig.ZOMBIE_PIECE_LIFE
 	add_child(Fx.new())
 	projectiles = EnemyProjectiles.new()
 	add_child(projectiles)
@@ -178,6 +180,8 @@ func restart() -> void:
 		down.reset()
 	projectiles.clear()
 	Gore.instance.clear()
+	GoreBodies.instance.clear()
+	Dismember.instance.clear()
 	if director:
 		director.clear_all()
 		supplies.clear()
@@ -201,6 +205,12 @@ func back_to_menu() -> void:
 	MainMenu.open_screen = "zombies"
 	get_tree().paused = false
 	MainMenu.change_scene(get_tree(), MENU)
+
+
+## La campaña conserva sus tiempos.
+func _exit_tree() -> void:
+	Gore.stain_life = GoreConfig.STAIN_LIFE
+	Dismember.piece_life = GoreConfig.PIECE_LIFE
 
 
 ## Caerse fuera del mapa no debería pasar; si pasa, se vuelve a la entrada.

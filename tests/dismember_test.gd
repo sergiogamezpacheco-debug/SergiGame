@@ -1,5 +1,5 @@
 extends Node
-## Pruebas de desmembramientos (scripts/game/dismember.gd), en la sala de pruebas.
+## Pruebas de desmembramientos (scripts/gore/dismember.gd), en la sala de pruebas.
 ## Ejecutar:  godot --headless --fixed-fps 60 --path . res://tests/dismember_test.tscn
 
 const KINDS := ["condenado", "desgarrador", "verdugo", "ejecutor", "calavera"]

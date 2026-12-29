@@ -22,7 +22,7 @@ var death_sound := "mech_death"
 var uses_gravity := true
 var player: Player
 var alive := true
-## De carne (sangra) o mecánico (chispas, metal y aceite). Ver scripts/game/gore.gd.
+## De carne (sangra) o mecánico (chispas, metal y aceite). Ver scripts/gore/gore.gd.
 var biological := true
 ## De carne pero con coraza o piezas de metal: sangra y además suelta alguna chispa.
 var plated := false
@@ -227,7 +227,7 @@ func bake_pieces(kind: String) -> void:
 
 # ------------------------------------------------------------------ desmembramiento
 
-## Partes que puede perder (ver scripts/game/dismember.gd). Las declara cada enemigo con add_cut().
+## Partes que puede perder (ver scripts/gore/dismember.gd). Las declara cada enemigo con add_cut().
 var limbs: Dictionary = {}
 var lost_limbs: Dictionary = {}
 var limb_damage: Dictionary = {}
