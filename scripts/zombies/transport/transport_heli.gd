@@ -405,6 +405,7 @@ func _cloud(n: int, life: float, mesh: Mesh, col: Color) -> CPUParticles3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED if dust else BaseMaterial3D.SHADING_MODE_PER_VERTEX
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
 	m.vertex_color_use_as_albedo = true
 	if dust:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

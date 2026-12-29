@@ -28,6 +28,8 @@ func _ready() -> void:
 		await _launch()
 	await _start()
 	var only := OS.get_environment("ONLY")
+	if only == "capturas":
+		tests.append("capturas")
 	for t: String in tests:
 		if only == "" or t in only.split(","):
 			await call("test_" + t)
@@ -45,6 +47,9 @@ func _launch() -> void:
 	var args := ["--headless", "--path", ".", "--log-file", "/tmp/coop_%d_%d.log" % [server.get_local_port(), pids.size()], "res://tests/coop_agent.tscn", "--", "--mando=%d" % server.get_local_port()]
 	for a in OS.get_cmdline_user_args():
 		args.append(a)
+	if OS.has_environment("PANTALLA") and pids.is_empty():       # el primero, con imagen (capturas)
+		args[0] = "--resolution"
+		args.insert(1, OS.get_environment("PANTALLA"))
 	pids.append(OS.create_process(OS.get_executable_path(), args))
 	var from := Time.get_ticks_msec()
 	while not server.is_connection_available():
@@ -548,6 +553,47 @@ func test_relevo() -> void:
 	await wait(4.0)
 	print("      estado ", await all("[x.rescue.stage, x.rescue.missing(), x.rescue.seats, x.rescue.time]"))
 	await _victory()
+
+
+## Capturas de la interfaz (con PANTALLA=1600x720 y xvfb). No comprueba nada.
+func test_capturas() -> void:
+	await ask(0, "x.refuge.protect(true)")
+	await ask(0, "x.night.jump_to(0.5)")
+	await ask(1, "put(Vector3(4, 0, 24), Vector3(-6, 1, 40))")
+	await ask(2, "put(Vector3(-3, 0, 27), Vector3(0, 1, 40))")
+	await ask(0, "put(Vector3(1, 0, 17), Vector3(0, 1.2, 40))")
+	for i in 4:
+		await ask(0, "freeze(spawn('%s', Vector3(%d, 0, 38)))" % [["normal", "granjero", "perro", "acorazado"][i], i * 4 - 6])
+	await ask(1, "set_on(self, 'god', false)")
+	await ask(1, "p.set('invulnerable', false)")
+	await ask(1, "p.take_damage(45.0, Vector3(0, 0, 40))")
+	await wait(1.5)
+	await ask(0, "shot('coop_combate')")
+	await ask(2, "set_on(self, 'god', false)")
+	await ask(2, "p.set('invulnerable', false)")
+	await ask(2, "p.take_damage(9999.0, Vector3(0, 0, 40))")
+	await ask(1, "put(Vector3(-20, 0, 5))")
+	await wait(1.5)
+	await ask(0, "shot('coop_abatido')")
+	await ask(0, "put(Vector3(-3, 0, 25.5), Vector3(-3, 0.5, 27))")
+	await wait(0.5)
+	await ask(0, "use('j%s', 'revive')" % uid[2])
+	await ask(2, "p.set('invulnerable', true)")
+	await _rescue()
+	await ask(0, "put(Vector3(-18, 0, 22), Vector3(-38, 2, 36))")
+	await wait(0.8)
+	await ask(0, "shot('rescate_zona')")
+	await ask(0, "put(x.rescue.heli.door_point(1.0) + Vector3(3.4, 0, -3.4), x.rescue.heli.global_position + Vector3(0, 1.5, 0))")
+	await wait(4.5)
+	await ask(0, "shot('rescate_embarque')")
+	await _all_aboard()
+	await until(0, "x.rescue.stage == 5", 10.0)
+	for t in [2.0, 6.5, 11.0]:
+		await until(0, "x.rescue.time > %f" % t, 8.0)
+		await ask(0, "shot('rescate_final%d')" % int(t))
+	await until(0, "x.refuge.defeat_screen.visible", 10.0)
+	await wait(1.2)
+	await ask(0, "shot('rescate_resultados')")
 
 
 func test_final() -> void:

@@ -37,14 +37,14 @@ func _draw() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if _u < 50.0 or cam == null or rescue.stage < Rescue.RADIO or rescue.stage > Rescue.BOARD or rescue.riding(rescue.x.player):
 		return
-	var p := rescue.zone() + Vector3(0, 4.6, 0)
+	var p := rescue.zone() + Vector3(0, 7.0, 0)
 	var d := Vector2(rescue.zone().x - cam.global_position.x, rescue.zone().z - cam.global_position.z).length()
 	var at := cam.unproject_position(p)
 	var s := _u * (0.017 + 0.002 * sin(_t * 4.0))
 	if not cam.is_position_behind(p) and Rect2(Vector2.ZERO, size).grow(-_u * 0.06).has_point(at):
 		if d > 9.0:
 			draw_colored_polygon([at - Vector2(0, s), at + Vector2(s, 0), at + Vector2(0, s), at - Vector2(s, 0)], ZombieMenu.GREEN)
-			_text("EXTRACCIÓN  %d m" % roundi(d), at + Vector2(0, _u * 0.042), 0.03)
+			_text("EXTRACCIÓN  %d m" % roundi(d), at - Vector2(0, _u * 0.042), 0.03)
 		return
 	var l := cam.to_local(p)
 	var dir := Vector2(l.x, -l.y)

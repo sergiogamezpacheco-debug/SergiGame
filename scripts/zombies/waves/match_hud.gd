@@ -190,7 +190,18 @@ func _downed() -> void:
 	draw_arc(c + Vector2(0, _u * 0.02), _u * 0.075, 0, TAU, 40, Color(0, 0, 0, 0.6), _u * 0.016)
 	draw_arc(c + Vector2(0, _u * 0.02), _u * 0.075, -PI * 0.5, -PI * 0.5 + TAU * k, 40, Color(1.0, 0.4, 0.25), _u * 0.012)
 	_text(str(ceili(down.left)), c + Vector2(0, _u * 0.02), 0.06, Color.WHITE)
-	_text("Un compañero puede acercarse y reanimarte" if squad.members.size() > 1 else "No queda nadie para reanimarte", c + Vector2(0, _u * 0.14), 0.034, Color.WHITE)
+	_text(_help(), c + Vector2(0, _u * 0.14), 0.034, Color.WHITE)
+
+
+## Quién está más cerca para levantarte.
+func _help() -> String:
+	var best: PlayerDown = null
+	var d := INF
+	for m in squad.standing():
+		if m != down and m.player.global_position.distance_to(down.player.global_position) < d:
+			best = m
+			d = m.player.global_position.distance_to(down.player.global_position)
+	return "No queda nadie para reanimarte" if best == null else "%s puede reanimarte: está a %d m" % [squad.name_of(best), roundi(d)]
 
 
 ## Muerto del todo: a quién se mira y cuándo se vuelve.

@@ -215,6 +215,10 @@ func _setup_match() -> void:
 		add_child(coop)
 		coop.setup(self)
 		hud.pauses = false
+		var team := TeamHud.new()
+		hud.root.add_child(team)
+		hud.root.move_child(team, 0)
+		team.setup(coop)
 		player.global_position = coop.start_point(coop.net.slot(coop.net.me))
 		coop.ready_to_play.connect(_begin)
 		coop.restart_requested.connect(restart)

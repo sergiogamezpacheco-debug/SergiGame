@@ -257,3 +257,9 @@ func put_near_board(i: int) -> void:
 
 func all_seated() -> bool:
 	return x.rescue.heli != null and x.refuge.civilians.all(func(c: Civilian) -> bool: return x.rescue.heli.is_seated(c))
+
+
+func shot(n: String) -> void:
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute("res://build/screens")
+	get_viewport().get_texture().get_image().save_png("res://build/screens/%s.png" % n)

@@ -85,6 +85,7 @@ func start() -> void:
 		return
 	elapsed = 0.0
 	_flow = 0.0
+	x.supplies._pending.clear()            # ya no vienen más cajas: ese ruido es el del rescate
 	_go(RADIO)
 	for i in RescueConfig.FLOW_START:
 		_send_zombie()
@@ -480,6 +481,7 @@ func _light_flare() -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
 	m.vertex_color_use_as_albedo = true
 	m.albedo_texture = TransportHeli._soft()
 	p.material_override = m
@@ -506,7 +508,8 @@ func _start_cinematic() -> void:
 	for c in x.hud.root.get_children() + _controls:
 		if c is CanvasItem and c != pills and c != x.hud.router and c.visible:
 			(c as CanvasItem).visible = false
-			_hidden.append(c)
+			_hidden.append([c, c.process_mode])
+			(c as Node).process_mode = Node.PROCESS_MODE_DISABLED     # que no vuelva a enseñarse solo
 	x.night.torch.visible = false
 	_cam = Camera3D.new()
 	_cam.fov = 58
@@ -522,9 +525,10 @@ func _end_cinematic() -> void:
 		return
 	_cam.queue_free()
 	_cam = null
-	for c: Variant in _hidden:
-		if is_instance_valid(c):
-			(c as CanvasItem).visible = true
+	for h: Array in _hidden:
+		if is_instance_valid(h[0]):
+			(h[0] as CanvasItem).visible = true
+			(h[0] as Node).process_mode = h[1]
 	_hidden.clear()
 	x.hud.router.controls.assign(_controls)
 	x.player.camera.current = true

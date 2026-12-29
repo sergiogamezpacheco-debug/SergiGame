@@ -32,7 +32,7 @@ func _draw() -> void:
 		return      # todavía sin colocar en la pantalla
 	_used.clear()
 	for c in refuge.civilians:
-		if c.alive:
+		if c.alive and not c.riding:
 			_mark(c)
 
 
