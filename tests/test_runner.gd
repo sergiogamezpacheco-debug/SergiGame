@@ -148,6 +148,7 @@ func _reset_player() -> void:
 	hud.router.release_all()
 	player.respawn()
 	player.stop_slide()
+	player.set_sprint(false)
 	player.move_input = Vector2.ZERO
 	player.weapons.select(0)
 	player.weapons.cooldown = 0.0
@@ -186,7 +187,7 @@ func test_move_forward_and_diagonal() -> void:
 	drag(0, c + d, d)
 	await _frames(2)
 	var hs := Vector2(player.velocity.x, player.velocity.z).length()
-	check(absf(hs - player.move_speed()) < 0.05, "Joystick: diagonal sin penalización (%.2f m/s)" % hs)
+	check(absf(hs - player.walk_speed()) < 0.05, "Joystick: diagonal sin penalización (%.2f m/s)" % hs)
 	check(absf(player.move_input.length() - 1.0) < 0.001, "Joystick: magnitud diagonal = 1")
 	# Retroceso y lateral.
 	drag(0, c + Vector2(0, r), Vector2.ZERO)
@@ -972,6 +973,7 @@ func test_p4_3b_dodge() -> void:
 	var h0 := player.health
 	# Con el joystick táctil: la entrada de teclado anula move_input si se pone a mano.
 	var c := stick_center()
+	player.set_sprint(true)
 	touch(0, c, true)
 	drag(0, c + Vector2(200, 0), Vector2(200, 0))
 	await _sec(3.5)
@@ -1060,6 +1062,7 @@ func test_p4_5_fire_while_moving() -> void:
 	player.weapons.select(2)
 	await _frames(2)
 	var c := stick_center()
+	player.set_sprint(true)
 	touch(0, c, true)
 	drag(0, c + Vector2(0, -200), Vector2(0, -200))
 	await _frames(5)
@@ -1506,6 +1509,7 @@ func _p7_start() -> void:
 	player.yaw = 0.0
 	player.add_look(0, 0)
 	await _frames(3)
+	player.set_sprint(true)          # las pruebas P7 son corriendo
 
 
 func _stick(v: Vector2) -> void:
@@ -1536,8 +1540,8 @@ func test_p7_walk_and_run() -> void:
 		if hspeed() < 0.1:
 			break
 	check(walk > player.walk_speed() * 0.45 and walk < player.walk_speed(), "P7-1: joystick a medias = caminar (%.1f m/s)" % walk)
-	check(absf(run - player.move_speed()) < 0.2, "P7-2: joystick al borde = correr a %.1f m/s (antes 13)" % run)
-	check(t_full > 0 and t_full <= 8, "P7-1: de caminar a correr en %d fotogramas (%.2f s)" % [t_full, t_full / 60.0])
+	check(absf(run - player.move_speed()) < 0.2, "P7-2: joystick al borde con sprint = correr a %.1f m/s (antes 13)" % run)
+	check(t_full > 0 and t_full <= 8, "P7-1: de medio joystick a correr en %d fotogramas (%.2f s)" % [t_full, t_full / 60.0])
 	check(stop_frames <= 8, "P7-1: al soltar se para en %d fotogramas, sin deslizar como sobre hielo" % stop_frames)
 
 

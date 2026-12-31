@@ -340,10 +340,6 @@ func _reload_sounds() -> void:
 		_step += 1
 
 
-func ammo_text() -> String:
-	return "%d / %d" % [mag, mag_size]
-
-
 # ------------------------------------------------------------------ aspecto
 
 func prepare(ctrl: WeaponController) -> void:

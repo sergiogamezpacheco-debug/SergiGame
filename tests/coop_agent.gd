@@ -158,6 +158,15 @@ func use(id: String, option: String) -> void:
 		coop._ask(n, option)
 
 
+## Toca el botón LANZAR de la pantalla.
+func tap_throw() -> void:
+	get_tree().root.size = Vector2i(1600, 720)      # sin pantalla la ventana es diminuta y todo se pisa
+	x.hud.router.relayout()
+	var r: TouchRouter = x.hud.router
+	r.handle_touch(7, coop.hand_over.button.center, true)
+	r.handle_touch(7, coop.hand_over.button.center, false)
+
+
 func remote(uid: String) -> RemotePlayer:
 	return coop.remotes.get(uid)
 

@@ -36,6 +36,8 @@ const DEFAULT_LAYOUT := {
 	"dodge_left": {"pos": Vector2.ZERO, "scale": 1.0, "opacity": 1.0},
 	"dodge_right": {"pos": Vector2.ZERO, "scale": 1.0, "opacity": 1.0},
 	"wheel": {"pos": Vector2(0.92, 0.16), "scale": 1.0, "opacity": 1.0},
+	"sprint": {"pos": Vector2(0.27, 0.44), "scale": 1.0, "opacity": 1.0},
+	"reload": {"pos": Vector2(0.79, 0.78), "scale": 1.0, "opacity": 1.0},
 	"special": {"pos": Vector2(0.86, 0.58), "scale": 1.0, "opacity": 1.0},
 	"ability1": {"pos": Vector2(0.95, 0.74), "scale": 1.0, "opacity": 1.0},
 	"ability2": {"pos": Vector2(0.87, 0.88), "scale": 1.0, "opacity": 1.0},
@@ -59,13 +61,14 @@ const DEFAULTS := {
 	# Estamina. VALORES PROVISIONALES, para ajustarlos probando.
 	"stamina_slide_cost": 55.0,    # puntos por segundo deslizando (máximo 100): ~1,8 s con la barra llena
 	"stamina_wallrun_cost": 60.0,  # puntos por segundo corriendo por la pared: ~1,7 s
+	"stamina_sprint_time": 4.5,    # segundos de sprint continuo con la barra llena. Pedido por Sergio
 	"stamina_regen_time": 4.5,     # segundos para recuperar de 0 a 100
 	# Velocidad. VALORES PROVISIONALES. Fase 7: movimiento ultrarrápido.
 	"slide_boost": 12.0,           # m/s que se suman de golpe al empezar a deslizar
 	"slide_burst_time": 0.6,       # segundos en que ese golpe baja hasta la velocidad sostenida
 	"slide_sustain": 0.3,          # parte del golpe que se mantiene mientras sigues deslizando
-	"walk_speed": 8.5,             # caminar: joystick sin llevar al borde. Siempre menos que correr
-	"move_speed": 12.0,            # correr: joystick al borde. Pedido por Sergio en la v0.63.1 (antes 20)
+	"walk_speed": 8.5,             # velocidad normal: joystick al borde, sin sprint
+	"move_speed": 12.0,            # sprint, con su botón. Pedido por Sergio en la v0.63.1
 	"ground_accel": 220.0,         # m/s² al arrancar o acelerar en el suelo: 0 a 12 m/s en ~0,06 s
 	"over_speed_decel": 35.0,      # m/s² con que se pierde la velocidad sobrante en el suelo
 	"air_accel": 60.0,             # m/s² para ganar velocidad en el aire con el joystick

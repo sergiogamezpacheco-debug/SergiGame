@@ -358,7 +358,7 @@ func test_mags() -> void:
 				n += 1
 				moved = maxf(moved, (w.model.parts["cargador"] as Node3D).position.distance_to(home))
 			times[id] = n / 60.0
-			check(shots == size and w.mag == size and w.ammo_text() == "%d / %d" % [size, size], "%s con %s: vacía %d balas y las recupera" % [gun, AccessoryConfig.LIST[id]["name"], size], "%d, %s" % [shots, w.ammo_text()])
+			check(shots == size and w.mag == size and w.ammo_text() == "%d / ∞" % size, "%s con %s: vacía %d balas y las recupera" % [gun, AccessoryConfig.LIST[id]["name"], size], "%d, %s" % [shots, w.ammo_text()])
 			check(moved > 0.1, "%s con %s: el cargador sale y entra al recargar" % [gun, AccessoryConfig.LIST[id]["name"]], str(moved))
 		check(times["cargador_rapido"] < times["cargador_estandar"] * 0.8 and times["cargador_ampliado"] > times["cargador_estandar"] * 1.2, "%s: el rápido recarga antes y el ampliado, después" % gun, str(times))
 		# Cambiar de cargador con balas dentro no regala ninguna.

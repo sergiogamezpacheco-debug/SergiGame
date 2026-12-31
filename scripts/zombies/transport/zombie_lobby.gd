@@ -122,8 +122,10 @@ func _trim_hud() -> void:
 	hud.mana_counter.visible = false
 	hud.combat.visible = false
 	hud.crosshair.visible = false
-	hud.reload_button.visible = false
-	var keep: Array = [hud.move_stick, hud.look_zone, hud.jump_button, hud.dodge_left, hud.dodge_right]
+	hud.ammo_label.hide()
+	hud.others_label.hide()
+	hud.show_ammo = false
+	var keep: Array = [hud.move_stick, hud.look_zone, hud.jump_button, hud.dodge_left, hud.dodge_right, hud.sprint_button]
 	for c in hud.router.controls.duplicate():
 		if not c in keep:
 			c.visible = false

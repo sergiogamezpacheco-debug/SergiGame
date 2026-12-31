@@ -91,7 +91,7 @@ func refill_all() -> void:
 		w.refill()
 
 
-## Recarga manual del arma actual (tocar el contador de munición).
+## Recarga manual del arma actual (botón de recarga).
 func reload() -> bool:
 	if not locked and weapon().start_reload():
 		reload_started.emit(current)

@@ -23,7 +23,11 @@ func setup(p: Player, p_kit: FieldKit, hands: MedkitHands) -> void:
 
 
 func picked(got: Array) -> void:
-	_got = "+ " + SharedLoot.text(got)
+	note("+ " + SharedLoot.text(got))
+
+
+func note(text: String) -> void:
+	_got = text
 	_got_left = 2.6
 
 

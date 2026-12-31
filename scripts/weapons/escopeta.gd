@@ -2,7 +2,7 @@ class_name Escopeta
 extends Rifle
 ## Escopeta de corredera, y base de las demás escopetas de un cañón (KSG, Kral y M4): arma principal. Cada disparo suelta ocho perdigones de una vez; el daño depende de
 ## cuántos den. Después hay que mover la corredera, que expulsa el cartucho: hasta entonces no dispara.
-## Se recarga cartucho a cartucho y disparar corta la recarga. Números en RifleConfig.
+## Se recarga cartucho a cartucho y no dispara hasta acabar (pedido por Sergio en la v0.64.0). Números en RifleConfig.
 
 var pump := true                 # de corredera. Sin ella (semiautomática) el arma se carga sola
 var pumped := true               # lista para disparar
@@ -12,7 +12,6 @@ var pumps := 0
 
 var _full := 0                   # cartuchos que tendrá al acabar esta recarga
 var _want_reload := false        # recargar en cuanto acabe la corredera
-var _want_shot := false          # se pulsó disparar para cortar la recarga
 
 
 func _init(p_rifle := "escopeta") -> void:
@@ -20,7 +19,7 @@ func _init(p_rifle := "escopeta") -> void:
 	if rifle != "escopeta":
 		return
 	display_name = "Escopeta de corredera"
-	description = "Escopeta negra de ocho perdigones. Demoledora de cerca y floja de lejos. Se recarga cartucho a cartucho: dispara para cortar la recarga."
+	description = "Escopeta negra de ocho perdigones. Demoledora de cerca y floja de lejos. Se recarga cartucho a cartucho."
 	color = Color(0.86, 0.3, 0.24)
 	shape = [Vector2(-1.0, -0.13), Vector2(-0.98, -0.17), Vector2(-0.96, -0.13), Vector2(-0.2, -0.14), Vector2(0.02, -0.14), Vector2(0.14, -0.1), Vector2(0.3, -0.03), Vector2(0.96, 0.02),
 		Vector2(0.99, 0.05), Vector2(0.96, 0.28), Vector2(0.92, 0.29), Vector2(0.44, 0.1), Vector2(0.32, 0.13), Vector2(0.2, 0.02), Vector2(0.13, 0.0), Vector2(0.09, 0.07),
@@ -93,15 +92,10 @@ func tick(ctrl: WeaponController, delta: float, held: bool, cur: bool) -> void:
 		_want_reload = false
 		if start_reload():
 			ctrl.reload_started.emit(ctrl.current)
-	elif _want_shot and ctrl.cooldown <= 0.0:
-		_want_shot = false
-		if can_fire():
-			ctrl._fire()
 
 
 func on_unequip(ctrl: WeaponController) -> void:
 	super(ctrl)
-	_want_shot = false
 	_want_reload = false
 	if not pumped:           # al volver a sacarla hay que terminar el movimiento
 		pump_t = 0.0
@@ -116,7 +110,6 @@ func refill() -> void:
 	pumped = true
 	spent = false
 	_want_reload = false
-	_want_shot = false
 
 
 func start_reload() -> bool:
@@ -131,13 +124,6 @@ func start_reload() -> bool:
 	reload_time = (_full - mag) * stat("shell_time")
 	reload_left = reload_time
 	return true
-
-
-## Pulsar disparo con algún cartucho dentro corta la recarga. Si estaba vacía, antes hay que montarla.
-func trigger_pressed(_ctrl: WeaponController) -> void:
-	if reload_left > 0.0 and mag > 0:
-		_stop_reload()
-		_want_shot = not pumped
 
 
 func _stop_reload() -> void:

@@ -118,6 +118,27 @@ func receive(lot: Dictionary) -> void:
 	changed.emit()
 
 
+## Cuántos lleva de algo que se puede lanzar (HandOver.ITEMS).
+func carried(id: String) -> int:
+	return medkits if id == "medkit" else 0
+
+
+func take_out(id: String) -> void:
+	match id:
+		"medkit": medkits -= 1
+	changed.emit()
+
+
+## Pasa una unidad de uno a otro, o no toca nada: si no la lleva o al otro no le cabe, se queda donde estaba.
+static func hand_over(from: FieldKit, to: FieldKit, id: String) -> bool:
+	var lot := {"id": id, "type": ""}
+	if from == null or to == null or from == to or from.carried(id) <= 0 or to.room(lot) <= 0:
+		return false
+	from.take_out(id)
+	to.receive(lot)
+	return true
+
+
 func spend_medkit() -> bool:
 	if medkits <= 0:
 		return false

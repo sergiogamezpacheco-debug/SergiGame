@@ -40,6 +40,11 @@ const MEDKIT_HEAL := 50.0
 const MEDKIT_TIME := 1.7            # segundos de la animación completa
 const MEDKIT_AT := 0.62             # en qué parte de ella hace efecto (antes de eso, si se corta, no se gasta)
 
+# Lanzarlos a un compañero
+const THROW_RANGE := 12.0           # metros
+const THROW_AIM := 0.9              # metros a los que puede pasar la mira de su pecho
+const THROW_TIME := 0.45            # segundos de vuelo
+
 # Chapas: con una encima, el siguiente tablón que se clava sale reforzado (RefugeConfig.PLANK_REINFORCED)
 const PLATES_START := 0
 const PLATES_MAX := 8

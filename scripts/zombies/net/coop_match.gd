@@ -37,6 +37,7 @@ var net: NetSession
 var stats: MatchStats               # la de la escena
 var remotes := {}                   # uid -> RemotePlayer
 var downs := {}                     # uid -> PlayerDown (también el propio)
+var hand_over: HandOver              # lanzar objetos a un compañero
 var kits := {}                      # uid -> FieldKit (solo sirve al anfitrión)
 var playing := false                # la partida ha empezado en este móvil
 var missing := false                # sin conexión ahora mismo
@@ -106,6 +107,9 @@ func setup(scene: Node) -> void:
 	x.squad.member_downed.connect(func(m: PlayerDown) -> void:
 		if m == x.down and not net.is_host:
 			net.send("caigo"))
+	hand_over = HandOver.new()
+	add_child(hand_over)
+	hand_over.setup(self)
 	for w: Node in _windows():
 		w.connect("smashed", _on_smashed.bind(w))
 	if net.is_host:
@@ -333,6 +337,7 @@ func _check_start(delta: float) -> void:
 
 
 func begin() -> void:
+	hand_over.clear()
 	_ended = false
 	stats.reset()
 	for m in net.members:
@@ -623,6 +628,9 @@ func _from_guest(uid: String, kind: String, a: Array) -> void:
 			if d.standing() and (kits[uid] as FieldKit).spend_medkit():
 				_allow_heal(uid, SupplyConfig.MEDKIT_HEAL)
 			_send_kit(uid)
+		"lanza":
+			if _is(a, [TYPE_STRING, TYPE_STRING]):
+				hand_over.request(uid, a[0], a[1])
 		"municion":
 			if _is(a, [TYPE_DICTIONARY]):
 				_mirror_ammo(kits[uid], a[0])

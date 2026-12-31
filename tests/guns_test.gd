@@ -320,7 +320,8 @@ func test_new_pump() -> void:
 func test_new_shells() -> void:
 	var w := await _equip(["escopeta"]) as Escopeta
 	w.mag = 2
-	(main.hud.reload_button as Button).pressed.emit()
+	main.hud.reload_button.touch_down(5, Vector2.ZERO)
+	main.hud.reload_button.touch_up(5, Vector2.ZERO)
 	var seen := []
 	var red := false
 	var far := 0.0
@@ -354,18 +355,9 @@ func test_new_interrupt() -> void:
 	w.mag = 2
 	ctrl.reload()
 	await _frames(40)
-	check(w.mag == 3 and _shoot() == 1 and w.reload_left <= 0.0 and w.mag == 2, "7. Escopeta: disparar corta la recarga y dispara al instante", str(w.mag))
-	w = await _equip(["escopeta"]) as Escopeta
-	w.mag = 0
-	ctrl.reload()
-	await _frames(10)
-	check(_shoot() == 0 and w.reload_left > 0.0, "7. Escopeta: sin ningún cartucho dentro no se corta")
-	await _frames(30)
-	var before := ctrl.shots_fired
-	_shoot()
-	check(w.reload_left <= 0.0 and not w.pumped and ctrl.shots_fired == before, "7. Escopeta: si estaba vacía, antes hay que montarla")
-	await _frames(35)
-	check(ctrl.shots_fired == before + 1, "7. Escopeta: y dispara sola en cuanto está montada")
+	check(w.mag == 3 and _shoot() == 0 and w.reload_left > 0.0, "7. Escopeta: recargando no dispara ni se corta (v0.64.0)", str(w.mag))
+	await _frames(100)
+	check(w.mag == 6 and _shoot() == 1, "7. Escopeta: al acabar dispara", str(w.mag))
 
 
 func test_new_switching() -> void:
@@ -481,16 +473,15 @@ func test_new_touch() -> void:
 	for id: String in NEW:
 		var w := await _equip([id, "katana"])
 		check(not main.hud.special_button.shown(), "15. %s: sin botones nuevos en pantalla" % id)
-		check(main.hud.reload_button.visible and main.hud.reload_button.text.begins_with(w.ammo_text()), "6. %s: el HUD enseña la munición" % id, main.hud.reload_button.text)
+		check(main.hud.reload_button.shown() and main.hud.ammo_label.text == w.ammo_text(), "6. %s: el HUD enseña la munición" % id, main.hud.ammo_label.text)
 		w.mag = 3
 		await _frames(2)
-		var b := main.hud.reload_button as Button
-		var pos := b.get_global_rect().get_center()
+		var pos: Vector2 = main.hud.reload_button.center
 		_touch(pos, true)
 		await _frames(2)
 		_touch(pos, false)
 		await _frames(2)
-		check(w.reload_left > 0.0, "15. %s: tocar la munición recarga" % id)
+		check(w.reload_left > 0.0, "15. %s: el botón de recarga recarga" % id)
 
 
 func test_new_performance() -> void:

@@ -207,6 +207,7 @@ func _measure() -> Array:
 		player.yaw = PI / 2.0
 		player.add_look(0, 0)
 		await _frames(5)
+		player.set_sprint(true)
 		player.move_input = Vector2(0, stick)
 		await _frames(30)
 		out.append(_speed())
@@ -218,9 +219,11 @@ func _measure() -> Array:
 	await _frames(45)
 	out.append(_speed())
 	player.stop_slide()
+	player.stamina = 100.0
 	await _frames(60)
 	out.append(_speed())
 	player.move_input = Vector2.ZERO
+	player.set_sprint(false)
 	# Pared ámbar A (x = -22): salta contra ella corriendo hacia -z.
 	player.respawn()
 	player.global_position = Vector3(-21.0, 1.5, -6)
@@ -246,6 +249,7 @@ func test_movement() -> void:
 	_fresh()
 	var a: Array = await _measure()
 	check(absf(a[0] - float(Settings.get_value("move_speed"))) < 0.2 and a[5] > 0.0, "Sin mejoras, el movimiento es el de siempre", str(a))
+	check(player.walk_speed() < player.move_speed(), "Sin sprint se va más despacio")
 	Progression.buy_upgrade("move_speed")
 	var b: Array = await _measure()
 	var k := player.move_upgrade

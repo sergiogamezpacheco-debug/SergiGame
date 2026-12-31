@@ -232,11 +232,21 @@ func ammo_text() -> String:
 	if mag_size <= 0:
 		return ""
 	if reserve_max < 0:
-		return "%d" % mag
+		return "%d / ∞" % mag
 	return "%d / %d" % [mag, reserve]
 
 
-## Lo que enseña el HUD: el texto del arma y, si los tiene contados, los tiros que quedan.
+## Contador del HUD: cargador / reserva. Las que no tienen cargador enseñan los tiros que les quedan (∞ = sin límite) y
+## las de cuerpo a cuerpo, nada que gastar.
+func ammo_count() -> String:
+	if mag_size > 0:
+		return "%d / %s" % [mag, "∞" if reserve_max < 0 else str(reserve)]
+	if stock_max >= 0:
+		return str(stock)
+	return "—" if is_melee() else "∞"
+
+
+## Lo que enseña la mira: el texto del arma y, si los tiene contados, los tiros que quedan.
 func ammo_label() -> String:
 	if stock_max < 0:
 		return ammo_text()

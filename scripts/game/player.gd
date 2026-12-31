@@ -35,8 +35,8 @@ const WALLRUN_TILT := deg_to_rad(8.0)
 const WALL_JUMP_PUSH := 7.0
 
 const SLIDE_OVER_RUN := 4.0
-const RUN_THRESHOLD := 0.85   # joystick por debajo = caminar (proporcional); al borde = correr
-const RUN_FULL := 0.95        # entre ambos se pasa suavemente de caminar a correr
+const RUN_THRESHOLD := 0.85   # joystick por debajo = velocidad proporcional; por encima, la máxima
+const RUN_FULL := 0.95        # entre ambos se suma suavemente la velocidad extra de los impulsos
 const STEP_REACH := 0.34       # avance mínimo con que se comprueba si un canto es un escalón
 const STEP_HEIGHT := 0.45     # escalones y bordillos que se suben sin frenar
 
@@ -53,6 +53,9 @@ var pitch := 0.0
 
 var jumps_used := 0
 var is_sliding := false
+var sprint_held := false          # el botón de sprint está pulsado
+var is_sprinting := false
+var _sprint_spent := false        # se agotó: hay que soltar el botón y volver a pulsarlo
 var slide_dir := Vector3.FORWARD
 var time_since_floor := 0.0
 var jump_buffer := 0.0
@@ -208,10 +211,33 @@ func _update_stamina(delta: float) -> void:
 		stamina -= _cost("stamina_slide_cost") * delta
 	elif is_wall_running and wall_residual <= 0.0:
 		stamina -= _cost("stamina_wallrun_cost") * delta
+	elif is_sprinting:
+		stamina -= STAMINA_MAX / maxf(_cost("stamina_sprint_time"), 0.1) * delta
 	else:
 		# Sin espera previa: la recuperación empieza en cuanto se deja de usar la habilidad.
 		stamina += STAMINA_MAX / maxf(_cost("stamina_regen_time"), 0.1) * delta
 	stamina = clampf(stamina, 0.0, STAMINA_MAX)
+
+
+# ------------------------------------------------------------------ sprint
+
+## Botón de sprint: se corre mientras se mantiene pulsado, se mueve el joystick y queda estamina.
+func set_sprint(on: bool) -> void:
+	sprint_held = on
+	if not on:
+		is_sprinting = false
+		_sprint_spent = false
+
+
+func _update_sprint() -> void:
+	if not sprint_held or _sprint_spent or is_sliding or is_wall_running or move_input.length() < 0.01:
+		is_sprinting = false
+	elif is_sprinting:
+		if stamina <= 0.0:
+			is_sprinting = false
+			_sprint_spent = true
+	else:
+		is_sprinting = stamina >= STAMINA_MIN_START
 
 
 # ------------------------------------------------------------------ salto
@@ -559,11 +585,12 @@ func _end_wallrun(reason: String, detach: bool) -> void:
 	wallrun_ended.emit(reason)
 
 
-## Velocidad de correr (ajustable en el menú).
+## Velocidad de sprint (ajustable en el menú). Deslizar y la carrera por paredes también parten de ella.
 func move_speed() -> float:
 	return _cost("move_speed") * move_upgrade * weapon_move_mult()
 
 
+## Velocidad normal, sin sprint.
 func walk_speed() -> float:
 	return _cost("walk_speed") * move_upgrade * weapon_move_mult()
 
@@ -581,13 +608,14 @@ func weapon_allows_wallrun() -> bool:
 	return weapons.weapon().allow_wallrun if weapons and weapons.count() > 0 else true
 
 
-## Velocidad objetivo según cuánto se empuja el joystick: caminar proporcional y, al llevarlo
-## al borde, correr (con la velocidad extra de los impulsos, si la hay).
+## Velocidad objetivo según cuánto se empuja el joystick: proporcional y, al llevarlo al borde, la
+## normal o la de sprint (con la velocidad extra de los impulsos, si la hay).
 func target_speed(stick: float) -> float:
+	var base := move_speed() if is_sprinting else walk_speed()
 	if stick <= RUN_THRESHOLD:
-		return walk_speed() * stick / RUN_THRESHOLD
+		return base * stick / RUN_THRESHOLD
 	var t := clampf((stick - RUN_THRESHOLD) / (RUN_FULL - RUN_THRESHOLD), 0.0, 1.0)
-	return lerpf(walk_speed(), current_max_speed(), t)
+	return base + bonus_speed * t
 
 
 ## Impulsos externos (onda del Mortero): la velocidad extra se conserva un rato y luego baja poco a poco.
@@ -798,6 +826,7 @@ func _physics_process(delta: float) -> void:
 			_do_jump()
 
 	_update_bonus(delta)
+	_update_sprint()
 
 	if is_wall_running:
 		_update_wallrun(delta)
