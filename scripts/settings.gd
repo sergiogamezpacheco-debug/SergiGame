@@ -78,9 +78,9 @@ const DEFAULTS := {
 	"slide_boost": 12.0,           # m/s que se suman de golpe al empezar a deslizar
 	"slide_burst_time": 0.6,       # segundos en que ese golpe baja hasta la velocidad sostenida
 	"slide_sustain": 0.3,          # parte del golpe que se mantiene mientras sigues deslizando
-	"walk_speed": 8.5,             # velocidad normal: joystick al borde, sin sprint
-	"move_speed": 12.0,            # sprint, con su botón. Pedido por Sergio en la v0.63.1
-	"ground_accel": 220.0,         # m/s² al arrancar o acelerar en el suelo: 0 a 12 m/s en ~0,06 s
+	"walk_speed": 10.0,            # velocidad normal: joystick al borde, sin sprint. Pedido por Sergio en la v0.65.1
+	"move_speed": 15.0,            # sprint, con su botón. Pedido por Sergio en la v0.65.1 (antes 12)
+	"ground_accel": 220.0,         # m/s² al arrancar o acelerar en el suelo: 0 a 15 m/s en ~0,07 s
 	"over_speed_decel": 35.0,      # m/s² con que se pierde la velocidad sobrante en el suelo
 	"air_accel": 60.0,             # m/s² para ganar velocidad en el aire con el joystick
 	"air_turn": 720.0,             # grados/s que gira la trayectoria en el aire sin perder velocidad
@@ -334,6 +334,10 @@ func load_settings() -> void:
 			continue
 		if saved >= 11 or key in PLAYER_PREFS:
 			values[key] = cfg.get_value("values", key, DEFAULTS[key])
+	# v0.65.1: caminar a 10 y correr a 15. Quien tuviera las velocidades de serie pasa a las nuevas; las que cambió a mano se quedan.
+	for old: Array in [["walk_speed", 8.5], ["move_speed", 12.0]] if saved < 14 else []:
+		if is_equal_approx(float(values[old[0]]), old[1]):
+			values[old[0]] = DEFAULTS[old[0]]
 	if not values["progression"] is Dictionary or (values["progression"] as Dictionary).is_empty():
 		values["progression"] = {"format": 1}   # hay partida guardada: no es un jugador nuevo (ProgressionData.BEFORE_SHOP)
 	if not cfg.has_section_key("values", "ronin_defeated"):

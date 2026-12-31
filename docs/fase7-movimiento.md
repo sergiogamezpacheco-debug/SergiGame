@@ -1,5 +1,7 @@
 # Fase 7: movimiento ultrarrápido
 
+> **Cambio de la v0.65.1 (pedido por Sergio):** caminar sube a **10 m/s** y el sprint a **15 m/s**. El deslizamiento y el wall-run suben con él.
+
 > **Cambio de la v0.63.1 (pedido por Sergio):** correr baja de 20 a **12 m/s** y caminar de 14 a 8,5 m/s, para que siga
 > siendo más lento que correr. El deslizamiento y el wall-run se calculan a partir de correr, así que también bajan.
 > Las cifras de abajo son las de la v0.7.0. Ajustado a la nueva velocidad: el corte de la Persecución del Samurái, la

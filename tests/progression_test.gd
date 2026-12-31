@@ -150,12 +150,15 @@ func test_old_data() -> void:
 func test_moved_buttons() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("meta", "version", 13)
+	cfg.set_value("values", "walk_speed", 8.5)
+	cfg.set_value("values", "move_speed", 18.0)
 	cfg.set_value("layout_sprint", "pos", Vector2(0.19, 0.933))
 	cfg.set_value("layout_crouch", "pos", Vector2(0.4, 0.5))
 	cfg.save(Settings.SAVE_PATH)
 	_reopen()
 	check(Settings.control_cfg("sprint")["pos"] == Settings.DEFAULT_LAYOUT["sprint"]["pos"] and Settings.control_cfg("crouch")["pos"] == Vector2(0.4, 0.5),
 		"Botones: los de serie pasan al sitio nuevo y los movidos se respetan")
+	check(Settings.get_value("walk_speed") == 10.0 and Settings.get_value("move_speed") == 18.0, "Velocidad: la de serie pasa a la nueva y la elegida a mano se respeta")
 
 
 func test_new_game() -> void:

@@ -1055,7 +1055,9 @@ func _try_step_up(intended: Vector3, start: Vector3, delta: float) -> void:
 		return
 	var got := global_position - start
 	got.y = 0
-	if got.length() >= want.length() * 0.9:
+	# Tocarlo justo al final del paso avanza casi todo pero deja la velocidad a cero: se recupera y se sube en el siguiente.
+	var touched := got.length() >= want.length() * 0.9
+	if touched and Vector2(velocity.x, velocity.z).length() * delta >= want.length() * 0.9:
 		return
 	var rest := want - got
 	var t := global_transform
@@ -1072,10 +1074,12 @@ func _try_step_up(intended: Vector3, start: Vector3, delta: float) -> void:
 		rest = rest.normalized() * STEP_REACH
 		if want.length() >= STEP_REACH or not _step_lands(t, rest, col) or col.get_normal().y < 0.7:
 			return
-	t.origin += rest
-	global_position = t.origin + col.get_travel()
 	velocity.x = intended.x
 	velocity.z = intended.z
+	if touched:
+		return
+	t.origin += rest
+	global_position = t.origin + col.get_travel()
 	steps_climbed += 1
 
 
