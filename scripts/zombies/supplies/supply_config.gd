@@ -21,10 +21,10 @@ const APART := 14.0                 # entre una caja y las últimas
 
 # Qué llevan. `ammo` son paquetes (AmmoConfig), repartidos entre los tipos que usa el equipo; `weight`, lo que se repite cada caja
 const KINDS: Array[Dictionary] = [
-	{"name": "DE MUNICIÓN", "weight": 4, "ammo": 5, "medkit": 0, "plates": 1},
-	{"name": "MÉDICA", "weight": 3, "ammo": 2, "medkit": 2, "plates": 0},
-	{"name": "DE INGENIEROS", "weight": 2, "ammo": 3, "medkit": 0, "plates": 4},
-	{"name": "VARIADA", "weight": 4, "ammo": 3, "medkit": 1, "plates": 2},
+	{"name": "DE MUNICIÓN", "weight": 4, "ammo": 5, "medkit": 0, "pills": 1, "adrenaline": 0, "plates": 1},
+	{"name": "MÉDICA", "weight": 3, "ammo": 2, "medkit": 2, "pills": 3, "adrenaline": 1, "plates": 0},
+	{"name": "DE INGENIEROS", "weight": 2, "ammo": 3, "medkit": 0, "pills": 0, "adrenaline": 1, "plates": 4},
+	{"name": "VARIADA", "weight": 4, "ammo": 3, "medkit": 1, "pills": 1, "adrenaline": 1, "plates": 2},
 ]
 const PER_EXTRA_PLAYER := 0.6       # lo que crece cada caja por cada jugador de más
 const OPEN_RANGE := 2.6
@@ -35,10 +35,27 @@ const LURE_KEEP := 9.0              # ...salvo que lo tengan a menos de estos me
 
 # Botiquines
 const MEDKITS_START := 1
-const MEDKITS_MAX := 3
+const MEDKITS_MAX := 1             # los tres topes, decididos por Sergio
+const PILLS_START := 1
+const PILLS_MAX := 3
+const ADRENALINE_START := 1
+const ADRENALINE_MAX := 3
 const MEDKIT_HEAL := 50.0
 const MEDKIT_TIME := 1.7            # segundos de la animación completa
 const MEDKIT_AT := 0.62             # en qué parte de ella hace efecto (antes de eso, si se corta, no se gasta)
+
+# Lanzarlos a un compañero
+const THROW_RANGE := 12.0           # metros
+const HEAL_OTHER_TIME := 2.4       # segundos que se tarda en vendar a otro
+const HEAL_RANGE := 2.3
+const PILL_HEAL := 50.0             # vida TEMPORAL, como en Left 4 Dead (pedido por Sergio): se gasta antes que la otra...
+const PILL_FADE := 0.27             # ...y se va sola a este ritmo por segundo
+const PILL_TIME := 1.1
+const ADRENALINE_SECONDS := 8.0     # la estamina se llena y no baja en este tiempo
+const ADRENALINE_TIME := 1.0
+const HOLD_TO_DROP := 0.5           # segundos pulsando un hueco para soltar una unidad
+const THROW_AIM := 0.9              # metros a los que puede pasar la mira de su pecho
+const THROW_TIME := 0.45            # segundos de vuelo
 
 # Chapas: con una encima, el siguiente tablón que se clava sale reforzado (RefugeConfig.PLANK_REINFORCED)
 const PLATES_START := 0
@@ -52,6 +69,9 @@ const HELI_HEIGHT := 6.5            # metros por encima de donde suelta la caja
 
 # Puntos fijos del mapa. En cada partida salen unos cuantos al azar; dentro de la casa, como mucho uno de cada.
 const MAP_MEDKITS := 3
+const MAP_PILLS := 2
+const MAP_ADRENALINE := 1
+const MAP_WEAPONS := 2             # una principal y una secundaria, de las que ya tiene el jugador
 const MAP_AMMO := 4
 const MAP_AMMO_PACKS := 2
 const MAP_SPOTS := {

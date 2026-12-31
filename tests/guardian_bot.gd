@@ -142,6 +142,7 @@ func _dodge(e: GuardianSerpentino, delta := 1.0 / 60.0) -> void:
 	if not _armed:
 		player.yaw = 0.0
 		player.move_input = Vector2(go.x, -go.z)
+		player.set_sprint(true)      # se esquiva corriendo, como haría el jugador
 		return
 	_shoot(e, delta, p, go, list)
 
@@ -235,6 +236,7 @@ func _shoot(e: GuardianSerpentino, delta: float, p: Vector3, go: Vector3, list: 
 			_held = false
 	var local := Basis(Vector3.UP, -player.yaw) * go.limit_length(1.0)
 	player.move_input = Vector2(local.x, -local.z)
+	player.set_sprint(true)      # se esquiva corriendo, como haría el jugador
 
 
 func _open(kind: String) -> void:

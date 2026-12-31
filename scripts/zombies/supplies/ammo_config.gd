@@ -50,5 +50,16 @@ static func of(id: String) -> Dictionary:
 	return WEAPONS.get(id, {})
 
 
+## Pone a un arma los topes de munición del modo Zombis.
+static func limit(w: Weapon) -> void:
+	var c := of(w.id)
+	if c.is_empty():
+		return
+	if w.mag_size > 0:
+		w.reserve_max = int(c["max"])
+	else:
+		w.stock_max = int(c["max"])
+
+
 static func type_of(id: String) -> String:
 	return of(id).get("type", "")

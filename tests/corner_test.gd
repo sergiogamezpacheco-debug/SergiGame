@@ -36,6 +36,8 @@ func _ready() -> void:
 	# El fallo del motor depende del paso por fotograma: este barrido lo reproduce al ritmo con que se encontró (20 m/s).
 	var run: float = Settings.values["move_speed"]
 	Settings.values["move_speed"] = 20.0
+	Settings.values["stamina_sprint_time"] = 1000000.0
+	p.set_sprint(true)
 	p.free_false_contacts = false
 	var before := await _sweep()
 	p.free_false_contacts = true

@@ -22,6 +22,9 @@ var net_velocity := Vector3.ZERO
 var wall_side := 0.0
 var hammering := false
 var healing := false
+var item := 0                      # objeto médico en la mano: 1 botiquín, 2 pastillas, 3 adrenalina (0 = el arma)
+var reviving := false
+var gesturing := false             # recoge, suelta o empuja
 var lying := false                 # abatido o muerto
 var riding := false                # sentado en el helicóptero
 var away := false                  # sin conexión
@@ -169,7 +172,8 @@ static func write(p: Player, b: StreamPeerBuffer, extra: Dictionary) -> void:
 	var w := p.weapons.weapon()
 	var flags := 0
 	var on := [p.is_on_floor(), p.is_sliding, p.is_wall_running, p.weapons.trigger_held, w.reload_left > 0.0, extra.get("hammer", false),
-		extra.get("heal", false), extra.get("torch", false), p.wall_normal.dot(p.global_basis.x) > 0.0, extra.get("ride", false)]
+		extra.get("heal", false), extra.get("torch", false), p.wall_normal.dot(p.global_basis.x) > 0.0, extra.get("ride", false), p.is_crouching, extra.get("revive", false),
+		int(extra.get("item", 0)) & 1 != 0, int(extra.get("item", 0)) & 2 != 0, extra.get("gesture", false)]
 	for i in on.size():
 		flags |= int(on[i]) << i
 	b.put_u16(flags)
@@ -223,6 +227,10 @@ static func read(b: StreamPeerBuffer, who: RemotePlayer) -> void:
 	who.is_wall_running = f & 4 != 0
 	who.hammering = f & 32 != 0
 	who.healing = f & 64 != 0
+	who.is_crouching = f & 1024 != 0
+	who.reviving = f & 2048 != 0
+	who.item = f >> 12 & 3
+	who.gesturing = f & 16384 != 0
 	who._torch.visible = f & 128 != 0 and not who.lying
 	who.wall_side = -1.0 if f & 256 != 0 else 1.0
 	if not who.riding:
@@ -274,7 +282,7 @@ func _physics_process(delta: float) -> void:
 		yaw = move.yaw
 		rotation.y = yaw
 	camera.rotation.x = pitch
-	camera.position.y = EYE_SLIDE if is_sliding else (0.42 if lying else EYE_STAND)
+	camera.position.y = EYE_SLIDE if is_sliding else EYE_CROUCH if is_crouching and not lying else (0.42 if lying else EYE_STAND)
 	_update_oil(delta)
 
 
@@ -284,7 +292,7 @@ func _process(delta: float) -> void:
 	_pitch_shown = lerpf(_pitch_shown, pitch, 1.0 - exp(-18.0 * delta))
 	var d := far()
 	model.visible = d < 90.0 and not away
-	_held_at.visible = model.visible and not lying and not hammering and not healing and not riding and d < 60.0
+	_held_at.visible = model.visible and not lying and not hammering and not healing and item == 0 and not riding and d < 60.0
 	_left_at.visible = _held_at.visible
 	if not model.visible:
 		return
@@ -325,6 +333,8 @@ func _pose_body() -> void:
 		model.dodge_side = signf(dodge_lean)
 	elif not grounded:
 		pose = "jump" if net_velocity.y > 1.0 else "fall"
+	elif is_crouching:
+		pose = "crouch"
 	elif speed > 0.6:
 		pose = "run"
 		var back := flat.y < -0.1
@@ -347,8 +357,10 @@ func _hold_things(delta: float) -> void:
 		return
 	if _hammer:
 		_hammer.visible = false
-	if healing:
+	if healing or item > 0:
 		_heal(chest, side)
+		if reviving:
+			_reach("l", chest + side * Vector3(-0.05, -0.25, -0.5), side)
 		return
 	if _injector:
 		_injector.visible = false
@@ -368,6 +380,10 @@ func _hold_things(delta: float) -> void:
 	else:
 		other = grip + aim * Vector3(-0.03, 0.03, -0.24 if w.two_handed else -0.02)
 	_left_at.global_transform = Transform3D(aim, other)
+	if reviving:            # la mano tendida hacia el que está en el suelo
+		other = chest + side * Vector3(-0.05, -0.25, -0.5)
+	elif gesturing:
+		other = chest + side * Vector3(-0.08, 0.2, -0.58)
 	_reach("l", other, side)
 
 
@@ -429,17 +445,32 @@ func _work(delta: float, chest: Vector3, side: Basis) -> void:
 	_reach("l", chest + side * Vector3(-0.12, 0.3, -0.45), side)
 
 
+## Un objeto médico en la mano, quieto o usándose.
 func _heal(chest: Vector3, side: Basis) -> void:
 	if _injector == null:
 		_injector = MeshInstance3D.new()
-		_injector.mesh = MedkitHands._injector_mesh()
 		add_child(_injector)
+	var id: String = FieldKit.MEDICAL.keys()[clampi(item - 1, 0, 2)]
+	_injector.mesh = MedkitHands._injector_mesh(true) if id == "adrenaline" else LootMesh.mesh(id)
 	_injector.visible = true
+	var size_ := Vector3.ONE * float(MedkitHands.SCALES[id])
+	if not healing:
+		var at := chest + side * Vector3(0.17, 0.12, -0.36)
+		_reach("r", at, side)
+		_reach("l", chest + side * Vector3(-0.2, 0.0, -0.3), side)
+		_injector.global_transform = Transform3D(side.scaled(size_), at - Vector3(0, 0.1 if id == "medkit" else 0.0, 0))
+		return
+	if id == "pills":
+		var up := chest + side * Vector3(0.06, 0.44 + 0.02 * sin(_t * 14.0), -0.24)
+		_reach("r", up, side)
+		_injector.global_transform = Transform3D((side * Basis(Vector3.RIGHT, 1.2)).scaled(size_), up)
+		return
 	var arm := chest + side * Vector3(0.05, 0.22, -0.33)
 	_reach("l", arm, side)
-	var hand := arm + side * Vector3(0.03, 0.09 + 0.03 * sin(_t * 9.0), -0.02)
+	var turn := _t * 9.0
+	var hand := arm + side * (Vector3(0.03, 0.09 + 0.03 * sin(turn), -0.02) if id == "adrenaline" else Vector3(0.05 * cos(turn), 0.06 * sin(turn), -0.03))
 	_reach("r", hand, side)
-	_injector.global_transform = Transform3D(side * Basis(Vector3.BACK, -PI * 0.5), hand)
+	_injector.global_transform = Transform3D((side * Basis(Vector3.BACK, -PI * 0.5)).scaled(size_), hand)
 
 
 func _sit() -> void:

@@ -17,6 +17,9 @@ const PLAY := ["numbers", "models", "mount", "combos", "damage", "rate", "reload
 
 
 func _run() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
+	if OS.get_environment("PHASE") != "":
+		Settings.load_settings()      # al arrancar se leyó con las dos ranuras
 	get_tree().root.size = Vector2i(1600, 720)
 	var game := load("res://scripts/main.gd")
 	game.auto_start_combat = false

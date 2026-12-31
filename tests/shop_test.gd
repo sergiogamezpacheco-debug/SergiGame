@@ -9,6 +9,7 @@ var shop: ShopScreen
 
 
 func _run() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
 	get_tree().root.size = Vector2i(1600, 720)
 	var game := load("res://scripts/main.gd")
 	game.auto_start_combat = false
@@ -404,7 +405,9 @@ func test_shop_play() -> void:
 	Progression.buy_item("weapons", "ak47")
 	Progression.buy_item("cosmetics", RED)
 	Progression.equip_cosmetic("ak47", RED)
+	WeaponRegistry.free_slots = false
 	await _start_game()
+	WeaponRegistry.free_slots = true
 	var ids := ctrl.weapons.map(func(w: Weapon) -> String: return w.id)
 	check("ak47" in ids and not "m16" in ids and ids.size() == 2, "9. En la partida entra la comprada; la que no se tiene se cambia por otra", str(ids))
 	ctrl.select(ids.find("ak47"))

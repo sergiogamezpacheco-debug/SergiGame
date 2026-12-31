@@ -134,7 +134,7 @@ func _process(delta: float) -> void:
 func advance(delta: float, snap := false) -> void:
 	_t += delta
 	pose_time += delta
-	if pose in ["run", "wallrun"]:
+	if pose in ["run", "wallrun", "crouch"]:
 		phase = fposmod(phase + delta * stride_speed, 1.0)
 	var g := _targets()
 	if first_person and g.has("torso"):
@@ -282,6 +282,16 @@ func _targets() -> Dictionary:
 					"leg_r": Vector3(0.75, 0, 0.18), "shin_r": Vector3(-2.2, 0, 0), "foot_r": Vector3(0.9, 0, 0),
 				}
 			return _idle(8.0)
+		"crouch":
+			# Rodillas dobladas y pasos cortos; parado, stride_speed es 0 y se queda quieto.
+			var step := s * minf(stride_speed, 1.0) * 0.32
+			return {
+				"rate": 14.0,
+				"hips": Vector3(-0.16, 0, 0), "torso": Vector3(-0.3, 0, 0), "head": Vector3(0.36, 0, 0),
+				"arm_l": Vector3(0.5, 0, -0.12), "fore_l": Vector3(1.2, 0, 0), "arm_r": Vector3(0.5, 0, 0.12), "fore_r": Vector3(1.2, 0, 0),
+				"leg_l": Vector3(1.55 + step, 0, -0.14), "shin_l": Vector3(-1.95 - step * 0.4, 0, 0), "foot_l": Vector3(0.5, 0, 0),
+				"leg_r": Vector3(0.85 - step, 0, 0.14), "shin_r": Vector3(-1.95 + step * 0.4, 0, 0), "foot_r": Vector3(0.75, 0, 0),
+			}
 		"slide":
 			# Echado hacia atrás, pierna derecha por delante y mano izquierda rozando el suelo.
 			var j := sin(_t * 40.0) * 0.012

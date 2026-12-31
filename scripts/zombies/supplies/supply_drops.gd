@@ -175,6 +175,8 @@ func contents(kind: Dictionary) -> Array:
 		for t: String in by:
 			out.append({"id": "ammo", "type": t, "amount": by[t]})
 	out.append({"id": "medkit", "amount": medkits})
+	for id: String in ["pills", "adrenaline"]:
+		out.append({"id": id, "amount": roundi(int(kind[id]) * more)})
 	out.append({"id": "plates", "amount": roundi(int(kind["plates"]) * more)})
 	return out
 

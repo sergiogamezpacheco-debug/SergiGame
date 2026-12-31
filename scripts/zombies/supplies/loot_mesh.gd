@@ -20,6 +20,8 @@ static func mesh(id: String, type := "") -> ArrayMesh:
 		match id:
 			"medkit": _medkit(parts)
 			"plates": _plates(parts)
+			"pills": _pills(parts)
+			"adrenaline": _adrenaline(parts)
 			_: _ammo(parts, type)
 		var m := ArrayMesh.new()
 		for mat: Material in parts:
@@ -94,3 +96,34 @@ static func _plates(p: Dictionary) -> void:
 		for z: float in [-1.0, 1.0]:
 			_put(p, dark, Kit.cyl(0.011, 0.008, 0.01, 6), Vector3(x * 0.1, 0.068, z * 0.075))
 	_put(p, dark, Kit.bbox(Vector3(0.03, 0.07, 0.212), 0.004), Vector3(0, 0.034, 0))
+
+
+## Bote de pastillas: naranja translúcido por fuera, tapa blanca estriada y etiqueta con la cruz.
+static func _pills(p: Dictionary) -> void:
+	var amber := mat("pill", Color(0.92, 0.42, 0.08), 0.0, 0.25, 0.12)
+	var white := mat("white", Color(0.86, 0.87, 0.84), 0.0, 0.45)
+	var red := mat("red", Color(0.82, 0.08, 0.07), 0.0, 0.5, 0.25)
+	_put(p, amber, Kit.cyl(0.058, 0.058, 0.135, 14), Vector3(0, 0.068, 0))
+	_put(p, white, Kit.cyl(0.0595, 0.0595, 0.07, 14), Vector3(0, 0.065, 0))
+	_put(p, white, Kit.cyl(0.064, 0.066, 0.042, 14), Vector3(0, 0.157, 0))
+	for i in 12:
+		var a := TAU * i / 12.0
+		_put(p, white, Kit.bbox(Vector3(0.008, 0.036, 0.008), 0.002), Vector3(cos(a) * 0.065, 0.157, sin(a) * 0.065), Basis(Vector3.UP, -a))
+	for z: float in [-1.0, 1.0]:
+		for s: Vector3 in [Vector3(0.036, 0.012, 0.006), Vector3(0.012, 0.036, 0.006)]:
+			_put(p, red, Kit.bbox(s, 0.002), Vector3(0, 0.065, z * 0.0585))
+
+
+## Autoinyector de adrenalina tumbado: cuerpo amarillo, tapón, ventana del líquido y punta negra.
+static func _adrenaline(p: Dictionary) -> void:
+	var yellow := mat("adrena", Color(0.95, 0.76, 0.10), 0.0, 0.4, 0.15)
+	var dark := mat("dark", Color(0.12, 0.13, 0.13), 0.3, 0.5)
+	var serum := mat("adrena2", Color(1.0, 0.45, 0.15), 0.0, 0.2, 0.9)
+	var steel := mat("steel", Color(0.62, 0.64, 0.66), 0.8, 0.3)
+	var side := Basis(Vector3.BACK, PI * 0.5)
+	_put(p, yellow, Kit.cyl(0.026, 0.026, 0.18, 12), Vector3(0, 0.028, 0), side)
+	_put(p, serum, Kit.cyl(0.0272, 0.0272, 0.05, 12), Vector3(0.02, 0.028, 0), side)
+	_put(p, dark, Kit.cyl(0.028, 0.028, 0.03, 12), Vector3(-0.09, 0.028, 0), side)
+	_put(p, dark, Kit.cyl(0.018, 0.014, 0.045, 10), Vector3(0.11, 0.028, 0), side)
+	_put(p, steel, Kit.cyl(0.006, 0.006, 0.02, 6), Vector3(0.142, 0.028, 0), side)
+	_put(p, dark, Kit.bbox(Vector3(0.10, 0.006, 0.012), 0.002), Vector3(-0.03, 0.055, 0))

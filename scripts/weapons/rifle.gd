@@ -126,6 +126,7 @@ func _refit() -> void:
 		_dot.visible = false
 	aim = 0.0
 	zoom = 1.0
+	sighted = attachments.has("mira")
 	if model and model.in_view():
 		_dress()
 
@@ -134,16 +135,17 @@ func _dress() -> void:
 	model.fit(attachments)
 	left_grip = model.left_hand
 	aim_eye = model.eye
-	aim_basis = model.eye_basis
+	aim_basis = model.eye_basis if sighted else model._rest.basis.inverse()
 	aim_distance = model.eye_distance
 
 
-## Con una mira, el arma sube al ojo mientras se dispara y baja sola un momento después.
-func _aim(ctrl: WeaponController, delta: float, cur: bool) -> void:
-	if not attachments.has("mira"):
+## Con una mira, el arma sube al ojo mientras se apunta o se dispara y baja sola un momento después.
+func aim_tick(delta: float, wants: bool, cur: bool) -> void:
+	if not sighted:
+		super(delta, wants, cur)
 		return
 	_raised = maxf(_raised - delta, 0.0)
-	var up := cur and reload_left <= 0.0 and (ctrl.trigger_held or _raised > 0.0)
+	var up := cur and reload_left <= 0.0 and (wants or _raised > 0.0)
 	aim = move_toward(aim, 1.0 if up else 0.0, delta / stat("aim_time")) if cur else 0.0
 	zoom = lerpf(1.0, stat("zoom"), smoothstep(0.0, 1.0, aim))
 	move_mult = stat("move") * lerpf(1.0, stat("aim_move"), aim)
@@ -261,7 +263,6 @@ func consume() -> void:
 func tick(ctrl: WeaponController, delta: float, _held: bool, cur: bool) -> void:
 	bloom = maxf(bloom - stat("spread_recover") * delta, 0.0) if _since_shot > 1.5 / fire_rate else bloom
 	_since_shot += delta
-	_aim(ctrl, delta, cur)
 	if _laser:
 		_dot = LaserDot.of(ctrl)
 		_dot.point(ctrl, cur and reload_left <= 0.0)
@@ -338,10 +339,6 @@ func _reload_sounds() -> void:
 	if _step < steps.size() and t >= steps[_step][0]:
 		Sfx.play(steps[_step][1], reload_pitch, -3.0)
 		_step += 1
-
-
-func ammo_text() -> String:
-	return "%d / %d" % [mag, mag_size]
 
 
 # ------------------------------------------------------------------ aspecto

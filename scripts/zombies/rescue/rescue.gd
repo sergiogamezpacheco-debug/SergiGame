@@ -351,7 +351,7 @@ func _seat_all(at_once := false) -> void:
 		if n and not heli.riders.has(n):
 			if n == x.player:
 				x.refuge.hands.stop()
-				x.medkit.stop()
+				x.gear.hands_off()
 				_god = x.player.invulnerable
 				x.player.invulnerable = true
 			heli.board(n, seats[id], at_once)

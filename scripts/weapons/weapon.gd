@@ -20,7 +20,7 @@ var display_name := "Arma"
 ## "fuego" o "cuerpo" (cuerpo a cuerpo).
 var category := "fuego"
 var description := ""
-## "principal", "secundaria" o "" (las legendarias). Solo es una etiqueta: todavía no limita lo que se equipa.
+## "principal", "secundaria" o "" (las legendarias, que la sacan de su categoría: ver slot_name).
 var slot := ""
 var color := Color.WHITE
 ## Silueta para la rueda: polígono en coordenadas -1..1.
@@ -47,6 +47,10 @@ var zoom := 1.0
 var aim_eye := Vector3.ZERO
 var aim_basis := Basis()
 var aim_distance := 0.2
+## Con el botón de apuntar vale cualquier arma: las que no llevan mira se centran bajo el punto de mira, sin cambiar sus números.
+var sighted := false              # apunta por una mira con su propia retícula
+const AIM_TIME := 0.16            # lo que tarda en subir (el mismo de los fusiles, RifleConfig)
+const AIM_ZOOM := 1.15            # PROVISIONAL: lo que acerca la vista un arma sin mira
 ## Tamaño y centro del modelo en el expositor del menú (los fusiles son más largos).
 var show_scale := 1.0
 var show_offset := Vector3.ZERO
@@ -107,6 +111,11 @@ static func _steps(wait: float) -> float:
 ## Disparos por segundo que salen de verdad con esa espera: es lo que enseñan las fichas.
 static func real_rate(rate: float) -> float:
 	return 1.0 / _steps(1.0 / rate)
+
+
+## La ranura en la que va: solo se lleva una de cada.
+func slot_name() -> String:
+	return slot if slot != "" else ("secundaria" if is_melee() else "principal")
 
 
 func is_melee() -> bool:
@@ -232,11 +241,21 @@ func ammo_text() -> String:
 	if mag_size <= 0:
 		return ""
 	if reserve_max < 0:
-		return "%d" % mag
+		return "%d / ∞" % mag
 	return "%d / %d" % [mag, reserve]
 
 
-## Lo que enseña el HUD: el texto del arma y, si los tiene contados, los tiros que quedan.
+## Contador del HUD: cargador / reserva. Las que no tienen cargador enseñan los tiros que les quedan (∞ = sin límite) y
+## las de cuerpo a cuerpo, nada que gastar.
+func ammo_count() -> String:
+	if mag_size > 0:
+		return "%d / %s" % [mag, "∞" if reserve_max < 0 else str(reserve)]
+	if stock_max >= 0:
+		return str(stock)
+	return "—" if is_melee() else "∞"
+
+
+## Lo que enseña la mira: el texto del arma y, si los tiene contados, los tiros que quedan.
 func ammo_label() -> String:
 	if stock_max < 0:
 		return ammo_text()
@@ -271,6 +290,12 @@ func trigger_pressed(_ctrl: WeaponController) -> void:
 
 func trigger_released(_ctrl: WeaponController) -> void:
 	pass
+
+
+## Sube o baja el arma según el botón de apuntar. Los fusiles con mira lo hacen a su manera (Rifle).
+func aim_tick(delta: float, wants: bool, cur: bool) -> void:
+	aim = move_toward(aim, 1.0 if wants and reload_left <= 0.0 else 0.0, delta / AIM_TIME) if cur else 0.0
+	zoom = 1.0 if is_melee() else lerpf(1.0, AIM_ZOOM, smoothstep(0.0, 1.0, aim))
 
 
 ## Se llama cada fotograma de física para todas las armas (calor, proyectiles en vuelo...).

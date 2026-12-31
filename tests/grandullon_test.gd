@@ -148,10 +148,12 @@ func _attack(kind: String, dist: float, ph := 1, dodge := "", dodge_state := -1,
 				player.request_jump()
 			else:
 				player.move_input = Vector2(1, 0) if dodge == "lado" else Vector2(0, -1)
+				player.set_sprint(true)      # se esquiva corriendo, como haría el jugador
 		if e.attacks_started > 0 and e.state == S.STALK and e.missiles_flying() == 0:
 			break
 	await _sec(0.4)
 	player.move_input = Vector2.ZERO
+	player.set_sprint(false)
 	info["lost"] = hp - player.health
 	player.invulnerable = true
 	info["left"] = e.model.missiles_left
@@ -358,6 +360,7 @@ func _dodge(e: Grandullon) -> void:
 		go = go.rotated(Vector3.UP, 1.9 * _bot_turn) if go != Vector3.ZERO else go
 	player.yaw = 0.0
 	player.move_input = Vector2(go.x, -go.z)
+	player.set_sprint(true)      # se esquiva corriendo, como haría el jugador
 
 
 var _bot_go := Vector3.ZERO

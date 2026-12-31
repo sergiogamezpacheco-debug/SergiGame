@@ -30,6 +30,7 @@ func _shot(name: String, frames := 70) -> void:
 
 
 func _run() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
 	Settings.reset_all()
 	Settings.values["tutorial_done"] = true

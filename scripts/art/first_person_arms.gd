@@ -124,6 +124,23 @@ func _build_weapon() -> void:
 	model.set_meta("left", lmodel)
 	w.vm = model
 	w.build_view_model(model)
+	_aim_shape = _measure(w, model)
+
+
+## Caja del arma tal como queda apuntando: de ella sale dónde ponerla, así cada una sube a su manera.
+func _measure(w: Weapon, model: Node3D) -> AABB:
+	var box := AABB()
+	for m: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh == null or not m.visible or m.name.contains("flash"):
+			continue
+		var xf := Transform3D()
+		var n: Node3D = m
+		while n != weapon_root:
+			xf = n.transform * xf
+			n = n.get_parent()
+		var b := Transform3D(w.aim_basis) * xf * m.mesh.get_aabb()
+		box = b if box.size == Vector3.ZERO else box.merge(b)
+	return box
 
 
 ## La mano izquierda se pega al arma que lo pide y la acompaña. La suelta para apoyarse en el suelo o en
@@ -135,6 +152,28 @@ func _hold_weapon(w: Weapon, delta: float) -> void:
 		_hold_grip = w.left_grip
 	if _hold > 0.0:
 		left.transform = left.transform.interpolate_with(right.transform * _hold_grip, smoothstep(0.0, 1.0, _hold))
+
+
+var _aim_shape := AABB()
+
+
+## Apuntar sin mira. Las de fuego se centran con el lomo justo bajo el punto de mira, más bajas cuanto más abultan; las de
+## cuerpo a cuerpo suben a la guardia, cruzadas por delante.
+func _raise_weapon(w: Weapon) -> void:
+	var k := smoothstep(0.0, 1.0, w.aim)
+	var before := right.position
+	if w.is_melee():
+		var guard := Vector3(0.1 if w.dual else 0.07, -0.15, -0.4) + Vector3(_sway.x, _sway.y, 0) * 0.5
+		right.transform = right.transform.interpolate_with(Transform3D(Basis.from_euler(Vector3(0.45, 0.25, 0.55 if not w.dual else 0.3)), guard), k)
+	else:
+		var turn := w.aim_basis.rotated(Vector3.RIGHT, recoil * 0.12)
+		var top := Vector3(_aim_shape.get_center().x, _aim_shape.end.y, 0)
+		var low := 0.03 + _aim_shape.size.y * 0.16 + _aim_shape.size.x * 0.12
+		right.transform = right.transform.interpolate_with(Transform3D(turn, Vector3(_sway.x * 0.3, _sway.y * 0.3 - low, -0.34 + recoil * 0.06) - top), k)
+	_aim_shift = right.position - before
+
+
+var _aim_shift := Vector3.ZERO
 
 
 ## Sube el arma hasta que la mira queda en el centro de la pantalla. El balanceo casi desaparece.
@@ -269,11 +308,19 @@ func _process(delta: float) -> void:
 	var common := bob + vertical + shake + Vector3(_sway.x + _flinch_side * hit * 0.03, _sway.y - hit * 0.035, hit * 0.05) + dodge_shift
 	right.position = RIGHT_REST + right_offset + common + Vector3(-_tuck * 0.02, -swap_dip - _tuck * 0.03, recoil * 0.12 + _tuck * 0.04)
 	right.rotation = right.rotation.lerp(r_rot + Vector3(recoil * 0.35 + _tuck * 0.12, 0, roll + _flinch_side * hit * 0.12), k)
-	if w.aim > 0.0:
+	_aim_shift = Vector3.ZERO
+	if w.aim > 0.0 and w.sighted:
 		_aim_weapon(w)
+	elif w.aim > 0.0:
+		_raise_weapon(w)
 	left.position = LEFT_REST + left_offset + common + Vector3(_tuck * 0.05, -swap_dip * 0.5 - _tuck * 0.02, _tuck * 0.05)
 	_left_rot = _left_rot.lerp(l_rot + Vector3(_tuck * 0.4, 0, roll + _flinch_side * hit * 0.2), k)
 	left.rotation = _left_rot
+	if w.dual:
+		left.position += Vector3(-_aim_shift.x, _aim_shift.y, _aim_shift.z)
+		left.rotation += Vector3(0.45, -0.25, -0.3) * smoothstep(0.0, 1.0, w.aim)
+	elif w.two_handed:
+		left.position += _aim_shift
 	_hold_weapon(w, delta)
 
 	# Chispas de la mano en el suelo al deslizar.

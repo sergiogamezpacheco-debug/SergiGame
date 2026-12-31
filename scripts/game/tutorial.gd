@@ -1,7 +1,7 @@
 class_name Tutorial
 extends Node
 ## Tutorial interactivo: cada paso solo avanza cuando el jugador HACE la acción.
-## Orden: movimiento, cámara y disparo, salto, doble salto, deslizamiento, rueda de armas.
+## Orden: movimiento, cámara y disparo, salto, doble salto, deslizamiento, cambio de arma.
 
 signal finished
 
@@ -13,14 +13,14 @@ var _start := {}
 var _done_timer := 0.0
 
 var steps := [
-	{"text": "1/8  MOVIMIENTO\nArrastra el joystick de la izquierda para moverte en cualquier dirección.", "goal": 8.0},
+	{"text": "1/8  MOVIMIENTO\nArrastra el joystick de la izquierda para moverte en cualquier dirección. Mantén SPRINT para correr: gasta estamina.", "goal": 8.0},
 	{"text": "2/8  MIRAR SIN DISPARAR\nToca la mitad derecha y arrastra enseguida: la cámara gira sin disparar. Gira media vuelta.", "goal": PI},
 	{"text": "3/8  DISPARAR Y APUNTAR\nApoya el dedo en la mitad derecha y déjalo quieto un momento (0,3 s): empiezas a disparar. Sin levantarlo, arrastra para apuntar. Derriba 3 dianas.", "goal": 3.0},
 	{"text": "4/8  SALTO\nToca rápido el botón rectangular de abajo para saltar.", "goal": 1.0},
 	{"text": "5/8  DOBLE SALTO\nToca dos veces seguidas el botón rectangular: la segunda en el aire.", "goal": 1.0},
 	{"text": "6/8  DESLIZAMIENTO\nMantén pulsado el botón rectangular mientras corres. Gasta estamina (barra azul). Pasa bajo el túnel bajo.", "goal": 0.6},
 	{"text": "7/8  CARRERA POR PAREDES\nCorre hacia una pared con franjas ámbar, salta y pégate a ella: correrás solo por la pared. Gasta estamina.", "goal": 1.0},
-	{"text": "8/8  RUEDA DE ARMAS\nMantén el botón de arriba a la derecha, arrastra hacia otra arma y suelta.", "goal": 1.0},
+	{"text": "8/8  CAMBIAR DE ARMA\nArriba a la derecha llevas la principal y la secundaria. Toca la otra para sacarla.", "goal": 1.0},
 ]
 var targets_hit := 0
 var _look_only := 0.0   # radianes girados en gestos de solo cámara

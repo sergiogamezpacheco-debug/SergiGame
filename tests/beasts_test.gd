@@ -140,6 +140,7 @@ func _loupoli_attack(kind: String, dist: float, dodge: String, dodge_state: int)
 		if not moved and dodge != "" and e.state == dodge_state:
 			moved = true
 			player.move_input = Vector2(0, -1) if dodge == "atras" else Vector2(1, 0)
+			player.set_sprint(true)      # se esquiva corriendo, como haría el jugador
 		if e.attacks_started > 0 and (e.state == Loupoli.State.CHASE or e.state == Loupoli.State.RECOVER):
 			break
 	player.move_input = Vector2.ZERO
@@ -333,6 +334,7 @@ func test_juggernaut() -> void:
 			if dodge and e.state == Juggernaut.State.BARRAGE_WINDUP and moved < 30:
 				moved += 1
 				player.move_input = Vector2(1, 0)
+				player.set_sprint(true)      # se esquiva corriendo, como haría el jugador
 			else:
 				player.move_input = Vector2.ZERO
 			if e.bullets > 0 and e.state == Juggernaut.State.WALK:
@@ -507,6 +509,7 @@ func _ninja_attack(kind: String, dist: float, dodge: String, dodge_state: int) -
 		if not moved and dodge != "" and e.state == dodge_state:
 			moved = true
 			player.move_input = Vector2(0, -1) if dodge == "atras" else Vector2(1, 0)
+			player.set_sprint(true)      # se esquiva corriendo, como haría el jugador
 		if e.attacks_started > 0 and not started:
 			started = true
 			e.force_attack = "ninguno"   # una sola habilidad por prueba

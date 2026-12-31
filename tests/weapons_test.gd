@@ -14,6 +14,7 @@ var results: Array[String] = []
 
 
 func _ready() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
 	_run.call_deferred()
 
 
@@ -178,7 +179,9 @@ func test_registry() -> void:
 	var s = get_node("/root/Settings")
 	s.values["equipped_weapons"] = ["voltaico", "katana", "misiles", "minigun", "cola", "matadora"]
 	s.values["favorite_weapons"] = []
-	check(WeaponRegistry.create_equipped().size() == 4, "Nunca se llevan más de 4 armas equipadas")
+	WeaponRegistry.free_slots = false
+	check(WeaponRegistry.create_equipped().size() == 2, "Nunca se llevan más de 2 armas equipadas")
+	WeaponRegistry.free_slots = true
 	s.reset_all()
 	s.values["tutorial_done"] = true
 

@@ -55,6 +55,18 @@ jobs:
           test "${PIPESTATUS[0]}" -eq 0
           if grep -q "SCRIPT ERROR" dodge_out.txt; then echo "Hay errores de script"; exit 1; fi
 
+      - name: Pruebas del sprint, la recarga y el contador de munición
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/sprint_ammo_test.tscn 2>&1 | tee sprint_ammo_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" sprint_ammo_out.txt; then echo "Hay errores de script"; exit 1; fi
+
+      - name: Pruebas de las dos armas, el inventario médico y la reanimación
+        run: |
+          godot --headless --fixed-fps 60 --path . res://tests/gear_test.tscn 2>&1 | tee gear_out.txt
+          test "${PIPESTATUS[0]}" -eq 0
+          if grep -q "SCRIPT ERROR" gear_out.txt; then echo "Hay errores de script"; exit 1; fi
+
       - name: Pruebas del mapa Fundición y de los brazos
         run: |
           godot --headless --path . res://tests/foundry_test.tscn 2>&1 | tee foundry_out.txt

@@ -23,6 +23,7 @@ var dead := false
 var left := 0.0
 var title := ""                 # su nombre en las partidas en grupo
 var away := false                # se ha quedado sin conexión: no cuenta hasta que vuelva
+var helpers := {}                # quién lo está reanimando ahora: {jugador o uid: true}
 var _controls: Array = []
 
 
@@ -31,6 +32,7 @@ func setup(p: Player, p_hud: Hud = null) -> void:
 	hud = p_hud
 	p.add_child(self)
 	p.down_handler = fall
+	add_to_group("refuge_interact")
 	process_physics_priority = -10      # antes que el jugador: anula lo que pidan los controles
 
 
@@ -45,6 +47,11 @@ func fall() -> void:
 	left = ZombieRules.DOWN_TIME
 	player.health = 0.0
 	player.stop_slide()
+	player.adrenaline = 0.0
+	player.temp_health = 0.0
+	if player.is_crouching:
+		player.is_crouching = false
+		player._set_height(Player.STAND_HEIGHT, player.camera.position.y)
 	player.weapons.locked = true
 	player.arms.visible = false
 	player.body.visible = false
@@ -58,7 +65,6 @@ func fall() -> void:
 			c.visible = c == hud.look_zone
 		hud.router.controls = hud.router.controls.filter(func(c: Control) -> bool: return c == hud.look_zone)
 	_lie(true)
-	add_to_group("refuge_interact")
 	Sfx.play("hurt", 0.6)
 	downed.emit()
 
@@ -77,6 +83,7 @@ func _die() -> void:
 	down = false
 	dead = true
 	left = 0.0
+	helpers.clear()
 	remove_from_group("refuge_interact")
 	player.remove_from_group("player")
 	player.collision_layer = 0
@@ -90,7 +97,8 @@ func reset() -> void:
 	down = false
 	dead = false
 	left = 0.0
-	remove_from_group("refuge_interact")
+	helpers.clear()
+	add_to_group("refuge_interact")
 	_lie(false)
 	player.add_to_group("player")
 	player.collision_layer = WeaponController.LAYER_PLAYER
@@ -136,7 +144,7 @@ func _physics_process(delta: float) -> void:
 	player.move_input = Vector2.ZERO
 	player.jump_buffer = 0.0
 	player.camera.position.y = move_toward(player.camera.position.y, EYE, delta * 3.0)
-	if down:
+	if down and helpers.is_empty():      # mientras le dan la mano no se desangra
 		left = maxf(left - delta, 0.0)
 		if left <= 0.0 and NetSession.authority():
 			_die()
@@ -145,7 +153,7 @@ func _physics_process(delta: float) -> void:
 # ------------------------------------------------------------------ que otro lo reanime (ver RefugeInteraction)
 
 func interact_point() -> Vector3:
-	return player.global_position + Vector3(0, 0.5, 0)
+	return player.global_position + Vector3(0, 0.5 if down else 1.1, 0)
 
 
 func interact_range() -> float:
@@ -153,7 +161,13 @@ func interact_range() -> float:
 
 
 func interact_options(who: Player) -> Array:
-	if not down or away or who == player or who.health <= 0.0:
+	if away or who == player or who.health <= 0.0:
+		return []
+	if standing():
+		var kit := FieldKit.of(who)
+		if kit and kit.medkits > 0 and MedkitHands.needs_care(player):
+			return [{"id": "heal", "text": "CURAR A " + title.to_upper().left(11), "sub": "%d DE VIDA" % ceili(player.health), "direct": true}]
+	if not down:
 		return []
 	return [{"id": "revive", "text": "REANIMAR", "sub": "%d s" % ceili(left), "direct": true}]
 

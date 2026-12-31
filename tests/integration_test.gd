@@ -22,6 +22,7 @@ func check(cond: bool, name: String, detail := "") -> void:
 
 
 func _ready() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
 	_start.call_deferred()
 
 
@@ -214,6 +215,7 @@ func test_old_saves() -> void:
 
 func test_new_game() -> void:
 	_fresh()
+	WeaponRegistry.free_slots = false      # la partida de verdad, con dos ranuras
 	Progression.add_mana(777)
 	await _to_menu()
 	await _press(_menu().ui, "NUEVA_PARTIDA")
@@ -222,7 +224,7 @@ func test_new_game() -> void:
 		"A · NUEVA PARTIDA borra lo anterior, entra en el primer nivel y empieza con 0 de Maná")
 	await _frames(10)
 	var g := _game()
-	check(g.player.weapons.count() == 4 and g.player.weapons.weapons.all(func(w: Weapon) -> bool: return not WeaponRegistry.locked(w.id)), "A · se empieza con cuatro armas, ninguna bloqueada",
+	check(g.player.weapons.count() == 2 and g.player.weapons.weapons.all(func(w: Weapon) -> bool: return not WeaponRegistry.locked(w.id)), "A · se empieza con dos armas, ninguna bloqueada",
 		str(g.player.weapons.weapons.map(func(w: Weapon) -> String: return w.id)))
 	var worth := await _fight(0)
 	check(g.campaign._done[0] and worth == 27 and Progression.mana() == worth, "A · vencer a los cinco enemigos del primer encuentro da su Maná, ni más ni menos", "%d de %d" % [Progression.mana(), worth])
@@ -281,6 +283,7 @@ func _hits() -> Array:
 
 
 func test_progress() -> void:
+	WeaponRegistry.free_slots = true
 	_fresh()
 	Settings.values["equipped_weapons"] = ["voltaico", "hojas", "cola", "infierno"]
 	await _play("nivel1")

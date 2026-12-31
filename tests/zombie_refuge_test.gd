@@ -252,7 +252,7 @@ func test_button() -> void:
 				var r: Rect2 = p[1]
 				clean = clean and screen.encloses(r)
 				for other: TouchControl in game.hud.router.controls:
-					if other != refuge.interaction and other != game.hud.look_zone and other.control_id != "" and other != game.hud.move_stick:
+					if other != refuge.interaction and other != game.hud.look_zone and other.control_id != "" and other != game.hud.move_stick and not (other is HoldButton and not (other as HoldButton).shown()):
 						clean = clean and not r.intersects(Rect2(other.center - other.half_extent(), other.half_extent() * 2.0))
 		refuge.interaction.open = false
 		check(clean, "el botón cabe y no tapa a ningún otro en %s" % size)

@@ -10,6 +10,7 @@ const L := "Guardián"
 
 
 func _run() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
 	get_tree().root.size = Vector2i(1280, 720)
 	var settings = get_node("/root/Settings")
 	settings.reset_all()

@@ -33,6 +33,7 @@ func _frames(n: int) -> void:
 
 
 func _run() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
 	get_tree().root.size = Vector2i(1280, 720)
 	Settings.reset_all()
 	Settings.values["tutorial_done"] = true
@@ -262,7 +263,8 @@ func test_reload() -> void:
 		await _frames(2)
 		ctrl.trigger_up()
 		var mag := w.mag
-		(main.hud.reload_button as Button).pressed.emit()
+		main.hud.reload_button.touch_down(5, Vector2.ZERO)
+		main.hud.reload_button.touch_up(5, Vector2.ZERO)
 		var t := 0
 		while w.reload_left > 0.0 and t < 300:
 			await _frames(1)
@@ -283,7 +285,7 @@ func test_reload() -> void:
 		await _frames(10)
 		check(ctrl.shots_fired > before + 1, "%s: con el dedo puesto sigue disparando al terminar" % w.display_name)
 		ctrl.trigger_up()
-		check(w.ammo_text() == "%d / 30" % w.mag and main.hud.reload_button.visible and main.hud.reload_button.text.begins_with(w.ammo_text()), "%s: el HUD enseña las balas" % w.display_name, main.hud.reload_button.text)
+		check(w.ammo_text() == "%d / ∞" % w.mag and main.hud.reload_button.shown() and main.hud.ammo_label.text == w.ammo_text(), "%s: el HUD enseña las balas" % w.display_name, main.hud.ammo_label.text)
 
 
 func test_switching() -> void:

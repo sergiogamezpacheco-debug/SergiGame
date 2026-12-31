@@ -24,7 +24,7 @@ En `scripts/weapons/rifle_config.gd`. Son provisionales.
   con la distancia es cuántos dan (media medida: 8 a 3 m, 6 a 8 m, 3 a 14 m, algo más de 1 a 22 m).
 - La corredera es un estado de verdad (`pumped`): empieza 0,2 s tras el disparo, dura 0,42 s, expulsa el cartucho al
   abrirse y hasta que acaba no se puede disparar. Si se cambia de arma a medias, se termina al volver a sacarla.
-- Los cartuchos cuentan de uno en uno. Disparar corta la recarga si hay alguno dentro. Si estaba vacía, antes se monta y
+- Los cartuchos cuentan de uno en uno. Desde la v0.64.0, disparar no corta la recarga. Si estaba vacía, antes se monta y
   el disparo sale solo. Cambiar de arma conserva los que ya habían entrado.
 
 ## Modelos y sonidos

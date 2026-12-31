@@ -13,6 +13,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://build/screens"))
 	var st = get_node("/root/Settings")
 	st.reset_all()

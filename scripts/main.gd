@@ -14,6 +14,9 @@ var mana_drops: ManaDrops
 ## Secretos sin descubrir. Solo en los niveles de campaña.
 var secrets: SecretSpots
 var abilities: AbilityRunner
+## Objetos médicos, dos armas en el suelo y sus gestos (null en las salas de pruebas).
+var gear: Gear
+var pickups: Array[MapPickup] = []
 
 
 func _ready() -> void:
@@ -100,6 +103,9 @@ func _ready() -> void:
 		add_child(secrets)
 		secrets.setup(level_kind)
 
+	if campaign or level is FoundryLevel:
+		_setup_gear()
+
 	if edit_layout_on_start:
 		# Se viene de Configuración > Editar distribución táctil: sin tutorial ni enemigos.
 		hud.open_editor.call_deferred()
@@ -130,6 +136,30 @@ static var level_kind := "foundry"
 static var edit_layout_on_start := false
 ## Teclado WASD de depuración en ordenador. Las pruebas que mueven al jugador directamente lo apagan.
 static var keyboard_debug := true
+
+
+## Lo mismo que en Zombis, con lo de siempre: munición sin contar y sin repartir nada más por el nivel.
+func _setup_gear() -> void:
+	gear = Gear.for_campaign(self, player, hud)
+	_restock()
+
+
+func _restock() -> void:
+	if gear == null:
+		return
+	gear.reset()
+	gear.kit.reset()
+	for p in pickups:
+		if is_instance_valid(p):
+			p.queue_free()
+	pickups.clear()
+	await get_tree().physics_frame        # el suelo tiene que existir para apoyarlas
+	if not campaign or not pickups.is_empty() or not is_inside_tree():
+		return
+	var worn: Array = player.weapons.weapons.map(func(w: Weapon) -> String: return w.id)
+	pickups = WeaponPickup.lay_out(level, (level as LevelBase).player_start, (level as LevelBase).player_yaw, worn, [], false)
+	for p in pickups:
+		gear.watch(p)
 
 
 static func is_campaign() -> bool:
@@ -202,6 +232,7 @@ func restart_level() -> void:
 	Wounds.instance.clear()
 	if campaign:
 		campaign.reset()
+	_restock()
 	player.respawn()
 	abilities.restart()
 	if campaign:
@@ -281,6 +312,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				player.dodge(-1)
 			KEY_E:
 				player.dodge(1)
+			KEY_C:
+				player.toggle_crouch()
+			KEY_F when gear != null:
+				gear.interaction.key(0)
 
 
 func _physics_process(_delta: float) -> void:

@@ -61,6 +61,9 @@ func _process(delta: float) -> void:
 		model.dodge_side = signf(player.dodge_lean)
 	elif not on_floor and player.time_since_floor > 0.06:
 		pose = "jump" if v.y > 1.0 or _tuck > 0.0 else "fall"
+	elif player.is_crouching:
+		pose = "crouch"
+		model.stride_speed = clampf(speed / 4.0, 0.0, 1.6)
 	elif speed > 0.6:
 		pose = "run"
 		# Las piernas giran hacia donde se avanza; hacia atrás, el paso va al revés.

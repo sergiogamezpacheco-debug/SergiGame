@@ -3,7 +3,7 @@ extends Node
 ## lo que ve cada uno. Es una prueba automática con juegos conectados de verdad; NO sustituye a probarlo con teléfonos.
 ## Ejecutar:  godot --headless --path . res://tests/coop_test.tscn      ONLY=mueve,...  JUGADORES=4
 
-var tests := ["carga", "mueve", "zombis", "disparo", "armas", "casa", "civiles", "tablones", "cosas", "abatido", "muerto", "oleadas", "corte", "anfitrion", "rescate", "final", "relevo"]
+var tests := ["carga", "mueve", "zombis", "disparo", "armas", "casa", "civiles", "tablones", "cosas", "lanzar", "equipo", "abatido", "muerto", "oleadas", "corte", "anfitrion", "rescate", "final", "relevo"]
 var passed := 0
 var failed := 0
 var server := TCPServer.new()
@@ -178,7 +178,7 @@ func test_carga() -> void:
 	check((await all("coop.remotes.size()")).all(func(v: Variant) -> bool: return v == n - 1), "Cada uno ve a sus compañeros")
 	var pk := await all("coop._pickups().map(coop.target_id)")
 	check(pk.all(func(v: Variant) -> bool: return v == pk[0]) and not (pk[0] as Array).is_empty(), "Los mismos botiquines y latas para todos", pk)
-	check((await ask(0, "remote('%s').weapons.weapons.size()" % uid[1])) == ARMS[1].size(), "El anfitrión sabe qué armas lleva el otro")
+	check((await ask(0, "remote('%s').weapons.weapons.size()" % uid[1])) == 2, "El anfitrión sabe qué armas lleva el otro")
 
 
 func test_mueve() -> void:
@@ -274,7 +274,7 @@ func test_disparo() -> void:
 func test_armas() -> void:
 	var ids := []
 	for i in 2:
-		await ask(1, "p.weapons.select(%d)" % (i + 1))
+		await ask(1, "p.weapons.select(%d)" % (1 - i))
 		await wait(0.9)
 		var a: Variant = await ask(1, "p.weapons.weapon().id")
 		var b: Variant = await ask(0, "remote('%s').weapons.weapon().id" % uid[1])
@@ -336,6 +336,7 @@ func test_tablones() -> void:
 
 func test_cosas() -> void:
 	var name_: String = await ask(0, "medkit_pickup()")
+	await ask(0, "set_on(x.kit, 'medkits', 0)")
 	await ask(0, "set_on(coop.kits['%s'], 'medkits', 0)" % uid[1])
 	await ask(0, "coop._send_kit('%s')" % uid[1])
 	var at: Vector3 = await ask(0, "coop.target_of('%s').global_position" % name_)
@@ -367,6 +368,149 @@ func test_cosas() -> void:
 	check(await until(0, "x.supplies.crates[0].is_open") >= 0.0 and await until(1, "x.supplies.crates[0].is_open") >= 0.0, "Suministros: la abre el invitado y se abre en los dos")
 
 
+## Dar un botiquín en mano: lo atrapa al vuelo, cambia de dueño una sola vez y lo saben los dos.
+func test_lanzar() -> void:
+	await ask(0, "clear()")
+	for i in 2:
+		await ask(i, "put(Vector3(%d, 0, 24), Vector3(%d, 1.1, 24))" % [i * 5, 5 - i * 5])
+	for way: Array in [[0, 1], [1, 0]]:
+		var a: int = way[0]
+		var b: int = way[1]
+		var L := "Lanzar del %s: " % ("anfitrión al invitado" if a == 0 else "invitado al anfitrión")
+		await _medkits(1, 0) if a == 0 else await _medkits(0, 1)
+		await wait(0.7)
+		check(await until(a, "coop.hand_over.target == '%s' and coop.hand_over.can_throw()" % uid[b], 2.0) >= 0.0, L + "apuntando sale el botón", await ask(a, "[coop.hand_over.target, coop.hand_over.blocked]"))
+		var before: int = await ask(b, "coop.hand_over.hand.catches")
+		await ask(a, "tap_throw()")
+		check(await until(b, "coop.hand_over.hand.visible and not p.arms.left.visible and p.arms.right.visible", 1.5) >= 0.0, L + "el otro saca la mano sin soltar el arma")
+		check(await until(b, "coop.hand_over.hand.catches == %d" % (before + 1), 1.5) >= 0.0, L + "lo atrapa")
+		check(await until(b, "x.kit.medkits == 1", 0.4) >= 0.0, L + "lo tiene en el inventario al atraparlo")
+		check(await until(a, "x.kit.medkits == 0", 0.6) >= 0.0, L + "y a quien lo lanza se le descuenta")
+		await wait(0.7)
+		check(await ask(b, "p.arms.left.visible and not coop.hand_over.hand.visible") == true, L + "la mano vuelve al arma")
+		check((await ask(0, "x.kit.medkits + coop.kits['%s'].medkits" % uid[1])) == 1, L + "ni se duplica ni se pierde")
+	# lleno
+	await _medkits(1, 1)
+	await wait(0.7)
+	check(await until(1, "coop.hand_over.blocked == 'LLENO'", 2.0) >= 0.0, "Lanzar: con el inventario lleno, el botón lo dice")
+	await ask(1, "net.send('lanza', ['%s', 'medkit'])" % uid[0])
+	await ask(1, "net.send('lanza', ['%s', 'cosa'])" % uid[0])
+	await ask(1, "net.send('lanza', [3])")
+	await wait(0.8)
+	check((await ask(0, "[x.kit.medkits, coop.kits['%s'].medkits]" % uid[1])) == [1, 1], "...y aunque se pida, no se entrega")
+	# dos avisos seguidos con uno solo, y mal apuntado
+	await _medkits(0, 1)
+	await wait(0.7)
+	for i in 2:
+		await ask(1, "net.send('lanza', ['%s', 'medkit'])" % uid[0])
+	await wait(0.9)
+	check((await ask(0, "[x.kit.medkits, coop.kits['%s'].medkits]" % uid[1])) == [1, 0], "Lanzar: pedirlo dos veces entrega uno", await ask(0, "[x.kit.medkits, coop.kits['%s'].medkits]" % uid[1]))
+	await _medkits(0, 1)
+	await ask(1, "face(Vector3(20, 1, 24))")
+	await wait(0.7)
+	await ask(1, "net.send('lanza', ['%s', 'medkit'])" % uid[0])
+	await wait(0.8)
+	check((await ask(0, "[x.kit.medkits, coop.kits['%s'].medkits]" % uid[1])) == [0, 1] and (await ask(1, "coop.hand_over.target")) == "", "Lanzar: sin apuntarle no sale")
+	# el que recibe cae con el botiquín en el aire
+	await ask(1, "face(Vector3(0, 1.1, 24))")
+	await wait(0.6)
+	await ask(1, "tap_throw()")
+	await until(0, "not coop.hand_over._pending.is_empty()", 1.0)
+	await ask(0, "x.down.fall()")
+	await wait(0.8)
+	check((await ask(0, "[x.kit.medkits, coop.kits['%s'].medkits]" % uid[1])) == [0, 1] and (await ask(1, "x.kit.medkits")) == 1, "Lanzar: si el otro cae antes de cogerlo, se conserva")
+	await ask(0, "x.down.interact('revive', coop.remotes['%s'])" % uid[1])
+	await wait(0.5)
+
+
+## Soltar, coger, cambiar de arma, vendar y empujar entre dos: todo cambia una vez y lo ven igual los dos.
+func test_equipo() -> void:
+	await ask(0, "clear()")
+	await ask(0, "put(Vector3(0, 0, 24), Vector3(2, 1.1, 24))")
+	await ask(1, "put(Vector3(1.8, 0, 24), Vector3(0, 1.1, 24))")
+	for k: Array in [["pills", 1, 3], ["adrenaline", 0, 2]]:
+		await ask(0, "set_on(x.kit, '%s', %d)" % [k[0], k[1]])
+		await ask(0, "set_on(coop.kits['%s'], '%s', %d)" % [uid[1], k[0], k[2]])
+	await ask(0, "coop._send_kit('%s')" % uid[1])
+	await wait(0.6)
+	# soltar y coger
+	var n: Array = await all("coop._pickups().size()")
+	await ask(1, "x.gear.drop_item('pills')")
+	check(await until(0, "coop._pickups().size() == %d" % (n[0] + 1)) >= 0.0 and await until(1, "coop._pickups().size() == %d" % (n[0] + 1)) >= 0.0, "Soltar: lo que deja el invitado aparece en los dos", n)
+	check((await ask(0, "coop.kits['%s'].pills" % uid[1])) == 2 and (await ask(1, "x.kit.pills")) == 2, "...y se le descuenta en los dos")
+	var name_: String = await ask(0, "coop.target_id(coop._pickups()[-1])")
+	var at: Array = [await ask(0, "coop.target_of('%s').global_position" % name_), await ask(1, "coop.target_of('%s').global_position" % name_)]
+	check(near(at[0], at[1], 0.1), "...en el mismo sitio", at)
+	tell(1, "use('%s', 'take')" % name_)
+	tell(0, "use('%s', 'take')" % name_)
+	for i in 2:
+		while peers[i].get_available_packet_count() == 0:
+			await get_tree().process_frame
+		peers[i].get_var()
+	await wait(0.8)
+	check((await ask(0, "x.kit.pills + coop.kits['%s'].pills" % uid[1])) == 4 and (await ask(1, "coop.target_of('%s') == null" % name_)) == true, "Coger: los dos a la vez y se lo lleva uno solo", [await ask(0, "x.kit.pills"), await ask(1, "x.kit.pills")])
+	# adrenalina en mano y lanzada
+	await ask(1, "x.medkit.equip('adrenaline')")
+	check(await until(0, "coop.remotes['%s'].item == 3" % uid[1], 2.0) >= 0.0, "En la mano: el otro ve que lleva la adrenalina")
+	await until(1, "coop.hand_over.can_throw()", 2.0)
+	await ask(1, "tap_throw()")
+	check(await until(0, "x.kit.adrenaline == 1", 2.0) >= 0.0 and await until(1, "x.kit.adrenaline == 1", 2.0) >= 0.0, "Lanzar: también la adrenalina que se lleva en la mano")
+	await ask(1, "x.medkit.stow()")
+	# cambiar de arma
+	var had: String = await ask(1, "p.weapons.weapons[0].id")
+	await ask(1, "set_on(p.weapons.weapons[0], 'stock', 123)")
+	name_ = await ask(0, "gun_here(Vector3(1.0, 0, 24.4), 'scar', 4, 9)")
+	check(await until(1, "coop.target_of('%s') != null" % name_) >= 0.0, "Arma en el suelo: la ven los dos")
+	await ask(1, "use('%s', 'take')" % name_)
+	check(await until(1, "p.weapons.weapons[0].id == 'scar' and p.weapons.weapons[0].mag == 4 and p.weapons.weapons[0].reserve == 9") >= 0.0, "Cambiar de arma: el invitado la tiene con su munición")
+	check(await until(0, "coop.remotes['%s'].weapons.weapons[0].id == 'scar'" % uid[1]) >= 0.0, "...el anfitrión se la ve en las manos")
+	await wait(0.7)
+	var left := await all("[coop.target_of('%s').weapon['id'], coop.target_of('%s').weapon['stock']]" % [name_, name_])
+	check(left[0] == [had, 123] and left[1] == [had, 123], "...y la suya queda en el suelo con las balas que tenía, en los dos", left)
+	await ask(0, "use('%s', 'take')" % name_)
+	check((await ask(0, "[p.weapons.weapons[0].id, p.weapons.weapons[0].stock]")) == [had, 123], "Y el compañero se la puede quedar")
+	check(await until(1, "coop.remotes['%s'].weapons.weapons[0].id == '%s'" % [uid[0], had]) >= 0.0, "...y se le ve")
+	# vendar
+	await _medkits(1, 1)
+	await ask(0, "set_on(p, 'health', 30.0)")
+	await wait(0.5)
+	await ask(1, "x.gear._start(coop.downs['%s'], 'heal')" % uid[0])
+	check(await until(0, "p.health >= 80.0", 6.0) >= 0.0, "Curar: el invitado venda al anfitrión", await ask(0, "p.health"))
+	check(await until(1, "x.kit.medkits == 0", 2.0) >= 0.0 and (await ask(0, "coop.kits['%s'].medkits" % uid[1])) == 0, "...y gasta su botiquín")
+	await ask(1, "set_on(p, 'health', 30.0)")
+	await wait(0.5)
+	await ask(0, "x.gear._start(coop.downs['%s'], 'heal')" % uid[1])
+	check(await until(1, "p.health >= 80.0", 6.0) >= 0.0 and await until(0, "coop.remotes['%s'].health >= 79.0" % uid[1], 2.0) >= 0.0, "Curar: y el anfitrión al invitado", await ask(1, "p.health"))
+	await _medkits(0, 1)
+	await ask(0, "hurt_civilian(0, Vector3(1.8, 0, 22.8), 20.0)")
+	await wait(1.0)
+	await ask(1, "x.gear._start(x.refuge.civilians[0], 'heal')")
+	check(await until(0, "x.refuge.civilians[0].health >= 69.0", 6.0) >= 0.0, "Curar: el invitado venda a un civil", await ask(0, "x.refuge.civilians[0].health"))
+	check(await until(1, "x.refuge.civilians[0].health >= 69.0", 2.0) >= 0.0, "...y lo ven los dos")
+	await ask(0, "x.refuge.civilians[0].set_process_mode(0)")
+	# pastillas del invitado
+	await until(1, "not x.medkit.is_working()", 3.0)
+	await ask(1, "set_on(p, 'health', 40.0)")
+	await wait(0.5)
+	await ask(1, "x.medkit.start('pills')")
+	check(await until(0, "coop.remotes['%s'].health >= 88.0" % uid[1], 5.0) >= 0.0, "Pastillas de un invitado: el anfitrión lo acepta")
+	# empujar
+	var was: Vector3 = await ask(1, "p.global_position")
+	await ask(0, "put(Vector3(%f, 0, %f), Vector3(%f, 1.1, %f))" % [was.x - 1.2, was.z, was.x, was.z])
+	await wait(0.5)
+	check(await ask(0, "x.gear.push()") == true, "Empujar: se puede con un compañero pegado")
+	await wait(0.6)
+	var now: Vector3 = await ask(1, "p.global_position")
+	check(now.x > was.x + 0.3, "...y se aparta en su móvil", [was, now])
+
+
+## Botiquines del anfitrión y del primer invitado.
+func _medkits(host: int, guest: int) -> void:
+	await ask(0, "set_on(x.kit, 'medkits', %d)" % host)
+	await ask(0, "set_on(coop.kits['%s'], 'medkits', %d)" % [uid[1], guest])
+	await ask(0, "coop._send_kit('%s')" % uid[1])
+
+
 func test_abatido() -> void:
 	await ask(0, "clear()")
 	await ask(0, "put(Vector3(0, 0, 24))")
@@ -383,16 +527,25 @@ func test_abatido() -> void:
 	check(await until(0, "coop.downs['%s'].down" % uid[1]) >= 0.0, "Abatido: lo saben los dos")
 	check(await ask(1, "x.down.down and p.weapons.locked") == true, "...y no puede disparar")
 	await wait(0.3)
-	await ask(0, "use('j%s', 'revive')" % uid[1])
-	check(await until(1, "not x.down.down and p.health > 39.0") >= 0.0, "Reanimado por su compañero con el 40 %", await ask(1, "p.health"))
+	await ask(0, "revive('%s')" % uid[1])
+	check(await until(1, "x.down.helpers.size() == 1 and x.down.down", 2.0) >= 0.0, "Reanimar: el caído sabe que le están ayudando y aún no está en pie")
+	check(await until(1, "not x.down.down and p.health > 39.0", 7.0) >= 0.0, "Reanimado por su compañero con el 40 %", await ask(1, "p.health"))
 	await wait(0.4)
 	check(absf((await ask(0, "remote('%s').health" % uid[1])) - 40.0) < 1.0, "...y el anfitrión lo ve igual", await ask(0, "remote('%s').health" % uid[1]))
 	# y al revés: cae el anfitrión y lo levanta el invitado
 	await ask(0, "x.down.fall()")
 	check(await until(1, "coop.downs['%s'].down" % uid[0]) >= 0.0, "Cae el anfitrión: el otro lo ve")
-	await ask(1, "use('j%s', 'revive')" % uid[0])
-	check(await until(0, "not x.down.down") >= 0.0, "...y el invitado lo reanima")
-	check((await ask(0, "coop.stats.row('%s')['revives']" % uid[1])) == 1, "...y se le apunta")
+	await ask(1, "net.send('usa', ['j%s', 'revive'])" % uid[0])
+	await wait(0.6)
+	check(await ask(0, "x.down.down") == true, "Reanimar: pedirlo sin haber dado la mano no vale")
+	await ask(1, "revive('%s')" % uid[0])
+	check(await until(0, "coop.remotes['%s'].reviving" % uid[1], 2.0) >= 0.0, "Reanimar: los demás ven el gesto")
+	await ask(1, "p.damaged.emit(1.0, Vector3())")
+	await wait(0.5)
+	check(await ask(0, "x.down.down and x.down.helpers.is_empty()") == true, "Reanimar: un golpe lo corta también en el anfitrión")
+	await ask(1, "revive('%s')" % uid[0])
+	check(await until(0, "not x.down.down", 7.0) >= 0.0, "...y el invitado lo reanima")
+	check((await ask(0, "coop.stats.row('%s')['revives']" % uid[1])) >= 1, "...y se le apunta")
 	await ask(1, "x.kit.receive({'id': 'medkit', 'amount': 1})")
 	await ask(0, "set_on(coop.kits['%s'], 'medkits', 1)" % uid[1])
 	await ask(1, "set_on(p, 'health', 30.0)")
@@ -578,7 +731,7 @@ func test_capturas() -> void:
 	await ask(0, "shot('coop_abatido')")
 	await ask(0, "put(Vector3(-3, 0, 25.5), Vector3(-3, 0.5, 27))")
 	await wait(0.5)
-	await ask(0, "use('j%s', 'revive')" % uid[2])
+	await ask(0, "x.gear._on_revived(coop.downs['%s'])" % uid[2])
 	await ask(2, "p.set('invulnerable', true)")
 	await _rescue()
 	await ask(0, "put(Vector3(-18, 0, 22), Vector3(-38, 2, 36))")

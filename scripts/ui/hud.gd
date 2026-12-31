@@ -16,8 +16,13 @@ var look_zone: LookFireZone
 var jump_button: JumpSlideButton
 var dodge_left: DodgeButton
 var dodge_right: DodgeButton
+var sprint_button: SprintButton
+var reload_button: ReloadButton
 var special_button: SpecialButton
-var wheel: WeaponWheelControl
+var aim_button: AimButton
+var crouch_button: CrouchButton
+var fire_button: FireButton
+var slots: WeaponSlots
 var crosshair: Crosshair
 var stamina_bar: StaminaBar
 var combat: CombatOverlay
@@ -34,7 +39,8 @@ var speed_label: Label
 var mana_counter: ManaCounter
 var reward_notice: RewardNotice
 var weapon_label: Label
-var reload_button: Button
+var ammo_label: Label          # arma en la mano: cargador / reserva
+var others_label: Label        # las demás armas equipadas
 var tutorial_panel: PanelContainer
 var tutorial_label: Label
 var tutorial_progress: ProgressBar
@@ -64,10 +70,10 @@ func setup(p: Player) -> void:
 
 	router = TouchRouter.new()
 	root.add_child(router)
-	# Prioridad: rueda > salto > esquivas > especial y habilidades > joystick > cámara/disparo.
-	wheel = WeaponWheelControl.new()
-	wheel.weapons = player.weapons
-	router.add_touch_control(wheel)
+	# Prioridad: armas > salto > esquivas > sprint, recarga, apuntar, agacharse y disparo > especial y habilidades > joystick > cámara/disparo.
+	slots = WeaponSlots.new()
+	slots.weapons = player.weapons
+	router.add_touch_control(slots)
 	jump_button = JumpSlideButton.new()
 	jump_button.player = player
 	router.add_touch_control(jump_button)
@@ -75,6 +81,19 @@ func setup(p: Player) -> void:
 	router.add_touch_control(dodge_left)
 	dodge_right = DodgeButton.new(1, player, jump_button)
 	router.add_touch_control(dodge_right)
+	sprint_button = SprintButton.new()
+	sprint_button.player = player
+	sprint_button.beside = dodge_left
+	router.add_touch_control(sprint_button)
+	reload_button = ReloadButton.new()
+	reload_button.weapons = player.weapons
+	router.add_touch_control(reload_button)
+	aim_button = AimButton.new()
+	crouch_button = CrouchButton.new()
+	fire_button = FireButton.new()
+	for b: HoldButton in [aim_button, crouch_button, fire_button]:
+		b.player = player
+		router.add_touch_control(b)
 	special_button = SpecialButton.new()
 	special_button.weapons = player.weapons
 	router.add_touch_control(special_button)
@@ -90,6 +109,8 @@ func setup(p: Player) -> void:
 	router.add_touch_control(move_stick)
 	look_zone = LookFireZone.new()
 	look_zone.player = player
+	look_zone.button = fire_button
+	fire_button.other = look_zone
 	router.add_touch_control(look_zone)
 
 	stamina_bar = StaminaBar.new()
@@ -116,7 +137,7 @@ func setup(p: Player) -> void:
 
 	player.weapons.fired.connect(func(_i): crosshair.flash_fire())
 	player.weapons.target_hit.connect(func(_t): crosshair.flash_hit())
-	player.weapons.weapon_changed.connect(func(_i): _update_weapon_label(); wheel.queue_redraw())
+	player.weapons.weapon_changed.connect(func(_i): _update_weapon_label())
 	player.weapons.mode_changed.connect(func(_i): _update_weapon_label())
 
 	print("[juego] HUD: controles creados")
@@ -126,7 +147,6 @@ func setup(p: Player) -> void:
 	print("[juego] HUD: pausa y configuración creadas")
 	_build_edit_panel()
 	router.blocked_rects.append(func(): return menu_button.get_global_rect().grow(8))
-	router.blocked_rects.append(func(): return reload_button.get_global_rect().grow(8) if reload_button.visible else Rect2())
 	router.blocked_rects.append(func(): return tutorial_skip.get_global_rect().grow(8) if tutorial_panel.visible else Rect2())
 	router.blocked_rects.append(func(): return edit_panel.get_global_rect() if edit_panel.visible else Rect2())
 	router.control_selected.connect(_on_edit_selected)
@@ -157,7 +177,8 @@ func _rescale() -> void:
 	menu_button.custom_minimum_size = Vector2(u * 0.12, u * 0.09)
 	mana_counter.set_unit(u)
 	reward_notice.set_unit(u)
-	reload_button.custom_minimum_size = Vector2(u * 0.2, u * 0.075)
+	ammo_label.add_theme_font_size_override("font_size", int(u * 0.052))
+	others_label.add_theme_font_size_override("font_size", int(u * 0.028))
 	tutorial_panel.custom_minimum_size.x = u * 0.95
 	tutorial_progress.custom_minimum_size.y = u * 0.02
 	tutorial_skip.custom_minimum_size = Vector2(u * 0.3, u * 0.08)
@@ -189,11 +210,25 @@ func _process(_delta: float) -> void:
 	if fps_label.visible:
 		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
 	var w := player.weapons.weapon()
-	crosshair.sight = clampf(w.aim * 2.0 - 1.0, 0.0, 1.0)
-	reload_button.visible = w.mag_size > 0
-	if reload_button.visible:
-		reload_button.text = "%s  ⟳" % w.ammo_text()
-		reload_button.disabled = not w.can_reload()
+	crosshair.sight = clampf(w.aim * 2.0 - 1.0, 0.0, 1.0) if w.sighted else 0.0
+	if show_ammo:
+		_update_ammo()
+
+
+var show_ammo := true            # en el helipuerto no se dispara
+
+
+## Se lee del arma en cada fotograma, así que nunca enseña un número viejo. Si no cambia, la etiqueta no se redibuja.
+func _update_ammo() -> void:
+	var w := player.weapons.weapon()
+	ammo_label.text = w.ammo_count()
+	ammo_label.modulate = Color(1, 0.35, 0.25) if w.out_of_ammo() else Color.WHITE
+	var rest := PackedStringArray()
+	for o in player.weapons.weapons:
+		if o != w:
+			rest.append("%s  %s" % [o.display_name, o.ammo_count()])
+	others_label.text = "\n".join(rest)
+	others_label.visible = not rest.is_empty()
 
 
 func _update_weapon_label() -> void:
@@ -219,6 +254,7 @@ func _build_top_bar() -> void:
 	menu_button.text = "II"
 	menu_button.focus_mode = Control.FOCUS_NONE
 	menu_button.pressed.connect(open_pause)
+	menu_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN      # sin estirarse: debajo va el inventario médico
 	box.add_child(menu_button)
 	var info := VBoxContainer.new()
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -228,20 +264,23 @@ func _build_top_bar() -> void:
 	info.add_child(wrow)
 	weapon_label = Label.new()
 	wrow.add_child(weapon_label)
-	# Tocar el contador recarga a mano (al vaciar el cargador se recarga solo).
-	reload_button = Button.new()
-	reload_button.name = "reload_button"
-	reload_button.focus_mode = Control.FOCUS_NONE
-	reload_button.pressed.connect(func(): player.weapons.reload())
-	wrow.add_child(reload_button)
+	ammo_label = Label.new()
+	wrow.add_child(ammo_label)
+	others_label = Label.new()
+	others_label.modulate.a = 0.8
+	info.add_child(others_label)
 	mana_counter = ManaCounter.new()
 	info.add_child(mana_counter)
+	var small := HBoxContainer.new()
+	small.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	small.add_theme_constant_override("separation", 18)
+	info.add_child(small)
 	speed_label = Label.new()
-	info.add_child(speed_label)
+	small.add_child(speed_label)
 	fps_label = Label.new()
 	fps_label.modulate.a = 0.7
 	fps_label.visible = bool(Settings.get_value("show_fps"))
-	info.add_child(fps_label)
+	small.add_child(fps_label)
 	speed_label.visible = bool(Settings.get_value("show_speed"))
 
 
@@ -512,8 +551,9 @@ func _edit_set(key: String, val: float) -> void:
 
 func _on_edit_selected(c: TouchControl) -> void:
 	_syncing = true
-	var names := {"move": "Joystick de movimiento", "jump": "Botón de salto / deslizamiento", "wheel": "Rueda de armas", "special": "Botón especial del arma",
+	var names := {"move": "Joystick de movimiento", "jump": "Botón de salto / deslizamiento", "wheel": "Armas (principal y secundaria)", "special": "Botón especial del arma",
 		"dodge_left": "Esquiva izquierda", "dodge_right": "Esquiva derecha",
+		"sprint": "Botón de sprint", "reload": "Botón de recarga", "aim": "Botón de apuntar", "crouch": "Botón de agacharse", "push": "Botón de empujar (solo en Zombis)", "fire": "Botón de disparo (se activa en Configuración)",
 		"ability1": "Habilidad 1", "ability2": "Habilidad 2"}
 	if c == null:
 		edit_title.text = "Toca un control para elegirlo y arrástralo para moverlo"

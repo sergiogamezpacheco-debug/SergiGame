@@ -93,13 +93,31 @@ func interact_range() -> float:
 
 
 ## El botón abre las órdenes; la actual sale marcada.
-func interact_options(_player: Node3D) -> Array:
+func interact_options(player: Node3D) -> Array:
 	if not alive or riding:
 		return []
 	var out: Array = [{"id": "", "text": "INTERACTUAR", "sub": String(who["name"]).to_upper(), "direct": false}]
 	for o: String in ORDERS:
 		out.append({"id": o, "text": ORDERS[o], "sub": "", "current": o == order})
+	var kit := FieldKit.of(player)
+	if kit and kit.medkits > 0 and MedkitHands.needs_care(self):
+		out.append({"id": "heal", "text": "CURAR", "sub": "%d %%" % roundi(health / RefugeConfig.HEALTH * 100.0), "direct": true})
 	return out
+
+
+## Lo han vendado (anfitrión o jugando solo).
+func heal(amount: float) -> void:
+	if alive:
+		health = minf(health + amount, RefugeConfig.HEALTH)
+
+
+## Un empujón: se hace a un lado un paso, sin salirse del camino.
+func shove(dir: Vector3) -> void:
+	if alive and not riding:
+		_shove = Vector3(dir.x, 0, dir.z).normalized() * 4.5
+
+
+var _shove := Vector3.ZERO
 
 
 func interact(what: String, player: Node3D) -> void:
@@ -436,6 +454,12 @@ func _move(delta: float) -> void:
 		_face(to / d, delta)
 		if step >= d:
 			_i += 1
+	if _shove != Vector3.ZERO:
+		var to := global_position + _shove * delta
+		var g := _ground(to)
+		if Vector2(g.x - to.x, g.z - to.z).length() < 0.1:
+			global_position = Vector3(to.x, global_position.y, to.z)
+		_shove = _shove.move_toward(Vector3.ZERO, delta * 14.0)
 	_make_room(delta)
 	_settle(delta)
 	_unstick(before, delta)

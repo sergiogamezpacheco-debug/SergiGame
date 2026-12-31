@@ -167,6 +167,7 @@ func _drive(points: Array, timeout := 14.0) -> Dictionary:
 	var falls0 := campaign.falls
 	var reached := 0
 	var max_stall := 0.0
+	var jumped := false
 	for wp: Dictionary in points:
 		var target: Vector3 = wp["p"]
 		var t := 0.0
@@ -184,6 +185,7 @@ func _drive(points: Array, timeout := 14.0) -> Dictionary:
 			player.yaw = atan2(-d.x, -d.y)
 			player.add_look(0, 0)
 			player.move_input = Vector2(0, 1)
+			_sprint_if(jumped or wp.get("jump", 0) > 0)
 			await get_tree().physics_frame
 			t += 1.0 / 60.0
 			if _debug_drive and int(t * 60.0) % 6 == 0:
@@ -199,7 +201,13 @@ func _drive(points: Array, timeout := 14.0) -> Dictionary:
 				return {"ok": false, "reached": reached, "at": player.global_position, "target": target,
 					"fell": campaign.falls > falls0}
 		reached += 1
+		if wp.get("land", false) and player.stamina < 60.0:      # recupera el aliento en la plataforma
+			player.move_input = Vector2.ZERO
+			player.set_sprint(false)
+			while player.stamina < 100.0:
+				await get_tree().physics_frame
 		var j: int = wp.get("jump", 0)
+		jumped = j > 0
 		if j >= 1:
 			player.request_jump()
 		if j >= 2:
@@ -213,6 +221,14 @@ func _drive(points: Array, timeout := 14.0) -> Dictionary:
 				await get_tree().physics_frame
 	player.move_input = Vector2.ZERO
 	return {"ok": campaign.falls == falls0, "reached": reached, "at": player.global_position, "fell": campaign.falls > falls0}
+
+
+## Como un jugador: mantiene el sprint para coger carrerilla y saltar, con la estamina de verdad, y lo suelta al agotarse.
+func _sprint_if(on: bool) -> void:
+	if player.sprint_held and (not on or player.stamina <= 0.0):
+		player.set_sprint(false)
+	elif on and not player.sprint_held and player.stamina > 30.0:
+		player.set_sprint(true)
 
 
 func test_route(id: String) -> void:
@@ -276,6 +292,7 @@ func test_wallruns(id: String) -> void:
 	for wc: Dictionary in level.wallrun_checks:
 		var dir: Vector3 = (wc["dir"] as Vector3).normalized()
 		await _place(wc["p"], atan2(-dir.x, -dir.z))
+		player.set_sprint(true)
 		player.move_input = Vector2(0, 1)
 		var ran := false
 		for k in 20:
@@ -287,6 +304,7 @@ func test_wallruns(id: String) -> void:
 				ran = true
 				break
 		player.move_input = Vector2.ZERO
+		player.set_sprint(false)
 		check(ran, id + ": se puede correr por la pared: " + wc["name"])
 
 
