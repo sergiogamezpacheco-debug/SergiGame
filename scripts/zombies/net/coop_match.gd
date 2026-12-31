@@ -101,9 +101,6 @@ func setup(scene: Node) -> void:
 	Zombie.relay = _touch
 	x.refuge.interaction.relay = _ask
 	x.refuge.hands.worked.connect(_worked)
-	x.medkit.healed.connect(func(_a: float) -> void:
-		if not net.is_host:
-			net.send("botiquin"))
 	x.squad.member_downed.connect(func(m: PlayerDown) -> void:
 		if m == x.down and not net.is_host:
 			net.send("caigo"))
@@ -201,7 +198,10 @@ func _host_side() -> void:
 	for uid: String in remotes:
 		_host_remote(uid)
 	x.director.spawned.connect(_on_spawned)
-	x.squad.member_downed.connect(func(m: PlayerDown) -> void: _ev.append(["abajo", _uid_of_down(m)]))
+	x.squad.member_downed.connect(func(m: PlayerDown) -> void:
+		_ev.append(["abajo", _uid_of_down(m)])
+		_drop_revive(_uid_of_down(m)))
+	_own_pickups()
 	x.squad.member_died.connect(func(m: PlayerDown) -> void: _ev.append(["muerto", _uid_of_down(m)]))
 	x.squad.rescued.connect(func(m: PlayerDown, who: Player) -> void:
 		stats.add(uid_of(who), "revives", 1)
@@ -224,6 +224,15 @@ func _host_remote(uid: String) -> void:
 	r.weapons.relay = func(col: Object, res: Dictionary, at: Vector3, fx: String, from: Vector3) -> void: _host_hit(uid, col, res, at, fx, from)
 	if not kits[uid] in x.supplies.kits:
 		x.supplies.kits.append(kits[uid])
+
+
+## Lo que hay en el suelo avisa a este móvil, que es el que reparte (también al heredar la partida).
+func _own_pickups() -> void:
+	for p: MapPickup in _pickups():
+		if not p.collected.is_connected(_collected):
+			p.collected.connect(_collected)
+			if p.collected.get_connections().size() == 1:
+				x.gear.watch(p)
 
 
 func _uid_of_down(m: PlayerDown) -> String:
@@ -310,9 +319,116 @@ func _set_away(uid: String, on: bool) -> void:
 
 ## Deja de clavar lo que estuviera clavando.
 func _drop_work(uid: String) -> void:
+	_drop_revive(uid)
 	for b: Barricade in x.refuge.barricades:
 		if b.helpers.has(uid):
 			b.set_helper(uid, false)
+
+
+## Deja de dar la mano a quien estuviera reanimando.
+func _drop_revive(uid: String) -> void:
+	if not net.is_host:
+		return
+	for u: String in downs:
+		if (downs[u] as PlayerDown).helpers.has(uid):
+			set_helper(downs[u], uid, false)
+
+
+## (Anfitrión.) Alguien empieza o deja de reanimar. Mientras dure, al abatido no se le acaba el tiempo.
+func set_helper(d: PlayerDown, uid: String, on: bool) -> void:
+	if on:
+		if not d.down or d.player == player_of(uid):
+			return
+		d.helpers[uid] = Time.get_ticks_msec()
+	elif not d.helpers.erase(uid):
+		return
+	tell("ayuda", [_uid_of_down(d), uid, on])
+
+
+# ------------------------------------------------------------------ objetos médicos y empujones
+
+## Nombre de alguien a quien se puede vendar o empujar.
+func care_id(n: Node) -> String:
+	return "j" + uid_of(n) if n is Player else target_id(n)
+
+
+func _care_of(id: String) -> Node3D:
+	var n := target_of(id)
+	if n is PlayerDown:
+		return (n as PlayerDown).player
+	return n if n is Civilian else null
+
+
+## (Anfitrión.) Vida que un compañero le ha dado a un jugador.
+func heal_player(p: Player) -> void:
+	if p == x.player:
+		p.heal(SupplyConfig.MEDKIT_HEAL)
+		x.gear.notes.note("UN COMPAÑERO TE HA CURADO")
+	else:
+		var uid := uid_of(p)
+		_allow_heal(uid, SupplyConfig.MEDKIT_HEAL)
+		net.send("cura", [SupplyConfig.MEDKIT_HEAL], true, uid)
+
+
+## (Anfitrión.) Un invitado ha terminado de usar un objeto. Si no cuadra, no se gasta y se le devuelve.
+func _guest_item(uid: String, r: RemotePlayer, id: String, to: String) -> void:
+	var kit: FieldKit = kits[uid]
+	if (downs[uid] as PlayerDown).standing() and FieldKit.MEDICAL.has(id):
+		if to == "":
+			if kit.spend(id) and id != "adrenaline":
+				_allow_heal(uid, SupplyConfig.MEDKIT_HEAL if id == "medkit" else SupplyConfig.PILL_HEAL)
+		elif id == "medkit":
+			var who := _care_of(to)
+			if who and who != r and MedkitHands.needs_care(who) and who.global_position.distance_to(r.global_position) < SupplyConfig.HEAL_RANGE + 0.8 + REACH_EXTRA and kit.spend(id):
+				x.gear.care_for(who)
+	_send_kit(uid)
+
+
+## (Anfitrión.) Un empujón a un civil o a un compañero.
+func shove(n: Node3D, dir: Vector3) -> void:
+	if n is Civilian:
+		(n as Civilian).shove(dir)
+	elif n is RemotePlayer:
+		net.send("empujon", [dir], true, uid_of(n))
+	elif n == x.player:
+		_shoved(dir)
+
+
+func _shoved(dir: Vector3) -> void:
+	if (x.down as PlayerDown).standing() and not (x.rescue and x.rescue.riding(x.player)):
+		x.player.lunge(dir, ZombieRules.PUSH_SPEED, 0.15)
+
+
+## (Anfitrión.) Lo que hay en el suelo, ahora mismo y no con el próximo repaso.
+func share_pickups() -> void:
+	net.send("cosas", [_pickups().map(func(p: MapPickup) -> Dictionary: return p.state())])
+
+
+func _my_ammo() -> Dictionary:
+	var ammo := {}
+	for w: Weapon in x.kit.weapons:
+		if w.is_limited():
+			ammo[w.id] = [w.mag, FieldKit.spare(w)]
+	return ammo
+
+
+## Las dos armas de cada uno, por si ha cambiado alguna.
+func _arms_of(uid: String) -> Array:
+	var c := player_of(uid).weapons
+	return range(c.count()).map(func(i: int) -> Dictionary: return c.pack_of(i))
+
+
+## Pone un arma en la ranura de un jugador, si no la llevaba ya.
+func _give_weapon(uid: String, slot: int, state: Variant) -> void:
+	var p := player_of(uid)
+	if p == null or not state is Dictionary or slot < 0 or slot >= p.weapons.count() or p.weapons.weapons[slot].id == str(state.get("id", "")):
+		return
+	var w := WeaponRegistry.unpack(state, true)
+	if w == null:
+		return
+	if uid == net.me and p.weapons.item:
+		p.weapons.item.call("stow")
+	p.weapons.swap(slot, w)
 
 
 # ------------------------------------------------------------------ empezar
@@ -345,8 +461,7 @@ func begin() -> void:
 	for uid: String in kits:
 		(kits[uid] as FieldKit).reset()
 		_allow_heal(uid, (remotes[uid] as RemotePlayer).health_max)
-	for p: MapPickup in x.pickups:
-		p.collected.connect(_collected)
+	_own_pickups()
 	playing = true
 	_house_was.clear()
 	_ev.clear()
@@ -366,7 +481,7 @@ func full_state(uid := "") -> Dictionary:
 	var who := {}
 	for u: String in downs:
 		var d: PlayerDown = downs[u]
-		who[u] = [d.down, d.dead, d.left, d.player.health]
+		who[u] = [d.down, d.dead, d.left, d.player.health, _arms_of(u), d.helpers.keys()]
 	var out := {"map": ZombieMaps.current, "waves": x.waves.state(), "night": [x.night.dusk, x.night.goal, x.night.spots_on],
 		"house": house_state(), "crates": x.supplies.state(), "who": who, "limbs": limbs, "stats": stats.state(),
 		"pickups": _pickups().map(func(p: MapPickup) -> Dictionary: return p.state()),
@@ -400,7 +515,7 @@ func _apply_full(s: Dictionary) -> void:
 			(p as Node).queue_free()
 	x.pickups.clear()
 	for p: Dictionary in s["pickups"]:
-		if not (p["loot"]["lots"] as Array).is_empty() and int(p["loot"]["lots"][0]["amount"]) > 0:
+		if MapPickup.worth(p):
 			x.pickups.append(MapPickup.copy_of(x.level, p))
 	for i in mini((s["civilians"] as Array).size(), x.refuge.civilians.size()):
 		var c: Civilian = x.refuge.civilians[i]
@@ -425,6 +540,11 @@ func _apply_full(s: Dictionary) -> void:
 		elif d.dead:
 			d.respawn_at(d.player.global_position)
 		d.left = w[2]
+		for i in (w[4] as Array).size():
+			_give_weapon(u, i, w[4][i])
+		d.helpers.clear()
+		for h: String in w[5]:
+			d.helpers[h] = 0
 		if fresh and u == net.me and not w[0] and not w[1]:
 			x.player.health = clampf(w[3], 1.0, x.player.health_max)
 	_moves.clear()
@@ -446,8 +566,7 @@ var _limbs_due := {}
 
 ## Botiquines y chapas los cuenta el anfitrión. La munición, cada uno; solo se recupera al volver a entrar.
 func _apply_kit(k: Dictionary, ammo: bool) -> void:
-	x.kit.medkits = int(k["medkits"])
-	x.kit.plates = int(k["plates"])
+	x.kit.set_counts(k["counts"])
 	if ammo:
 		for w: Weapon in x.kit.weapons:
 			var a: Variant = k["ammo"].get(w.id)
@@ -510,6 +629,8 @@ func _ask(who: Node, option: String) -> bool:
 	var id := target_id(who)
 	if id == "":
 		return false
+	if who is WeaponPickup:             # la que se suelta va con la munición de ahora mismo
+		net.send("municion", [_my_ammo()])
 	net.send("usa", [id, option])
 	return true
 
@@ -624,10 +745,24 @@ func _from_guest(uid: String, kind: String, a: Array) -> void:
 		"caigo":
 			if playing:
 				d.fall()
-		"botiquin":
-			if d.standing() and (kits[uid] as FieldKit).spend_medkit():
-				_allow_heal(uid, SupplyConfig.MEDKIT_HEAL)
-			_send_kit(uid)
+		"usa_objeto":
+			if _is(a, [TYPE_STRING, TYPE_STRING]) and playing:
+				_guest_item(uid, r, a[0], a[1])
+		"suelta":
+			if _is(a, [TYPE_STRING]) and playing:
+				if d.standing():
+					x.gear.drop_for(r, kits[uid], a[0])
+				_send_kit(uid)
+		"reanima":
+			if _is(a, [TYPE_STRING, TYPE_BOOL]) and playing:
+				var who := target_of(a[0]) as PlayerDown
+				if who and (not a[1] or d.standing() and who.player.global_position.distance_to(r.global_position) < ZombieRules.REVIVE_RANGE + REACH_EXTRA):
+					set_helper(who, uid, a[1])
+		"empujon":
+			if _is(a, [TYPE_STRING, TYPE_VECTOR3]) and playing and d.standing():
+				var who := _care_of(a[0])
+				if who and who != r and who.global_position.distance_to(r.global_position) < ZombieRules.PUSH_RANGE + REACH_EXTRA:
+					shove(who, (a[1] as Vector3).limit_length(1.0))
 		"lanza":
 			if _is(a, [TYPE_STRING, TYPE_STRING]):
 				hand_over.request(uid, a[0], a[1])
@@ -674,6 +809,12 @@ func _guest_uses(uid: String, r: RemotePlayer, id: String, option: String) -> vo
 	var p: Vector3 = n.call("interact_point")
 	if Vector2(p.x - r.global_position.x, p.z - r.global_position.z).length() > float(n.call("interact_range")) + REACH_EXTRA or absf(p.y - r.global_position.y) > 4.0:
 		return
+	if option == "heal":                 # eso va con "usa_objeto", al terminar de vendar
+		return
+	if option == "revive":
+		var since: Variant = (n as PlayerDown).helpers.get(uid) if n is PlayerDown else null
+		if since == null or (Time.get_ticks_msec() - int(since)) / 1000.0 * Engine.time_scale < ZombieRules.REVIVE_TIME * 0.85 and not fast:
+			return
 	if not (n.call("interact_options", r) as Array).any(func(o: Dictionary) -> bool: return o["id"] == option):
 		return
 	n.call("interact", option, r)
@@ -708,7 +849,7 @@ var fast := false                    # pruebas a más velocidad que el reloj
 
 func _send_kit(uid: String) -> void:
 	var k: FieldKit = kits[uid]
-	net.send("equipo", [k.medkits, k.plates], true, uid)
+	net.send("equipo", [k.counts()], true, uid)
 
 
 func _collected(who: Node, got: Array) -> void:
@@ -716,9 +857,13 @@ func _collected(who: Node, got: Array) -> void:
 		return
 	var uid := uid_of(who)
 	for lot: Dictionary in got:
-		stats.add(uid, "loot", int(lot["amount"]))
+		if lot["id"] == "weapon":
+			tell("arma", [uid, lot["slot"], lot["state"]])
+		else:
+			stats.add(uid, "loot", int(lot["amount"]))
 	if who is RemotePlayer:
-		net.send("cogido", [got, (kits[uid] as FieldKit).medkits, (kits[uid] as FieldKit).plates], true, uid)
+		net.send("cogido", [got, (kits[uid] as FieldKit).counts()], true, uid)
+	share_pickups.call_deferred()
 
 
 func _mirror_ammo(kit: FieldKit, all: Dictionary) -> void:
@@ -726,6 +871,9 @@ func _mirror_ammo(kit: FieldKit, all: Dictionary) -> void:
 		var a: Variant = all.get(w.id)
 		if not a is Array or a.size() < 2 or not a[0] is int or not a[1] is int:
 			continue
+		var r := player_of(kit.key) as RemotePlayer
+		if r:
+			r.remote_weapons.ammo[w.id] = [clampi(a[0], 0, maxi(w.mag_size, 0)), clampi(a[1], 0, maxi(FieldKit.spare_max(w), 0))]
 		if w.stock_max >= 0:
 			w.stock = clampi(a[1], 0, w.stock_max)
 		elif w.reserve_max >= 0:
@@ -773,8 +921,7 @@ func _from_host(kind: String, a: Array) -> void:
 				stats.apply_state(a[5])
 				for uid: String in a[6]:
 					if kits.has(uid):
-						kits[uid].medkits = a[6][uid][0]
-						kits[uid].plates = a[6][uid][1]
+						(kits[uid] as FieldKit).set_counts(a[6][uid])
 		"duele": x.player.take_damage(a[0], a[1])
 		"cogido":
 			for lot: Dictionary in a[0]:
@@ -782,10 +929,20 @@ func _from_host(kind: String, a: Array) -> void:
 					for i in int(lot["amount"]):
 						if x.kit.room(lot) > 0:
 							x.kit.receive(lot)
-			_apply_kit({"medkits": a[1], "plates": a[2]}, false)
+				elif lot["id"] == "weapon":
+					_give_weapon(net.me, lot["slot"], lot["state"])
+			_apply_kit({"counts": a[1]}, false)
 			Sfx.play("rifle_mag_in", 0.9, 0.0)
-			x._kit_hud.picked(a[0])
-		"equipo": _apply_kit({"medkits": a[0], "plates": a[1]}, false)
+			x.gear.on_got(a[0])
+		"equipo": _apply_kit({"counts": a[0]}, false)
+		"cosas":
+			if playing:
+				_apply_pickups(a[0])
+		"cura":
+			if x.player.health > 0.0:
+				x.player.heal(a[0])
+				x.gear.notes.note("UN COMPAÑERO TE HA CURADO")
+		"empujon": _shoved(a[0])
 		"todo": _apply_full(a[0])
 		"otra":
 			playing = false
@@ -806,6 +963,14 @@ func _apply_pickups(all: Array) -> void:
 		if not found:
 			p.queue_free()
 			p.remove_from_group("refuge_interact")
+	# Lo que otro acaba de soltar.
+	var have := _pickups().map(func(p: MapPickup) -> int: return p.id)
+	for s: Dictionary in all:
+		if not int(s["id"]) in have and MapPickup.worth(s):
+			var p := MapPickup.copy_of(x.level, s)
+			x.pickups.append(p)
+			if not p is WeaponPickup:
+				p.fall(p.global_position + Vector3(0, 0.9, 0))
 
 
 ## Cosas que pasan una vez.
@@ -867,6 +1032,14 @@ func _event(e: Array) -> void:
 		"extra":
 			if e[1] == "rescate" and x.rescue:
 				x.rescue.apply_state(e[2])
+			elif e[1] == "arma":
+				_give_weapon(e[2][0], e[2][1], e[2][2])
+			elif e[1] == "ayuda" and downs.has(e[2][0]):
+				var d: PlayerDown = downs[e[2][0]]
+				if e[2][2]:
+					d.helpers[e[2][1]] = 0
+				else:
+					d.helpers.erase(e[2][1])
 			extra.emit(e[1], e[2])
 
 
@@ -938,7 +1111,7 @@ func _apply_house(s: Dictionary) -> void:
 # ------------------------------------------------------------------ posiciones
 
 func my_extra() -> Dictionary:
-	return {"hammer": x.refuge.hands.is_working(), "heal": x.medkit.is_working(), "torch": x.night.torch.visible}
+	return (x.gear.extra() as Dictionary).merged({"hammer": x.refuge.hands.is_working(), "torch": x.night.torch.visible})
 
 
 func _snapshot() -> PackedByteArray:
@@ -1101,11 +1274,7 @@ func _guest_tick(delta: float) -> void:
 	_ammo_t += delta
 	if _ammo_t >= 1.0:
 		_ammo_t = 0.0
-		var ammo := {}
-		for w: Weapon in x.kit.weapons:
-			if w.is_limited():
-				ammo[w.id] = [w.mag, FieldKit.spare(w)]
-		net.send("municion", [ammo])
+		net.send("municion", [_my_ammo()])
 
 
 func _host_tick(delta: float) -> void:
@@ -1138,8 +1307,8 @@ func _host_tick(delta: float) -> void:
 				_zombies.erase(id)
 		var bags := {}
 		for uid: String in kits:
-			bags[uid] = [kits[uid].medkits, kits[uid].plates]
-		bags[net.me] = [x.kit.medkits, x.kit.plates]
+			bags[uid] = (kits[uid] as FieldKit).counts()
+		bags[net.me] = x.kit.counts()
 		net.send("estado", [x.waves.state(), x.supplies.state(), _pickups().map(func(p: MapPickup) -> Dictionary: return p.state()),
 			x.night.spots_on, x.night.goal, stats.state(), bags])
 

@@ -89,7 +89,7 @@ func test_comeback() -> void:
 	check(d.dead, "Reaparición: no vuelve mientras sigue la oleada")
 	var w := player.weapons
 	var used := w.shots_fired
-	game.kit.medkits = 2
+	game.kit.medkits = 1
 	game.kit.plates = 3
 	w.weapons[0].reserve = 7
 	_kill_all()
@@ -101,7 +101,7 @@ func test_comeback() -> void:
 	check(waves.game.wave == 3 and not d.dead and is_equal_approx(player.health, player.health_max * 0.4), "Reaparición: al empezar la siguiente, con el 40 % de la vida", "%s" % player.health)
 	check(player.global_position.distance_to(level.rooms["salón"]) < 1.0 and player.is_in_group("player") and player.collision_layer == WeaponController.LAYER_PLAYER, "Reaparición: dentro de la casa")
 	check(not game.spectator.active() and player.camera.current and not w.locked and game.hud.router.controls.size() > 5 and game.hud.jump_button.visible, "Reaparición: recupera cámara, armas y controles")
-	check(w.shots_fired == used and w.weapons[0].reserve == 7 and game.kit.medkits == 2 and game.kit.plates == 3, "Reaparición: ni recupera munición ni pierde botiquines y chapas", "%s %d %d" % [w.weapons[0].reserve, game.kit.medkits, game.kit.plates])
+	check(w.shots_fired == used and w.weapons[0].reserve == 7 and game.kit.medkits == 1 and game.kit.plates == 3, "Reaparición: ni recupera munición ni pierde botiquines y chapas", "%s %d %d" % [w.weapons[0].reserve, game.kit.medkits, game.kit.plates])
 	_bye(mate)
 
 

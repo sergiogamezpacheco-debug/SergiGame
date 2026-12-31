@@ -22,7 +22,9 @@ También queda como artefacto de cada ejecución.
 | Salto / doble salto / deslizamiento | Rectángulo abajo en el centro | Toque corto = salto; dos toques rápidos = doble salto; mantener = deslizar (gasta estamina) |
 | Esquiva lateral | Botones con flechas a los lados del salto | Un toque = una esquiva a ese lado; gasta el 25 % de la estamina |
 | Carrera por paredes | Paredes con franjas ámbar | Automática al saltar contra ellas; gasta estamina |
-| Rueda de armas | Arriba a la derecha | Mantener, arrastrar hacia el arma y soltar (Pulsador, Dispersor, Cadena, Mortero adhesivo) |
+| Armas (principal y secundaria) | Dos rectángulos arriba a la derecha | Tocar uno saca esa arma |
+| Apuntar, agacharse, disparar | Botones redondos | Apuntar: mantener. Agacharse: un toque y otro. Disparar: opcional, en Configuración |
+| Objetos médicos | Tres rectángulos a la izquierda | Un toque saca o guarda; el disparo lo usa; mantener suelta uno |
 | Pausa | Botón "II" arriba a la izquierda o botón Atrás de Android | Continuar, Configuración, Reiniciar nivel, Volver al menú principal |
 
 En ordenador (solo para depurar): WASD para moverse, espacio para saltar, Q y E para esquivar, clic y arrastrar en la mitad derecha para mirar y disparar.
@@ -41,7 +43,7 @@ scripts/ui/move_stick.gd          Joystick de movimiento
 scripts/ui/look_fire_zone.gd      Control combinado de cámara y disparo
 scripts/ui/jump_button.gd         Botón de salto / doble salto / deslizamiento
 scripts/ui/dodge_button.gd        Botones de esquiva izquierda y derecha
-scripts/ui/weapon_wheel.gd        Rueda de armas
+scripts/ui/weapon_slots.gd        Las dos armas, con su silueta y su munición
 scripts/ui/hud.gd                 HUD, menú de pausa y editor de disposición
 scripts/game/player.gd            Jugador: movimiento, paredes, estamina, vida y reaparición
 scripts/game/weapon_controller.gd Disparo, impactos y daño comunes a todas las armas

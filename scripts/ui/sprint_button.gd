@@ -4,6 +4,7 @@ extends TouchControl
 ## estamina se apaga solo y hay que volver a pulsarlo.
 
 var player: Player
+var beside: DodgeButton          # en pantallas poco alargadas (tabletas) se aparta de él
 var _shown := []
 
 
@@ -12,8 +13,14 @@ func _init() -> void:
 	control_id = "sprint"
 
 
+func apply_layout(s: Vector2) -> void:
+	super(s)
+	if beside and (Settings.control_cfg(control_id)["pos"] as Vector2).is_equal_approx(Settings.DEFAULT_LAYOUT["sprint"]["pos"]):
+		center.x = minf(center.x, beside.center.x - beside.half_extent().x - radius_px() - unit * 0.014)
+
+
 func radius_px() -> float:
-	return unit * 0.065 * user_scale
+	return unit * 0.062 * user_scale
 
 
 func half_extent() -> Vector2:

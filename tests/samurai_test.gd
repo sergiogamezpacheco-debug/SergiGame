@@ -11,6 +11,7 @@ const S := SamuraiInfernal.State
 
 
 func _run() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
 	get_tree().root.size = Vector2i(1280, 720)
 	var settings = get_node("/root/Settings")
 	settings.reset_all()
@@ -443,8 +444,10 @@ func test_katana_lock() -> void:
 	st.values["favorite_weapons"] = []
 	check(WeaponRegistry.locked("katana") and not WeaponRegistry.locked("matadora"), "Katana: bloqueada hasta vencer al Ronin (la Matadora no)")
 	M.level_kind = "nivel4"
+	WeaponRegistry.free_slots = false
 	var ids: Array = WeaponRegistry.create_equipped().map(func(w: Weapon) -> String: return w.id)
-	check(not "katana" in ids and ids.size() == 4, "Katana: en la campaña no se puede usar todavía y se lleva otra arma en su lugar %s" % str(ids))
+	check(not "katana" in ids and ids.size() == 2, "Katana: en la campaña no se puede usar todavía y se lleva otra arma en su lugar %s" % str(ids))
+	WeaponRegistry.free_slots = true
 	for k in ["test", "bestias", "foundry", "samurai"]:
 		M.level_kind = k
 		ids = WeaponRegistry.create_equipped().map(func(w: Weapon) -> String: return w.id)

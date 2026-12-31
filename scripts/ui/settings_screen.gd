@@ -142,6 +142,7 @@ func _build_controls(v: VBoxContainer) -> void:
 	_section(v, "Botones táctiles")
 	_row(v, "Tamaño de los botones", _slider(0.6, 1.6, 0.05, "controls_scale", "x%.2f"))
 	_row(v, "Opacidad de los controles", _slider(0.15, 1.0, 0.05, "global_opacity", "%d %%", 100.0))
+	_row(v, "Botón de disparo", _check("fire_button"), "Añade un botón para disparar. El gesto de mantener el dedo a la derecha sigue funcionando.")
 	_row(v, "Joystick flotante", _check("floating_move_stick"), "Aparece donde tocas, en la mitad izquierda.")
 	_row(v, "Pulsación para deslizar", _slider(100, 400, 10, "slide_hold_ms", "%d ms"))
 	_row(v, "Ventana del doble salto", _slider(200, 900, 10, "double_tap_window_ms", "%d ms"))

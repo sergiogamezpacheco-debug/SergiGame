@@ -252,8 +252,10 @@ func test_effects() -> void:
 	run.use(0)
 	check(is_equal_approx(player.move_speed(), speed * 1.25), "Aceleración: corre más (%.1f -> %.1f m/s)" % [speed, player.move_speed()])
 	player.move_input = Vector2(0, 1)
+	player.set_sprint(true)
 	await _frames(40)
 	check(Vector2(player.velocity.x, player.velocity.z).length() > speed + 0.5, "Aceleración: se nota de verdad al moverse")
+	player.set_sprint(false)
 	player.move_input = Vector2.ZERO
 	await _frames(60 * 4 + 40)
 	check(is_equal_approx(player.move_speed(), speed), "Aceleración: al acabar vuelve la velocidad normal")

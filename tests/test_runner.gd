@@ -15,6 +15,7 @@ var _wall_speed_from_walk := 0.0
 
 
 func _ready() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
 	_run.call_deferred()
 
 
@@ -307,21 +308,18 @@ func test_double_jump() -> void:
 
 func test_weapon_wheel_select_and_cancel() -> void:
 	await _reset_player()
-	var w := hud.wheel
-	var c := w.center
-	touch(3, c, true)
-	check(w.open, "Rueda: se abre al instante al pulsar")
-	# Arrastrar hacia la ranura del arma 2 (Burst Cola).
-	var target := w.slot_position(2)
-	var dir := (target - w.wheel_center).normalized() * w.wheel_radius() * 0.6
-	drag(3, c + dir, dir)
-	check(w.highlighted == 2, "Rueda: arrastrar resalta el arma en esa dirección", "resaltada=%d" % w.highlighted)
-	touch(3, c + dir, false)
-	check(player.weapons.current == 2 and not w.open, "Rueda: soltar selecciona el arma y cierra la rueda")
-	# Tocar sin arrastrar no cambia nada.
-	touch(3, c, true)
-	touch(3, c, false)
-	check(player.weapons.current == 2, "Rueda: soltar sin arrastrar cancela")
+	pick(2, false)
+	check(player.weapons.current == 2, "Armas: tocar un rectángulo la saca al momento")
+	touch(3, hud.slots.rect(2).get_center(), false)
+	pick(2)
+	check(player.weapons.current == 2, "Armas: tocar la que ya se lleva no cambia nada")
+
+
+## Toca el rectángulo de un arma con el dedo 3.
+func pick(i: int, lift := true) -> void:
+	touch(3, hud.slots.rect(i).get_center(), true)
+	if lift:
+		touch(3, hud.slots.rect(i).get_center(), false)
 
 
 func test_full_multitouch_combo() -> void:
@@ -354,11 +352,7 @@ func test_full_multitouch_combo() -> void:
 	check(player.jump_count == j0 + 1, "Combo: salta a la vez sin soltar los otros dedos")
 	check(hud.move_stick.is_active() and hud.look_zone.is_active(), "Combo: joystick y cámara siguen activos tras el salto")
 	# Cuarto dedo: rueda de armas mientras se mueve y dispara.
-	var wc := hud.wheel.center
-	touch(3, wc, true)
-	var dir := (hud.wheel.slot_position(1) - hud.wheel.wheel_center).normalized() * hud.wheel.wheel_radius() * 0.6
-	drag(3, wc + dir, dir)
-	touch(3, wc + dir, false)
+	pick(1)
 	check(player.weapons.current == 1, "Combo: cambiar de arma con un cuarto dedo")
 	check(player.move_input.length() > 0.5, "Combo: el movimiento no se interrumpe al usar la rueda")
 	touch(0, c, false)
@@ -449,7 +443,7 @@ func test_layout_editor_drag() -> void:
 	await _frames(2)
 	var settings = get_tree().root.get_node("/root/Settings")
 	var ok := true
-	for c in [hud.move_stick, hud.jump_button, hud.wheel]:
+	for c in [hud.move_stick, hud.jump_button, hud.slots]:
 		var before: Vector2 = c.center
 		var blocked: bool = hud.router._is_blocked(before)
 		touch(7, before, true)
@@ -836,12 +830,12 @@ func test_p3_13_multitouch_stress() -> void:
 	for k in 20:
 		touch(0, c, true)
 		touch(1, p, true)
-		touch(3, hud.wheel.center, true)
+		touch(3, hud.slots.center, true)
 		touch(2, jump_center(), true)
 		touch(2, jump_center(), false)
-		if not (hud.move_stick.is_active() and hud.look_zone.is_active() and hud.wheel.is_active()):
+		if not (hud.move_stick.is_active() and hud.look_zone.is_active() and hud.slots.is_active()):
 			lost += 1
-		touch(3, hud.wheel.center, false)
+		touch(3, hud.slots.center, false)
 		touch(1, p, false)
 		touch(0, c, false)
 		await _wait_floor()
@@ -910,13 +904,8 @@ func test_p4_1_all_weapons_fire() -> void:
 func test_p4_2_weapon_switch() -> void:
 	await _reset_player()
 	var ok := true
-	var w := hud.wheel
 	for i in [3, 1, 2, 0]:
-		var c := w.center
-		touch(3, c, true)
-		var dir := (w.slot_position(i) - w.wheel_center).normalized() * w.wheel_radius() * 0.6
-		drag(3, c + dir, dir)
-		touch(3, c + dir, false)
+		pick(i)
 		if player.weapons.current != i:
 			ok = false
 	check(ok, "P4-2: la rueda cambia a cada una de las %d armas, al instante" % player.weapons.count())
@@ -1318,11 +1307,7 @@ func test_p5_bot_fight() -> void:
 		# Cambio de arma con la rueda cada 6 s (dedo 3, sin soltar los otros).
 		if f % 360 == 340:
 			var target := (player.weapons.current + 1) % player.weapons.count()
-			var w := hud.wheel
-			touch(3, w.center, true)
-			var dir := (w.slot_position(target) - w.wheel_center).normalized() * w.wheel_radius() * 0.6
-			drag(3, w.center + dir, dir)
-			touch(3, w.center + dir, false)
+			pick(target)
 			switches += 1
 			if player.weapons.current == target:
 				switch_ok += 1
@@ -1378,11 +1363,7 @@ func test_p5_combo_sequence() -> void:
 		if player.is_wall_running:
 			wall = true
 		if not player.is_on_floor() and not switched and i > 10:
-			var w := hud.wheel
-			touch(3, w.center, true)
-			var dir := (w.slot_position(0) - w.wheel_center).normalized() * w.wheel_radius() * 0.6
-			drag(3, w.center + dir, dir)
-			touch(3, w.center + dir, false)
+			pick(0)
 			switched = player.weapons.current == 0
 		if wall and not player.is_wall_running:
 			break

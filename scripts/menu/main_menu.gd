@@ -808,8 +808,7 @@ func _refresh_arsenal() -> void:
 		if WeaponRegistry.locked(w.id):
 			st.text = "BLOQUEADA EN CAMPAÑA" + (" · equipada" if w.id in eq else "")
 			st.modulate = Color(1, 0.3, 0.25)
-		if w.slot != "":
-			st.text += " · " + w.slot
+		st.text += " · " + w.slot_name()
 		st.add_theme_font_size_override("font_size", int(u * 0.026))
 		st.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		names.add_child(st)
@@ -822,7 +821,7 @@ func _refresh_arsenal() -> void:
 	var w := _weapons[_selected]
 	bg.show_weapon(w)
 	_detail.add_child(UiTheme.title(w.display_name.to_upper(), int(u * 0.048), w.color))
-	_detail.add_child(_dim(("Arma " + w.slot if w.slot != "" else ("Arma de fuego" if w.category == "fuego" else "Cuerpo a cuerpo")) + "  ·  " + w.description))
+	_detail.add_child(_dim(("Arma " + w.slot_name() + ("" if w.category == "fuego" else " · cuerpo a cuerpo")) + "  ·  " + w.description))
 	if WeaponRegistry.locked(w.id):
 		var how: String = {
 			"katana": "vence al Ronin carmesí, tras el Samurái, en Japón 3 para usarla en la campaña, junto a su habilidad especial (Tajo infernal).",
@@ -845,19 +844,14 @@ func _refresh_arsenal() -> void:
 	if WeaponRegistry.unbought(w.id):
 		return
 	var on := w.id in eq
-	var eb := UiTheme.button("DESEQUIPAR" if on else "EQUIPAR", toggle_equipped.bind(w.id), Vector2(0, u * 0.09))
+	var eb := UiTheme.button("EQUIPADA" if on else "EQUIPAR COMO %s" % w.slot_name().to_upper(), toggle_equipped.bind(w.id), Vector2(0, u * 0.09))
 	eb.name = "equip"
-	var full := not on and eq.size() >= WeaponRegistry.MAX_EQUIPPED
-	eb.disabled = (on and eq.size() <= 1) or full
+	eb.disabled = on
 	_detail.add_child(eb)
 	var fb := UiTheme.button("★ QUITAR DE FAVORITAS" if w.id in fav else "☆ MARCAR FAVORITA", toggle_favorite.bind(w.id), Vector2(0, u * 0.09))
 	fb.name = "favorite"
 	_detail.add_child(fb)
-	if full:
-		_detail.add_child(_dim("Ya llevas %d armas. Desequipa una para llevar esta." % WeaponRegistry.MAX_EQUIPPED, 0.028))
-	elif eb.disabled:
-		_detail.add_child(_dim("Necesitas llevar al menos un arma.", 0.028))
-	_detail.add_child(_dim("Equipadas: %d de %d (de fuego o cuerpo a cuerpo). En partida la rueda muestra solo las equipadas; las favoritas van primero y la primera es la que llevas al empezar." % [eq.size(), WeaponRegistry.MAX_EQUIPPED], 0.028))
+	_detail.add_child(_dim("Llevas dos armas: una principal y una secundaria (pistolas y cuerpo a cuerpo). Al equipar otra de la misma clase, cambia la que tenías. La favorita es la que llevas en la mano al empezar.", 0.028))
 
 
 ## Fila de la ficha de un arma: nombre, valor y barra. st: [nombre, parte de la barra (0 = sin barra), valor].
@@ -943,36 +937,35 @@ func open_shop(id: String) -> void:
 	show_screen("shop")
 
 
+## Equipa un arma en su ranura, en lugar de la que hubiera. Siempre se llevan dos: no hay nada que desequipar.
 func toggle_equipped(id: String) -> void:
-	var eq: Array = (Settings.get_value("equipped_weapons") as Array).duplicate()
-	if id in eq:
-		if eq.size() <= 1:
-			return
-		eq.erase(id)
-	else:
-		if eq.size() >= WeaponRegistry.MAX_EQUIPPED or WeaponRegistry.unbought(id):
-			return
-		eq.append(id)
-	Settings.set_value("equipped_weapons", eq)
+	if WeaponRegistry.unbought(id):
+		return
+	_equip_in_slot(id)
 	_refresh_arsenal()
 
 
+func _equip_in_slot(id: String) -> void:
+	var eq: Array = Settings.get_value("equipped_weapons")
+	var fav: Array = Settings.get_value("favorite_weapons")
+	var slot := WeaponRegistry.slot_of(id)
+	var rest := eq.filter(func(o: String) -> bool: return WeaponRegistry.slot_of(o) != slot)
+	Settings.set_value("equipped_weapons", WeaponRegistry.arrange([id] + rest, []))
+	# La favorita de esa ranura deja de mandar si se equipa otra a mano.
+	Settings.set_value("favorite_weapons", fav.filter(func(o: String) -> bool: return o == id or WeaponRegistry.slot_of(o) != slot))
+
+
+## Favorita: la que se lleva en la mano al empezar. Al marcarla se equipa en su ranura.
 func toggle_favorite(id: String) -> void:
 	if WeaponRegistry.unbought(id):
 		return
 	var fav: Array = (Settings.get_value("favorite_weapons") as Array).duplicate()
 	if id in fav:
 		fav.erase(id)
+		Settings.set_value("favorite_weapons", fav)
 	else:
-		fav.append(id)
-		var eq: Array = (Settings.get_value("equipped_weapons") as Array).duplicate()
-		if not id in eq:
-			if eq.size() >= WeaponRegistry.MAX_EQUIPPED:
-				_refresh_arsenal()
-				return  # no cabe: hay que desequipar otra antes
-			eq.append(id)  # una favorita siempre va equipada
-			Settings.set_value("equipped_weapons", eq)
-	Settings.set_value("favorite_weapons", fav)
+		_equip_in_slot(id)
+		Settings.set_value("favorite_weapons", [id] + (Settings.get_value("favorite_weapons") as Array))
 	_refresh_arsenal()
 
 
@@ -1125,7 +1118,7 @@ func quit_game() -> void:
 		get_tree().quit()
 
 
-## Icono de arma: su silueta a color (la misma que en la rueda de armas).
+## Icono de arma: su silueta a color (la sencilla, Weapon.shape).
 class WeaponIcon extends Control:
 	var weapon: Weapon
 	var fill := 0.45
@@ -1133,4 +1126,4 @@ class WeaponIcon extends Control:
 	func _draw() -> void:
 		if weapon:
 			var hs := minf(size.x, size.y * 2.0) * fill
-			WeaponWheelControl.draw_silhouette(self, weapon.shape, weapon.color, size * 0.5, hs)
+			WeaponSlots.draw_silhouette(self, weapon.shape, weapon.color, size * 0.5, hs)

@@ -8,6 +8,7 @@ const LIMIT := 420.0
 
 
 func _run() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
 	get_tree().root.size = Vector2i(1280, 720)
 	var st = get_node("/root/Settings")
 	st.reset_all()

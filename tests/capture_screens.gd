@@ -46,13 +46,11 @@ func _run() -> void:
 	_drag(0, c + Vector2(40, -70))
 	_touch(1, Vector2(900, 420), true)
 	_drag(1, Vector2(930, 410))
-	_touch(3, hud.wheel.center, true)
-	var dir := (hud.wheel.slot_position(2) - hud.wheel.wheel_center).normalized() * hud.wheel.wheel_radius() * 0.6
-	_drag(3, hud.wheel.center + dir)
+	_touch(3, hud.slots.rect(1).get_center(), true)
 	for i in 10:
 		await get_tree().process_frame
 	await _shot("02_combo_rueda")
-	_touch(3, hud.wheel.center + dir, false)
+	_touch(3, hud.slots.rect(1).get_center(), false)
 	_touch(0, c, false)
 	_touch(1, Vector2(930, 410), false)
 	for i in 5:

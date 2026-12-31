@@ -158,6 +158,32 @@ func use(id: String, option: String) -> void:
 		coop._ask(n, option)
 
 
+## Da la mano a un caído, como con el botón REANIMAR.
+func revive(uid: String) -> void:
+	x.gear._start(coop.downs[uid], "revive")
+
+
+## Deja un arma en el suelo (anfitrión).
+func gun_here(at: Vector3, id: String, mag: int, reserve: int) -> String:
+	var w := WeaponRegistry.create(id)
+	AmmoConfig.limit(w)
+	w.mag = mag
+	w.reserve = reserve
+	var q := WeaponPickup.place(x.level, WeaponRegistry.pack(w), at, MapPickup.next_id(x.pickups))
+	x.pickups.append(q)
+	coop._own_pickups()
+	coop.share_pickups()
+	return coop.target_id(q)
+
+
+func hurt_civilian(i: int, at: Vector3, health: float) -> void:
+	var c: Civilian = x.refuge.civilians[i]
+	c.give_order("stay", null)
+	c.global_position = at
+	c.process_mode = Node.PROCESS_MODE_DISABLED      # si no, se vuelve a casa andando
+	c.health = health
+
+
 ## Toca el botón LANZAR de la pantalla.
 func tap_throw() -> void:
 	get_tree().root.size = Vector2i(1600, 720)      # sin pantalla la ventana es diminuta y todo se pisa
@@ -267,7 +293,7 @@ func window_index() -> int:
 
 func medkit_pickup() -> String:
 	for q: MapPickup in coop._pickups():
-		if q.state()["loot"]["lots"][0]["id"] == "medkit":
+		if not q is WeaponPickup and q.state()["loot"]["lots"][0]["id"] == "medkit":
 			return coop.target_id(q)
 	return ""
 

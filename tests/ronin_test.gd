@@ -25,6 +25,7 @@ var _turn := 1.0
 
 
 func _run() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
 	get_tree().root.size = Vector2i(1280, 720)
 	var settings = get_node("/root/Settings")
 	settings.reset_all()
@@ -201,6 +202,7 @@ func _dodge(e: RoninCarmesi, delta := 1.0 / 60.0) -> void:
 	if not _armed:
 		player.yaw = 0.0
 		player.move_input = Vector2(go.x, -go.z)
+		player.set_sprint(true)      # se esquiva corriendo, como haría el jugador
 		return
 	# Con un arma en la mano: apunta al jefe con retraso y algo de error, y si no hay peligro busca su distancia.
 	var to := e.global_position + Vector3(0, 1.4, 0) - player.camera.global_position
@@ -228,6 +230,7 @@ func _dodge(e: RoninCarmesi, delta := 1.0 / 60.0) -> void:
 			_held = false
 	var local := Basis(Vector3.UP, -player.yaw) * go.limit_length(1.0)
 	player.move_input = Vector2(local.x, -local.z)
+	player.set_sprint(true)      # se esquiva corriendo, como haría el jugador
 
 
 # ------------------------------------------------------------------ modelo
@@ -429,6 +432,7 @@ func test_river() -> void:
 	player.global_position.y = 0.05
 	await _frames(3)
 	player.move_input = Vector2(d.x, -d.z)
+	player.set_sprint(true)      # se esquiva corriendo, como haría el jugador
 	var jumped := false
 	for i in 100:
 		await get_tree().physics_frame

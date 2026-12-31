@@ -14,6 +14,7 @@ func _shot(n: String) -> void:
 
 
 func _run() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
 	Settings.reset_all()
 	Settings.values["tutorial_done"] = true
 	Progression.add_mana(5000)

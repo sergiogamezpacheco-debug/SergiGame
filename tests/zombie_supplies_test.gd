@@ -155,7 +155,7 @@ func test_open() -> void:
 	refuge.start(0)
 	var kit: FieldKit = game.kit
 	kit.reset()
-	kit.medkits = 2
+	kit.medkits = 0
 	var c := await _crate()
 	c.loot = SharedLoot.of([{"id": "ammo", "type": kit.types()[0], "amount": 1}, {"id": "medkit", "amount": 2}, {"id": "plates", "amount": 2}])
 	var stand := NavigationServer3D.map_get_closest_point(Enemy.nav_map, c.global_position + Vector3(1.9, 0, 0))
@@ -168,7 +168,7 @@ func test_open() -> void:
 	check(c.is_open and c._inside.get_child_count() == 5, "dentro se ve lo que lleva", str(c._inside.get_child_count()))
 	var before := _spare_total(kit)
 	check(_touch("take"), "y se coge con el mismo botón", str(refuge.interaction.pills()))
-	check(kit.medkits == 3 and kit.plates == 2 and _spare_total(kit) > before, "da munición, botiquines y chapas", "%d %d" % [kit.medkits, kit.plates])
+	check(kit.medkits == 1 and kit.plates == 2 and _spare_total(kit) > before, "da munición, botiquines y chapas", "%d %d" % [kit.medkits, kit.plates])
 	check(c.loot.amount("medkit") == 1 and not c.taken, "lo que no cabe se queda en la caja", str(c.loot.lots))
 	await _frames(12)
 	check(refuge.interaction.pills().is_empty(), "y si no te cabe nada, no sale el botón")
@@ -325,22 +325,23 @@ func test_medkit() -> void:
 	_put_player(Vector3(0, 0, 30))
 	var kit: FieldKit = game.kit
 	var hands: MedkitHands = game.medkit
-	var button: MedkitButton = null
-	for c in game.hud.router.controls:
-		if c is MedkitButton:
-			button = c
+	var button: ItemSlot = game.gear.slots[0]
 	kit.reset()
 	check(kit.medkits == SupplyConfig.MEDKITS_START, "se empieza con uno")
 	player.health = player.health_max
-	check(not button.hit_test(button.center), "con la vida llena, el botón no quita toques")
+	check(not hands.start(), "con la vida llena no se gasta")
 	player.health = 30.0
 	game.hud.router.handle_touch(5, button.center, true)
 	game.hud.router.handle_touch(5, button.center, false)
 	await _frames(20)
-	check(hands.is_working() and hands.visible and not player.arms.visible and kit.medkits == 1, "se usa con su botón y se ven las manos")
+	check(hands.held == "medkit" and player.weapons.item == hands and not hands.is_working(), "un toque en su hueco lo saca, sin gastarlo")
+	player.weapons.trigger_down()
+	player.weapons.trigger_up()
+	await _frames(20)
+	check(hands.is_working() and hands.visible and not player.arms.visible and kit.medkits == 1, "el disparo lo usa y se ven las manos")
 	check(refuge.interaction.find() == null, "y mientras tanto no se puede hacer otra cosa con ellas")
 	hands.stop()
-	check(kit.medkits == 1 and is_equal_approx(player.health, 30.0) and player.arms.visible, "si se corta antes, no se gasta")
+	check(kit.medkits == 1 and is_equal_approx(player.health, 30.0) and hands.held == "medkit", "si se corta antes, no se gasta")
 	hands.start()
 	await _until(func() -> bool: return not hands.is_working(), 4.0)
 	check(kit.medkits == 0 and is_equal_approx(player.health, 80.0), "cura 50 y gasta uno", str(player.health))
@@ -398,17 +399,18 @@ func test_map() -> void:
 			var near := NavigationServer3D.map_get_closest_point(Enemy.nav_map, p.global_position)
 			if near.distance_to(p.global_position) > MapPickup.RANGE - 0.4 or not _reached(near):
 				bad.append(p.global_position)
-	check(bad.is_empty() and game.pickups.size() == SupplyConfig.MAP_MEDKITS + SupplyConfig.MAP_AMMO, "todos están y se llega andando", str(bad))
+	check(bad.is_empty() and game.pickups.size() == SupplyConfig.MAP_MEDKITS + SupplyConfig.MAP_AMMO + SupplyConfig.MAP_PILLS + SupplyConfig.MAP_ADRENALINE + SupplyConfig.MAP_WEAPONS, "todos están y se llega andando", str(bad))
 	check(inside <= 2 and game.pickups.size() - inside >= 5, "casi todo está fuera de la casa", str(inside))
 	check(seen.size() > 8, "y cambian de una partida a otra", str(seen.size()))
 	var m: MapPickup = game.pickups[0]
 	var kit: FieldKit = game.kit
 	kit.reset()
+	kit.medkits = 0
 	_put_player(NavigationServer3D.map_get_closest_point(Enemy.nav_map, m.global_position), m.interact_point())
 	m.interact("take", player)
-	check(kit.medkits == SupplyConfig.MEDKITS_START + 1 and m.is_queued_for_deletion(), "se coge una vez")
+	check(kit.medkits == 1 and m.is_queued_for_deletion(), "se coge una vez")
 	m.interact("take", player)
-	check(kit.medkits == SupplyConfig.MEDKITS_START + 1, "y no dos")
+	check(kit.medkits == 1, "y no dos")
 
 
 ## Andando desde el patio, abriendo puertas si hace falta.
@@ -626,9 +628,9 @@ func test_match() -> void:
 	said.append(game.match_hud.notice)
 	check(t >= 0.0 and "HELICÓPTERO EN CAMINO" in said and said[-1] == "CAJA EN EL SUELO", "avisa del helicóptero, de por dónde cae y de que ha llegado", str(said))
 	var kit: FieldKit = game.kit
-	kit.medkits = 3
+	kit.medkits = 1
 	await _frames(20)
-	check(refuge.game.players["player1"]["medkits"] == 3.0, "la partida apunta el equipo del jugador")
+	check(refuge.game.players["player1"]["medkits"] == 1.0, "la partida apunta el equipo del jugador")
 	var gun := kit.neediest("")
 	gun.refill()
 	var total := 0

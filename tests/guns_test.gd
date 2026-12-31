@@ -9,6 +9,7 @@ static var SHARK := OS.get_environment("SKIN") if OS.has_environment("SKIN") els
 
 
 func _run() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
 	get_tree().root.size = Vector2i(1600, 720)
 	var game := load("res://scripts/main.gd")
 	game.auto_start_combat = false
@@ -116,7 +117,9 @@ func test_new_arsenal() -> void:
 		menu.toggle_equipped(Settings.get_value("equipped_weapons")[0])
 		menu.toggle_equipped(id)
 		check(id in Settings.get_value("equipped_weapons"), "10. %s: se equipa" % id)
-	check(WeaponRegistry.create_equipped().size() == WeaponRegistry.MAX_EQUIPPED, "10. Se siguen llevando cuatro armas: el límite no cambia")
+	WeaponRegistry.free_slots = false
+	check(WeaponRegistry.create_equipped().size() == 2 and WeaponRegistry.MAX_EQUIPPED == 2, "10. Se llevan dos armas y ninguna más")
+	WeaponRegistry.free_slots = true
 	check(menu._weapons[9].slot == "principal" and menu._weapons[10].slot == "principal", "10. El AK-47 y el M16 son principales")
 
 

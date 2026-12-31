@@ -31,6 +31,7 @@ var stats := MatchStats.new()
 var _ending := 0                        # partida cuyo final ya se está enseñando
 var kit: FieldKit                       # munición, botiquines y chapas del jugador (null en EXPLORAR)
 var medkit: MedkitHands
+var gear: Gear                          # objetos médicos, soltar, vendar, reanimar y empujar
 var pickups: Array[MapPickup] = []
 var _kit_hud: KitHud
 var player: Player
@@ -114,24 +115,14 @@ func _setup_kit() -> void:
 	kit = FieldKit.new()
 	kit.setup("player1", player.weapons.weapons, player)
 	supplies.kits = [kit]
-	medkit = MedkitHands.new()
-	player.camera.add_child(medkit)
-	medkit.setup(player)
-	medkit.others.append(refuge.hands.is_working)
-	refuge.interaction.busy.append(medkit.is_working)
-	var button := MedkitButton.new()
-	button.setup(kit, medkit)
-	hud.router.add_touch_control(button)
-	hud.router.controls.erase(button)       # por delante de la zona de cámara
-	hud.router.controls.push_front(button)
-	var notes := KitHud.new()
-	hud.root.add_child(notes)
-	hud.root.move_child(notes, 0)
-	notes.setup(player, kit, medkit)
+	gear = Gear.new()
+	add_child(gear)
+	gear.setup(self, player, hud, kit, refuge.interaction, true)
+	medkit = gear.medkit
+	_kit_hud = gear.notes
 	supplies.collected.connect(func(_c: SupplyCrate, who: Node, got: Array) -> void:
 		if who == player:
-			notes.picked(got))
-	_kit_hud = notes
+			gear.on_got(got))
 	if playing and not NetSession.online():
 		_count_stats()
 
@@ -156,7 +147,10 @@ func _count_loot(got: Array) -> void:
 
 ## Equipo de partida (lleno en la herramienta de pruebas) y botiquines y munición repartidos otra vez por el mapa.
 func _restock() -> void:
-	medkit.stop()
+	gear.reset()
+	if coop:
+		for uid: String in coop.remotes:
+			(coop.remotes[uid] as RemotePlayer).weapons.restore()
 	kit.reset(not playing)
 	for p in pickups:
 		if is_instance_valid(p):
@@ -165,12 +159,14 @@ func _restock() -> void:
 		pickups.clear()                 # llegan con la partida del anfitrión
 		return
 	pickups = MapPickup.scatter(level, ZombieMaps.current)
+	if ZombieRules.MAP_AMMO:
+		var worn: Array = player.weapons.weapons.map(func(w: Weapon) -> String: return w.id)
+		pickups.append_array(WeaponPickup.lay_out(level, level.player_start, level.player_yaw, worn, pickups, true))
 	for p in pickups:
+		gear.watch(p)
 		p.collected.connect(func(who: Node, got: Array) -> void:
-			if who == player:
-				_kit_hud.picked(got)
-				if playing and coop == null:
-					_count_loot(got))
+			if who == player and playing and coop == null and got[0]["id"] != "weapon":
+				_count_loot(got))
 
 
 func _setup_match() -> void:
@@ -214,6 +210,7 @@ func _setup_match() -> void:
 		coop.x = self
 		add_child(coop)
 		coop.setup(self)
+		gear.coop = coop
 		hud.pauses = false
 		var team := TeamHud.new()
 		hud.root.add_child(team)
@@ -248,6 +245,7 @@ func _end(big: String, text: String, good := false, delay := 0.0) -> void:
 	_ending = refuge.game.get_instance_id()
 	var game := refuge.game
 	refuge.hands.stop()
+	gear.hands_off()
 	if coop:
 		player.invulnerable = true      # detrás del resumen la partida no se para
 		coop.finish(game.result)
@@ -467,3 +465,5 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F when refuge != null: refuge.interaction.key(0)
 			KEY_G when refuge != null: refuge.interaction.key(1)
 			KEY_H when medkit != null: medkit.start()
+			KEY_C: player.toggle_crouch()
+			KEY_V when gear != null: gear.push()

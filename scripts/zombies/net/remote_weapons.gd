@@ -34,6 +34,36 @@ func setup_remote(cam: Camera3D, p: RemotePlayer, profile: Dictionary) -> void:
 		_tracer_life.append(0.0)
 	for w in weapons:
 		w.prepare(self)
+	_home = weapons.duplicate()
+
+
+## La munición la cuenta su dueño (shoot() la rellena aquí para poder dibujar cada tiro): se usa la última que ha dicho.
+var ammo := {}
+
+
+func pack_of(index: int) -> Dictionary:
+	var out := super(index)
+	var a: Variant = ammo.get(out["id"])
+	if a is Array:
+		out["mag"] = a[0]
+		out["stock" if weapons[index].stock_max >= 0 else "reserve"] = a[1]
+	return out
+
+
+func swap(index: int, w: Weapon) -> Weapon:
+	var old := weapons[index]
+	if index == current:
+		old.on_unequip(self)
+	weapons[index] = w
+	w.prepare(self)
+	ammo[w.id] = [w.mag, FieldKit.spare(w)]      # la que traía del suelo
+	if index == current:
+		weapon_changed.emit(current)
+	return old
+
+
+func select(index: int) -> void:
+	take_out(index)
 
 
 ## Todo lo que se repite aquí es para verlo: nadie recibe daño y suena según lo lejos que esté.

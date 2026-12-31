@@ -1,6 +1,6 @@
 class_name ThrowButton
 extends TouchControl
-## Botón LANZAR, al lado del de botiquín. Solo aparece al apuntar de cerca a un compañero llevando algo que darle; el resto del
+## Botón LANZAR, al lado del inventario médico. Solo aparece al apuntar de cerca a un compañero llevando algo que darle; el resto del
 ## tiempo no ocupa pantalla ni toques. Gris, con el motivo, si el otro no puede recibirlo. No entra en el editor de controles.
 
 var over: HandOver
@@ -14,7 +14,7 @@ func setup(h: HandOver) -> void:
 
 func apply_layout(s: Vector2) -> void:
 	super(s)
-	center = clamp_center(MedkitButton.PLACE * s + Vector2(unit * 0.138, 0))
+	center = clamp_center(Vector2(unit * 0.255, s.y * 0.39))
 
 
 func half_extent() -> Vector2:

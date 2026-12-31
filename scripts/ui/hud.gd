@@ -19,7 +19,10 @@ var dodge_right: DodgeButton
 var sprint_button: SprintButton
 var reload_button: ReloadButton
 var special_button: SpecialButton
-var wheel: WeaponWheelControl
+var aim_button: AimButton
+var crouch_button: CrouchButton
+var fire_button: FireButton
+var slots: WeaponSlots
 var crosshair: Crosshair
 var stamina_bar: StaminaBar
 var combat: CombatOverlay
@@ -67,10 +70,10 @@ func setup(p: Player) -> void:
 
 	router = TouchRouter.new()
 	root.add_child(router)
-	# Prioridad: rueda > salto > esquivas > sprint y recarga > especial y habilidades > joystick > cámara/disparo.
-	wheel = WeaponWheelControl.new()
-	wheel.weapons = player.weapons
-	router.add_touch_control(wheel)
+	# Prioridad: armas > salto > esquivas > sprint, recarga, apuntar, agacharse y disparo > especial y habilidades > joystick > cámara/disparo.
+	slots = WeaponSlots.new()
+	slots.weapons = player.weapons
+	router.add_touch_control(slots)
 	jump_button = JumpSlideButton.new()
 	jump_button.player = player
 	router.add_touch_control(jump_button)
@@ -80,10 +83,17 @@ func setup(p: Player) -> void:
 	router.add_touch_control(dodge_right)
 	sprint_button = SprintButton.new()
 	sprint_button.player = player
+	sprint_button.beside = dodge_left
 	router.add_touch_control(sprint_button)
 	reload_button = ReloadButton.new()
 	reload_button.weapons = player.weapons
 	router.add_touch_control(reload_button)
+	aim_button = AimButton.new()
+	crouch_button = CrouchButton.new()
+	fire_button = FireButton.new()
+	for b: HoldButton in [aim_button, crouch_button, fire_button]:
+		b.player = player
+		router.add_touch_control(b)
 	special_button = SpecialButton.new()
 	special_button.weapons = player.weapons
 	router.add_touch_control(special_button)
@@ -99,6 +109,8 @@ func setup(p: Player) -> void:
 	router.add_touch_control(move_stick)
 	look_zone = LookFireZone.new()
 	look_zone.player = player
+	look_zone.button = fire_button
+	fire_button.other = look_zone
 	router.add_touch_control(look_zone)
 
 	stamina_bar = StaminaBar.new()
@@ -125,7 +137,7 @@ func setup(p: Player) -> void:
 
 	player.weapons.fired.connect(func(_i): crosshair.flash_fire())
 	player.weapons.target_hit.connect(func(_t): crosshair.flash_hit())
-	player.weapons.weapon_changed.connect(func(_i): _update_weapon_label(); wheel.queue_redraw())
+	player.weapons.weapon_changed.connect(func(_i): _update_weapon_label())
 	player.weapons.mode_changed.connect(func(_i): _update_weapon_label())
 
 	print("[juego] HUD: controles creados")
@@ -198,7 +210,7 @@ func _process(_delta: float) -> void:
 	if fps_label.visible:
 		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
 	var w := player.weapons.weapon()
-	crosshair.sight = clampf(w.aim * 2.0 - 1.0, 0.0, 1.0)
+	crosshair.sight = clampf(w.aim * 2.0 - 1.0, 0.0, 1.0) if w.sighted else 0.0
 	if show_ammo:
 		_update_ammo()
 
@@ -242,6 +254,7 @@ func _build_top_bar() -> void:
 	menu_button.text = "II"
 	menu_button.focus_mode = Control.FOCUS_NONE
 	menu_button.pressed.connect(open_pause)
+	menu_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN      # sin estirarse: debajo va el inventario médico
 	box.add_child(menu_button)
 	var info := VBoxContainer.new()
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -258,12 +271,16 @@ func _build_top_bar() -> void:
 	info.add_child(others_label)
 	mana_counter = ManaCounter.new()
 	info.add_child(mana_counter)
+	var small := HBoxContainer.new()
+	small.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	small.add_theme_constant_override("separation", 18)
+	info.add_child(small)
 	speed_label = Label.new()
-	info.add_child(speed_label)
+	small.add_child(speed_label)
 	fps_label = Label.new()
 	fps_label.modulate.a = 0.7
 	fps_label.visible = bool(Settings.get_value("show_fps"))
-	info.add_child(fps_label)
+	small.add_child(fps_label)
 	speed_label.visible = bool(Settings.get_value("show_speed"))
 
 
@@ -534,9 +551,9 @@ func _edit_set(key: String, val: float) -> void:
 
 func _on_edit_selected(c: TouchControl) -> void:
 	_syncing = true
-	var names := {"move": "Joystick de movimiento", "jump": "Botón de salto / deslizamiento", "wheel": "Rueda de armas", "special": "Botón especial del arma",
+	var names := {"move": "Joystick de movimiento", "jump": "Botón de salto / deslizamiento", "wheel": "Armas (principal y secundaria)", "special": "Botón especial del arma",
 		"dodge_left": "Esquiva izquierda", "dodge_right": "Esquiva derecha",
-		"sprint": "Botón de sprint", "reload": "Botón de recarga",
+		"sprint": "Botón de sprint", "reload": "Botón de recarga", "aim": "Botón de apuntar", "crouch": "Botón de agacharse", "push": "Botón de empujar (solo en Zombis)", "fire": "Botón de disparo (se activa en Configuración)",
 		"ability1": "Habilidad 1", "ability2": "Habilidad 2"}
 	if c == null:
 		edit_title.text = "Toca un control para elegirlo y arrástralo para moverlo"

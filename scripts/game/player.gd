@@ -21,6 +21,10 @@ const STAND_HEIGHT := 1.8
 const SLIDE_HEIGHT := 0.9
 const EYE_STAND := 1.6
 const EYE_SLIDE := 0.7
+const CROUCH_HEIGHT := 1.2
+const EYE_CROUCH := 1.0
+const CROUCH_SPEED := 0.5     # PROVISIONAL: parte de la velocidad normal que se conserva agachado
+const EYE_RATE := 4.5         # m/s a los que baja y sube la cámara al agacharse
 const PITCH_LIMIT := deg_to_rad(88.0)
 
 # Carrera por paredes.
@@ -56,6 +60,9 @@ var is_sliding := false
 var sprint_held := false          # el botón de sprint está pulsado
 var is_sprinting := false
 var _sprint_spent := false        # se agotó: hay que soltar el botón y volver a pulsarlo
+var is_crouching := false
+var _eye_goal := -1.0             # altura a la que va la cámara poco a poco (< 0: ya está en su sitio)
+var adrenaline := 0.0             # segundos que le quedan a la adrenalina: la estamina no baja
 var slide_dir := Vector3.FORWARD
 var time_since_floor := 0.0
 var jump_buffer := 0.0
@@ -72,6 +79,8 @@ var wallrun_upgrade := 0.0        # m/s de más en la pared
 var melee_upgrade := 1.0          # multiplica el daño cuerpo a cuerpo
 ## Vida adicional robada con los Brazales Serpiente: se gasta antes que la normal y no se regenera.
 var bonus_health := 0.0
+## Parte de `health` que es temporal (pastillas): los golpes la gastan primero y se va sola poco a poco.
+var temp_health := 0.0
 var _since_damage := 100.0
 var deaths := 0
 var _shake := 0.0
@@ -216,6 +225,9 @@ func _update_stamina(delta: float) -> void:
 	else:
 		# Sin espera previa: la recuperación empieza en cuanto se deja de usar la habilidad.
 		stamina += STAMINA_MAX / maxf(_cost("stamina_regen_time"), 0.1) * delta
+	if adrenaline > 0.0:
+		adrenaline = maxf(adrenaline - delta, 0.0)
+		stamina = STAMINA_MAX
 	stamina = clampf(stamina, 0.0, STAMINA_MAX)
 
 
@@ -237,7 +249,28 @@ func _update_sprint() -> void:
 			is_sprinting = false
 			_sprint_spent = true
 	else:
-		is_sprinting = stamina >= STAMINA_MIN_START
+		is_sprinting = stamina >= STAMINA_MIN_START and stand_up()
+
+
+# ------------------------------------------------------------------ agacharse
+
+## Botón de agacharse: un toque baja y otro sube. Saltar, correr y deslizarse levantan solos.
+func toggle_crouch() -> void:
+	if is_crouching:
+		stand_up()
+	elif not is_sliding and not is_wall_running:
+		is_crouching = true
+		is_sprinting = false
+		_want_stand = false
+		_set_height(CROUCH_HEIGHT, EYE_CROUCH, true)
+
+
+## Falso si hay algo encima: se queda agachado y se levanta solo al salir de ahí.
+func stand_up() -> bool:
+	if is_crouching:
+		_want_stand = true
+		_try_stand()
+	return not is_crouching
 
 
 # ------------------------------------------------------------------ salto
@@ -257,6 +290,8 @@ func request_jump() -> bool:
 		return true
 	if is_sliding:
 		stop_slide()
+	if not stand_up():
+		return false
 	if can_ground_jump() and jumps_used == 0:
 		_do_jump()
 		return true
@@ -338,6 +373,7 @@ func start_slide() -> bool:
 	slide_speed = slide_peak
 	_slide_elapsed = 0.0
 	is_sliding = true
+	is_crouching = false
 	_want_stand = false
 	_set_height(SLIDE_HEIGHT, EYE_SLIDE)
 	slide_started.emit()
@@ -354,10 +390,20 @@ func stop_slide() -> void:
 	slide_ended.emit()
 
 
-func _set_height(h: float, eye: float) -> void:
+func _set_height(h: float, eye: float, softly := false) -> void:
 	_capsule.height = h
 	_shape.position.y = h * 0.5
-	camera.position.y = eye
+	_eye_goal = eye if softly else -1.0
+	if not softly:
+		camera.position.y = eye
+
+
+func _move_eye(delta: float) -> void:
+	if _eye_goal < 0.0:
+		return
+	camera.position.y = move_toward(camera.position.y, _eye_goal, EYE_RATE * delta)
+	if camera.position.y == _eye_goal:
+		_eye_goal = -1.0
 
 
 func _try_stand() -> void:
@@ -370,8 +416,9 @@ func _try_stand() -> void:
 	params.transform = Transform3D(Basis(), global_position + Vector3(0, STAND_HEIGHT * 0.5 + 0.05, 0))
 	params.exclude = [get_rid()]
 	if get_world_3d().direct_space_state.intersect_shape(params, 1).is_empty():
-		_set_height(STAND_HEIGHT, EYE_STAND)
+		_set_height(STAND_HEIGHT, EYE_STAND, is_crouching)
 		_want_stand = false
+		is_crouching = false
 
 
 # ------------------------------------------------------------------ esquiva lateral
@@ -519,6 +566,8 @@ func _try_start_wallrun() -> void:
 			a = (-global_transform.basis.z).dot(along)
 			if absf(a) < 0.2:
 				continue
+		if not stand_up():
+			return
 		wall_dir = along * signf(a)
 		wall_normal = n
 		var entry := Vector3(velocity.x, 0, velocity.z).length()
@@ -611,7 +660,7 @@ func weapon_allows_wallrun() -> bool:
 ## Velocidad objetivo según cuánto se empuja el joystick: proporcional y, al llevarlo al borde, la
 ## normal o la de sprint (con la velocidad extra de los impulsos, si la hay).
 func target_speed(stick: float) -> float:
-	var base := move_speed() if is_sprinting else walk_speed()
+	var base := move_speed() if is_sprinting else walk_speed() * (CROUCH_SPEED if is_crouching else 1.0)
 	if stick <= RUN_THRESHOLD:
 		return base * stick / RUN_THRESHOLD
 	var t := clampf((stick - RUN_THRESHOLD) / (RUN_FULL - RUN_THRESHOLD), 0.0, 1.0)
@@ -674,6 +723,7 @@ func take_damage(amount: float, from_position: Vector3) -> void:
 	var absorbed := minf(bonus_health, amount)
 	bonus_health -= absorbed
 	health = maxf(health - (amount - absorbed), 0.0)
+	temp_health = clampf(temp_health - (amount - absorbed), 0.0, health)
 	_since_damage = 0.0
 	add_shake(0.25)
 	Sfx.play("hurt")
@@ -743,7 +793,27 @@ func add_bonus_health(amount: float) -> float:
 	return got
 
 
+## Cura de verdad. La vida temporal solo se queda en lo que sobra hasta el máximo. Devuelve lo que ha subido.
+func heal(amount: float) -> float:
+	var before := health
+	var real := minf(health - temp_health + amount, health_max)
+	temp_health = minf(temp_health, health_max - real)
+	health = real + temp_health
+	return health - before
+
+
+func add_temp_health(amount: float) -> float:
+	var got := clampf(health_max - health, 0.0, amount)
+	temp_health += got
+	health += got
+	return got
+
+
 func _update_health(delta: float) -> void:
+	if temp_health > 0.0 and health > 0.0:
+		var gone := minf(SupplyConfig.PILL_FADE * delta, minf(temp_health, maxf(health - 1.0, 0.0)))
+		temp_health = temp_health - gone if gone > 0.0 else 0.0
+		health -= gone
 	_since_damage += delta
 	if health_regen and health < health_max and _since_damage >= _cost("health_regen_delay"):
 		health = minf(health + _cost("health_regen_rate") * delta, health_max)
@@ -849,6 +919,7 @@ func _physics_process(delta: float) -> void:
 
 	if _want_stand:
 		_try_stand()
+	_move_eye(delta)
 
 	_update_stamina(delta)
 	_update_health(delta)
@@ -1023,6 +1094,12 @@ func respawn() -> void:
 	global_position = spawn_point
 	health = health_max
 	bonus_health = 0.0
+	temp_health = 0.0
+	adrenaline = 0.0
+	if is_crouching:
+		is_crouching = false
+		_want_stand = false
+		_set_height(STAND_HEIGHT, EYE_STAND)
 	if weapons:
 		weapons.refill_all()
 	_since_damage = 100.0

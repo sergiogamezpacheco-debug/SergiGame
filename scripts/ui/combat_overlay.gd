@@ -174,6 +174,9 @@ func _draw() -> void:
 		var col := Color(0.3, 1.0, 0.45).lerp(Color(1, 0.2, 0.2), 1.0 - r)
 		draw_rect(Rect2(top_left, Vector2(bw, bh)), Color(0, 0, 0, 0.45))
 		draw_rect(Rect2(top_left, Vector2(bw * r, bh)), col)
+		if player.temp_health > 0.0:      # la de las pastillas, que se va gastando
+			var t := player.temp_health / player.health_max
+			draw_rect(Rect2(top_left + Vector2(bw * (r - t), 0), Vector2(bw * t, bh)), Color(0.75, 0.95, 1.0, 0.85))
 		draw_rect(Rect2(top_left, Vector2(bw, bh)), Color(1, 1, 1, 0.5), false, 1.5)
 		_draw_bonus_health(top_left, bw, bh, s, u)
 	# Barra de vida del jefe (arriba, ancha).

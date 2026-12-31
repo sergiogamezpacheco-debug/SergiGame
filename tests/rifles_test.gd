@@ -33,6 +33,7 @@ func _frames(n: int) -> void:
 
 
 func _run() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
 	get_tree().root.size = Vector2i(1280, 720)
 	Settings.reset_all()
 	Settings.values["tutorial_done"] = true

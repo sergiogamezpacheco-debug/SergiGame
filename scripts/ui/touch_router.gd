@@ -2,7 +2,7 @@ class_name TouchRouter
 extends Control
 ## Reparto de dedos (multitouch).
 ## Cada dedo nuevo se asigna al primer control cuya zona contiene el punto, por prioridad:
-## rueda de armas > botón de salto > joystick > zona de cámara/disparo.
+## armas > botón de salto > joystick > zona de cámara/disparo.
 ## Ese dedo queda ligado a ese control hasta que se levanta, aunque salga de su zona,
 ## y ningún otro control puede robarlo. Así no hay conflictos ni entradas cruzadas.
 ##

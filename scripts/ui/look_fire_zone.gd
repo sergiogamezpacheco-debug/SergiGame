@@ -21,6 +21,7 @@ const STICK_RADIUS_FRAC := 0.12
 const STICK_MAX_RATE := deg_to_rad(300.0)
 
 var player: Player
+var button: FireButton
 var gesture := Gesture.NONE
 var origin := Vector2.ZERO
 var current := Vector2.ZERO
@@ -59,6 +60,12 @@ func _sensitivity_per_px() -> float:
 	return float(Settings.get_value("look_sensitivity")) * aim * PI / maxf(screen.y, 1.0)
 
 
+## Gira la cámara con el dedo que mantiene un botón (apuntar, disparar), con las mismas opciones que la zona.
+static func drag_look(p: Player, delta: Vector2, height: float, aimed: bool) -> void:
+	var k := float(Settings.get_value("look_sensitivity")) * (float(Settings.get_value("aim_sensitivity")) if aimed else 1.0) * PI / maxf(height, 1.0)
+	p.add_look(delta.x * k, delta.y * k * (-1.0 if Settings.get_value("invert_y") else 1.0))
+
+
 func touch_down(index: int, pos: Vector2) -> void:
 	finger = index
 	origin = pos
@@ -95,10 +102,10 @@ func touch_up(index: int, _pos: Vector2) -> void:
 	# Pulsación mantenida que termina antes del siguiente fotograma: no se pierde.
 	_check_hold()
 	if gesture == Gesture.FIRE:
-		if player:
+		if player and not (button and button.is_active()):
 			player.weapons.trigger_up()
 	elif gesture == Gesture.PENDING and bool(Settings.get_value("tap_fires")) and player \
-			and not player.weapons.weapon().automatic:
+			and (player.weapons.item != null or not player.weapons.weapon().automatic):
 		# Decidido por Sergio: un toque rápido dispara un tiro, solo con armas semiautomáticas.
 		player.weapons.trigger_down()
 		player.weapons.trigger_up()

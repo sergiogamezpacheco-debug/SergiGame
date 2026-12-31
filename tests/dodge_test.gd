@@ -15,6 +15,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
 	get_tree().root.size = Vector2i(1280, 720)
 	await get_tree().process_frame
 	settings = get_node("/root/Settings")
@@ -469,7 +470,7 @@ func test_layout() -> void:
 				bad.append("salto")
 			if (b.center.x - j.center.x) * b.side <= 0.0:
 				bad.append("lado")
-			var circles := [[hud.move_stick.center, hud.move_stick.radius()], [hud.special_button.center, hud.special_button.radius_px()], [hud.wheel.center, hud.wheel.button_radius()]]
+			var circles := [[hud.move_stick.center, hud.move_stick.radius()], [hud.special_button.center, hud.special_button.radius_px()]]
 			for id in ["ability1", "ability2"]:
 				circles.append([Vector2(settings.DEFAULT_LAYOUT[id]["pos"]) * s, minf(s.x, s.y) * 0.068])
 			for k in circles:

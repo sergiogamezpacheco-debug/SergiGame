@@ -22,7 +22,7 @@ signal left(uid: String)
 
 enum { OFF, OPENING, ROOM, RECONNECTING }
 
-const PROTOCOL := 1
+const PROTOCOL := 2
 const SILENCE := 6.0                                # segundos sin noticias para dar a alguien por perdido
 const TRY_EVERY := 2.0
 const OLD_HOST_CHANCE := 4.5                        # lo que se espera al anfitrión antes de sustituirlo

@@ -77,6 +77,9 @@ static func text(what: Array) -> String:
 		var n := int(lot["amount"])
 		match String(lot["id"]):
 			"ammo": out.append(("munición %s" % AmmoConfig.TYPES[lot["type"]]["name"] if lot["type"] != "" else "munición") + (" ×%d" % n if n > 1 else ""))
+			"weapon": out.append(str((WeaponRegistry.create(lot["type"]) as Weapon).display_name))
 			"medkit": out.append("botiquín" if n == 1 else "%d botiquines" % n)
+			"pills": out.append("pastillas" + (" ×%d" % n if n > 1 else ""))
+			"adrenaline": out.append("adrenalina" + (" ×%d" % n if n > 1 else ""))
 			"plates": out.append("%d chapa%s" % [n, "" if n == 1 else "s"])
 	return ", ".join(out)

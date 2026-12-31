@@ -8,7 +8,7 @@ extends Node3D
 ## El vuelo y la mano que lo atrapa los dibuja cada móvil al recibir el aviso, con la misma duración.
 
 ## Los objetos que se pueden lanzar. Uno nuevo necesita sitio en FieldKit (carried, room, receive, take_out) y malla en LootMesh.
-const ITEMS: Array[String] = ["medkit"]
+const ITEMS: Array[String] = ["medkit", "pills", "adrenaline"]
 
 var coop: CoopMatch
 var x: Node
@@ -40,7 +40,7 @@ func setup(c: CoopMatch) -> void:
 
 
 func item() -> String:
-	return ITEMS[0]
+	return x.medkit.held if x.medkit.held != "" else ITEMS[0]      # con el arma en la mano, el botiquín
 
 
 func kit_of(uid: String) -> FieldKit:
@@ -59,9 +59,9 @@ func clear() -> void:
 
 func _hands_busy(uid: String) -> bool:
 	if uid == coop.net.me:
-		return x.medkit.is_working() or x.refuge.hands.is_working()
+		return x.medkit.is_working() or x.refuge.hands.is_working() or x.gear.gesture.is_reviving()
 	var r: RemotePlayer = coop.remotes[uid]
-	return r.healing or r.hammering
+	return r.healing or r.hammering or r.reviving
 
 
 func _can_play(uid: String) -> bool:

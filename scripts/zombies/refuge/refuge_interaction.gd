@@ -18,6 +18,8 @@ var options: Array = []
 var open := false
 ## En el móvil de un invitado lo que se pide lo hace el anfitrión: (con quién, qué) -> true si ya se lo ha mandado.
 var relay := Callable()
+## Lo que tarda y se ve en las manos (vendar, reanimar): (con quién, qué) -> true si ya lo está haciendo.
+var starter := Callable()
 var _t := 0.0
 var _menu_left := 0.0
 var _pressed := -1
@@ -69,7 +71,7 @@ func find() -> Node3D:
 		var facing := fwd.dot((p - eye).normalized())
 		if facing < 0.55:
 			continue
-		var score := flat + (1.0 - facing) * 5.0 - (0.4 if n == focus else 0.0)
+		var score := flat + (1.0 - facing) * 5.0 - (0.4 if n == focus else 0.0) - (4.0 if n is PlayerDown and (n as PlayerDown).down else 0.0)      # un caído, antes que nada
 		if score < top and not (n.call("interact_options", player) as Array).is_empty() and _reachable(eye, p):
 			top = score
 			best = n
@@ -100,9 +102,10 @@ func pills() -> Array:
 				out.append([options[i], Rect2(screen.x * 0.5 + w * 0.5 + unit * 0.025, y - h * 0.5, unit * 0.22, h)])
 		return out
 	var w := unit * 0.42
-	var n := options.size() - 1
+	var list := options.slice(1).filter(func(o: Dictionary) -> bool: return not o.get("direct", false))
+	var n := list.size()
 	for i in n:
-		out.append([options[i + 1], Rect2(screen.x * 0.5 + (i - n * 0.5) * (w + unit * 0.025) + unit * 0.0125, y - h * 0.5, w, h)])
+		out.append([list[i], Rect2(screen.x * 0.5 + (i - n * 0.5) * (w + unit * 0.025) + unit * 0.0125, y - h * 0.5, w, h)])
 	return out
 
 
@@ -148,7 +151,11 @@ func choose(o: Dictionary) -> void:
 	open = false
 	var who := focus
 	Sfx.play("rifle_selector", 0.9, -6.0)
-	if who is Barricade and o["id"] == "place":
+	if starter.is_valid() and starter.call(who, o["id"]):
+		pass
+	elif who is Barricade and o["id"] == "place":
+		if player.weapons.item:
+			player.weapons.item.call("stow")
 		hands.start(who)
 	elif not relay.is_valid() or not relay.call(who, o["id"]):
 		who.call("interact", o["id"], player)

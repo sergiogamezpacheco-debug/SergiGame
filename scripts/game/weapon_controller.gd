@@ -48,6 +48,9 @@ func setup(cam: Camera3D, p: Player) -> void:
 	camera = cam
 	player = p
 	weapons = WeaponRegistry.create_equipped()
+	# Se empieza con la primera favorita en la mano; si no hay, con la principal.
+	var fav: Array = Settings.get_value("favorite_weapons")
+	current = maxi(weapons.find_custom(func(w: Weapon) -> bool: return not fav.is_empty() and w.id == fav[0]), 0)
 	refill_all()
 	enemy_killed.connect(func(_e): for w in weapons: w.on_kill())
 	var box := BoxMesh.new()
@@ -62,6 +65,7 @@ func setup(cam: Camera3D, p: Player) -> void:
 		_tracer_life.append(0.0)
 	for w in weapons:
 		w.prepare(self)
+	_home = weapons.duplicate()
 
 
 func count() -> int:
@@ -74,6 +78,57 @@ func weapon() -> Weapon:
 
 func get_weapon(i: int) -> Weapon:
 	return weapons[clampi(i, 0, weapons.size() - 1)]
+
+
+## Botón de apuntar pulsado. Con una mira, el arma también sube sola al disparar.
+var aiming := false
+## Lo que se lleva en la mano en vez del arma (MedkitHands con un objeto médico). Mientras tanto el gatillo lo usa a él.
+var item: Node
+## Las que se acaban de soltar: siguen un momento, para que terminen los proyectiles que ya habían salido.
+var _retired: Array = []
+
+
+## Cambia el arma de una ranura por otra y devuelve la que había. Es lo que pasa al recoger una del suelo.
+func swap(index: int, w: Weapon) -> Weapon:
+	var old := weapons[index]
+	var held := trigger_held
+	if index == current:
+		if held:
+			trigger_up()
+		old.on_unequip(self)
+		cooldown = 0.0
+		buffered_press = 0.0
+	weapons[index] = w
+	w.prepare(self)
+	_retired = _retired.filter(func(r: Array) -> bool: return r[0] != w)      # vuelve una que se había soltado
+	_retired.append([old, 12.0])
+	if index == current:
+		weapon_changed.emit(current)
+	else:
+		select(index)
+	return old
+
+
+## El arma de una ranura, lista para dejarla en el suelo.
+func pack_of(index: int) -> Dictionary:
+	return WeaponRegistry.pack(weapons[index])
+
+
+## Vuelve a las armas con las que se empezó (partida o nivel desde el principio).
+func restore() -> void:
+	var was := current
+	for i in _home.size():
+		if weapons[i] != _home[i]:
+			swap(i, _home[i])
+	if current != was:
+		select(was)
+
+
+var _home: Array = []
+
+
+func slot_index(slot: String) -> int:
+	return weapons.find_custom(func(w: Weapon) -> bool: return w.slot_name() == slot)
 
 
 ## Sin armas mientras dure (jugador abatido en el modo Zombis).
@@ -93,7 +148,7 @@ func refill_all() -> void:
 
 ## Recarga manual del arma actual (botón de recarga).
 func reload() -> bool:
-	if not locked and weapon().start_reload():
+	if not locked and item == null and weapon().start_reload():
 		reload_started.emit(current)
 		return true
 	return false
@@ -103,7 +158,11 @@ func reload() -> bool:
 ## Los brazos hacen una animación corta de cambio (first_person_arms.gd).
 func select(index: int) -> void:
 	index = clampi(index, 0, weapons.size() - 1)
-	if index == current or locked:
+	if locked:
+		return
+	if item:
+		item.call("stow")
+	if index == current:
 		return
 	var old := weapon()
 	if trigger_held:
@@ -121,6 +180,9 @@ func select(index: int) -> void:
 func trigger_down() -> void:
 	if locked:
 		return
+	if item:
+		item.call("use")
+		return
 	trigger_held = true
 	var w := weapon()
 	w.trigger_pressed(self)
@@ -136,7 +198,7 @@ func trigger_down() -> void:
 ## Botón especial (Matadora, Hojas gemelas).
 func special() -> void:
 	var w := weapon()
-	if w.has_special and not locked:
+	if w.has_special and not locked and item == null:
 		w.special_pressed(self)
 
 
@@ -162,7 +224,13 @@ func tick(delta: float) -> void:
 		cooldown = 0.0
 	for i in weapons.size():
 		weapons[i].ammo_tick(delta, i == current)
+		weapons[i].aim_tick(delta, (aiming or trigger_held and weapons[i].sighted) and item == null and not locked, i == current)
 		weapons[i].tick(self, delta, trigger_held, i == current)
+	for r: Array in _retired:
+		r[1] -= delta
+		(r[0] as Weapon).tick(self, delta, false, false)
+	if not _retired.is_empty():
+		_retired = _retired.filter(func(r: Array) -> bool: return r[1] > 0.0)
 	if buffered_press > 0.0:
 		buffered_press -= delta
 		if cooldown <= 0.0 and buffered_press > 0.0 and _ready_to_fire():

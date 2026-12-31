@@ -195,6 +195,8 @@ func _downed() -> void:
 
 ## Quién está más cerca para levantarte.
 func _help() -> String:
+	if not down.helpers.is_empty():
+		return "TE ESTÁN REANIMANDO"
 	var best: PlayerDown = null
 	var d := INF
 	for m in squad.standing():

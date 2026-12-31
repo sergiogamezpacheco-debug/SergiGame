@@ -15,6 +15,9 @@ var screen: CustomizeScreen
 
 
 func _run() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
+	if OS.get_environment("PHASE") != "":
+		Settings.load_settings()      # al arrancar se leyó con las dos ranuras
 	get_tree().root.size = Vector2i(1600, 720)
 	load("res://scripts/main.gd").auto_start_combat = false
 	load("res://scripts/main.gd").level_kind = "test"

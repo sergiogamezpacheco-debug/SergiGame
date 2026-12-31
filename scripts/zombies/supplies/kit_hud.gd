@@ -4,6 +4,7 @@ extends Control
 
 var player: Player
 var kit: FieldKit
+var gesture: GestureHand
 var _heal := 0.0
 var _heal_left := 0.0
 var _got := ""
@@ -57,7 +58,12 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.2, 0.9, 0.45, 0.13 * clampf(_heal_left - 0.8, 0.0, 1.0)))
 		_text("+%d DE VIDA" % roundi(_heal), Vector2(size.x * 0.5, size.y * 0.46 - u * 0.03 * (1.8 - _heal_left)), u, 0.05, Color(0.5, 1.0, 0.6, a))
 	if _got_left > 0.0:
-		_text(_got, Vector2(size.x * 0.5, size.y * 0.76), u, 0.032, Color(SupplyMarkers.GREEN, minf(_got_left * 2.0, 1.0)))
+		_text(_got, Vector2(size.x * 0.5, size.y * 0.715), u, 0.032, Color(SupplyMarkers.GREEN, minf(_got_left * 2.0, 1.0)))
+	if gesture and gesture.is_reviving():
+		var c := Vector2(size.x * 0.5, size.y * 0.36)
+		draw_arc(c, u * 0.045, 0, TAU, 40, Color(0, 0, 0, 0.55), u * 0.014)
+		draw_arc(c, u * 0.045, -PI * 0.5, -PI * 0.5 + TAU * gesture.progress(), 40, Color(0.45, 1.0, 0.55), u * 0.011)
+		_text("REANIMANDO", c + Vector2(0, u * 0.075), u, 0.03, Color.WHITE)
 	var w := warning()
 	if w != "":
 		var empty := not w.begins_with("POCA")

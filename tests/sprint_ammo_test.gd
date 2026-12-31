@@ -4,6 +4,7 @@ extends "res://tests/guns_test.gd"
 
 
 func _run() -> void:
+	WeaponRegistry.free_slots = true      # aquí se llevan más de dos armas para probarlas juntas
 	get_tree().root.size = Vector2i(1600, 720)
 	var game := load("res://scripts/main.gd")
 	game.auto_start_combat = false
@@ -150,10 +151,9 @@ func test_layout() -> void:
 		for c in h.router.controls:
 			c.apply_layout(s)
 		var solid: Array[Rect2] = []
-		for c: TouchControl in [h.jump_button, h.dodge_left, h.dodge_right]:
+		for c: TouchControl in [h.jump_button, h.dodge_left, h.dodge_right, h.slots]:
 			solid.append(Rect2(c.center - c.half_extent(), c.half_extent() * 2.0))
-		var round_ := [[h.move_stick.center, h.move_stick.radius()], [h.special_button.center, h.special_button.radius_px()], [h.wheel.center, h.wheel.button_radius()],
-			[MedkitButton.PLACE * s, u * 0.062], [MedkitButton.PLACE * s + Vector2(u * 0.138, 0), u * 0.056]]
+		var round_ := [[h.move_stick.center, h.move_stick.radius()], [h.special_button.center, h.special_button.radius_px()]]
 		for id in ["ability1", "ability2"]:
 			round_.append([Vector2(Settings.DEFAULT_LAYOUT[id]["pos"]) * s, u * 0.068])
 		var bad := []
