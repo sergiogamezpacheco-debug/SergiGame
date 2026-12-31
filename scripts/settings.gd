@@ -11,7 +11,7 @@ const SAVE_PATH := "user://settings.cfg"
 ## Subir este número cuando cambien los valores por defecto de los ajustes de prueba:
 ## al cargar una versión anterior se conservan las preferencias del jugador y la
 ## disposición del HUD, pero los valores de prueba vuelven a los nuevos por defecto.
-const SETTINGS_VERSION := 13
+const SETTINGS_VERSION := 14
 const PLAYER_PREFS := ["look_sensitivity", "invert_y", "look_mode", "floating_move_stick",
 	"global_opacity", "slide_hold_ms", "double_tap_window_ms", "show_fps", "tutorial_done", "camera_shake",
 	"fps_limit", "render_scale", "speed_effects", "fire_button",
@@ -36,20 +36,22 @@ const DEFAULT_LAYOUT := {
 	"dodge_left": {"pos": Vector2.ZERO, "scale": 1.0, "opacity": 1.0},
 	"dodge_right": {"pos": Vector2.ZERO, "scale": 1.0, "opacity": 1.0},
 	"wheel": {"pos": Vector2(0.922, 0.14), "scale": 1.0, "opacity": 1.0},
-	# Sprint bajo el joystick y recarga a la derecha: donde los marcó Sergio sobre una captura.
-	"sprint": {"pos": Vector2(0.19, 0.933), "scale": 1.0, "opacity": 1.0},
+	# Sprint abajo a la derecha, agacharse en la esquina izquierda y recarga a la derecha: donde los marcó Sergio sobre sus capturas.
+	"sprint": {"pos": Vector2(0.86, 0.85), "scale": 1.0, "opacity": 1.0},
 	"reload": {"pos": Vector2(0.922, 0.54), "scale": 1.0, "opacity": 1.0},
 	"aim": {"pos": Vector2(0.83, 0.40), "scale": 1.0, "opacity": 1.0},
-	"crouch": {"pos": Vector2(0.29, 0.44), "scale": 1.0, "opacity": 1.0},
+	"crouch": {"pos": Vector2(0.058, 0.905), "scale": 1.0, "opacity": 1.0},
 	"fire": {"pos": Vector2(0.735, 0.76), "scale": 1.0, "opacity": 1.0},
 	"push": {"pos": Vector2(0.70, 0.42), "scale": 1.0, "opacity": 1.0},
 	"special": {"pos": Vector2(0.82, 0.60), "scale": 1.0, "opacity": 1.0},
 	"ability1": {"pos": Vector2(0.95, 0.74), "scale": 1.0, "opacity": 1.0},
-	"ability2": {"pos": Vector2(0.87, 0.88), "scale": 1.0, "opacity": 1.0},
+	"ability2": {"pos": Vector2(0.955, 0.935), "scale": 1.0, "opacity": 1.0},
 }
 
 ## Sitios de serie hasta la v0.64.
 const OLD_PLACES := {"wheel": Vector2(0.92, 0.16), "sprint": Vector2(0.27, 0.44), "reload": Vector2(0.79, 0.78), "special": Vector2(0.86, 0.58)}
+## Los que cambiaron de sitio después de la v0.65.0.
+const OLD_PLACES_65 := {"sprint": Vector2(0.19, 0.933), "crouch": Vector2(0.29, 0.44), "ability2": Vector2(0.87, 0.88)}
 
 const DEFAULTS := {
 	"look_sensitivity": 1.0,       # 1.0 = arrastrar la altura de la pantalla gira 180 grados
@@ -366,6 +368,8 @@ func load_settings() -> void:
 			c[key] = cfg.get_value("layout_" + id, key, c[key])
 		# Los que estaban en su sitio de serie pasan al nuevo; los que movió el jugador se quedan donde los puso.
 		if saved < 13 and OLD_PLACES.has(id) and (c["pos"] as Vector2).is_equal_approx(OLD_PLACES[id]):
+			c["pos"] = DEFAULT_LAYOUT[id]["pos"]
+		if saved < 14 and OLD_PLACES_65.has(id) and (c["pos"] as Vector2).is_equal_approx(OLD_PLACES_65[id]):
 			c["pos"] = DEFAULT_LAYOUT[id]["pos"]
 		c["pos"] = Vector2(clampf(c["pos"].x, 0.0, 1.0), clampf(c["pos"].y, 0.0, 1.0))
 		layout[id] = c

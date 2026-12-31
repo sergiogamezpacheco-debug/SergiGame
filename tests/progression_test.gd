@@ -45,6 +45,7 @@ func _run() -> void:
 	await test_save()
 	test_damaged()
 	test_old_data()
+	test_moved_buttons()
 	test_new_game()
 	ProgressionCatalog.upgrades = {}
 	Settings.reset_all()
@@ -143,6 +144,18 @@ func test_old_data() -> void:
 	check(Progression.mana() == 0 and Progression.upgrade_level("p_vida") == 2 and Progression.upgrade_level("mal") == 0
 		and Progression.active_abilities() == ["", ""] and Progression.list("secrets").is_empty()
 		and Settings.get_value("progression")["futuro"] == 9, "Datos dañados: se limpian sin perder lo válido")
+
+
+## v0.65.1: sprint, agacharse y habilidad 2 cambian de sitio, salvo si el jugador los había movido.
+func test_moved_buttons() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "version", 13)
+	cfg.set_value("layout_sprint", "pos", Vector2(0.19, 0.933))
+	cfg.set_value("layout_crouch", "pos", Vector2(0.4, 0.5))
+	cfg.save(Settings.SAVE_PATH)
+	_reopen()
+	check(Settings.control_cfg("sprint")["pos"] == Settings.DEFAULT_LAYOUT["sprint"]["pos"] and Settings.control_cfg("crouch")["pos"] == Vector2(0.4, 0.5),
+		"Botones: los de serie pasan al sitio nuevo y los movidos se respetan")
 
 
 func test_new_game() -> void:
