@@ -49,7 +49,7 @@ func test_sprint() -> void:
 	check(absf(_speed() - player.walk_speed()) < 0.1 and player.stamina == 100.0, "Sprint: sin el botón, velocidad normal", "%.2f" % _speed())
 	_finger(1, b.center, true)
 	await _frames(15)
-	check(player.is_sprinting and absf(_speed() - 12.0) < 0.1, "Sprint: con el botón, 12 m/s a la vez que el joystick", "%.2f" % _speed())
+	check(player.is_sprinting and absf(_speed() - 15.0) < 0.1, "Sprint: con el botón, 15 m/s a la vez que el joystick", "%.2f" % _speed())
 	_finger(1, b.center, false)
 	await _frames(15)
 	check(not player.is_sprinting and absf(_speed() - player.walk_speed()) < 0.1, "Sprint: al soltar vuelve a la velocidad normal", "%.2f" % _speed())

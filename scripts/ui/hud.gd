@@ -83,7 +83,7 @@ func setup(p: Player) -> void:
 	router.add_touch_control(dodge_right)
 	sprint_button = SprintButton.new()
 	sprint_button.player = player
-	sprint_button.beside = dodge_left
+	sprint_button.beside = dodge_right
 	router.add_touch_control(sprint_button)
 	reload_button = ReloadButton.new()
 	reload_button.weapons = player.weapons

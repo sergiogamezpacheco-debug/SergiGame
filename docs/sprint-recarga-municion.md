@@ -2,12 +2,12 @@
 
 ## Sprint (`scripts/ui/sprint_button.gd`, `Player.set_sprint`)
 
-- Se mantiene pulsado: **12 m/s**. Sin él, el joystick al borde va a la velocidad normal (`walk_speed`, 8,5 m/s). Antes el borde
+- Se mantiene pulsado: **15 m/s** (12 hasta la v0.65.0). Sin él, el joystick al borde va a la velocidad normal (`walk_speed`, 10 m/s; antes 8,5). Antes el borde
   del joystick ya corría a 12 m/s sin gastar.
 - El encargo decía «12 km/h» (3,3 m/s, más lento que andar): se ha tomado como los 12 m/s decididos en la v0.63.1.
 - La barra llena dura **4,50 s** (`stamina_sprint_time`). Al agotarse se apaga y hay que volver a pulsar. Parado no gasta. La
   recuperación y el mínimo para empezar (10) son los de siempre.
-- Deslizar y la carrera por paredes siguen partiendo de 12 m/s. Hay saltos de los niveles 1 y 2 que necesitan sprint; la prueba de
+- Deslizar y la carrera por paredes siguen partiendo de la velocidad de sprint. Hay saltos de los niveles 1 y 2 que necesitan sprint; la prueba de
   niveles los hace con la estamina de verdad.
 
 ## Recarga y munición

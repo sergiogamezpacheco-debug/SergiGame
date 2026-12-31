@@ -16,7 +16,10 @@ func _init() -> void:
 func apply_layout(s: Vector2) -> void:
 	super(s)
 	if beside and (Settings.control_cfg(control_id)["pos"] as Vector2).is_equal_approx(Settings.DEFAULT_LAYOUT["sprint"]["pos"]):
-		center.x = minf(center.x, beside.center.x - beside.half_extent().x - radius_px() - unit * 0.014)
+		# En tabletas 4:3 no cabe entre la esquiva y las habilidades sin pisarlas: se pone encima de la esquiva.
+		var edge := beside.center + beside.half_extent() * Vector2(1, -1)
+		if screen.x - edge.x < unit * 0.33:
+			center = Vector2(screen.x * 0.836, edge.y - radius_px() - unit * 0.008)
 
 
 func radius_px() -> float:

@@ -28,7 +28,7 @@ Cuadrúpedo mecánico oscuro, con depósitos y conductos verdes en el lomo y má
 
 - **Vida**: 180.
 - **Punto débil**: los depósitos verdes del lomo (x2).
-- **Velocidad**: corre a 7,5 m/s; tú corres a 12 m/s (caminas a 8,5).
+- **Velocidad**: corre a 7,5 m/s; tú corres a 15 m/s (caminas a 10).
 
 | Habilidad | Aviso | Cómo se esquiva | Daño |
 |---|---|---|---|
