@@ -84,6 +84,15 @@ static var COSMETICS := {
 	"reactor": {"name": "Reactor Nuclear", "text": "Blindaje negro con líneas de verde nuclear, reactor de cristal en la espalda, tela radiactiva y símbolos de peligro. También se ve en los brazos y las piernas durante la partida.",
 		"kind": "personaje", "target": "personaje", "price": 1000, "look": {"model": "reactor"},
 		"icon": ["res://assets/textures/skins/reactor_marcas.png", Rect2(264, 8, 240, 288)]},
+	"payaso": {"name": "Payaso PMC", "text": "Máscara blanca de nariz roja, peluca de rizos, pajarita y blindaje de circo con rayas, rombos y estrellas. Faldón roto de lunares y espiral en la mochila. También se ve en los brazos y las piernas durante la partida.",
+		"kind": "personaje", "target": "personaje", "price": 1000, "look": {"model": "payaso"},
+		"icon": ["res://assets/textures/skins/payaso_marcas.png", Rect2(376, 8, 256, 256)]},
+	"peaky": {"name": "Peaky PMC", "text": "Boina, abrigo largo, chaleco de tres piezas con cadena de oro y máscara negra de ojos encendidos. Corona dorada en la espalda. También se ve en los brazos y las piernas durante la partida.",
+		"kind": "personaje", "target": "personaje", "price": 1000, "look": {"model": "peaky"},
+		"icon": ["res://assets/textures/skins/peaky_marcas.png", Rect2(8, 8, 400, 376)]},
+	"alien": {"name": "Alien PMC", "text": "Casco de cristal estrellado con ojos verdes enormes, armadura negra y plata y líneas bioluminiscentes. También se ve en los brazos y las piernas durante la partida.",
+		"kind": "personaje", "target": "personaje", "price": 1000, "look": {"model": "alien"},
+		"icon": ["res://assets/textures/skins/alien_marcas.png", Rect2(256, 8, 240, 310)]},
 }
 
 const KINDS := {"personaje": "Skin de personaje", "skin": "Skin de arma", "color": "Variante de color", "acabado": "Acabado especial"}

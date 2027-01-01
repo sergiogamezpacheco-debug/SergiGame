@@ -216,6 +216,10 @@ func select(id: String) -> void:
 
 
 func _reveal(id: String) -> void:
+	# La fila acaba de llenarse: hasta que no se coloca, no sabe dónde queda cada ficha.
+	await get_tree().process_frame
+	if item != id:
+		return
 	var tile := _row.find_child("item_" + id, false, false) as Control
 	if tile:
 		_row_scroll.ensure_control_visible(tile)

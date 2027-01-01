@@ -53,3 +53,11 @@ Pruebas y capturas: las de Angry Shark con `SKIN=unicornio` (`guns_test`, `captu
 De la imagen de Sergio (el nombre es el suyo; el precio, 1.000, una propuesta). Malla en `scripts/art/reactor_mesh.gd`, y símbolos,
 PMC, franjas, líquido y tela en `tools/gen_reactor.py`. 15.429 triángulos. Reactor y mangueras van con el tronco. La tela va en la
 articulación de la antena: cuelga a plomo y el muslo izquierdo la empuja, para no atravesarla. Pruebas y capturas: `SKIN=reactor`.
+
+## Skins Payaso PMC, Peaky PMC y Alien PMC (v0.66.0)
+
+De las tres imágenes de Sergio. Mallas en `scripts/art/clown_mesh.gd`, `peaky_mesh.gd` y `alien_mesh.gd`, con las piezas comunes
+en `skin_kit.gd` y las marcas en `tools/gen_skins_pmc.py`. 15.487, 9.700 y 11.030 triángulos. Precio propuesto: 1.000 cada una.
+La segunda se llama Peaky PMC, y no como en la imagen, porque «Peaky Blinders» es una marca de una serie.
+El faldón del payaso y los del abrigo van en la articulación de la antena: cuelgan a plomo, se apartan de las piernas y no se
+hunden en el suelo (`ProtagonistModel.HANGING`). Pruebas y capturas: `SKIN=payaso`, `SKIN=peaky` o `SKIN=alien`.

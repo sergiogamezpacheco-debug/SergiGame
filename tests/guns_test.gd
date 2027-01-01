@@ -4,7 +4,7 @@ extends "res://tests/shop_test.gd"
 ## Ejecutar:  godot --headless --fixed-fps 60 --path . res://tests/guns_test.tscn   (ONLY=pistol,pump... para algunas)
 
 const NEW := ["pistola", "escopeta"]
-## SKIN=unicornio o SKIN=reactor repite las pruebas de la skin con las otras.
+## SKIN=unicornio, reactor, payaso, peaky o alien repite las pruebas de la skin con las otras.
 static var SHARK := OS.get_environment("SKIN") if OS.has_environment("SKIN") else "angry_shark"
 
 
@@ -175,7 +175,7 @@ func test_new_skin_menu() -> void:
 func test_new_restart() -> void:
 	Settings.reset_all()
 	Settings.values["tutorial_done"] = true
-	Progression.add_mana(2100)
+	Progression.add_mana(1300 + int(ShopConfig.COSMETICS[SHARK]["price"]))
 	for def: Array in [["weapons", "pistola"], ["weapons", "escopeta"], ["cosmetics", SHARK]]:
 		Progression.buy_item(def[0], def[1])
 	Progression.equip_cosmetic("personaje", SHARK)
