@@ -26,6 +26,11 @@ const PIVOTS := {
 	"foot_l": ["shin_l", Vector3(0, -0.44, 0)], "foot_r": ["shin_r", Vector3(0, -0.44, 0)],
 }
 const SOLE := [Vector3(0, -0.1, 0.06), Vector3(0, -0.1, -0.13)]   # talón y punta
+## Telas que cuelgan por detrás: dónde, cuánto miden y a qué distancia del eje queda su espalda (arriba y por metro de caída).
+const HANGING := {
+	"payaso": {"at": Vector3(0, -0.01, 0.122), "length": 0.68, "back": 0.0, "flare": 0.13},
+	"peaky": {"at": Vector3.ZERO, "length": 0.54, "back": 0.125, "flare": 0.16},
+}
 const FLIP_TIME := 0.45      # voltereta del doble salto
 const LAND_TIME := 0.7
 const HURT_TIME := 0.6
@@ -87,12 +92,14 @@ func _part(parent: Node3D, part: String) -> void:
 	_parts[part] = ProtagonistMesh.instance(parent, part, _light, skin)
 
 
-## La antena va en la espalda; el unicornio lleva en su lugar la cola, detrás del cinturón, y el reactor la tela, delante.
+## La antena va en la espalda; el unicornio lleva en su lugar la cola, detrás del cinturón, el reactor la tela, delante, y el payaso
+## y el Peaky sus faldones (HANGING). El alien no lleva nada.
 func _place_antenna() -> void:
 	if _antenna:
 		match skin:
 			"unicornio": _antenna.position = Vector3(0, -0.02, 0.125)
 			"reactor": _antenna.position = Vector3(-0.08, -0.012, -0.112)
+			"payaso", "peaky": _antenna.position = HANGING[skin]["at"]
 			_: _antenna.position = Vector3(0.115, 0.42, 0.17)
 		_antenna.rotation = Vector3.ZERO
 
@@ -188,7 +195,32 @@ func _step_antenna(delta: float) -> void:
 		var to := Vector3(hang - lean.x + hips.position.y * 1.5 + _sway.x * 0.8, 0, -lean.y + _sway.y + sin(_t * 1.1) * 0.03)
 		_antenna.rotation = _antenna.rotation.lerp(to, minf(d * 22.0, 1.0))
 		return
+	if HANGING.has(skin):
+		var lift := _clear_legs(HANGING[skin]) + (0.12 if pose in ["run", "wallrun"] else 0.0)
+		# Agachado o deslizándose no cabe de pie: se tumba hacia atrás para no hundirse en el suelo.
+		var high := (hips.transform * (joints["torso"] as Node3D).transform * _antenna.position).y
+		if _ground > 0.5:
+			lift = maxf(lift, acos(clampf((high - 0.03) / float(HANGING[skin]["length"]), 0.05, 1.0)))
+		var goal := Vector3(-lift - _hip_rot.x - (_cur["torso"] as Vector3).x + _sway.x * 0.8 + sin(_t * 1.5) * 0.02, 0, -lean.y + _sway.y * 0.8 + sin(_t * 1.1) * 0.02)
+		_antenna.rotation = _antenna.rotation.lerp(goal, minf(d * 20.0, 1.0))
+		return
 	_antenna.rotation = Vector3(0.12 + _sway.x, 0, 0.1 + _sway.y)
+
+
+## Cuánto hay que levantar la tela hacia atrás para que no la atraviesen rodillas, tobillos ni talones.
+func _clear_legs(cloth: Dictionary) -> float:
+	var turn := Basis.from_euler(_hip_rot)
+	var pivot := turn * ((joints["torso"] as Node3D).transform * (cloth["at"] as Vector3))
+	var lift := 0.0
+	for s: String in ["l", "r"]:
+		var knee: Transform3D = (joints["leg_" + s] as Node3D).transform * (joints["shin_" + s] as Node3D).transform
+		var foot: Transform3D = knee * (joints["foot_" + s] as Node3D).transform
+		for p: Vector3 in [knee.origin, knee * Vector3(0, -0.2, 0.05), foot.origin, foot * Vector3(0, -0.06, 0.06)]:
+			var q := turn * p - pivot
+			var far := Vector2(q.z, q.y).length()
+			if q.z > 0.0 and far < float(cloth["length"]) + 0.05:
+				lift = maxf(lift, atan2(q.z + 0.07, -q.y) - atan2(float(cloth["back"]) + float(cloth["flare"]) * far, far))
+	return clampf(lift, 0.0, 1.5)
 
 
 # ------------------------------------------------------------------ poses

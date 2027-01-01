@@ -67,6 +67,9 @@ static func _own(b: FacetBuilder, name: String, skin: String) -> bool:
 		"angry_shark": return AngrySharkMesh.build(b, name)
 		"unicornio": return UnicornMesh.build(b, name)
 		"reactor": return ReactorMesh.build(b, name)
+		"payaso": return ClownMesh.build(b, name)
+		"peaky": return PeakyMesh.build(b, name)
+		"alien": return AlienMesh.build(b, name)
 	return false
 
 
@@ -91,11 +94,17 @@ static func dress(mi: MeshInstance3D, name: String, light: Material, skin := "")
 					"angry_shark": m = AngrySharkMesh.solid_material()
 					"unicornio": m = UnicornMesh.solid_material()
 					"reactor": m = ReactorMesh.solid_material()
+					"payaso": m = ClownMesh.solid_material()
+					"peaky": m = PeakyMesh.solid_material()
+					"alien": m = AlienMesh.solid_material()
 					_: m = solid_material()
 			"marca":
 				match skin:
 					"unicornio": m = UnicornMesh.mark_material()
 					"reactor": m = ReactorMesh.mark_material()
+					"payaso": m = ClownMesh.mark_material()
+					"peaky": m = PeakyMesh.mark_material()
+					"alien": m = AlienMesh.mark_material()
 					_: m = AngrySharkMesh.mark_material()
 		mi.set_surface_override_material(s, m)
 
