@@ -1,6 +1,7 @@
 class_name AimButton
 extends HoldButton
-## Mantener para apuntar: el arma sube y, al soltar, vuelve a la cadera. Arrastrando sin soltar se gira la cámara. No frena.
+## Un toque para apuntar y otro para dejarlo, sin mantener. Arrastrando desde él se gira la cámara. No frena.
+## Cambiar de arma, sacar un objeto médico, caer abatido o reaparecer también dejan de apuntar (WeaponController).
 
 var _last := Vector2.ZERO
 
@@ -14,11 +15,11 @@ func _init() -> void:
 
 func press(pos: Vector2) -> void:
 	_last = pos
-	player.weapons.aiming = true
+	player.weapons.aiming = not player.weapons.aiming
 
 
-func release() -> void:
-	player.weapons.aiming = false
+func lit() -> bool:
+	return player.weapons.aiming
 
 
 func touch_drag(index: int, pos: Vector2, _relative: Vector2) -> void:

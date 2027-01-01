@@ -80,10 +80,14 @@ func get_weapon(i: int) -> Weapon:
 	return weapons[clampi(i, 0, weapons.size() - 1)]
 
 
-## Botón de apuntar pulsado. Con una mira, el arma también sube sola al disparar.
+## Apuntando (el botón lo pone y lo quita con un toque). Con una mira, el arma también sube sola al disparar.
 var aiming := false
 ## Lo que se lleva en la mano en vez del arma (MedkitHands con un objeto médico). Mientras tanto el gatillo lo usa a él.
-var item: Node
+var item: Node:
+	set(v):
+		item = v
+		if v:
+			aiming = false
 ## Las que se acaban de soltar: siguen un momento, para que terminen los proyectiles que ya habían salido.
 var _retired: Array = []
 
@@ -93,6 +97,7 @@ func swap(index: int, w: Weapon) -> Weapon:
 	var old := weapons[index]
 	var held := trigger_held
 	if index == current:
+		aiming = false
 		if held:
 			trigger_up()
 		old.on_unequip(self)
@@ -137,11 +142,14 @@ var locked := false:
 		if v and trigger_held:
 			trigger_up()
 		locked = v
+		if v:
+			aiming = false
 		buffered_press = 0.0
 
 
 ## Munición llena en todas las armas (al empezar, reaparecer o reiniciar).
 func refill_all() -> void:
+	aiming = false
 	for w in weapons:
 		w.refill()
 
@@ -152,6 +160,11 @@ func reload() -> bool:
 		reload_started.emit(current)
 		return true
 	return false
+
+
+## Mirar el arma por los dos lados. Solo es una animación: disparar, recargar, apuntar o cambiar de arma la cortan.
+func inspect() -> bool:
+	return not locked and item == null and not trigger_held and not aiming and weapon().inspect()
 
 
 ## Cambio instantáneo: se puede disparar enseguida y nunca frena el movimiento.
@@ -168,6 +181,7 @@ func select(index: int) -> void:
 	if trigger_held:
 		old.trigger_released(self)
 	old.on_unequip(self)
+	aiming = false
 	current = index
 	cooldown = 0.0
 	buffered_press = 0.0

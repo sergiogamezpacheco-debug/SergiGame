@@ -13,6 +13,8 @@ Todo está en `scripts/progression/shop_config.gd`. **Los precios son provisiona
 | M16 | 600 | Comprándolo |
 | Pistola pesada | 450 | Comprándola |
 | Escopeta de corredera | 750 | Comprándola |
+| KRISS Vector | 800 (propuesta) | Comprándola |
+| Mirilla Smile | 120 (propuesta) | Comprándola en PERSONALIZAR |
 | Minigun doble | 1200 | Venciendo a Grandullón o comprándola |
 | Katana infernal | 1500 | Venciendo al Ronin carmesí o comprándola |
 | Brazales Serpiente | 1500 | Venciendo al Guardián Serpentino o comprándolos |

@@ -191,7 +191,7 @@ func test_equip() -> void:
 	screen.select_slot("mira")
 	await _go("m16")
 	screen.select_slot("mira")
-	check(screen._cards.get_child_count() == 2 and AccessoryConfig.clean("m16", {"mira": "punto_rojo"}).is_empty(), "4. Una pieza incompatible no se enseña ni se puede cargar")
+	check(screen._cards.get_child_count() == 3 and AccessoryConfig.clean("m16", {"mira": "punto_rojo"}).is_empty(), "4. Una pieza incompatible no se enseña ni se puede cargar")
 	AccessoryConfig.LIST["punto_rojo"]["rifles"] = old
 
 

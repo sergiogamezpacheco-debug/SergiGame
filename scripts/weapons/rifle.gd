@@ -147,7 +147,8 @@ func aim_tick(delta: float, wants: bool, cur: bool) -> void:
 	_raised = maxf(_raised - delta, 0.0)
 	var up := cur and reload_left <= 0.0 and (wants or _raised > 0.0)
 	aim = move_toward(aim, 1.0 if up else 0.0, delta / stat("aim_time")) if cur else 0.0
-	zoom = lerpf(1.0, stat("zoom"), smoothstep(0.0, 1.0, aim))
+	# Nunca acerca menos que apuntar sin mira: la Smile, que no toca ningún valor, se queda justo en eso.
+	zoom = lerpf(1.0, maxf(stat("zoom"), AIM_ZOOM), smoothstep(0.0, 1.0, aim))
 	move_mult = stat("move") * lerpf(1.0, stat("aim_move"), aim)
 
 
@@ -347,7 +348,7 @@ func prepare(ctrl: WeaponController) -> void:
 	RifleModel.material(rifle, skin)
 	RifleModel.flash_material()
 	if not attachments.is_empty():
-		RifleModel.prepare_accessories(rifle)
+		RifleModel.prepare_accessories(rifle, attachments)
 	casings = ShellCasings.of(ctrl)
 	if _laser:
 		LaserDot.of(ctrl)

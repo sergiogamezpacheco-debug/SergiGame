@@ -26,6 +26,7 @@ const WEAPONS := {
 	"staccato": {"type": "pistola", "pack": 30, "start": 60, "max": 119},
 	"usc": {"type": "subfusil", "pack": 50, "start": 100, "max": 200},
 	"mp7": {"type": "subfusil", "pack": 75, "start": 150, "max": 280},
+	"vector": {"type": "subfusil", "pack": 92, "start": 180, "max": 340},
 	"ak47": {"type": "fusil", "pack": 60, "start": 120, "max": 210},
 	"m16": {"type": "fusil", "pack": 80, "start": 150, "max": 270},
 	"hk416": {"type": "fusil", "pack": 50, "start": 90, "max": 180},

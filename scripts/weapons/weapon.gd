@@ -327,6 +327,11 @@ func on_unequip(_ctrl: WeaponController) -> void:
 	pass
 
 
+## Animación de inspección (opcional): un toque en el rectángulo del arma que ya se lleva en la mano. Falso si no tiene.
+func inspect() -> bool:
+	return false
+
+
 ## Animación propia del modelo en primera persona (opcional).
 func view_model_tick(_delta: float, _firing: bool) -> void:
 	pass

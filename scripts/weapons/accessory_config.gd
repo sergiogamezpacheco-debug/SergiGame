@@ -12,6 +12,8 @@ class_name AccessoryConfig
 ##   effects        lo que no es un número: "sound" (sonido de disparo propio), "no_tracer" (sin trazadora),
 ##                  "hand" (postura de la mano izquierda: vertical o angular), "scope" (se mira por un ocular),
 ##                  "laser" (punto rojo donde apunta el arma)
+##   cosmetic       solo cambia el aspecto: no lleva add ni mult
+##   set, forms     opcionales: juego de modelos propio (accesorios_<set>.glb) y nombre de su modelo en un arma concreta
 ##   text           descripción breve;  pros, cons  ventajas y desventajas. Se enseñan en CustomizeScreen
 ##
 ## AÑADIR UN ACCESORIO: su línea aquí, su modelo, con el mismo nombre, en tools/gen_common_accessories.py, su imagen
@@ -22,9 +24,9 @@ class_name AccessoryConfig
 ## Lo que lleva cada arma se guarda en Settings ("rifle_loadouts"); lo comprado, en Progression.
 
 const BOTH := ["ak47", "m16"]
-const SMGS := ["usc", "mp7"]
-const LONG := ["ak47", "m16", "usc", "hk416", "scar"]             # fusiles y carabina: admiten casi todo
-const RAILED := ["ak47", "m16", "usc", "mp7", "hk416", "scar"]
+const SMGS := ["usc", "mp7", "vector"]
+const LONG := ["ak47", "m16", "usc", "hk416", "scar", "vector"]   # fusiles y carabina: admiten casi todo
+const RAILED := ["ak47", "m16", "usc", "mp7", "hk416", "scar", "vector"]
 const PISTOLS := ["pistola", "echelon", "staccato"]
 const NINES := ["echelon", "staccato"]
 const PUMPS := ["escopeta", "ksg", "kral", "m4"]                  # escopetas de un cañón
@@ -69,6 +71,15 @@ static var LIST := {
 		"mult": {"spread_max": -0.18, "spread_shot": -0.15, "aim_time": -0.25, "aim_move": -0.06},
 		"pros": ["Sube al ojo muy rápido", "Los disparos seguidos se abren menos"],
 		"cons": ["El primer disparo, antes de subir el arma, es menos preciso", "Apuntando andas un 6 % más despacio"],
+	},
+	"smile": {
+		"name": "Smile",
+		"text": "Réflex compacta con una carita sonriente roja en lugar del punto.",
+		"slot": "mira", "rifles": RAILED + ["ksg", "m4"] + PISTOLS, "anchor": "mira", "hides": {"ak47": [], "pistola": [], "*": ["mira"]},
+		"rides": {"echelon": "cierre", "staccato": "cierre"},
+		"cosmetic": true, "set": "smile", "forms": {"ak47": "smile_ak47", "pistola": "smile_pistola", "echelon": "smile_pistola", "staccato": "smile_pistola"},
+		"pros": ["Apunta igual de bien y sonríe"],
+		"cons": ["Solo estética: no mejora ningún valor del arma"],
 	},
 	# ------------------------------------------------------------ cañones
 	"compensador": {
@@ -240,7 +251,7 @@ static var LIST := {
 	"laser": {
 		"name": "Láser",
 		"text": "Proyecta un punto rojo donde apunta el arma. Para disparar sin subirla al ojo.",
-		"slot": "otros", "rifles": ["usc", "mp7", "hk416", "scar"], "anchor": "lateral", "hides": {},
+		"slot": "otros", "rifles": ["usc", "mp7", "hk416", "scar", "vector"], "anchor": "lateral", "hides": {},
 		"mult": {"spread_max": -0.20, "hip_spread": -0.5, "recoil_return": -0.20, "move": -0.02},
 		"effects": {"laser": true},
 		"pros": ["El fuego seguido se abre menos", "Con una mira, el primer disparo falla la mitad"],

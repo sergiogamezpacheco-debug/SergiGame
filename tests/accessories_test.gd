@@ -59,12 +59,12 @@ func _with(gun: String, ids: Array) -> Rifle:
 # ------------------------------------------------------------------ ficha y compatibilidad
 
 func test_config() -> void:
-	var want := {"mira": 3, "canon": 3, "culata": 3, "cargador": 3, "empunadura": 3}
+	var want := {"mira": 4, "canon": 3, "culata": 3, "cargador": 3, "empunadura": 3}
 	for gun: String in GUNS:
 		var counts := {}
 		for s: String in SLOTS:
 			counts[s] = AccessoryConfig.options(gun, s).size()
-		check(counts == want, "%s: tres accesorios en cada una de las cinco categorías" % gun, str(counts))
+		check(counts == want, "%s: sus accesorios en cada una de las cinco categorías" % gun, str(counts))
 	var bad := []
 	for id: String in AccessoryConfig.LIST:
 		var a: Dictionary = AccessoryConfig.LIST[id]
@@ -85,7 +85,7 @@ func test_config() -> void:
 			var opts := AccessoryConfig.options(gun, s)
 			for a: String in opts:
 				for b: String in opts + [""]:
-					if a == b or AccessoryConfig.LIST[a].get("factory", false) and b == "":
+					if a == b or (AccessoryConfig.LIST[a].get("factory", false) or AccessoryConfig.LIST[a].get("cosmetic", false)) and b == "":
 						continue
 					var worse := false
 					for k: String in KEYS:
@@ -117,7 +117,7 @@ func test_fit() -> void:
 			if AccessoryConfig.LIST[id].get("factory", false):
 				if not added.is_empty() or (model.parts["cargador"] as MeshInstance3D).mesh == null:
 					bad.append(id + ": no es el de fábrica")
-			elif added.is_empty() or (added[0] as MeshInstance3D).mesh == null or (added[0] as MeshInstance3D).mesh.get_surface_count() != 1 or (added[0] as MeshInstance3D).material_override != shared:
+			elif added.is_empty() or (added[0] as MeshInstance3D).mesh == null or (added[0] as MeshInstance3D).mesh.get_surface_count() != 1 or (added[0] as MeshInstance3D).material_override != (RifleModel.material("accesorios_" + str(AccessoryConfig.LIST[id]["set"])) if AccessoryConfig.LIST[id].has("set") else shared):
 				bad.append(id + ": sin modelo o material")
 			else:
 				var box := _box(added[0], model.body)
@@ -237,8 +237,9 @@ func test_sights() -> void:
 				await _frames(1)
 				frames += 1
 			await _frames(4)
-			var want := rad_to_deg(2.0 * atan(tan(deg_to_rad(45.0)) / w.stat("zoom")))
-			check(absf(frames / 60.0 - w.stat("aim_time")) < 0.035 and absf(player.camera.fov - want) < 1.0, "%s: al mantener el disparo sube al ojo y acerca %.2f veces" % [tag, w.stat("zoom")], "%d fotogramas, fov %.1f y no %.1f" % [frames, player.camera.fov, want])
+			var zoom := maxf(w.stat("zoom"), Weapon.AIM_ZOOM)      # nunca menos que apuntar sin mira
+			var want := rad_to_deg(2.0 * atan(tan(deg_to_rad(45.0)) / zoom))
+			check(absf(frames / 60.0 - w.stat("aim_time")) < 0.035 and absf(player.camera.fov - want) < 1.0, "%s: al mantener el disparo sube al ojo y acerca %.2f veces" % [tag, zoom], "%d fotogramas, fov %.1f y no %.1f" % [frames, player.camera.fov, want])
 			# La lente, en el centro de la pantalla.
 			var cam := player.camera
 			var lens := cam.global_transform.affine_inverse() * w.model._lens.global_position
@@ -246,7 +247,7 @@ func test_sights() -> void:
 			check(main.hud.crosshair.sight == 1.0, "%s: la cruz del HUD se apaga" % tag)
 			ctrl.trigger_up()
 			w.bloom = 0.0
-			check(w.spread_now() < hip, "%s: con el arma en el ojo es más precisa que en la cadera" % tag)
+			check(w.spread_now() < hip or is_equal_approx(w.spread_now(), hip) and AccessoryConfig.LIST[id].get("cosmetic", false), "%s: con el arma en el ojo es más precisa que en la cadera" % tag)
 			# El mismo gesto gira menos con aumento.
 			var y := player.yaw
 			player.add_look(0.1, 0.0)
