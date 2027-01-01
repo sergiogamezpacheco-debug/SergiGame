@@ -16,7 +16,7 @@ Las proporciones de varios accesorios se suman antes de aplicarse.
 - Antes de jugar, `RifleModel.prepare_accessories(arma)` carga modelos y texturas.
 
 ## Miras
-No hay botón de apuntar. Con una mira puesta, el arma sube al ojo mientras se mantiene el disparo y baja sola 0,7 s
+Hay botón de apuntar desde la v0.65.0 (un toque apunta y otro baja desde la v0.67.0). Sin usarlo, con una mira puesta, el arma sube al ojo mientras se mantiene el disparo y baja sola 0,7 s
 después del último. La cámara se acerca y el gesto de girar se reduce en la misma proporción. Al recargar, baja.
 
 ## Añadir

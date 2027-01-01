@@ -92,7 +92,7 @@ func _overlap(a: TouchControl, b: TouchControl) -> bool:
 	return Rect2(a.center - ha, ha * 2.0).intersects(Rect2(b.center - hb, hb * 2.0))
 
 
-## Mantener sube el arma y soltar la baja, con todas. No frena y se puede disparar.
+## Un toque sube el arma y otro la baja, con todas. No frena y se puede disparar.
 func test_gear_aim() -> void:
 	var bad := []
 	for id: String in WeaponRegistry.ids():
@@ -105,18 +105,18 @@ func test_gear_aim() -> void:
 		await _frames(30)
 		var rest := player.arms.right.transform
 		var fov := player.camera.fov
-		hud.router.handle_touch(4, hud.aim_button.center, true)
+		_tap(hud.aim_button.center)
 		await _frames(25)
 		var up := player.arms.right.transform
 		if up.is_equal_approx(rest) and is_equal_approx(player.camera.fov, fov):
 			bad.append(id + " no sube")
 		if not w.is_melee() and player.camera.fov > fov - 1.0:
 			bad.append(id + " sin aumento")
-		hud.router.handle_touch(4, hud.aim_button.center, false)
+		_tap(hud.aim_button.center)
 		await _frames(30)
 		if player.arms.right.transform.origin.distance_to(rest.origin) > 0.02 or absf(player.camera.fov - fov) > 0.5:
 			bad.append("%s no vuelve %s %s" % [id, player.arms.right.transform.origin - rest.origin, player.camera.fov - fov])
-	check(bad.is_empty(), "Apuntar: las %d armas suben al mantener y vuelven al soltar" % WeaponRegistry.ids().size(), str(bad))
+	check(bad.is_empty(), "Apuntar: las %d armas suben con un toque, sin mantener, y vuelven con otro" % WeaponRegistry.ids().size(), str(bad))
 	hud.router.handle_touch(4, hud.aim_button.center, true)
 	player.move_input = Vector2(0, 1)
 	await _frames(30)
@@ -127,7 +127,18 @@ func test_gear_aim() -> void:
 	hud.router.handle_drag(4, hud.aim_button.center + Vector2(60, 0), Vector2(60, 0))
 	check(absf(player.yaw - yaw) > 0.02, "Apuntar: arrastrando desde el botón se mira")
 	hud.router.handle_touch(4, hud.aim_button.center, false)
-	check(not ctrl.aiming, "Apuntar: al soltar se deja")
+	check(ctrl.aiming and hud.aim_button.lit(), "Apuntar: al soltar se sigue apuntando y el botón queda encendido")
+	ctrl.select(0 if ctrl.current == 1 else 1)
+	check(not ctrl.aiming, "Apuntar: cambiar de arma lo quita")
+	_tap(hud.aim_button.center)
+	ctrl.locked = true
+	ctrl.locked = false
+	check(not ctrl.aiming, "Apuntar: caer abatido lo quita")
+	_tap(hud.aim_button.center)
+	hud.router.release_all()
+	check(ctrl.aiming, "Apuntar: abrir un menú no lo cambia")
+	_tap(hud.aim_button.center)
+	check(not ctrl.aiming, "Apuntar: otro toque lo deja")
 
 
 func test_gear_crouch() -> void:
@@ -329,6 +340,31 @@ func test_gear_swap() -> void:
 	var back := ctrl.weapons[0] as Rifle
 	check(back.id == "ak47" and back.mag == 7 and back.reserve == 33 and back.attachments.get("mira") == "punto_rojo", "Al recogerla conserva munición y accesorios", "%s %d %d %s" % [back.id, back.mag, back.reserve, back.attachments])
 	check(p.weapon["id"] == "scar" and int(p.weapon["mag"]) == left, "Y la otra vuelve al suelo con lo que le quedaba")
+	# La KRISS Vector con la Smile: recoger, disparar con munición contada, recargar de la reserva y soltar.
+	var v := WeaponRegistry.create("vector") as Rifle
+	v.set_attachments({"mira": "smile"})
+	AmmoConfig.limit(v)
+	v.refill()
+	v.mag = 4
+	v.reserve = 40
+	p.weapon = WeaponRegistry.pack(v)
+	p.interact("take", player)
+	v = ctrl.weapons[0] as Rifle
+	check(v.id == "vector" and v.mag == 4 and v.reserve == 40 and v.attachments == {"mira": "smile"}, "Vector: se recoge con su munición y la Smile")
+	ctrl.trigger_down()
+	await _frames(8)
+	ctrl.trigger_up()
+	await _frames(1)
+	var fired := 4 - v.mag
+	ctrl.reload()
+	await _frames(130)
+	check(fired > 0 and v.mag == v.mag_size and v.reserve == 40 - (v.mag_size - 4 + fired), "Vector: recarga de su reserva en Zombis", "%d %d/%d" % [fired, v.mag, v.reserve])
+	var had := v.reserve
+	game.kit.receive({"id": "ammo", "type": "subfusil", "amount": 1})
+	check(v.reserve == had + int(AmmoConfig.of("vector")["pack"]), "Vector: un paquete de subfusil de los suministros la repone", str(v.reserve - had))
+	await _frames(20)
+	p.interact("take", player)
+	check(p.weapon["id"] == "vector" and p.weapon["parts"] == {"mira": "smile"} and p.is_inside_tree(), "Vector: queda en el suelo al cambiarla")
 	var k := WeaponRegistry.create("katana")
 	p.weapon = WeaponRegistry.pack(k)
 	p.interact("take", player)

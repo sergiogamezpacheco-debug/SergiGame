@@ -2,7 +2,7 @@ class_name WeaponSlots
 extends TouchControl
 ## Las dos armas, a la derecha: la principal arriba y la secundaria debajo, cada una en su rectángulo con su silueta blanca y su
 ## munición. La que se lleva en la mano destaca. Un toque en un rectángulo saca esa arma; si se tenía un objeto médico en la
-## mano, lo guarda. Las siluetas salen de los modelos del juego (tools/weapon_icons.gd).
+## mano, lo guarda; en la que ya se lleva, la inspecciona (las que tienen esa animación: Weapon.inspect). Las siluetas salen de los modelos del juego (tools/weapon_icons.gd).
 
 const W := 0.30
 const H := 0.115
@@ -50,7 +50,11 @@ func _at(pos: Vector2) -> int:
 
 func touch_down(index: int, pos: Vector2) -> void:
 	finger = index
-	weapons.select(_at(pos))
+	var i := _at(pos)
+	if i == weapons.current and weapons.item == null:
+		weapons.inspect()
+	else:
+		weapons.select(i)
 	queue_redraw()
 
 

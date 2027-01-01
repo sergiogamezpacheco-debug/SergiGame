@@ -11,6 +11,7 @@ Daño, cadencia y munición son los que pidió Sergio. Lo demás (recarga, dispe
 |---|---|---|---|---|---|---|---|---|
 | HK USC | usc | 23 | 8 | 25 | 1,7 s (2,1) | 0,18° | 0,36° | 32 m |
 | HK MP7 | mp7 | 16 | 13 | 40 | 1,4 s (1,8) | 0,35° | 0,30° | 18 m |
+| KRISS Vector (v0.67.0) | vector | 13 | 16 | 33 | 1,5 s (1,95) | 0,32° | 0,20° | 15 m |
 | HK416 / MR223 | hk416 | 25 | 9 | 30 | 1,6 s (2,0) | 0,18° | 0,50° | 55 m |
 | SCAR-H / Mk 17 | scar | 38 | 6 | 20 | 1,9 s (2,5) | 0,14° | 1,30° | 80 m |
 | Escopeta de corredera | escopeta | 8 × 12,5 | 1 | 6 | 0,5 s por cartucho | 4,2° | 4,6° | 12 m |
@@ -47,3 +48,13 @@ La lista manda en `AccessoryConfig.LIST` (`rifles`). Precios: ver [tienda.md](ti
 `tests/arsenal_test.tscn` (en CI; `ONLY=buy,mount...`): compras, montaje, 6.358 combinaciones, daño, cadencia, recarga,
 animaciones, enemigos, granja y guardado. Capturas: `tests/capture_arsenal.tscn` y `ARSENAL=usc,scar` en
 `capture_customize` y `capture_shop`. Medidas de equilibrio: `tests/arsenal_audit.tscn`.
+
+## KRISS Vector y mirilla Smile (v0.67.0)
+- **Vector** (`vector`): sus valores son una propuesta. Modelo de `tools/gen_arsenal.py vector`, sacado de la foto de Sergio.
+  `Vector` y `VectorModel` añaden la palanca al recargar en vacío y la inspección: se toca el rectángulo del arma que ya se
+  lleva en la mano, y la cortan disparar, recargar, apuntar o cambiar. En Zombis usa munición de subfusil (180, máximo 340, paquete de 92).
+  Admite los mismos huecos que el MP7 y los que marque `AccessoryConfig.LIST`.
+- **Smile** (`smile`): réflex con una carita en vez del punto, para doce armas. Es cosmética (`cosmetic`): no lleva `add` ni
+  `mult`, y su aumento es el mismo que apuntar sin mira. Modelo de `tools/gen_smile.py`; retículo en `tools/gen_reticles.py`.
+- **Apuntar** es un interruptor (`scripts/ui/aim_button.gd`). Se baja solo al cambiar de arma, usar un objeto, caer o reaparecer.
+- Capturas: `tests/capture_vector.tscn` (`PARTES=vector,smile,mapa`).

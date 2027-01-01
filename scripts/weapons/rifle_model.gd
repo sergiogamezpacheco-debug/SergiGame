@@ -28,6 +28,7 @@ const REST := {
 	"m4": Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, -0.004, -0.02)),
 	"recortada": Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, 0.004, -0.02)),
 	"echelon": Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, 0.012, -0.014)),
+	"vector": Transform3D(Basis(Vector3.UP, 0.05), Vector3(-0.012, 0.004, -0.030)),
 	"staccato": Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, 0.012, -0.014)),
 }
 ## El de las armas que no están en la tabla (fusiles y subfusiles).
@@ -35,10 +36,10 @@ const REST_COMMON := Transform3D(Basis(Vector3.UP, 0.05), Vector3(0.0, -0.012, -
 ## El fusil va más pegado al cuerpo que las demás armas: así la culata queda fuera de la vista.
 const HELD := Vector3(-0.025, -0.005, 0.13)
 const OWN_LIGHT := {"ak47": 0.22, "m16": 0.35, "pistola": 0.32, "escopeta": 0.4,
-	"scar": 0.2, "ksg": 0.25, "recortada": 0.22, "mp7": 0.45, "usc": 0.45, "hk416": 0.32}      # las demás, OWN_LIGHT_COMMON
+	"scar": 0.2, "ksg": 0.25, "recortada": 0.22, "mp7": 0.45, "usc": 0.45, "hk416": 0.32, "vector": 0.10}      # las demás, OWN_LIGHT_COMMON
 const OWN_LIGHT_COMMON := 0.4
 const BOLT_TRAVEL := {"ak47": 0.07, "m16": 0.055, "pistola": 0.046, "escopeta": 0.062,
-	"usc": 0.052, "mp7": 0.040, "hk416": 0.055, "scar": 0.060, "ksg": 0.040, "kral": 0.062, "m4": 0.055, "echelon": 0.036, "staccato": 0.040}
+	"usc": 0.052, "mp7": 0.040, "hk416": 0.055, "scar": 0.060, "ksg": 0.040, "kral": 0.062, "m4": 0.055, "echelon": 0.036, "staccato": 0.040, "vector": 0.034}
 
 static var _shared_flash: ArrayMesh
 
@@ -137,8 +138,10 @@ const LENS := {
 	"holografica": {"size": Vector2(0.0375, 0.0345), "cell": 1, "eye": 0.19},
 	"microrrojo": {"size": Vector2(0.0224, 0.0194), "cell": 0, "eye": 0.24},
 	"telescopica": {"size": Vector2(0.0346, 0.0346), "cell": 2, "eye": 0.106},
+	"smile": {"size": Vector2(0.0266, 0.0266), "cell": 4, "eye": 0.17},
 }
 const RETICLES := "res://assets/models/rifles/reticulas.png"
+const CELLS := 5                  # dibujos que hay en reticulas.png
 
 static var _library := {}         # juego -> {"mesh": {nombre: malla}, "points": {nombre: sitio}}
 
@@ -150,8 +153,13 @@ static func library(p_rifle: String) -> String:
 
 ## Modelo de un accesorio en un arma: {"mesh", "material", "own", "points"}. own = tiene la forma y las coordenadas
 ## de esa arma (nodo "x_<accesorio>" de su modelo o "<accesorio>__<arma>" del juego común); los demás se montan en
-## su ancla.
+## su ancla. form = nombre del modelo, que también llevan sus puntos.
 static func piece(p_rifle: String, id: String) -> Dictionary:
+	var a: Dictionary = AccessoryConfig.LIST[id]
+	if a.has("set"):
+		var form: String = a.get("forms", {}).get(p_rifle, id)
+		var own_set := accessories(a["set"])
+		return {"mesh": own_set["mesh"][form], "material": material("accesorios_" + str(a["set"])), "own": false, "points": own_set["points"], "form": form}
 	var lib := accessories(library(p_rifle))
 	if (lib["mesh"] as Dictionary).has(id + "__" + p_rifle):
 		return {"mesh": lib["mesh"][id + "__" + p_rifle], "material": material("accesorios_comun"), "own": true, "points": {}}
@@ -185,10 +193,13 @@ static func accessories(set_name: String) -> Dictionary:
 
 
 ## Carga modelos y materiales antes de jugar, para que ponerlos no dé un tirón.
-static func prepare_accessories(p_rifle: String) -> void:
+static func prepare_accessories(p_rifle: String, attached := {}) -> void:
+	for slot: String in attached:
+		if AccessoryConfig.LIST[attached[slot]].has("set"):
+			piece(p_rifle, attached[slot])
 	accessories(library(p_rifle))
 	material("accesorios_" + library(p_rifle))
-	for cell in 4:
+	for cell in CELLS:
 		lens_material(cell)
 
 
@@ -199,8 +210,8 @@ static func lens_material(cell: int) -> StandardMaterial3D:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.albedo_texture = load(RETICLES)
-		m.uv1_scale = Vector3(0.25, 1, 1)
-		m.uv1_offset = Vector3(0.25 * cell, 0, 0)
+		m.uv1_scale = Vector3(1.0 / CELLS, 1, 1)
+		m.uv1_offset = Vector3(float(cell) / CELLS, 0, 0)
 		Art._cache[key] = m
 	return Art._cache[key]
 
@@ -262,8 +273,9 @@ func fit(attached: Dictionary) -> void:
 			_flash.position = on_gun + points["boca_" + id]
 		if points.has("mano_" + id):
 			_poses[0] = _grip_pose(a["effects"]["hand"], _rest * (on_gun + points["mano_" + id]))
-		if points.has("ojo_" + id):
-			_fit_sight(id, mi, on_gun + points["ojo_" + id], mat, accessories(library(rifle)))
+		var form: String = def.get("form", id)
+		if points.has("ojo_" + form):
+			_fit_sight(id, mi, on_gun + points["ojo_" + form], mat, accessories(library(rifle)))
 	left_hand = _poses[0]
 
 

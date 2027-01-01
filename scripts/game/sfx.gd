@@ -152,7 +152,7 @@ func _ready() -> void:
 	_make("rifle_selector", 0.05, 2600, 1500, 0.45, 70.0, 0.5)   # M16: cambio de modo de tiro
 	for f in ["ak47_shot", "m16_shot", "ak47_shot_sil", "m16_shot_sil", "rifle_mag_out", "rifle_mag_in", "rifle_bolt",
 			"pistola_shot", "pistola_mag_out", "pistola_mag_in", "pistola_slide", "escopeta_shot", "escopeta_pump", "escopeta_shell",
-			"usc_shot", "mp7_shot", "hk416_shot", "scar_shot", "ksg_shot", "kral_shot", "m4_shot",
+			"usc_shot", "mp7_shot", "vector_shot", "vector_shot_sil", "vector_mag_out", "vector_mag_in", "vector_bolt", "hk416_shot", "scar_shot", "ksg_shot", "kral_shot", "m4_shot",
 			"recortada_shot", "echelon_shot", "staccato_shot", "usc_shot_sil", "mp7_shot_sil", "hk416_shot_sil", "scar_shot_sil",
 			"echelon_shot_sil", "staccato_shot_sil", "subfusil_mag_out", "subfusil_mag_in", "subfusil_bolt", "batalla_mag_out", "batalla_mag_in",
 			"batalla_bolt", "recortada_open", "recortada_shells", "recortada_close",

@@ -110,6 +110,22 @@ const RIFLES := {
 		"move": 1.05,
 		"modes": {"auto": {}},
 	},
+	# KRISS Vector: la que más dispara y la que menos sube. A cambio, gasta el cargador en dos segundos y de lejos no pega.
+	"vector": {
+		"slot": "principal",
+		"damage": 13.0,
+		"fire_rate": 16.0,
+		"mag_size": 33,
+		"reload": 1.5,
+		"reload_empty": 1.95,
+		"spread": 0.32, "spread_shot": 0.07, "spread_max": 1.8, "spread_recover": 8.0,
+		"range": 75.0, "falloff_from": 15.0, "falloff_to": 40.0, "falloff_min": 0.45,
+		"recoil_up": 0.20, "recoil_side": 0.16, "recoil_max": 2.6, "recoil_return": 15.0,
+		"kick": 0.015, "push": 0.014,
+		"flash": 0.20,
+		"move": 1.03,
+		"modes": {"auto": {}},
+	},
 	"hk416": {
 		"slot": "principal",
 		"damage": 25.0,

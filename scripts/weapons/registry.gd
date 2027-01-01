@@ -29,10 +29,11 @@ const ALL := {
 	"recortada": preload("res://scripts/weapons/recortada.gd"),
 	"echelon": preload("res://scripts/weapons/echelon.gd"),
 	"staccato": preload("res://scripts/weapons/staccato.gd"),
+	"vector": preload("res://scripts/weapons/vector.gd"),
 }
 
 ## Armas convencionales ("normales" en la tienda). Las demás son legendarias.
-const CONVENTIONAL := ["ak47", "m16", "pistola", "escopeta", "usc", "mp7", "hk416", "scar", "ksg", "kral", "m4", "recortada", "echelon", "staccato"]
+const CONVENTIONAL := ["ak47", "m16", "pistola", "escopeta", "usc", "mp7", "hk416", "scar", "ksg", "kral", "m4", "recortada", "echelon", "staccato", "vector"]
 
 ## Dos ranuras y ninguna más, decidido por Sergio: una principal y una secundaria.
 const SLOTS: Array[String] = ["principal", "secundaria"]

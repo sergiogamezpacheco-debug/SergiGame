@@ -451,7 +451,7 @@ func _short_name(id: String) -> String:
 
 
 func _icon(id: String) -> Texture2D:
-	for of: String in [rifle.rifle, RifleModel.library(rifle.rifle)]:
+	for of: String in [rifle.rifle, RifleModel.library(rifle.rifle), "comun"]:
 		var path := ICON % [of, id]
 		if ResourceLoader.exists(path):
 			return load(path)
@@ -478,7 +478,7 @@ func _refresh_detail() -> void:
 	var keys := RifleStatText.changed_by(accessory, rifle.rifle)
 	_detail.add_child(_label("ESTADÍSTICAS QUE MODIFICA", 0.028, UiTheme.ORANGE))
 	if keys.is_empty():
-		_detail.add_child(_wrapped("Ninguna: es la pieza de fábrica.", 0.03, UiTheme.DIM))
+		_detail.add_child(_wrapped("Ninguna: solo cambia el aspecto." if a.get("cosmetic", false) else "Ninguna: es la pieza de fábrica.", 0.03, UiTheme.DIM))
 		return
 	var sight_only := false
 	for k: String in keys:

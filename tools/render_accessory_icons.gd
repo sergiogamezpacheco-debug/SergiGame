@@ -48,14 +48,14 @@ func _ready() -> void:
 				body.free()
 			else:
 				var def := RifleModel.piece(gun, id)
-				if not def["own"] and RifleModel.library(gun) == "comun":
+				if not def["own"] and (RifleModel.library(gun) == "comun" or AccessoryConfig.LIST[id].has("set")):
 					if common.has(id):      # el mismo modelo para todas: una sola imagen
 						continue
 					common[id] = true
 				mi.mesh = def["mesh"]
 				mi.material_override = def["material"]
 				if not def["own"]:
-					file = RifleModel.library(gun)
+					file = "comun" if common.has(id) else RifleModel.library(gun)
 			var box := mi.transform * mi.mesh.get_aabb()
 			cam.size = maxf(box.size.y, box.size.x * SIZE.y / SIZE.x) * 1.12
 			cam.position = box.get_center() + Vector3(0, 0, 2)

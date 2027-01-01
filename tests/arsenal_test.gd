@@ -1,19 +1,20 @@
 extends "res://tests/shop_test.gd"
-## Pruebas del arsenal ampliado (v0.56.0): las diez armas nuevas y los accesorios de todas las convencionales.
+## Pruebas del arsenal ampliado (v0.56.0) y de la KRISS Vector y la mirilla Smile (v0.67.0): las once armas nuevas y los accesorios de todas las convencionales.
 ## Ejecutar:  godot --headless --fixed-fps 60 --path . res://tests/arsenal_test.tscn   (ONLY=buy,mount... para algunas)
 
-const NEW := ["usc", "mp7", "hk416", "scar", "ksg", "kral", "m4", "recortada", "echelon", "staccato"]
+const NEW := ["usc", "mp7", "hk416", "scar", "ksg", "kral", "m4", "recortada", "echelon", "staccato", "vector"]
 const SHOTGUNS := ["escopeta", "ksg", "kral", "m4", "recortada"]
-const PRICES := {"usc": 650, "mp7": 750, "hk416": 850, "scar": 1100, "escopeta": 750, "ksg": 900, "kral": 850, "m4": 1000, "recortada": 700, "pistola": 450, "echelon": 400, "staccato": 650}
+const PRICES := {"usc": 650, "mp7": 750, "hk416": 850, "scar": 1100, "escopeta": 750, "ksg": 900, "kral": 850, "m4": 1000, "recortada": 700, "pistola": 450, "echelon": 400, "staccato": 650, "vector": 800}
 ## Lo que pidió Sergio: daño por disparo (todos los perdigones), disparos por segundo, balas y tipo.
 const WANTED := {
 	"usc": [23.0, 8.0, 25, "principal"], "mp7": [16.0, 13.0, 40, "principal"], "hk416": [25.0, 9.0, 30, "principal"],
 	"scar": [38.0, 6.0, 20, "principal"], "escopeta": [100.0, 1.0, 6, "principal"], "ksg": [90.0, 1.0, 12, "principal"],
 	"kral": [95.0, 1.0, 7, "principal"], "m4": [85.0, 2.0, 7, "principal"], "recortada": [130.0, 0.0, 2, "principal"],
 	"pistola": [70.0, 2.0, 7, "secundaria"], "echelon": [32.0, 5.0, 17, "secundaria"], "staccato": [38.0, 5.0, 17, "secundaria"],
+	"vector": [13.0, 16.0, 33, "principal"],
 }
 const MENU := ["buy", "poor", "accessories", "old", "restart"]
-const PLAY := ["numbers", "models", "mount", "combos", "damage", "rate", "reload", "effects", "sights", "laser", "enemies", "movement", "switching", "performance", "farm"]
+const PLAY := ["numbers", "models", "mount", "combos", "damage", "rate", "reload", "effects", "sights", "smile", "inspect", "laser", "enemies", "movement", "switching", "performance", "farm"]
 
 
 func _run() -> void:
@@ -186,7 +187,7 @@ func test_ars_restart() -> void:
 
 
 func _after_arsenal_restart() -> void:
-	check(PRICES.keys().all(func(id: String) -> bool: return Progression.bought("weapons", id) and Settings.loadout(id) == _full(id)), "Las doce armas, compradas y con su configuración")
+	check(PRICES.keys().all(func(id: String) -> bool: return Progression.bought("weapons", id) and Settings.loadout(id) == _full(id)), "Todas las armas, compradas y con su configuración")
 	check(ShopConfig.ACCESSORIES.keys().all(func(id: String) -> bool: return Progression.item_owned("accessories", id)), "Los accesorios siguen comprados")
 	await _start_game()
 	var bad := ctrl.weapons.filter(func(w: Weapon) -> bool: return (w as Rifle).attachments != _full(w.id))
@@ -289,7 +290,7 @@ func test_ars_combos() -> void:
 			var opts := AccessoryConfig.options(gun, s)
 			for a: String in opts:
 				for b: String in opts + [""]:
-					if a == b or (AccessoryConfig.LIST[a].get("factory", false) and b == ""):
+					if a == b or ((AccessoryConfig.LIST[a].get("factory", false) or AccessoryConfig.LIST[a].get("cosmetic", false)) and b == ""):
 						continue
 					var worse := false
 					for k: String in keys:
@@ -463,9 +464,92 @@ func test_ars_sights() -> void:
 			check(w.aim == 1.0 and lens.z < 0.0 and Vector2(lens.x, lens.y).length() / -lens.z < 0.06, "2. %s con %s: el arma sube y la retícula queda en el centro" % [gun, id], "%s %s" % [w.aim, lens])
 			ctrl.trigger_up()
 			w.bloom = 0.0
-			if not gun in SHOTGUNS:
+			if not gun in SHOTGUNS and not AccessoryConfig.LIST[id].get("cosmetic", false):
 				check(w.spread_now() < hip, "2. %s con %s: en el ojo es más precisa" % [gun, id])
 			w._raised = 0.0
+
+
+## La Smile: se ve la carita, no cambia ni un número y apuntar por ella es como apuntar sin mira.
+func test_ars_smile() -> void:
+	var fits := 0
+	for gun: String in RifleConfig.RIFLES:
+		if not AccessoryConfig.fits("smile", gun):
+			continue
+		fits += 1
+		var w := await _equip([gun])
+		var before := [_numbers(w), w.fire_rate, w.mag_size, w.move_mult, w.sound, w.spread_now()]
+		ctrl.aiming = true
+		await _frames(30)
+		before.append_array([w.zoom, w.move_mult, w.spread_now()])
+		ctrl.aiming = false
+		await _frames(30)
+		w.attach("smile")
+		await _frames(2)
+		var after := [_numbers(w), w.fire_rate, w.mag_size, w.move_mult, w.sound, w.spread_now()]
+		ctrl.aiming = true
+		await _frames(30)
+		after.append_array([w.zoom, w.move_mult, w.spread_now()])
+		check(w.aim == 1.0 and w.model._lens.material_override == RifleModel.lens_material(4) and w.model._lens.is_visible_in_tree(), "Smile en %s: al apuntar se ve la carita" % gun)
+		check(after == before, "Smile en %s: no cambia ningún valor, tampoco apuntando" % gun, "%s | %s" % [before, after])
+		ctrl.aiming = false
+		await _frames(2)
+		w.detach_all()
+		check(w.model._lens == null and not w.sighted, "Smile en %s: se quita" % gun)
+	check(fits == 12, "Smile: vale en todas las que admiten mira", str(fits))
+
+
+## Inspección de la Vector: el segundo toque en su rectángulo; no estorba a nada.
+func test_ars_inspect() -> void:
+	var w := await _equip(["vector", "mp7"])
+	await _frames(40)
+	var m := w.model as VectorModel
+	var slots: WeaponSlots = main.hud.slots
+	var tap := func(i: int) -> void:
+		main.hud.router.handle_touch(6, slots.rect(i).get_center(), true)
+		main.hud.router.handle_touch(6, slots.rect(i).get_center(), false)
+	tap.call(0)
+	var turn := 0.0
+	var pull := 0.0
+	var hand := 0.0
+	var bolt := (m.parts["cierre"] as Node3D).position
+	var t := 0
+	while m.inspecting() and t < 400:
+		await _frames(1)
+		t += 1
+		turn = maxf(turn, m.hand_turn.length())
+		pull = maxf(pull, (m.parts["palanca"] as Node3D).position.distance_to(m._home["palanca"]))
+		hand = maxf(hand, m.left_hand.origin.distance_to((m._poses[0] as Transform3D).origin))
+	check(absf(t / 60.0 - VectorModel.INSPECT_TIME) < 0.1 and turn > 0.8 and pull > 0.02 and hand > 0.05, "Vector: se inspecciona por los dos lados y monta la palanca", "%.2f s %.2f %.3f %.2f" % [t / 60.0, turn, pull, hand])
+	await _frames(20)
+	check(m.hand_turn == Vector3.ZERO and (m.parts["palanca"] as Node3D).position.is_equal_approx(m._home["palanca"]) and (m.parts["cierre"] as Node3D).position.is_equal_approx(bolt) and w.mag == w.mag_size, "Vector: al acabar todo queda en su sitio, sin gastar balas")
+	tap.call(0)
+	await _frames(30)
+	check(m.inspecting() and _shoot() == 1 and not m.inspecting(), "Vector: disparar corta la inspección al instante")
+	await _frames(20)
+	tap.call(0)
+	await _frames(20)
+	ctrl.reload()
+	await _frames(3)
+	check(not m.inspecting() and w.reload_left > 0.0, "Vector: recargar también")
+	await _frames(120)
+	tap.call(0)
+	await _frames(20)
+	ctrl.aiming = true
+	await _frames(20)
+	check(not m.inspecting() and w.aim == 1.0, "Vector: apuntar también")
+	ctrl.aiming = false
+	await _frames(20)
+	tap.call(0)
+	await _frames(20)
+	tap.call(1)
+	await _frames(30)
+	check(ctrl.current == 1, "Vector: cambiar de arma también")
+	tap.call(1)
+	await _frames(3)
+	check(ctrl.current == 1, "Un toque en la que ya se lleva no cambia nada en las demás")
+	tap.call(0)
+	await _frames(40)
+	check(not (w.model as VectorModel).inspecting() and _shoot() == 1, "Vector: al volver a sacarla está lista")
 
 
 func test_ars_laser() -> void:
@@ -506,7 +590,7 @@ func test_ars_enemies() -> void:
 				alive.append("%s %.0f" % [id, e.health])
 			_free(e)
 			await _frames(1)
-		check(alive.is_empty(), "7. Campaña: las diez vencen a " + kind, str(alive))
+		check(alive.is_empty(), "7. Campaña: las once vencen a " + kind, str(alive))
 
 
 func test_ars_movement() -> void:

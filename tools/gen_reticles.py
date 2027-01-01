@@ -1,4 +1,4 @@
-"""Retículas de las miras: reticulas.png, cuatro celdas (punto rojo, holográfica, telescópica y lente apagada).
+"""Retículas de las miras: reticulas.png, cinco celdas (punto rojo, holográfica, telescópica, lente apagada y la carita de la SMILE).
 
     python3 tools/gen_reticles.py        (necesita numpy y Pillow)
 """
@@ -49,6 +49,15 @@ inside = on(r < 0.995)
 scope = cell([((0.30, 0.40, 0.50), inside * 0.05), (INK, inside * np.clip((r - 0.86) / 0.12, 0, 1) ** 1.5), (INK, inside * on(cross | mils) * 0.92), (RED, on(r < 0.014))])
 shine = np.clip(1 - np.hypot(x + 0.35, y + 0.4) / 0.7, 0, 1) ** 2
 dark = cell([((0.012, 0.018, 0.035), inside), ((0.25, 0.30, 0.55), inside * shine * 0.5)])
-out = np.concatenate([dot, holo, scope, dark], axis=1)
+# SMILE: círculo, dos ojos y sonrisa, dentro del cristal ochavado de su marco
+face, up = 0.30, -y        # radio de la carita; y crece hacia abajo
+pane = on((np.abs(x) < 0.995) & (np.abs(y) < 0.995) & (np.abs(x) + np.abs(y) < 1.56))
+eyes = (np.hypot((np.abs(x) - face * 0.36) / 0.75, up - face * 0.30) < face * 0.15)
+mouth = (np.abs(r - face * 0.58) < 0.022) & (up < -face * 0.12)
+ends = np.hypot(np.abs(x) - face * 0.565, up + face * 0.13) < 0.024
+lines = np.abs(r - face) < 0.022
+BRIGHT, DIM = (1.0, 0.14, 0.09), (0.16, 0.0, 0.0)      # el cerco oscuro la separa de paredes rojas o naranjas
+smile = cell([((0.35, 0.65, 0.75), pane * 0.07), (DIM, np.clip(1 - np.abs(r - face) / 0.07, 0, 1) * 0.5), (DIM, on(r < face) * 0.28), (BRIGHT, on(lines | eyes | mouth | ends))])
+out = np.concatenate([dot, holo, scope, dark, smile], axis=1)
 path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "models", "rifles", "reticulas.png")
 Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype("uint8"), "RGBA").save(path)
